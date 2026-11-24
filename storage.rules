@@ -1,0 +1,19 @@
+rules_version = '2';
+
+// Immagini delle mappe: le vedono solo i membri del tavolo, le carica e le elimina il Master.
+// (Le regole leggono Firestore per sapere chi è membro e chi è Master.)
+service firebase.storage {
+  match /b/{bucket}/o {
+    function memberDoc(tid) { return /databases/(default)/documents/tables/$(tid)/members/$(request.auth.uid); }
+    function isMember(tid) { return request.auth != null && firestore.exists(memberDoc(tid)); }
+    function isGm(tid) { return isMember(tid) && firestore.get(memberDoc(tid)).data.role == 'gm'; }
+
+    match /tables/{tid}/maps/{file} {
+      allow read: if isMember(tid);
+      allow create, update: if isGm(tid)
+        && request.resource.size < 15 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+      allow delete: if isGm(tid);
+    }
+  }
+}

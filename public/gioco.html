@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tavolo virtuale – al tavolo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="gioco.css">
+</head>
+<body>
+<div id="app">
+  <div id="viewport">
+    <div id="world">
+      <div id="mapBg"></div>
+      <img id="mapImg" alt="" hidden>
+      <canvas id="gridCv"></canvas>
+      <div id="tokens"></div>
+      <svg id="arrows" xmlns="http://www.w3.org/2000/svg"></svg>
+    </div>
+    <div id="toolbar">
+      <a class="tb" id="backLink" href="index.html">← I miei tavoli</a>
+      <span class="tb" id="fitBtn" title="Adatta la mappa allo schermo">⤢ Adatta</span>
+      <span class="tb" id="meBtn" title="Vai alla mia pedina" hidden>◎ La mia pedina</span>
+    </div>
+    <div id="emptyMap" hidden>
+      <div class="card">
+        <h2>Nessuna mappa</h2>
+        <p class="muted" id="emptyText"></p>
+      </div>
+    </div>
+    <div id="loading">Caricamento del tavolo…</div>
+  </div>
+
+  <aside id="side">
+    <div id="head">
+      <h1 id="tableName">⚔ …</h1>
+      <div id="who" class="muted small"></div>
+    </div>
+    <div id="tabs">
+      <div class="tab on" data-pane="pDice">Dadi</div>
+      <div class="tab" data-pane="pTok">Pedine</div>
+      <div class="tab gmOnly" data-pane="pMap" hidden>Mappa</div>
+    </div>
+
+    <!-- DADI -->
+    <div class="pane on" id="pDice">
+      <div class="row"><label>Modificatore</label><input type="number" id="mod" value="0" style="width:80px"></div>
+      <div class="dice">
+        <button class="btn" data-d="4">d4</button><button class="btn" data-d="6">d6</button>
+        <button class="btn" data-d="8">d8</button><button class="btn" data-d="10">d10</button>
+        <button class="btn" data-d="12">d12</button><button class="btn" data-d="20">d20</button>
+        <button class="btn" data-d="100">d100</button><button class="btn" id="advBtn" title="2d20, tieni il più alto">Vant.</button>
+      </div>
+      <div class="row"><button class="btn" id="disBtn" style="flex:1" title="2d20, tieni il più basso">Svantaggio</button></div>
+      <div class="row">
+        <input type="text" id="formula" placeholder="es. 2d6+3, 1d20+5, 4d6kh3">
+        <button class="btn pri" id="rollBtn">Tira</button>
+      </div>
+      <div class="row"><input type="text" id="rollLabel" maxlength="40" placeholder="Motivo (facoltativo): attacco, furtività…"></div>
+      <div id="rolls"></div>
+      <div class="gmOnly" hidden style="margin-top:10px"><button class="btn danger" id="clearRolls">Svuota storico</button></div>
+    </div>
+
+    <!-- PEDINE -->
+    <div class="pane" id="pTok">
+      <div id="editor" hidden></div>
+      <div class="gmOnly" hidden style="margin-bottom:10px"><button class="btn pri wide" id="addTok">＋ Nuova pedina (al centro della vista)</button></div>
+      <div class="tlist" id="tlist"></div>
+      <p class="small muted">Trascina le tue pedine sulla mappa. Rotellina: zoom · trascina lo sfondo o usa W A S D per spostarti.</p>
+    </div>
+
+    <!-- MAPPA (Master) -->
+    <div class="pane" id="pMap">
+      <h3>Immagine della mappa</h3>
+      <div class="row"><input type="file" id="mapFile" accept="image/*"></div>
+      <p class="small muted" id="mapState"></p>
+      <h3>Griglia</h3>
+      <div class="row"><label>Cella (px)</label><input type="number" id="gSize" min="10" max="500"></div>
+      <div class="row"><label>Spost. X</label><input type="number" id="gOx" min="0"><label style="min-width:0">Y</label><input type="number" id="gOy" min="0"></div>
+      <div class="row"><label style="min-width:0"><input type="checkbox" id="gShow"> Mostra la griglia</label></div>
+      <h3>Senza immagine</h3>
+      <div class="row"><label>Misure (px)</label><input type="number" id="gW" placeholder="larg."><input type="number" id="gH" placeholder="alt."><button class="btn" id="gWHBtn">OK</button></div>
+      <p class="small muted">Una casella della griglia vale 1,5 m (regole 2024).</p>
+    </div>
+  </aside>
+</div>
+<div id="rollPops"></div>
+<div id="toast"></div>
+<script type="module" src="js/gioco.js"></script>
+</body>
+</html>

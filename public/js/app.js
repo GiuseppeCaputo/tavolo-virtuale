@@ -222,6 +222,7 @@ function openTable(tid) {
   const render = () => {
     if (!table) return;
     $('tName').textContent = table.name;
+    $('playLink').href = 'gioco.html?t=' + encodeURIComponent(tid);
     $('tRole').textContent = myRole === 'gm' ? '👑 Master' : '🎲 Giocatore';
     $('tRole').className = 'badge ' + (myRole === 'gm' ? '' : 'player');
     const gm = myRole === 'gm', owner = table.ownerUid === user.uid;
@@ -291,7 +292,10 @@ function openTable(tid) {
   $('deleteBtn').onclick = async e => {
     if (!confirmInline(e.currentTarget, 'Eliminare per sempre?')) return;
     try {
+      // via anche pedine, tiri e impostazioni della mappa del tavolo
+      const extra = await Promise.all(['tokens', 'rolls', 'board'].map(c => getDocs(collection(db, 'tables', tid, c)).catch(() => ({ docs: [] }))));
       const b = writeBatch(db);
+      extra.forEach(q => q.docs.forEach(d => b.delete(d.ref)));
       members.forEach(m => b.delete(doc(db, 'tables', tid, 'members', m.id)));
       if (table && table.invite) b.delete(doc(db, 'invites', table.invite));
       b.delete(doc(db, 'tables', tid));

@@ -50,6 +50,7 @@ input:focus{border-color:var(--gold)}
 .badge.player{background:#1f3527;color:#a6f0b2}
 .badge.gone{background:#3b1f1d;color:#ffb3ab}
 .note{border-color:var(--gold);background:#2a2316}
+.btn.play{display:block;text-align:center;text-decoration:none;font-size:16px;padding:13px;margin:18px 0 4px}
 .placeholder{margin:20px 0 6px;padding:22px;border:1px dashed var(--line);border-radius:12px;text-align:center;color:var(--muted)}
 .code{font-family:ui-monospace,Consolas,monospace;font-size:13px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 

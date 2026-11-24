@@ -1,4 +1,4 @@
-// Collegamento a Firebase (Authentication + Firestore).
+// Collegamento a Firebase (Authentication + Firestore + Storage).
 // La configurazione è pubblica per natura: la sicurezza dei dati la fanno le regole (firestore.rules).
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
 import {
@@ -8,8 +8,11 @@ import {
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
 import {
   getFirestore, connectFirestoreEmulator, doc, collection, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot,
-  writeBatch, serverTimestamp, getDocs,
+  writeBatch, serverTimestamp, getDocs, query, orderBy, limit,
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
+import {
+  getStorage, connectStorageEmulator, ref as storageRef, uploadBytes, getDownloadURL, deleteObject,
+} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-storage.js';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyDrF48duhN6-1g8nfTyjDmRpUlCqz51NYc',
@@ -24,15 +27,18 @@ export const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 auth.languageCode = 'it';                       // email di verifica e reset in italiano
 export const db = getFirestore(app);
+export const storage = getStorage(app);
 
 // In locale (prove sul proprio PC con gli emulatori di Firebase) non si toccano i dati veri
 if (['localhost', '127.0.0.1'].includes(location.hostname) && !new URLSearchParams(location.search).has('prod')) {
   connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
   connectFirestoreEmulator(db, '127.0.0.1', 8080);
+  connectStorageEmulator(storage, '127.0.0.1', 9199);
 }
 
 export {
   onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail,
   sendEmailVerification, updateProfile, signOut, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult,
   doc, collection, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, writeBatch, serverTimestamp, getDocs,
+  query, orderBy, limit, storageRef, uploadBytes, getDownloadURL, deleteObject,
 };

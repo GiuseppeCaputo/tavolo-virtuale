@@ -40,6 +40,35 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['name', 'ownerUid', 'createdAt', 'invite']);
       allow delete: if signedIn() && resource.data.ownerUid == me();
 
+      // ---- TAVOLO DA GIOCO (passo 2) ----
+      // Impostazioni della mappa (immagine e griglia): le vedono i membri, le cambia il Master.
+      match /board/{d} {
+        allow read: if signedIn() && isMember(tid);
+        allow write: if signedIn() && isGm(tid);
+      }
+      // Pedine: le crea e le elimina il Master; il giocatore muove le sue e ne cambia i PF.
+      match /tokens/{k} {
+        allow read: if signedIn() && isMember(tid);
+        allow create: if signedIn() && isGm(tid) && okName(request.resource.data.name, 40)
+          && request.resource.data.x is int && request.resource.data.y is int;
+        allow delete: if signedIn() && isGm(tid);
+        allow update: if signedIn() && (
+          (isGm(tid) && okName(request.resource.data.name, 40)) ||
+          (resource.data.owner == me()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['x', 'y', 'hp'])
+            && request.resource.data.x is int && request.resource.data.y is int));
+      }
+      // Tiri di dado: ognuno scrive solo i propri; nessuno li modifica; il Master può svuotare lo storico.
+      match /rolls/{r} {
+        allow read: if signedIn() && isMember(tid);
+        allow create: if signedIn() && isMember(tid)
+          && request.resource.data.by == me()
+          && request.resource.data.total is number
+          && request.resource.data.formula is string && request.resource.data.formula.size() <= 80
+          && request.resource.data.ts is int;
+        allow delete: if signedIn() && isGm(tid);
+      }
+
       match /members/{uid} {
         allow read: if signedIn() && isMember(tid);
         allow create: if signedIn() && uid == me()
