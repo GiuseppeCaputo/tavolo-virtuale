@@ -1,0 +1,58 @@
+:root{
+  --bg:#15130f; --panel:#1f1c17; --panel2:#29251e; --line:#3a342a;
+  --text:#ece4d3; --muted:#a39882; --gold:#d4a24c; --red:#ff7b72; --ok:#3fb950;
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:radial-gradient(circle at 50% 0,#2a251d 0,#14120e 70%) fixed;color:var(--text);font:15px/1.5 Inter,system-ui,sans-serif}
+button,input{font:inherit;color:inherit}
+[hidden]{display:none !important}
+
+header{display:flex;align-items:center;justify-content:space-between;padding:14px 22px;border-bottom:1px solid var(--line);background:rgba(21,19,15,.8);position:sticky;top:0;z-index:5}
+.brand{font-family:Cinzel,serif;font-size:21px;color:var(--gold);letter-spacing:.5px}
+#userBox{display:flex;align-items:center;gap:8px}
+#userName{font-weight:600}
+
+main{max-width:760px;margin:0 auto;padding:28px 16px 60px}
+footer{text-align:center;padding:20px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px;margin-bottom:18px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.card.narrow{max-width:420px;margin:30px auto}
+h1,h2,h3{font-family:Cinzel,serif;color:var(--gold);letter-spacing:.4px;margin:0 0 10px}
+h1{font-size:24px}h2{font-size:20px}h3{font-size:14px;margin-top:20px}
+.muted{color:var(--muted)}.small{font-size:13px}.center{text-align:center}
+
+label{display:block;font-size:13px;color:var(--muted);margin:10px 0}
+label input{display:block;margin-top:4px}
+input[type=text],input[type=email],input[type=password]{width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:9px 11px;outline:none}
+input:focus{border-color:var(--gold)}
+.btn{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:9px 14px;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:var(--gold)}
+.btn.pri{background:var(--gold);border-color:var(--gold);color:#1a1611;font-weight:600}
+.btn.danger{color:var(--red)}
+.btn.small{padding:4px 10px;font-size:13px}
+.btn.wide{width:100%;margin-top:6px}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.google{display:flex;align-items:center;justify-content:center;gap:10px;background:#fff;color:#1f1f1f;border-color:#fff;font-weight:600}
+.link{background:none;border:none;color:var(--gold);cursor:pointer;padding:6px 0;margin-top:6px}
+
+.tabs{display:flex;margin:16px 0 4px;border-bottom:1px solid var(--line)}
+.tab{flex:1;background:none;border:none;border-bottom:2px solid transparent;padding:9px;cursor:pointer;color:var(--muted);font-weight:600}
+.tab.on{color:var(--text);border-bottom-color:var(--gold)}
+.sep{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:12px;margin:14px 0 8px}
+.sep::before,.sep::after{content:'';flex:1;border-top:1px solid var(--line)}
+
+.row{display:flex;gap:8px;align-items:center;margin:10px 0}
+.row.between{justify-content:space-between}.row.end{justify-content:flex-end}
+.list{display:flex;flex-direction:column;gap:6px;margin:10px 0}
+.item{display:flex;align-items:center;gap:10px;background:var(--panel2);border:1px solid transparent;border-radius:10px;padding:10px 12px}
+.item.click{cursor:pointer}.item.click:hover{border-color:var(--gold)}
+.item .grow{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.badge{font-size:11px;font-weight:600;padding:2px 9px;border-radius:10px;background:#3a2f1a;color:var(--gold)}
+.badge.player{background:#1f3527;color:#a6f0b2}
+.badge.gone{background:#3b1f1d;color:#ffb3ab}
+.note{border-color:var(--gold);background:#2a2316}
+.placeholder{margin:20px 0 6px;padding:22px;border:1px dashed var(--line);border-radius:12px;text-align:center;color:var(--muted)}
+.code{font-family:ui-monospace,Consolas,monospace;font-size:13px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#2b261e;border:1px solid var(--line);padding:9px 16px;border-radius:9px;opacity:0;transition:opacity .3s;pointer-events:none;z-index:50;max-width:92vw}
+#toast.show{opacity:1}#toast.err{border-color:var(--red);color:#ffb3ab}
+@media (max-width:560px){ #newTableForm,#joinForm{flex-direction:column;align-items:stretch} }

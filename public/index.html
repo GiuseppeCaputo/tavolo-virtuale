@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tavolo virtuale</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="top">
+  <div class="brand">⚔ Tavolo virtuale</div>
+  <div id="userBox" hidden>
+    <span id="userName"></span>
+    <button class="btn small" id="editNameBtn" title="Cambia il nome che vedono gli altri">✎</button>
+    <button class="btn small" id="logoutBtn">Esci</button>
+  </div>
+</header>
+
+<main>
+  <!-- caricamento -->
+  <section id="vLoading" class="view"><p class="muted center">Caricamento…</p></section>
+
+  <!-- ACCESSO / REGISTRAZIONE -->
+  <section id="vAuth" class="view" hidden>
+    <div class="card narrow">
+      <h1>Benvenuto al tavolo</h1>
+      <p class="muted">Gioca di ruolo online con i tuoi amici: mappe, pedine e dadi condivisi.</p>
+      <div id="inviteHint" class="note" hidden></div>
+      <div class="tabs">
+        <button class="tab on" data-auth="login">Accedi</button>
+        <button class="tab" data-auth="register">Registrati</button>
+      </div>
+      <form id="authForm" autocomplete="on">
+        <label class="regOnly" hidden>Nome (lo vedranno gli altri giocatori)
+          <input type="text" id="aName" maxlength="40" autocomplete="nickname"></label>
+        <label>Email <input type="email" id="aEmail" required autocomplete="email"></label>
+        <label>Password <input type="password" id="aPass" required minlength="6" autocomplete="current-password"></label>
+        <label class="regOnly" hidden>Ripeti la password <input type="password" id="aPass2" minlength="6" autocomplete="new-password"></label>
+        <button class="btn pri wide" id="authSubmit" type="submit">Accedi</button>
+      </form>
+      <button class="link" id="forgotBtn">Password dimenticata?</button>
+      <div class="sep"><span>oppure</span></div>
+      <button class="btn wide google" id="googleBtn">
+        <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
+        Continua con Google
+      </button>
+    </div>
+  </section>
+
+  <!-- I MIEI TAVOLI -->
+  <section id="vTables" class="view" hidden>
+    <div id="inviteCard" class="card note" hidden></div>
+    <div class="card">
+      <div class="row between"><h2>I miei tavoli</h2></div>
+      <div id="tableList" class="list"><p class="muted">Caricamento…</p></div>
+      <form id="newTableForm" class="row">
+        <input type="text" id="newTableName" maxlength="60" placeholder="Nome del nuovo tavolo (es. La Cripta di Ghiaccio)">
+        <button class="btn pri" type="submit">＋ Crea tavolo</button>
+      </form>
+      <p class="muted small">Chi crea un tavolo ne è il Master: può invitare i giocatori con un link.</p>
+    </div>
+    <div class="card">
+      <h2>Unisciti a un tavolo</h2>
+      <form id="joinForm" class="row">
+        <input type="text" id="joinInput" placeholder="Incolla qui il link di invito (o il codice) che ti ha mandato il Master">
+        <button class="btn pri" type="submit">Unisciti</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- UN TAVOLO -->
+  <section id="vTable" class="view" hidden>
+    <button class="link" id="backBtn">← I miei tavoli</button>
+    <div class="card">
+      <div class="row between">
+        <h2 id="tName"></h2>
+        <span id="tRole" class="badge"></span>
+      </div>
+      <div id="gmTools" hidden>
+        <div class="row"><input type="text" id="renameInput" maxlength="60" placeholder="Rinomina il tavolo"><button class="btn" id="renameBtn">Rinomina</button></div>
+        <h3>Link di invito</h3>
+        <p class="muted small">Mandalo ai giocatori (per esempio su Discord): dopo la registrazione entrano nel tavolo come giocatori.</p>
+        <div id="inviteBox"></div>
+      </div>
+      <h3>Membri</h3>
+      <div id="memberList" class="list"></div>
+      <div class="placeholder">
+        🗺️ La mappa condivisa arriverà nel prossimo passo.
+      </div>
+      <div class="row end">
+        <button class="btn danger" id="leaveBtn" hidden>Esci dal tavolo</button>
+        <button class="btn danger" id="deleteBtn" hidden>Elimina il tavolo</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="muted small">Tavolo virtuale · progetto in sviluppo</footer>
+<div id="toast"></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

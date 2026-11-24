@@ -1,0 +1,90 @@
+rules_version = '2';
+
+// Regole di sicurezza di Tavolo virtuale.
+// Principio: nessuno legge o scrive nulla se non è registrato, e di un tavolo
+// vedono qualcosa solo i suoi membri. Il Master è chi ha creato il tavolo.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function memberPath(t, u) { return /databases/$(database)/documents/tables/$(t)/members/$(u); }
+    function isMember(t) { return exists(memberPath(t, me())); }
+    function isGm(t) { return isMember(t) && get(memberPath(t, me())).data.role == 'gm'; }
+    function okName(n, max) { return n is string && n.size() > 0 && n.size() <= max; }
+
+    // Profilo dell'utente e il suo elenco "I miei tavoli": solo lui.
+    match /users/{uid} {
+      allow read, delete: if signedIn() && me() == uid;
+      allow create, update: if signedIn() && me() == uid
+        && okName(request.resource.data.name, 40)
+        && request.resource.data.keys().hasOnly(['name', 'createdAt']);
+      match /tables/{tid} {
+        allow read, delete: if signedIn() && me() == uid;
+        allow create, update: if signedIn() && me() == uid
+          && okName(request.resource.data.name, 60)
+          && request.resource.data.role in ['gm', 'player'];
+      }
+    }
+
+    match /tables/{tid} {
+      allow read: if signedIn() && isMember(tid);
+      // Chi crea il tavolo ne è il proprietario (e diventa Master con il documento dei membri).
+      allow create: if signedIn()
+        && request.resource.data.ownerUid == me()
+        && okName(request.resource.data.name, 60)
+        && request.resource.data.keys().hasOnly(['name', 'ownerUid', 'createdAt']);
+      allow update: if signedIn() && isGm(tid)
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && okName(request.resource.data.name, 60)
+        && request.resource.data.keys().hasOnly(['name', 'ownerUid', 'createdAt', 'invite']);
+      allow delete: if signedIn() && resource.data.ownerUid == me();
+
+      match /members/{uid} {
+        allow read: if signedIn() && isMember(tid);
+        allow create: if signedIn() && uid == me()
+          && okName(request.resource.data.name, 40)
+          && (
+            // il proprietario si iscrive come Master nello stesso momento in cui crea il tavolo
+            (request.resource.data.role == 'gm'
+              && getAfter(/databases/$(database)/documents/tables/$(tid)).data.ownerUid == me()
+              && request.resource.data.keys().hasOnly(['role', 'name', 'joinedAt']))
+            ||
+            // un giocatore entra solo con un invito valido per QUESTO tavolo
+            (request.resource.data.role == 'player'
+              && request.resource.data.invite is string
+              && exists(/databases/$(database)/documents/invites/$(request.resource.data.invite))
+              && get(/databases/$(database)/documents/invites/$(request.resource.data.invite)).data.tableId == tid
+              && get(/databases/$(database)/documents/invites/$(request.resource.data.invite)).data.active == true
+              && request.resource.data.keys().hasOnly(['role', 'name', 'joinedAt', 'invite']))
+          );
+        // ognuno può cambiare solo il proprio nome, non il ruolo
+        allow update: if signedIn() && uid == me()
+          && request.resource.data.role == resource.data.role
+          && okName(request.resource.data.name, 40)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name']);
+        // si può uscire da un tavolo; il Master può allontanare un giocatore (non se stesso)
+        allow delete: if signedIn() && (
+          (uid == me() && resource.data.role == 'player') ||
+          (isGm(tid) && resource.data.role == 'player') ||
+          (uid == me() && get(/databases/$(database)/documents/tables/$(tid)).data.ownerUid == me()));
+      }
+    }
+
+    // Inviti: chi conosce il codice (ed è registrato) può leggerlo per unirsi.
+    // Non si possono elencare tutti gli inviti.
+    match /invites/{code} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn()
+        && isGm(request.resource.data.tableId)
+        && request.resource.data.createdBy == me()
+        && request.resource.data.active == true
+        && okName(request.resource.data.tableName, 60)
+        && request.resource.data.keys().hasOnly(['tableId', 'tableName', 'createdBy', 'createdAt', 'active']);
+      allow update: if signedIn() && isGm(resource.data.tableId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active', 'tableName']);
+      allow delete: if signedIn() && isGm(resource.data.tableId);
+    }
+  }
+}
