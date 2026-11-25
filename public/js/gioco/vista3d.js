@@ -346,6 +346,8 @@ function update3D() {
   const info = $('hud3dInfo');
   if (info) info.textContent = isGm() ? 'Muri: ' + (S.walls || []).length + ' · Oggetti: ' + (S.props || []).length : '';
   if (v3.viewer && !S.tokens.find(t => t.id === v3.viewer)) resetViewer(true);   // la pedina è sparita o è nella nebbia
+  // giocatore senza pedina inquadrata (era sparita per un attimo): appena la sua pedina c'è, si torna in prima persona
+  if (!isGm() && !v3.viewer && S.tokens.some(t => t.owner === S.user.uid && !t.hidden)) resetViewer(true);
   syncTokens();
   viewerOptions();
 }
@@ -751,6 +753,12 @@ function moveClick3D(e) {
 hooks.ping3d = (p, color, name) => { if (v3.T && v3.scene) showPing3D(p, { color, name }); };
 ['pedine', 'mappa', 'muri', 'oggetti', 'disegni', 'membri', 'nebbia', 'scena'].forEach(ev => on(ev, () => { if (v3.on) update3D(); }));
 on('selezione', () => { if (v3.on) syncTokens(); });
+// il Master cambia la scena in onda: il giocatore torna alla vista 2D (la scena nuova la vede prima dall'alto)
+on('scena', () => {
+  if (!v3.on || isGm()) return;
+  exit3D();
+  toast('Il Master ha cambiato scena: sei tornato alla vista 2D (🧊 Vista 3D per rientrare)');
+});
 // 📊 e 🙈 nel riquadro 3D: le stesse opzioni del menu «Mostra / nascondi»
 $('bars3dBtn').onclick = () => $('bars2dBtn').click();
 $('hidBars3dBtn').onclick = () => $('hidBars2dBtn').click();
