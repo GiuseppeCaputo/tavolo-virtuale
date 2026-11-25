@@ -1,7 +1,7 @@
 // Dadi: formule (1d20+5, 4d6kh3, 2d20kl1…), storico condiviso e riquadro del risultato in basso.
 // Per ora il tiro avviene nel browser di chi lancia; nel passo 3 lo farà il server.
 import { db, doc, collection, setDoc, writeBatch } from '../firebase.js';
-import { $, S, tid, on, toast, errMsg, esc, confirmInline, memberName, userColor } from './stato.js';
+import { $, S, tid, isGm, on, emit, toast, errMsg, esc, confirmInline, memberName, userColor } from './stato.js';
 
 function rnd(n) { const a = new Uint32Array(1); crypto.getRandomValues(a); return 1 + (a[0] % n); }
 // Formula: termini separati da + o −, ognuno "NdM" (anche con khN / klN) oppure un numero
@@ -32,15 +32,25 @@ export function rollFormula(f) {
   return { total, parts, crit };
 }
 
-export async function roll(formula, label) {
+// secret: tiro segreto del Master, salvato in gmRolls (lo leggono solo i Master)
+export async function roll(formula, label, secret) {
   let r;
   try { r = rollFormula(formula); } catch (er) { return toast(er.message, true); }
   if (label === undefined) { label = $('rollLabel').value.trim(); $('rollLabel').value = ''; }
-  const u = S.user;
-  try {
-    await setDoc(doc(collection(db, 'tables', tid, 'rolls')), { by: u.uid, name: u.displayName || memberName(u.uid), formula: String(formula).slice(0, 80), label: String(label).slice(0, 40), total: r.total, parts: r.parts, crit: r.crit, ts: Date.now() });
-  } catch (er) { toast(errMsg(er), true); }
+  if (secret === undefined) secret = isGm() && $('secret').checked;
+  const u = S.user, data = { by: u.uid, name: u.displayName || memberName(u.uid), formula: String(formula).slice(0, 80), label: String(label).slice(0, 40), total: r.total, parts: r.parts, crit: r.crit, ts: Date.now() };
+  if (secret) data.secret = true;
+  try { await setDoc(doc(collection(db, 'tables', tid, secret ? 'gmRolls' : 'rolls')), data); } catch (er) { toast(errMsg(er), true); }
 }
+// i tiri arrivano da due raccolte (pubblici e segreti): si uniscono in ordine di tempo
+let pubRolls = [], gmRolls = [], loadedPub = false, loadedGm = false;
+function mergeRolls() {
+  S.rolls = pubRolls.concat(gmRolls).sort((a, b) => b.ts - a.ts).slice(0, 40);
+  S.rollsLoaded = loadedPub && (loadedGm || !isGm());
+  emit('tiri');
+}
+export function setRolls(list) { pubRolls = list; loadedPub = true; mergeRolls(); }
+export function setGmRolls(list) { gmRolls = list; loadedGm = true; mergeRolls(); }
 const modStr = () => { const m = parseInt($('mod').value, 10) || 0; return m ? (m > 0 ? '+' + m : String(m)) : ''; };
 document.querySelectorAll('[data-d]').forEach(b => b.onclick = () => roll('1d' + b.dataset.d + modStr()));
 $('advBtn').onclick = () => roll('2d20kh1' + modStr());
@@ -49,7 +59,7 @@ $('rollBtn').onclick = () => { const f = $('formula').value.trim(); if (f) roll(
 $('formula').addEventListener('keydown', e => { if (e.key === 'Enter') $('rollBtn').click(); });
 $('clearRolls').onclick = async e => {
   if (!confirmInline(e.currentTarget)) return;
-  try { const b = writeBatch(db); S.rolls.forEach(r => b.delete(doc(db, 'tables', tid, 'rolls', r.id))); await b.commit(); } catch (er) { toast(errMsg(er), true); }
+  try { const b = writeBatch(db); S.rolls.forEach(r => b.delete(doc(db, 'tables', tid, r.secret ? 'gmRolls' : 'rolls', r.id))); await b.commit(); } catch (er) { toast(errMsg(er), true); }
 };
 
 /* ---------- storico e riquadro ---------- */
@@ -63,7 +73,8 @@ function renderRolls() {
   if (S.rollsLoaded) seenRolls = new Set(rolls.map(r => r.id));
   fresh.slice(0, 4).reverse().forEach(rollPopup);
   box.innerHTML = rolls.map(r => '<div class="roll' + (r.crit ? ' ' + r.crit : '') + '" style="border-left-color:' + userColor(r.by) + '">' +
-    '<div class="top"><div><span class="who" style="color:' + userColor(r.by) + '">' + esc(r.name || memberName(r.by)) + '</span>' + (r.label ? '<span class="small muted"> · ' + esc(r.label) + '</span>' : '') + '</div>' +
+    '<div class="top"><div><span class="who" style="color:' + userColor(r.by) + '">' + esc(r.name || memberName(r.by)) + '</span>' + (r.label ? '<span class="small muted"> · ' + esc(r.label) + '</span>' : '') +
+      (r.secret ? '<span class="badge">🔒 segreto</span>' : '') + (r.crit === 'max' ? '<span class="badge c">20 naturale!</span>' : r.crit === 'min' ? '<span class="badge">1 naturale</span>' : '') + '</div>' +
     '<div class="tot">' + esc(r.total) + '</div></div><div class="det">' + esc(r.formula + ' → ' + detText(r)) + ' · ' + new Date(r.ts).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) + '</div></div>').join('') ||
     '<p class="small muted">Nessun tiro ancora.</p>';
 }
@@ -74,7 +85,7 @@ function rollPopup(r) {
   d.innerHTML = '<span class="rt"></span><span class="ri"><div class="rw"></div><div class="rd"></div></span>';
   d.querySelector('.rt').textContent = r.total;
   const w = d.querySelector('.rw'); w.style.color = userColor(r.by);
-  w.textContent = (r.name || memberName(r.by)) + (r.label ? ' · ' + r.label : '') + (r.crit === 'max' ? '  · 20 naturale!' : r.crit === 'min' ? '  · 1 naturale' : '');
+  w.textContent = (r.name || memberName(r.by)) + (r.label ? ' · ' + r.label : '') + (r.secret ? '  🔒' : '') + (r.crit === 'max' ? '  · 20 naturale!' : r.crit === 'min' ? '  · 1 naturale' : '');
   d.querySelector('.rd').textContent = r.formula + ' → ' + detText(r);
   const box = $('rollPops'); box.appendChild(d);
   while (box.children.length > 4) box.firstChild.remove();

@@ -1,11 +1,88 @@
-// Pedine: disegno sulla mappa, trascinamento con freccia e metri, elenco, scheda di modifica.
-import { db, doc, collection, setDoc, updateDoc, deleteDoc, serverTimestamp } from '../firebase.js';
-import { $, vp, S, tid, isGm, grid, on, select, toast, errMsg, esc, confirmInline, memberName, initials, svgEl } from './stato.js';
+// Pedine: dati, disegno sulla mappa, trascinamento con freccia e metri, elenco, scheda di modifica.
+//
+// Dove stanno i dati (così i segreti del Master restano segreti anche a chi curiosa nel database):
+//   tokens/{id}     ciò che vedono tutti: nome, colore, posizione, taglia, proprietario, barre 👁,
+//                   PF solo per le pedine dei giocatori e solo se non sono 🙈
+//   tokenPriv/{id}  i dati completi (PF, barre anche 🙈, CA): li leggono il Master e il proprietario
+//   gmTokens/{id}   le pedine nascoste ai giocatori, per intero: solo il Master
+import { db, doc, collection, setDoc, updateDoc, deleteDoc, writeBatch, serverTimestamp } from '../firebase.js';
+import { $, vp, S, tid, isGm, grid, on, emit, select, toast, errMsg, esc, confirmInline, memberName, initials, svgEl } from './stato.js';
 import { toWorld, centerOn } from './camera.js';
 import { onProp } from './oggetti.js';
+import { view, barRows, barsHTML, renderBarsEd, cleanBars, hpColor } from './barre.js';
 
-export const canMove = t => isGm() || t.owner === S.user.uid;
-const tokRef = id => doc(db, 'tables', tid, 'tokens', id);
+export const canMove = t => isGm() || (t.owner === S.user.uid && !t.hidden);
+const ref = (col, id) => doc(db, 'tables', tid, col, id);
+const isPlayer = uid => !!uid && S.members.some(m => m.id === uid && m.role === 'player');
+
+/* ---------- dati ---------- */
+let pub = {}, priv = {}, hid = {}, local = {};
+const loaded = { pub: false, priv: false, hid: false };
+function merge() {
+  const list = [];
+  Object.values(pub).forEach(p => {
+    const t = Object.assign({}, p, priv[p.id] || {}, local[p.id] || {});
+    t.id = p.id; t.owner = p.owner || ''; list.push(t);
+  });
+  Object.values(hid).forEach(h => list.push(Object.assign({}, h, { hidden: true }, local[h.id] || {}, { id: h.id })));
+  S.tokens = list;
+  emit('pedine');
+  if (isGm() && loaded.pub && loaded.priv && loaded.hid && S.members.length && !merge.migrated) { merge.migrated = true; migrate(); }
+}
+const byId = list => Object.fromEntries(list.map(d => [d.id, d]));
+export function setPubTokens(list) { pub = byId(list); loaded.pub = true; merge(); }
+export function setPrivTokens(list) { priv = byId(list); loaded.priv = true; merge(); }
+export function setHidTokens(list) { hid = byId(list); loaded.hid = true; merge(); }
+// pedine create prima di questa versione: PF e barre passano nei dati riservati
+function migrate() {
+  S.tokens.filter(t => !t.hidden && !priv[t.id]).forEach(t => save(t, false).catch(() => {}));
+}
+
+// come appare la pedina a tutti, e i suoi dati completi
+function pubForm(t) {
+  const o = { name: t.name, color: t.color || '#7f1d1d', x: t.x, y: t.y, size: t.size || 1, owner: t.owner || '' };
+  if (t.createdAt) o.createdAt = t.createdAt;
+  if (isPlayer(t.owner) && t.maxHp > 0) {
+    if (t.hpHide) o.hpHide = true; else { o.hp = t.hp ?? 0; o.maxHp = t.maxHp; }
+  }
+  const vis = cleanBars(t.bars).filter(b => b.vis);
+  if (vis.length) o.bars = vis;
+  return o;
+}
+const privForm = t => {
+  const o = { owner: t.owner || '', hp: t.hp ?? 0, maxHp: t.maxHp || 0, hpHide: !!t.hpHide, bars: cleanBars(t.bars) };
+  if (t.ca !== undefined && t.ca !== '') o.ca = t.ca;
+  return o;
+};
+const fullForm = t => Object.assign(pubForm(t), privForm(t), { hidden: true });
+// salva la pedina dove deve stare: nascosta (solo Master) oppure visibile (dati pubblici + riservati)
+async function save(t, wasHidden) {
+  const b = writeBatch(db);
+  if (isGm() && t.hidden) {
+    b.set(ref('gmTokens', t.id), fullForm(t)); b.delete(ref('tokens', t.id)); b.delete(ref('tokenPriv', t.id));
+  } else {
+    b.set(ref('tokens', t.id), pubForm(t)); b.set(ref('tokenPriv', t.id), privForm(t));
+    if (wasHidden) b.delete(ref('gmTokens', t.id));
+  }
+  await b.commit();
+}
+// modifica: subito a schermo, salvataggio dopo 0,4 s (più clic di fila = un solo salvataggio)
+const timers = {};
+export function change(id, f) {
+  if (!S.tokens.some(x => x.id === id)) return;
+  local[id] = Object.assign({}, local[id], f);
+  merge();
+  clearTimeout(timers[id]);
+  timers[id] = setTimeout(async () => {
+    const mine = local[id], t = S.tokens.find(x => x.id === id);
+    if (!t) return;
+    try { await save(t, !!hid[id]); } catch (er) { toast(errMsg(er), true); }   // !!hid[id]: era nascosta, va tolta da gmTokens
+    if (local[id] === mine) { delete local[id]; merge(); }
+  }, f.hidden !== undefined ? 0 : 400);
+}
+async function moveTo(t, x, y) {
+  await updateDoc(ref(t.hidden ? 'gmTokens' : 'tokens', t.id), { x, y });
+}
 
 export function renderTokens() {
   const layer = $('tokens'), g = grid(), ids = new Set();
@@ -14,7 +91,7 @@ export function renderTokens() {
     let el = layer.querySelector('[data-id="' + t.id + '"]');
     if (!el) {
       el = document.createElement('div'); el.className = 'token'; el.dataset.id = t.id;
-      el.innerHTML = '<span class="ini"></span><span class="nm"></span><span class="hp"><i></i></span>';
+      el.innerHTML = '<span class="ini"></span><span class="nm"></span><span class="hp"><i></i></span><span class="eye" title="Nascosta ai giocatori">👁‍🗨</span><span class="bars"></span>';
       el.addEventListener('pointerdown', tokenDown);
       layer.appendChild(el);
     }
@@ -26,14 +103,25 @@ export function renderTokens() {
     el.style.fontSize = Math.max(10, s * .36) + 'px';
     el.querySelector('.ini').textContent = initials(t.name);
     el.querySelector('.nm').textContent = t.name;
-    el.title = t.name + (t.owner ? ' · ' + memberName(t.owner) : '');
+    el.title = t.name + (t.owner ? ' · ' + memberName(t.owner) : '') + (t.hidden ? ' · nascosta ai giocatori' : '');
+    // etichetta con PF e barre (nome e valori); «Barre sopra le pedine» la nasconde
+    const rows = barRows(t), bEl = el.querySelector('.bars');
+    const bk = view.bars && rows.length ? JSON.stringify([rows, g.size, s]) : '';
+    if (bEl.dataset.k !== bk) {
+      bEl.dataset.k = bk;
+      bEl.style.fontSize = Math.max(5, g.size * .13) + 'px';      // piccole: si leggono avvicinando lo zoom
+      bEl.style.width = Math.max(s * 1.15, g.size * 1.35) + 'px';
+      bEl.innerHTML = bk ? barsHTML(rows) : '';
+    }
+    // barretta dei PF sotto la pedina, quando l'etichetta è spenta
     const hp = el.querySelector('.hp');
-    if (t.maxHp > 0) {
+    if (t.maxHp > 0 && t.hp !== undefined && !bk && (!t.hpHide || (isGm() && view.hidBars))) {
       hp.hidden = false;
-      const pct = Math.max(0, Math.min(1, (t.hp ?? 0) / t.maxHp));
-      hp.firstChild.style.width = pct * 100 + '%';
-      hp.firstChild.style.background = pct > .5 ? '#3fb950' : pct > .25 ? '#d29922' : '#f85149';
+      const pct = Math.max(0, Math.min(1, t.hp / t.maxHp));
+      hp.firstChild.style.width = pct * 100 + '%'; hp.firstChild.style.background = hpColor(pct);
     } else hp.hidden = true;
+    el.querySelector('.eye').hidden = !t.hidden;
+    el.classList.toggle('hiddenTok', !!t.hidden);
     el.classList.toggle('mine', canMove(t));
     el.classList.toggle('sel', S.selected === t.id);
   });
@@ -83,7 +171,7 @@ async function dragEnd() {
   if (t) { t.x = x; t.y = y; }
   renderTokens();
   // Firestore mostra subito la modifica qui e la invia agli altri; se viene rifiutata, torna indietro da sola
-  try { await updateDoc(tokRef(d.id), { x, y }); }
+  try { await moveTo(t || { id: d.id }, x, y); }
   catch (er) { toast(errMsg(er), true); }
 }
 // freccia di movimento (visibile solo a chi trascina). Regola 2024: ogni casella costa 1,5 m, anche in diagonale
@@ -114,7 +202,7 @@ function renderTokList() {
     d.innerHTML = '<span class="sw"></span><span class="n"></span><span class="meta"></span>';
     d.querySelector('.sw').style.background = t.color || '#7f1d1d';
     d.querySelector('.n').textContent = t.name;
-    d.querySelector('.meta').textContent = [t.maxHp > 0 ? (t.hp ?? 0) + '/' + t.maxHp + ' PF' : '', t.owner ? memberName(t.owner) : 'Master'].filter(Boolean).join(' · ');
+    d.querySelector('.meta').textContent = [t.hidden ? 'nascosta' : '', t.maxHp > 0 && t.hp !== undefined ? t.hp + '/' + t.maxHp + ' PF' : '', isGm() ? (t.owner ? memberName(t.owner) : 'Master') : ''].filter(Boolean).join(' · ');
     d.onclick = () => { select(t.id); centerOn(t); };
     box.appendChild(d);
   });
@@ -124,43 +212,41 @@ function renderEditor() {
   const ed = $('editor'), t = S.tokens.find(x => x.id === S.selected);
   if (!t || (!isGm() && t.owner !== S.user.uid)) { ed.hidden = true; ed.dataset.id = ''; return; }
   ed.hidden = false;
-  if (ed.dataset.id === t.id && ed.contains(document.activeElement)) return;   // non disturbare mentre si scrive
+  if (ed.dataset.id === t.id && ed.contains(document.activeElement) && document.activeElement.tagName !== 'BUTTON') return;   // non disturbare mentre si scrive
   ed.dataset.id = t.id;
-  const upd = async f => { try { await updateDoc(tokRef(t.id), f); } catch (er) { toast(errMsg(er), true); } };
+  const set = f => change(t.id, f);
   if (!isGm()) {
-    ed.innerHTML = '<h3 style="margin-top:0"></h3><div class="row"><label>PF</label><button class="btn" id="hpM">−</button><input type="number" id="eHp" style="width:70px"><span class="small muted">/ ' + (t.maxHp || 0) + '</span><button class="btn" id="hpP">＋</button></div>';
+    ed.innerHTML = '<h3 style="margin-top:0"></h3><div id="barsEd"></div>';
     ed.querySelector('h3').textContent = t.name;
   } else {
     const opts = '<option value="">Master (PNG o mostro)</option>' + S.members.filter(m => m.role === 'player').map(m => '<option value="' + esc(m.id) + '">' + esc(m.name) + '</option>').join('');
     ed.innerHTML =
       '<div class="row"><label>Nome</label><input type="text" id="eName" maxlength="40"><input type="color" id="eColor"></div>' +
-      '<div class="row"><label>PF</label><button class="btn" id="hpM">−</button><input type="number" id="eHp"><span>/</span><input type="number" id="eMax"><button class="btn" id="hpP">＋</button></div>' +
+      '<div class="row"><label>CA</label><input type="number" id="eCa" style="width:80px;flex:none"><span class="small muted">vista solo da te e dal proprietario</span></div>' +
       '<div class="row"><label>Taglia</label><select id="eSize"><option value="1">Media/Piccola (1)</option><option value="2">Grande (2×2)</option><option value="3">Enorme (3×3)</option><option value="4">Mastodontica (4×4)</option></select></div>' +
       '<div class="row"><label>Controllata da</label><select id="eOwner">' + opts + '</select></div>' +
-      '<div class="row"><button class="btn danger" id="eDel" style="margin-left:auto">Elimina pedina</button></div>';
+      '<div class="row"><label style="min-width:0"><input type="checkbox" id="eHid"> Nascosta ai giocatori</label>' +
+      '<button class="btn danger" id="eDel" style="margin-left:auto">Elimina</button></div>' +
+      '<div id="barsEd"></div>';
     ed.querySelector('#eName').value = t.name; ed.querySelector('#eColor').value = t.color || '#7f1d1d';
-    ed.querySelector('#eMax').value = t.maxHp || 0; ed.querySelector('#eSize').value = String(t.size || 1); ed.querySelector('#eOwner').value = t.owner || '';
-    ed.querySelector('#eName').onchange = e => upd({ name: e.target.value.trim().slice(0, 40) || 'Pedina' });
-    ed.querySelector('#eColor').onchange = e => upd({ color: e.target.value });
-    ed.querySelector('#eMax').onchange = e => upd({ maxHp: Math.max(0, Math.round(Number(e.target.value) || 0)) });
-    ed.querySelector('#eSize').onchange = e => upd({ size: Number(e.target.value) });
-    ed.querySelector('#eOwner').onchange = e => upd({ owner: e.target.value });
+    ed.querySelector('#eCa').value = t.ca ?? ''; ed.querySelector('#eSize').value = String(t.size || 1);
+    ed.querySelector('#eOwner').value = t.owner || ''; ed.querySelector('#eHid').checked = !!t.hidden;
+    ed.querySelector('#eName').onchange = e => set({ name: e.target.value.trim().slice(0, 40) || 'Pedina' });
+    ed.querySelector('#eColor').onchange = e => set({ color: e.target.value });
+    ed.querySelector('#eCa').onchange = e => set({ ca: e.target.value === '' ? '' : Math.max(0, Math.min(50, Math.round(Number(e.target.value) || 0))) });
+    ed.querySelector('#eSize').onchange = e => set({ size: Number(e.target.value) });
+    ed.querySelector('#eOwner').onchange = e => set({ owner: e.target.value });
+    ed.querySelector('#eHid').onchange = e => set({ hidden: e.target.checked });
     ed.querySelector('#eDel').onclick = async e => {
       if (!confirmInline(e.currentTarget)) return;
-      try { await deleteDoc(tokRef(t.id)); select(null); } catch (er) { toast(errMsg(er), true); }
+      try {
+        const b = writeBatch(db);
+        ['tokens', 'tokenPriv', 'gmTokens'].forEach(c => b.delete(ref(c, t.id)));
+        await b.commit(); select(null);
+      } catch (er) { toast(errMsg(er), true); }
     };
   }
-  ed.querySelector('#eHp').value = t.hp ?? 0;
-  ed.querySelector('#eHp').onchange = e => upd({ hp: Math.round(Number(e.target.value) || 0) });
-  // − / ＋: lo schermo cambia subito; più clic di fila diventano un solo salvataggio
-  let pendingHp = null, hpTimer = null;
-  const bump = d => {
-    const cur = pendingHp ?? (t.hp ?? 0), nv = t.maxHp ? Math.min(t.maxHp, cur + d) : cur + d;
-    pendingHp = nv; ed.querySelector('#eHp').value = nv;
-    clearTimeout(hpTimer); hpTimer = setTimeout(() => { upd({ hp: pendingHp }); pendingHp = null; }, 400);
-  };
-  ed.querySelector('#hpM').onclick = () => bump(-1);
-  ed.querySelector('#hpP').onclick = () => bump(1);
+  renderBarsEd(ed.querySelector('#barsEd'), t, set);
 }
 
 $('addTok').onclick = async () => {
@@ -172,16 +258,17 @@ $('addTok').onclick = async () => {
     if (Math.max(Math.abs(dx), Math.abs(dy)) !== rad || x + dx < 0 || y + dy < 0) continue;
     if (!busy(x + dx, y + dy)) { x += dx; y += dy; break search; }
   }
-  const ref = doc(collection(db, 'tables', tid, 'tokens'));
+  // la pedina nuova nasce nascosta ai giocatori: il Master la prepara e poi la mostra
+  const r0 = doc(collection(db, 'tables', tid, 'gmTokens'));
   try {
-    await setDoc(ref, { name: 'Pedina', color: '#7f1d1d', x, y, size: 1, owner: '', hp: 10, maxHp: 10, createdAt: serverTimestamp() });
-    select(ref.id);
+    await setDoc(r0, fullForm({ name: 'Mostro', color: '#7f1d1d', x, y, size: 1, owner: '', hp: 10, maxHp: 10, bars: [] }));
+    select(r0.id);
   } catch (er) { toast(errMsg(er), true); }
 };
-$('meBtn').onclick = () => { const t = S.tokens.find(x => x.owner === S.user.uid); if (t) { centerOn(t); select(t.id); } };
+$('meBtn').onclick = () => { const t = S.tokens.find(x => x.owner === S.user.uid && !x.hidden); if (t) { centerOn(t); select(t.id); } };
 
 const renderAll = () => { renderTokens(); renderTokList(); renderEditor(); };
 on('pedine', () => { renderAll(); $('meBtn').hidden = !S.tokens.some(t => t.owner === S.user.uid); });
-on('membri', renderAll);
+on('membri', merge);               // il proprietario decide quali PF sono pubblici
 on('selezione', renderAll);
 on('mappa', renderTokens);

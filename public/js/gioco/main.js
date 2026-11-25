@@ -1,11 +1,11 @@
 // Tavolo virtuale – pagina di gioco. Questo file avvia tutto: controlla l'accesso,
 // si mette in ascolto dei dati del tavolo su Firestore e avvisa i moduli quando cambiano.
-import { auth, db, onAuthStateChanged, doc, collection, getDoc, onSnapshot, query, orderBy, limit } from '../firebase.js';
+import { auth, db, onAuthStateChanged, doc, collection, getDoc, onSnapshot, query, orderBy, limit, where } from '../firebase.js';
 import { $, S, tid, DEFAULT_BOARD, isGm, emit, toast, errMsg } from './stato.js';
 import './camera.js';
 import './mappa.js';
-import './pedine.js';
-import './dadi.js';
+import { setPubTokens, setPrivTokens, setHidTokens } from './pedine.js';
+import { setRolls, setGmRolls } from './dadi.js';
 import './menu.js';
 import { setWallsData, setSecretsData } from './muri.js';
 import { setPropsData } from './oggetti.js';
@@ -46,10 +46,13 @@ function listen() {
     S.board = b; $('loading').hidden = true;
     emit('mappa');
   }, fail);
-  onSnapshot(collection(db, ...T('tokens')), s => {
-    S.tokens = s.docs.map(d => ({ id: d.id, ...d.data() }));
-    emit('pedine');
-  }, fail);
+  const docs = s => s.docs.map(d => ({ id: d.id, ...d.data() }));
+  // pedine: parte pubblica per tutti; dati riservati del Master e del proprietario; pedine nascoste solo al Master
+  onSnapshot(collection(db, ...T('tokens')), s => setPubTokens(docs(s)), fail);
+  if (isGm()) {
+    onSnapshot(collection(db, ...T('tokenPriv')), s => setPrivTokens(docs(s)), fail);
+    onSnapshot(collection(db, ...T('gmTokens')), s => setHidTokens(docs(s)), fail);
+  } else onSnapshot(query(collection(db, ...T('tokenPriv')), where('owner', '==', S.user.uid)), s => setPrivTokens(docs(s)), fail);
   onSnapshot(collection(db, ...T('draws')), s => setDrawsData(s.docs.map(d => ({ id: d.id, ...d.data() }))), fail);
   onSnapshot(collection(db, ...T('pings')), s => setPingsData(s.docs.map(d => ({ id: d.id, ...d.data() }))), fail);
   onSnapshot(collection(db, ...T('props')), s => setPropsData(s.docs.map(d => ({ id: d.id, ...d.data() }))), fail);
@@ -57,10 +60,9 @@ function listen() {
   if (isGm()) onSnapshot(collection(db, ...T('secretWalls')), s => {
     const m = {}; s.docs.forEach(d => { m[d.id] = d.data(); }); setSecretsData(m);
   }, fail);
-  onSnapshot(query(collection(db, ...T('rolls')), orderBy('ts', 'desc'), limit(40)), s => {
-    S.rolls = s.docs.map(d => ({ id: d.id, ...d.data() })); S.rollsLoaded = true;
-    emit('tiri');
-  }, fail);
+  // tiri: quelli di tutti, più quelli segreti del Master (solo per lui)
+  onSnapshot(query(collection(db, ...T('rolls')), orderBy('ts', 'desc'), limit(40)), s => setRolls(docs(s)), fail);
+  if (isGm()) onSnapshot(query(collection(db, ...T('gmRolls')), orderBy('ts', 'desc'), limit(40)), s => setGmRolls(docs(s)), fail);
 }
 
 /* ---------- schede della barra laterale ---------- */

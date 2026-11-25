@@ -20,7 +20,8 @@ public/                  le pagine pubblicate su Firebase Hosting
       stato.js           dati condivisi, avvisi tra moduli (on/emit), utilità
       camera.js          spostamento della vista, zoom, W A S D
       mappa.js           immagine della mappa, griglia, scheda «Mappa» del Master
-      pedine.js          pedine, trascinamento con freccia, elenco, scheda della pedina
+      pedine.js          pedine (dati pubblici, riservati e nascosti), trascinamento, elenco, scheda
+      barre.js           PF e barre extra con 👁/🙈, opzioni «Mostra / nascondi»
       dadi.js            formule, tiri, storico, riquadro del risultato
       menu.js            menu degli strumenti (Sposta, Muri e porte…)
       muri.js            muri, porte, finestre, porte segrete
@@ -48,8 +49,11 @@ lo si importa in `main.js` e ci si iscrive agli avvisi necessari.
 | `tables/{id}/members/{uid}` | ruolo (gm / player) e nome | membri del tavolo |
 | `invites/{codice}` | tavolo a cui porta, attivo sì/no | chi conosce il codice (registrato) |
 | `tables/{id}/board/main` | immagine della mappa, griglia | membri |
-| `tables/{id}/tokens/{id}` | pedine | membri |
+| `tables/{id}/tokens/{id}` | pedine: ciò che vedono tutti (PF solo dei giocatori e se non 🙈, barre 👁) | membri |
+| `tables/{id}/tokenPriv/{id}` | dati completi delle pedine: PF, barre anche 🙈, CA | Master e proprietario |
+| `tables/{id}/gmTokens/{id}` | pedine nascoste ai giocatori | solo il Master |
 | `tables/{id}/rolls/{id}` | tiri di dado | membri |
+| `tables/{id}/gmRolls/{id}` | tiri segreti del Master | solo il Master |
 | `tables/{id}/walls/{id}` | muri, porte, finestre (le porte segrete appaiono come muri) | membri |
 | `tables/{id}/props/{id}` | oggetti di scena (tipo, posizione, rotazione, scala) | membri |
 | `tables/{id}/draws/{id}` | disegni a mano libera e aree degli incantesimi | membri |

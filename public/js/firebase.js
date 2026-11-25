@@ -8,7 +8,7 @@ import {
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
 import {
   getFirestore, connectFirestoreEmulator, doc, collection, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot,
-  writeBatch, serverTimestamp, getDocs, query, orderBy, limit,
+  writeBatch, serverTimestamp, getDocs, query, orderBy, limit, where,
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 import {
   getStorage, connectStorageEmulator, ref as storageRef, uploadBytes, getDownloadURL, deleteObject,
@@ -40,5 +40,5 @@ export {
   onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail,
   sendEmailVerification, updateProfile, signOut, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult,
   doc, collection, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, writeBatch, serverTimestamp, getDocs,
-  query, orderBy, limit, storageRef, uploadBytes, getDownloadURL, deleteObject,
+  query, orderBy, limit, where, storageRef, uploadBytes, getDownloadURL, deleteObject,
 };

@@ -64,6 +64,15 @@
               <div class="mi danger" id="propsClear">Cancella tutti gli oggetti</div>
             </div>
           </div>
+          <div class="mgrp" data-g="view">
+            <div class="mhead">👁 Mostra / nascondi <span class="chev">▸</span></div>
+            <div class="mbody">
+              <div class="mi tog" id="namesBtn"><span class="chk"></span>🏷 Nomi sotto le pedine</div>
+              <div class="mi tog" id="bars2dBtn"><span class="chk"></span>📊 Barre sopra le pedine</div>
+              <div class="mi tog gmOnly" id="hidBars2dBtn"><span class="chk"></span>🙈 Barre invisibili (solo Master)</div>
+              <div class="mlabel">Valgono solo per te</div>
+            </div>
+          </div>
           <div class="mhint">📍 Ping: con lo strumento Sposta tieni premuto mezzo secondo su un punto della mappa</div>
         </div>
       </div>
@@ -112,6 +121,7 @@
         <button class="btn pri" id="rollBtn">Tira</button>
       </div>
       <div class="row"><input type="text" id="rollLabel" maxlength="40" placeholder="Motivo (facoltativo): attacco, furtività…"></div>
+      <div class="row gmOnly" hidden><label style="min-width:0"><input type="checkbox" id="secret"> 🔒 Tiro segreto (lo vedi solo tu)</label></div>
       <div id="rolls"></div>
       <div class="gmOnly" hidden style="margin-top:10px"><button class="btn danger" id="clearRolls">Svuota storico</button></div>
     </div>
@@ -119,7 +129,7 @@
     <!-- PEDINE -->
     <div class="pane" id="pTok">
       <div id="editor" hidden></div>
-      <div class="gmOnly" hidden style="margin-bottom:10px"><button class="btn pri wide" id="addTok">＋ Nuova pedina (al centro della vista)</button></div>
+      <div class="gmOnly" hidden style="margin-bottom:10px"><button class="btn pri wide" id="addTok">＋ Nuova pedina (al centro, nascosta)</button></div>
       <div class="tlist" id="tlist"></div>
       <p class="small muted">Trascina le tue pedine sulla mappa. Rotellina: zoom · trascina lo sfondo o usa W A S D per spostarti.</p>
     </div>
