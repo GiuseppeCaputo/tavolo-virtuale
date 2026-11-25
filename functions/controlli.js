@@ -1,0 +1,54 @@
+// Cosa fanno le funzioni del server, con tutti i controlli. Ricevono il database (Firestore di firebase-admin,
+// o quello finto delle prove), l'utente che chiama e i dati inviati dal browser.
+import { rollFormula, propCells, onPropCells } from './logica.js';
+
+export class Errore extends Error { constructor(code, msg) { super(msg); this.code = code; } }
+const DEFAULT_GRID = { size: 50, ox: 0, oy: 0 };
+const idOk = v => typeof v === 'string' && /^[\w-]{1,64}$/.test(v);
+
+// il ruolo dell'utente nel tavolo ('gm' o 'player'), oppure errore se non ne fa parte
+async function membro(db, tid, uid) {
+  if (!uid) throw new Errore('unauthenticated', 'Devi accedere');
+  if (!idOk(tid)) throw new Errore('invalid-argument', 'Tavolo non valido');
+  const m = await db.doc('tables/' + tid + '/members/' + uid).get();
+  if (!m.exists) throw new Errore('permission-denied', 'Non fai parte di questo tavolo');
+  return m.data();
+}
+
+/* Tiro di dado: {tid, formula, label, secret} → il risultato viene scritto in rolls (o gmRolls se segreto, solo Master) */
+export async function tira(db, uid, data, rnd) {
+  const d = data || {}, me = await membro(db, d.tid, uid);
+  const formula = String(d.formula || '').slice(0, 80), label = String(d.label || '').trim().slice(0, 40);
+  const secret = !!d.secret && me.role === 'gm';
+  let r;
+  try { r = rollFormula(formula, rnd); } catch (e) { throw new Errore('invalid-argument', e.message); }
+  const doc = { by: uid, name: String(me.name || '?').slice(0, 40), formula, label, total: r.total, parts: r.parts, crit: r.crit, ts: Date.now() };
+  if (secret) doc.secret = true;
+  const ref = db.collection('tables/' + d.tid + '/' + (secret ? 'gmRolls' : 'rolls')).doc();
+  await ref.set(doc);
+  return { id: ref.id, total: r.total };
+}
+
+/* Spostamento di una pedina da parte di un giocatore: {tid, id, x, y}
+   Controlla che la pedina sia sua e visibile, che la casella sia dentro la mappa e che non ci sia un oggetto. */
+export async function muovi(db, uid, data) {
+  const d = data || {}, me = await membro(db, d.tid, uid);
+  if (!idOk(d.id)) throw new Errore('invalid-argument', 'Pedina non valida');
+  const x = d.x, y = d.y;
+  if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x > 2000 || y > 2000) throw new Errore('invalid-argument', 'Posizione non valida');
+  const base = 'tables/' + d.tid;
+  const t = await db.doc(base + '/tokens/' + d.id).get();
+  if (!t.exists) throw new Errore('not-found', 'Pedina non trovata');
+  const tok = t.data(), sz = tok.size || 1;
+  if (me.role !== 'gm' && tok.owner !== uid) throw new Errore('permission-denied', 'Non puoi muovere questa pedina');
+  if (me.role !== 'gm') {
+    const b = await db.doc(base + '/board/main').get();
+    const board = b.exists ? b.data() : {}, g = Object.assign({}, DEFAULT_GRID, board.grid || {});
+    const cols = Math.ceil(((board.w || 1500) - g.ox) / g.size), rows = Math.ceil(((board.h || 1000) - g.oy) / g.size);
+    if (x + sz > cols || y + sz > rows) throw new Errore('out-of-range', 'Fuori dalla mappa');
+    const props = (await db.collection(base + '/props').get()).docs.map(p => p.data());
+    if (onPropCells(propCells(props, g), x, y, sz)) throw new Errore('failed-precondition', 'In quella casella c\'è un oggetto');
+  }
+  await db.doc(base + '/tokens/' + d.id).update({ x, y });
+  return { x, y };
+}

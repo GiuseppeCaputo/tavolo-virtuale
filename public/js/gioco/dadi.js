@@ -1,46 +1,19 @@
 // Dadi: formule (1d20+5, 4d6kh3, 2d20kl1…), storico condiviso e riquadro del risultato in basso.
-// Per ora il tiro avviene nel browser di chi lancia; nel passo 3 lo farà il server.
-import { db, doc, collection, setDoc, writeBatch } from '../firebase.js';
+// I tiri li fa il server (functions/controlli.js): il browser manda solo la formula.
+import { db, doc, writeBatch, chiama } from '../firebase.js';
 import { $, S, tid, isGm, on, emit, toast, errMsg, esc, confirmInline, memberName, userColor } from './stato.js';
 
-function rnd(n) { const a = new Uint32Array(1); crypto.getRandomValues(a); return 1 + (a[0] % n); }
-// Formula: termini separati da + o −, ognuno "NdM" (anche con khN / klN) oppure un numero
-export function rollFormula(f) {
-  const src = String(f).replace(/\s+/g, '').toLowerCase().replace(/−/g, '-');
-  if (!src || src.length > 80) throw new Error('Formula non valida');
-  const parts = [], re = /([+-]?)([^+-]+)/g; let m, total = 0, crit = '';
-  while ((m = re.exec(src))) {
-    const sign = m[1] === '-' ? -1 : 1, term = m[2];
-    const dm = term.match(/^(\d*)d(\d+)(k[hl]\d+)?$/);
-    if (dm) {
-      const n = Math.max(1, Math.min(100, Number(dm[1] || 1))), sides = Number(dm[2]);
-      if (sides < 2 || sides > 1000) throw new Error('Dado non valido: d' + sides);
-      const dice = Array.from({ length: n }, () => ({ r: rnd(sides), k: true }));
-      if (dm[3]) {
-        const keep = Math.max(1, Math.min(n, Number(dm[3].slice(2)))), high = dm[3][1] === 'h';
-        const order = dice.map((d, i) => i).sort((a, b) => high ? dice[b].r - dice[a].r : dice[a].r - dice[b].r);
-        dice.forEach(d => d.k = false); order.slice(0, keep).forEach(i => dice[i].k = true);
-      }
-      const sum = dice.filter(d => d.k).reduce((a, d) => a + d.r, 0);
-      total += sign * sum; parts.push({ sign, dice });
-      const kept = dice.filter(d => d.k);
-      if (sides === 20 && kept.length === 1) crit = kept[0].r === 20 ? 'max' : kept[0].r === 1 ? 'min' : crit;
-    } else if (/^\d+$/.test(term)) { const v = Number(term); total += sign * v; parts.push({ sign, value: v }); }
-    else throw new Error('Formula non valida: ' + term);
-  }
-  if (!parts.length) throw new Error('Formula non valida');
-  return { total, parts, crit };
-}
-
+// Il tiro lo fa il server (funzione «tira»): nessuno può truccare il risultato dal proprio browser.
 // secret: tiro segreto del Master, salvato in gmRolls (lo leggono solo i Master)
+let busy = 0;
 export async function roll(formula, label, secret) {
-  let r;
-  try { r = rollFormula(formula); } catch (er) { return toast(er.message, true); }
   if (label === undefined) { label = $('rollLabel').value.trim(); $('rollLabel').value = ''; }
   if (secret === undefined) secret = isGm() && $('secret').checked;
-  const u = S.user, data = { by: u.uid, name: u.displayName || memberName(u.uid), formula: String(formula).slice(0, 80), label: String(label).slice(0, 40), total: r.total, parts: r.parts, crit: r.crit, ts: Date.now() };
-  if (secret) data.secret = true;
-  try { await setDoc(doc(collection(db, 'tables', tid, secret ? 'gmRolls' : 'rolls')), data); } catch (er) { toast(errMsg(er), true); }
+  if (busy > 3) return toast('Un attimo: i tiri precedenti sono ancora in viaggio', true);
+  busy++;
+  try { await chiama('tira', { tid, formula: String(formula).slice(0, 80), label: String(label).slice(0, 40), secret: !!secret }); }
+  catch (er) { toast(er.message, true); }
+  finally { busy--; }
 }
 // i tiri arrivano da due raccolte (pubblici e segreti): si uniscono in ordine di tempo
 let pubRolls = [], gmRolls = [], loadedPub = false, loadedGm = false;

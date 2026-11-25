@@ -28,6 +28,11 @@ public/                  le pagine pubblicate su Firebase Hosting
       muri.js            muri, porte, finestre, porte segrete
       oggetti.js         oggetti di scena (piazzare, spostare, ruotare; ostacoli per i giocatori)
       disegni.js         disegni a mano libera, aree degli incantesimi, gomma, ping
+functions/                funzioni del server (Cloud Functions), regione europe-west1
+  index.js               le due funzioni: «tira» (dadi) e «muovi» (spostamenti dei giocatori)
+  controlli.js           cosa fanno, con tutti i controlli (membro del tavolo, pedina propria, oggetti)
+  logica.js              formule dei dadi, caselle occupate dagli oggetti
+  package.json           librerie del server (si installano con npm install)
 firestore.rules          regole di sicurezza del database
 storage.rules            regole di sicurezza delle immagini (mappe)
 firebase.json            configurazione di Firebase (hosting senza cache vecchia, regole, emulatori)
@@ -92,3 +97,20 @@ Per provare in locale con i dati veri: http://localhost:5000/?prod
 
 - La configurazione in `js/firebase.js` è pubblica per natura: la protezione la fanno le regole.
 - Non caricare mai su GitHub chiavi private o file "account di servizio" (sono esclusi in `.gitignore`).
+
+## Funzioni del server
+
+Tiri di dado e spostamenti delle pedine dei giocatori li fa il server, così nessuno può barare dal proprio browser.
+Le funzioni NON si pubblicano con GitHub: dopo ogni modifica alla cartella `functions`:
+
+```
+cd functions
+npm install
+cd ..
+firebase deploy --only functions
+```
+
+## Versione
+
+A ogni pubblicazione cambia il numero in `public/js/versione.js` e in `public/version.json` (stesso valore):
+chi ha la pagina aperta vede l'avviso «È disponibile un aggiornamento».

@@ -54,12 +54,12 @@ service cloud.firestore {
         allow create: if signedIn() && isGm(tid) && okName(request.resource.data.name, 40)
           && request.resource.data.x is int && request.resource.data.y is int;
         allow delete: if signedIn() && isGm(tid);
-        // il proprietario muove la sua pedina e aggiorna ciò che gli altri vedono dei suoi PF e delle sue barre
+        // il proprietario aggiorna ciò che gli altri vedono dei suoi PF e delle sue barre;
+        // la posizione invece la cambia solo il server (funzione «muovi»), che controlla gli ostacoli
         allow update: if signedIn() && (
           (isGm(tid) && okName(request.resource.data.name, 40)) ||
           (resource.data.owner == me()
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['x', 'y', 'hp', 'maxHp', 'hpHide', 'bars'])
-            && request.resource.data.x is int && request.resource.data.y is int
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hp', 'maxHp', 'hpHide', 'bars'])
             && (!('bars' in request.resource.data) || (request.resource.data.bars is list && request.resource.data.bars.size() <= 6))));
       }
       match /tokenPriv/{k} {
@@ -124,17 +124,13 @@ service cloud.firestore {
         allow read, write: if signedIn() && isGm(tid);
       }
       // Tiri di dado: ognuno scrive solo i propri; nessuno li modifica; il Master può svuotare lo storico.
-      // Tiri segreti del Master: solo lui li vede.
+      // Tiri di dado: li scrive solo il server (funzione «tira»), quindi nessuno può inventarsi un risultato.
+      // Quelli segreti del Master stanno in gmRolls e li vede solo lui. Il Master può svuotare lo storico.
       match /gmRolls/{r} {
-        allow read, write: if signedIn() && isGm(tid);
+        allow read, delete: if signedIn() && isGm(tid);
       }
       match /rolls/{r} {
         allow read: if signedIn() && isMember(tid);
-        allow create: if signedIn() && isMember(tid)
-          && request.resource.data.by == me()
-          && request.resource.data.total is number
-          && request.resource.data.formula is string && request.resource.data.formula.size() <= 80
-          && request.resource.data.ts is int;
         allow delete: if signedIn() && isGm(tid);
       }
 

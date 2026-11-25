@@ -5,7 +5,7 @@
 //                   PF solo per le pedine dei giocatori e solo se non sono 🙈
 //   tokenPriv/{id}  i dati completi (PF, barre anche 🙈, CA): li leggono il Master e il proprietario
 //   gmTokens/{id}   le pedine nascoste ai giocatori, per intero: solo il Master
-import { db, doc, collection, setDoc, updateDoc, deleteDoc, writeBatch, serverTimestamp } from '../firebase.js';
+import { db, doc, collection, setDoc, updateDoc, deleteDoc, writeBatch, chiama } from '../firebase.js';
 import { $, vp, S, tid, isGm, grid, on, emit, select, toast, errMsg, esc, confirmInline, memberName, initials, svgEl } from './stato.js';
 import { toWorld, centerOn } from './camera.js';
 import { onProp } from './oggetti.js';
@@ -17,11 +17,15 @@ const isPlayer = uid => !!uid && S.members.some(m => m.id === uid && m.role === 
 
 /* ---------- dati ---------- */
 let pub = {}, priv = {}, hid = {}, local = {};
+let moving = {};          // spostamenti dei giocatori in attesa della conferma del server: id -> {x, y, t}
 const loaded = { pub: false, priv: false, hid: false };
 function merge() {
   const list = [];
   Object.values(pub).forEach(p => {
-    const t = Object.assign({}, p, priv[p.id] || {}, local[p.id] || {});
+    const mv = moving[p.id];
+    // la pedina resta dove l'ho lasciata finché il database non la mostra lì (niente salti indietro)
+    if (mv && ((p.x === mv.x && p.y === mv.y) || Date.now() - mv.t > 15000)) delete moving[p.id];
+    const t = Object.assign({}, p, priv[p.id] || {}, local[p.id] || {}, moving[p.id] ? { x: moving[p.id].x, y: moving[p.id].y } : {});
     t.id = p.id; t.owner = p.owner || ''; list.push(t);
   });
   Object.values(hid).forEach(h => list.push(Object.assign({}, h, { hidden: true }, local[h.id] || {}, { id: h.id })));
@@ -80,8 +84,14 @@ export function change(id, f) {
     if (local[id] === mine) { delete local[id]; merge(); }
   }, f.hidden !== undefined ? 0 : 400);
 }
+// Il Master sposta direttamente; il giocatore chiede al server (funzione «muovi»), che controlla
+// che la pedina sia sua e che nella casella non ci sia un oggetto.
 async function moveTo(t, x, y) {
-  await updateDoc(ref(t.hidden ? 'gmTokens' : 'tokens', t.id), { x, y });
+  if (isGm()) return updateDoc(ref(t.hidden ? 'gmTokens' : 'tokens', t.id), { x, y });
+  const mv = moving[t.id] = { x, y, t: Date.now() };
+  merge();
+  try { await chiama('muovi', { tid, id: t.id, x, y }); }
+  catch (er) { if (moving[t.id] === mv) { delete moving[t.id]; merge(); } throw er; }
 }
 
 export function renderTokens() {
@@ -165,7 +175,7 @@ async function dragEnd() {
   renderTokens();
   // Firestore mostra subito la modifica qui e la invia agli altri; se viene rifiutata, torna indietro da sola
   try { await moveTo(t || { id: d.id }, x, y); }
-  catch (er) { toast(errMsg(er), true); }
+  catch (er) { toast(er.message || errMsg(er), true); }
 }
 // freccia di movimento (visibile solo a chi trascina). Regola 2024: ogni casella costa 1,5 m, anche in diagonale
 function drawArrow(fx, fy, tx, ty, size, color) {
