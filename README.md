@@ -21,6 +21,8 @@ public/                  le pagine pubblicate su Firebase Hosting
       stato.js           dati condivisi, avvisi tra moduli (on/emit), utilità
       camera.js          spostamento della vista, zoom, W A S D
       mappa.js           immagine della mappa, griglia, scheda «Mappa» del Master
+      scene.js           più scene (mappe) per tavolo, scena «in onda», conversione dei tavoli vecchi
+      nebbia.js          nebbia di guerra: pennello svela/copri, cosa vedono i giocatori
       pedine.js          pedine (dati pubblici, riservati e nascosti), trascinamento, elenco, scheda
       barre.js           PF e barre extra con 👁/🙈, opzioni «Mostra / nascondi»
       dadi.js            formule, tiri, storico, riquadro del risultato
@@ -58,17 +60,23 @@ lo si importa in `main.js` e ci si iscrive agli avvisi necessari.
 | `tables/{id}` | nome del tavolo, proprietario, codice invito | membri del tavolo |
 | `tables/{id}/members/{uid}` | ruolo (gm / player) e nome | membri del tavolo |
 | `invites/{codice}` | tavolo a cui porta, attivo sì/no | chi conosce il codice (registrato) |
-| `tables/{id}/board/main` | immagine della mappa, griglia | membri |
-| `tables/{id}/tokens/{id}` | pedine: ciò che vedono tutti (PF solo dei giocatori e se non 🙈, barre 👁) | membri |
+| `tables/{id}` → campo `active` | scena «in onda» che vedono i giocatori | membri |
+| `tables/{id}/scenes/{sid}` | nome e ordine della scena | solo il Master |
+| `tables/{id}/scenes/{sid}/board/main` | immagine della mappa, griglia | Master; giocatori solo se la scena è in onda |
+| `tables/{id}/scenes/{sid}/fog/main` | nebbia: attiva sì/no, caselle svelate | come sopra |
+| `tables/{id}/scenes/{sid}/walls/{id}` | muri, porte, finestre (le porte segrete appaiono come muri) | come sopra |
+| `tables/{id}/scenes/{sid}/secretWalls/{id}` | quali muri sono porte segrete | solo il Master |
+| `tables/{id}/scenes/{sid}/props/{id}` | oggetti di scena | come sopra |
+| `tables/{id}/scenes/{sid}/draws/{id}` | disegni e aree degli incantesimi | come sopra |
+| `tables/{id}/scenes/{sid}/pings/{id}` | ping (si cancellano da soli) | come sopra |
+| `tables/{id}/tokens/{id}` | pedine: ciò che vedono tutti; `scene` = scena della pedina (`*` = tutte, posizione in `pos.{sid}`) | Master; giocatori solo pedine della scena in onda |
 | `tables/{id}/tokenPriv/{id}` | dati completi delle pedine: PF, barre anche 🙈, CA | Master e proprietario |
-| `tables/{id}/gmTokens/{id}` | pedine nascoste ai giocatori | solo il Master |
+| `tables/{id}/gmTokens/{id}` | pedine nascoste ai giocatori (anche quelle coperte dalla nebbia) | solo il Master |
 | `tables/{id}/rolls/{id}` | tiri di dado | membri |
 | `tables/{id}/gmRolls/{id}` | tiri segreti del Master | solo il Master |
-| `tables/{id}/walls/{id}` | muri, porte, finestre (le porte segrete appaiono come muri) | membri |
-| `tables/{id}/props/{id}` | oggetti di scena (tipo, posizione, rotazione, scala) | membri |
-| `tables/{id}/draws/{id}` | disegni a mano libera e aree degli incantesimi | membri |
-| `tables/{id}/pings/{id}` | ping (si cancellano da soli dopo pochi secondi) | membri |
-| `tables/{id}/secretWalls/{id}` | quali muri sono porte segrete | solo il Master |
+
+I vecchi `tables/{id}/board`, `walls`, `props`… (prima delle scene) vengono spostati in «Scena 1»
+la prima volta che il Master apre il tavolo, poi cancellati.
 
 ## Pubblicare (dal proprio PC, Windows)
 
@@ -99,6 +107,8 @@ Per provare in locale con i dati veri: http://localhost:5000/?prod
 ## Sicurezza
 
 - La configurazione in `js/firebase.js` è pubblica per natura: la protezione la fanno le regole.
+- I giocatori leggono solo la scena in onda: le altre scene il Master le prepara in segreto.
+- Le pedine non giocanti finite nella nebbia vengono spostate tra quelle nascoste (`gmTokens`).
 - Non caricare mai su GitHub chiavi private o file "account di servizio" (sono esclusi in `.gitignore`).
 
 ## Funzioni del server

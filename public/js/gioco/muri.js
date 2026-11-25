@@ -3,9 +3,10 @@
 // I giocatori vedono sulla mappa solo i pulsanti delle porte (i muri sono già disegnati sull'immagine).
 // Le porte segrete, per i giocatori, sono muri qualsiasi finché il Master non le apre.
 import { db, doc, collection, setDoc, updateDoc, deleteDoc, writeBatch } from '../firebase.js';
-import { $, S, tid, isGm, grid, on, emit, tools, toast, errMsg, confirmInline, svgEl, SVGNS } from './stato.js';
+import { $, S, tid, sp, isGm, grid, on, emit, tools, toast, errMsg, confirmInline, svgEl, SVGNS } from './stato.js';
 import { toWorld } from './camera.js';
 import { setTool, closeMenu } from './menu.js';
+import { segVisible } from './nebbia.js';
 
 export const WALL_NAMES = { wall: 'Muro', door: 'Porta', window: 'Finestra', secret: 'Porta segreta' };
 const WALL_COLORS = { wall: '#e8c170', door: '#4cc38a', window: '#5ab4e8', secret: '#b48cff' };
@@ -22,8 +23,8 @@ function merge() {
   renderWalls();
   emit('muri');
 }
-const wallRef = id => doc(db, 'tables', tid, 'walls', id);
-const secretRef = id => doc(db, 'tables', tid, 'secretWalls', id);
+const wallRef = id => doc(db, ...sp('walls', id));
+const secretRef = id => doc(db, ...sp('secretWalls', id));
 // come appare un muro nel database (quindi ai giocatori): una porta segreta chiusa è un muro, aperta è una porta
 function publicForm(w) {
   const base = { x1: w.x1, y1: w.y1, x2: w.x2, y2: w.y2 };
@@ -44,7 +45,7 @@ async function addWalls(list) {
   try {
     const b = writeBatch(db);
     list.forEach(w => {
-      const ref = doc(collection(db, 'tables', tid, 'walls'));
+      const ref = doc(collection(db, ...sp('walls')));
       b.set(ref, publicForm(Object.assign({ open: false, locked: false }, w)));
       if (w.t === 'secret') b.set(secretRef(ref.id), { locked: false });
     });
@@ -66,13 +67,13 @@ export function toggleDoor(w) {
 let lastKey = '';
 function renderWalls() {
   const sv = $('wallsLayer'), g = grid(), editing = S.tool === 'wall' || S.tool === 'walledit';
-  const key = JSON.stringify([S.walls, g.size, isGm(), editing]);
+  const key = JSON.stringify([S.walls, g.size, isGm(), editing, isGm() ? 0 : S.fog]);
   if (key === lastKey) return;
   lastKey = key;
   sv.querySelectorAll('.wl').forEach(e => e.remove());
   const w0 = Math.max(3, g.size * .08);
   S.walls.forEach(w => {
-    if (!isGm() && w.t !== 'door') return;             // ai giocatori solo i pulsanti delle porte
+    if (!isGm() && (w.t !== 'door' || !segVisible(w))) return;   // ai giocatori solo i pulsanti delle porte, e non nella nebbia
     const grp = svgEl(sv, 'g', { class: 'wl', 'data-id': w.id });
     if (isGm()) {
       const col = WALL_COLORS[w.t] || '#ccc';
@@ -207,3 +208,4 @@ window.addEventListener('keydown', e => {
 });
 on('strumento', () => { if (chain) finishChain(); if (S.tool !== 'walledit') hidePop(); renderWalls(); });
 on('mappa', () => { lastKey = ''; renderWalls(); });
+on('nebbia', renderWalls);

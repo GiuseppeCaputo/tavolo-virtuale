@@ -2,9 +2,10 @@
 // Tutti li vedono dall'alto; per i giocatori le caselle occupate da un oggetto sono ostacoli.
 // La stessa forma e la stessa rotazione verranno usate dalla vista 3D.
 import { db, doc, collection, setDoc, updateDoc, deleteDoc, writeBatch } from '../firebase.js';
-import { $, vp, S, tid, isGm, grid, on, emit, tools, toast, errMsg, confirmInline, svgEl, SVGNS } from './stato.js';
+import { $, vp, S, tid, sp, isGm, grid, on, emit, tools, toast, errMsg, confirmInline, svgEl, SVGNS } from './stato.js';
 import { toWorld } from './camera.js';
 import { setTool, closeMenu } from './menu.js';
+import { pointVisible } from './nebbia.js';
 
 // ingombro visto dall'alto in metri [larghezza x, profondità z], forma ('c' = rotonda) e se ha un lato frontale
 export const PROP_FOOT = {
@@ -20,7 +21,7 @@ export const PROP_INFO = {
   albero: ['🌳', 'Albero'], sarcofago: ['⚰️', 'Sarcofago'],
 };
 const MAX_OGGETTI = 300;
-const propRef = id => doc(db, 'tables', tid, 'props', id);
+const propRef = id => doc(db, ...sp('props', id));
 
 /* ---------- geometria ---------- */
 let local = {};                         // modifiche in corso di trascinamento (non ancora salvate)
@@ -103,9 +104,9 @@ function propShape(parent, k, x, y, rot, s, ghost) {
   return grp;
 }
 function renderProps() {
-  const sv = $('propsLayer'), g = grid(), list = propsEff();
+  const sv = $('propsLayer'), g = grid(), list = propsEff().filter(o => isGm() || pointVisible(o.x, o.y));
   if (selId && !list.find(o => o.id === selId)) selId = null;
-  const key = JSON.stringify([list, g.size, selId, editing()]);
+  const key = JSON.stringify([list, g.size, selId, editing(), isGm() ? 0 : S.fog]);
   if (key === lastKey) { placeSel(); return; }
   lastKey = key;
   sv.querySelectorAll('.pl').forEach(e => e.remove());
@@ -208,7 +209,7 @@ function propDown(e) {
   if (selId) return select(null);
   if (S.props.length >= MAX_OGGETTI) return toast('Troppi oggetti su questa mappa (massimo ' + MAX_OGGETTI + ')', true);
   const [x, y] = snapProp(kind, rotP, 1, p.x, p.y);
-  const ref = doc(collection(db, 'tables', tid, 'props'));
+  const ref = doc(collection(db, ...sp('props')));
   setDoc(ref, { k: kind, x, y, rot: rotP, s: 1 }).catch(er => toast(errMsg(er), true));
   select(ref.id);
 }
@@ -276,3 +277,4 @@ on('strumento', () => {
 });
 on('camera', placeSel);
 on('mappa', () => { lastKey = ''; renderProps(); });
+on('nebbia', renderProps);

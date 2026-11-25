@@ -15,6 +15,7 @@
       <div id="mapBg"></div>
       <img id="mapImg" alt="" hidden>
       <canvas id="gridCv"></canvas>
+      <canvas id="fogCv"></canvas>
       <svg id="propsLayer" xmlns="http://www.w3.org/2000/svg"></svg>
       <svg id="drawsLayer" xmlns="http://www.w3.org/2000/svg"></svg>
       <svg id="wallsLayer" xmlns="http://www.w3.org/2000/svg"></svg>
@@ -23,6 +24,8 @@
     </div>
     <div id="toolbar">
       <a class="tb" id="backLink" href="index.html">← I miei tavoli</a>
+      <select class="tb gmOnly" id="sceneSel" hidden title="Scena che stai guardando o preparando"></select>
+      <span class="tb gmOnly" id="showBtn" hidden title="Fai vedere questa scena ai giocatori">📢 Mostra ai giocatori</span>
       <div class="tbwrap">
         <span class="tb on" id="toolBtn" title="Strumenti">✋ Sposta ▾</span>
         <div id="toolMenu" class="menu">
@@ -55,6 +58,15 @@
               <div class="mi" data-tool="walledit" data-label="🧱 Modifica muri">Modifica / elimina muri</div>
               <div class="mi danger" id="wallsClear">Cancella tutti i muri</div>
               <div class="mhint">Clic sugli angoli della griglia, uno dopo l'altro. Per finire: doppio clic, tasto destro o Esc. Le porte si aprono con un clic sul pulsante 🚪 (strumento Sposta).</div>
+            </div>
+          </div>
+          <div class="mgrp gmOnly" data-g="fog">
+            <div class="mhead">🌫 Nebbia di guerra <span class="chev">▸</span></div>
+            <div class="mbody">
+              <div class="mi" data-tool="reveal" data-label="☀️ Rivela">☀️ Rivela (trascina)</div>
+              <div class="mi" data-tool="cover" data-label="🌑 Copri">🌑 Copri (trascina)</div>
+              <div class="mi">Pennello <select id="brush"><option value="1">1 casella</option><option value="3" selected>3×3</option><option value="5">5×5</option></select></div>
+              <div class="mhint">Accendi la nebbia dalla scheda «Mappa». Esc torna a Sposta.</div>
             </div>
           </div>
           <div class="mgrp gmOnly" data-g="props">
@@ -144,6 +156,13 @@
 
     <!-- MAPPA (Master) -->
     <div class="pane" id="pMap">
+      <h3>Scene</h3>
+      <p class="small muted">Prepara più scene, ognuna con la sua mappa, i suoi muri, oggetti e mostri. I giocatori vedono solo quella <b>IN ONDA</b>. Clicca una scena per lavorarci.</p>
+      <div id="sceneList"></div>
+      <div class="row"><input type="text" id="newSceneName" maxlength="40" placeholder="Nome nuova scena (es. Cripta)"><button class="btn pri" id="addSceneBtn">＋ Crea</button></div>
+      <div class="row"><label style="min-width:0"><input type="checkbox" id="copyMap"> Usa la stessa mappa della scena attuale</label></div>
+      <div class="row"><input type="text" id="renameScene" maxlength="40" placeholder="Rinomina la scena"><button class="btn" id="renameBtn">Rinomina</button></div>
+      <div class="row"><button class="btn" id="sceneUp" title="Sposta su">↑</button><button class="btn" id="sceneDown" title="Sposta giù">↓</button><button class="btn danger" id="delScene" style="margin-left:auto">Elimina questa scena</button></div>
       <h3>Immagine della mappa</h3>
       <div class="row"><input type="file" id="mapFile" accept="image/*"></div>
       <p class="small muted" id="mapState"></p>
@@ -154,6 +173,10 @@
       <h3>Senza immagine</h3>
       <div class="row"><label>Misure (px)</label><input type="number" id="gW" placeholder="larg."><input type="number" id="gH" placeholder="alt."><button class="btn" id="gWHBtn">OK</button></div>
       <p class="small muted">Una casella della griglia vale 1,5 m (regole 2024).</p>
+      <h3>Nebbia di guerra</h3>
+      <div class="row"><label style="min-width:0"><input type="checkbox" id="fogOn"> Attiva la nebbia in questa scena</label></div>
+      <p class="small muted">Usa ☀️ Rivela e 🌑 Copri dal menu ✋ ▾ → Nebbia di guerra e trascina sulla mappa. Tu la vedi trasparente, i giocatori nera. Mostri e PNG coperti dalla nebbia vengono nascosti ai giocatori in automatico.</p>
+      <div class="row"><button class="btn" id="fogAllR" style="flex:1">Rivela tutto</button><button class="btn" id="fogAllC" style="flex:1">Copri tutto</button></div>
     </div>
   </aside>
 </div>

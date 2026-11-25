@@ -12,6 +12,8 @@ service cloud.firestore {
     function isMember(t) { return exists(memberPath(t, me())); }
     function isGm(t) { return isMember(t) && get(memberPath(t, me())).data.role == 'gm'; }
     function okName(n, max) { return n is string && n.size() > 0 && n.size() <= max; }
+    function activeScene(t) { return get(/databases/$(database)/documents/tables/$(t)).data.get('active', ''); }
+    function canSee(t, s) { return isGm(t) || (isMember(t) && activeScene(t) == s); }
 
     // Profilo dell'utente e il suo elenco "I miei tavoli": solo lui.
     match /users/{uid} {
@@ -37,20 +39,16 @@ service cloud.firestore {
       allow update: if signedIn() && isGm(tid)
         && request.resource.data.ownerUid == resource.data.ownerUid
         && okName(request.resource.data.name, 60)
-        && request.resource.data.keys().hasOnly(['name', 'ownerUid', 'createdAt', 'invite']);
+        && request.resource.data.keys().hasOnly(['name', 'ownerUid', 'createdAt', 'invite', 'active']);
       allow delete: if signedIn() && resource.data.ownerUid == me();
 
       // ---- TAVOLO DA GIOCO (passo 2) ----
-      // Impostazioni della mappa (immagine e griglia): le vedono i membri, le cambia il Master.
-      match /board/{d} {
-        allow read: if signedIn() && isMember(tid);
-        allow write: if signedIn() && isGm(tid);
-      }
       // Pedine: le crea e le elimina il Master; il giocatore muove le sue e ne cambia i PF.
       // Pedine. tokens = ciò che vedono tutti; tokenPriv = dati completi (PF, barre 🙈, CA) per Master e proprietario;
       // gmTokens = pedine nascoste ai giocatori, solo per il Master.
       match /tokens/{k} {
-        allow read: if signedIn() && isMember(tid);
+        allow read: if signedIn() && (isGm(tid) || (isMember(tid)
+          && (resource.data.scene == '*' || resource.data.scene == activeScene(tid))));
         allow create: if signedIn() && isGm(tid) && okName(request.resource.data.name, 40)
           && request.resource.data.x is int && request.resource.data.y is int;
         allow delete: if signedIn() && isGm(tid);
@@ -73,57 +71,81 @@ service cloud.firestore {
       match /gmTokens/{k} {
         allow read, write: if signedIn() && isGm(tid);
       }
-      // Muri, porte e finestre: li vedono i membri, li crea e modifica solo il Master.
-      // Le porte segrete qui sembrano muri (t = 'wall'): il fatto che siano segrete sta in secretWalls.
-      match /walls/{w} {
-        allow read: if signedIn() && isMember(tid);
-        allow delete: if signedIn() && isGm(tid);
-        allow create, update: if signedIn() && isGm(tid)
-          && request.resource.data.keys().hasOnly(['x1', 'y1', 'x2', 'y2', 't', 'open', 'locked'])
-          && request.resource.data.x1 is int && request.resource.data.y1 is int
-          && request.resource.data.x2 is int && request.resource.data.y2 is int
-          && request.resource.data.t in ['wall', 'door', 'window']
-          && request.resource.data.open is bool && request.resource.data.locked is bool;
-      }
-      // Disegni e aree: tutti li vedono; ognuno crea i propri, li cancella lui o il Master. Non si modificano.
-      match /draws/{d} {
-        allow read: if signedIn() && isMember(tid);
-        allow delete: if signedIn() && (resource.data.by == me() || isGm(tid));
-        allow create: if signedIn() && isMember(tid)
-          && request.resource.data.keys().hasOnly(['by', 'color', 'kind', 'ts', 'pts', 'shape', 'x', 'y', 'ang', 'size', 'w', 'tok', 'r0'])
-          && request.resource.data.by == me() && request.resource.data.kind in ['free', 'area']
-          && request.resource.data.color is string && request.resource.data.color.size() <= 40
-          && request.resource.data.ts is int
-          && (!('pts' in request.resource.data) || (request.resource.data.pts is list && request.resource.data.pts.size() <= 700));
-      }
-      // Ping: durano pochi secondi; ognuno crea i propri, li cancella lui o il Master.
-      match /pings/{p} {
-        allow read: if signedIn() && isMember(tid);
-        allow delete: if signedIn() && (resource.data.by == me() || isGm(tid));
-        allow create: if signedIn() && isMember(tid)
-          && request.resource.data.keys().hasOnly(['by', 'x', 'y', 'ts'])
-          && request.resource.data.by == me()
-          && request.resource.data.x is int && request.resource.data.y is int && request.resource.data.ts is int;
-      }
-      // Oggetti di scena (colonne, tavoli…): li vedono tutti, li gestisce il Master.
-      match /props/{o} {
-        allow read: if signedIn() && isMember(tid);
-        allow delete: if signedIn() && isGm(tid);
-        allow create, update: if signedIn() && isGm(tid)
-          && request.resource.data.keys().hasOnly(['k', 'x', 'y', 'rot', 's'])
-          && request.resource.data.k is string && request.resource.data.k.size() <= 20
-          && request.resource.data.x is int && request.resource.data.y is int
-          && request.resource.data.rot is int && request.resource.data.s is number;
-      }
-      // Porte segrete: un documento per porta (con l'id del muro), visibile solo al Master.
-      match /secretWalls/{w} {
-        allow read, write: if signedIn() && isGm(tid);
-      }
       // Altri segreti del Master (in futuro: note, mostri nascosti…): solo il Master.
       match /gm/{d} {
         allow read, write: if signedIn() && isGm(tid);
       }
       // Tiri di dado: ognuno scrive solo i propri; nessuno li modifica; il Master può svuotare lo storico.
+      // Dati di prima delle scene (tavoli vecchi): solo il Master li legge e li cancella, per la conversione.
+      match /board/{d} { allow read, delete: if signedIn() && isGm(tid); }
+      match /walls/{d} { allow read, delete: if signedIn() && isGm(tid); }
+      match /secretWalls/{d} { allow read, delete: if signedIn() && isGm(tid); }
+      match /props/{d} { allow read, delete: if signedIn() && isGm(tid); }
+      match /draws/{d} { allow read, delete: if signedIn() && isGm(tid); }
+      match /pings/{d} { allow read, delete: if signedIn() && isGm(tid); }
+
+      // ---- SCENE ----
+      // L'elenco delle scene (nomi e ordine) lo vede solo il Master. I dati di una scena li vedono il Master
+      // e, solo per la scena in onda (tables/{id}.active), i giocatori.
+      match /scenes/{sid} {
+        allow read, write: if signedIn() && isGm(tid);
+        match /fog/{d} {
+          allow read: if signedIn() && canSee(tid, sid);
+          allow write: if signedIn() && isGm(tid)
+            && (!('cells' in request.resource.data) || (request.resource.data.cells is list && request.resource.data.cells.size() <= 40000));
+        }
+        // Impostazioni della mappa (immagine e griglia): le vedono i membri, le cambia il Master.
+        match /board/{d} {
+          allow read: if signedIn() && canSee(tid, sid);
+          allow write: if signedIn() && isGm(tid);
+        }
+        // Muri, porte e finestre: li vedono i membri, li crea e modifica solo il Master.
+        // Le porte segrete qui sembrano muri (t = 'wall'): il fatto che siano segrete sta in secretWalls.
+        match /walls/{w} {
+          allow read: if signedIn() && canSee(tid, sid);
+          allow delete: if signedIn() && isGm(tid);
+          allow create, update: if signedIn() && isGm(tid)
+            && request.resource.data.keys().hasOnly(['x1', 'y1', 'x2', 'y2', 't', 'open', 'locked'])
+            && request.resource.data.x1 is int && request.resource.data.y1 is int
+            && request.resource.data.x2 is int && request.resource.data.y2 is int
+            && request.resource.data.t in ['wall', 'door', 'window']
+            && request.resource.data.open is bool && request.resource.data.locked is bool;
+        }
+        // Porte segrete: un documento per porta (con l'id del muro), visibile solo al Master.
+        match /secretWalls/{w} {
+          allow read, write: if signedIn() && isGm(tid);
+        }
+        // Oggetti di scena (colonne, tavoli…): li vedono tutti, li gestisce il Master.
+        match /props/{o} {
+          allow read: if signedIn() && canSee(tid, sid);
+          allow delete: if signedIn() && isGm(tid);
+          allow create, update: if signedIn() && isGm(tid)
+            && request.resource.data.keys().hasOnly(['k', 'x', 'y', 'rot', 's'])
+            && request.resource.data.k is string && request.resource.data.k.size() <= 20
+            && request.resource.data.x is int && request.resource.data.y is int
+            && request.resource.data.rot is int && request.resource.data.s is number;
+        }
+        // Disegni e aree: tutti li vedono; ognuno crea i propri, li cancella lui o il Master. Non si modificano.
+        match /draws/{d} {
+          allow read: if signedIn() && canSee(tid, sid);
+          allow delete: if signedIn() && (resource.data.by == me() || isGm(tid));
+          allow create: if signedIn() && canSee(tid, sid)
+            && request.resource.data.keys().hasOnly(['by', 'color', 'kind', 'ts', 'pts', 'shape', 'x', 'y', 'ang', 'size', 'w', 'tok', 'r0'])
+            && request.resource.data.by == me() && request.resource.data.kind in ['free', 'area']
+            && request.resource.data.color is string && request.resource.data.color.size() <= 40
+            && request.resource.data.ts is int
+            && (!('pts' in request.resource.data) || (request.resource.data.pts is list && request.resource.data.pts.size() <= 700));
+        }
+        // Ping: durano pochi secondi; ognuno crea i propri, li cancella lui o il Master.
+        match /pings/{p} {
+          allow read: if signedIn() && canSee(tid, sid);
+          allow delete: if signedIn() && (resource.data.by == me() || isGm(tid));
+          allow create: if signedIn() && canSee(tid, sid)
+            && request.resource.data.keys().hasOnly(['by', 'x', 'y', 'ts'])
+            && request.resource.data.by == me()
+            && request.resource.data.x is int && request.resource.data.y is int && request.resource.data.ts is int;
+        }
+      }
       // Tiri di dado: li scrive solo il server (funzione «tira»), quindi nessuno può inventarsi un risultato.
       // Quelli segreti del Master stanno in gmRolls e li vede solo lui. Il Master può svuotare lo storico.
       match /gmRolls/{r} {

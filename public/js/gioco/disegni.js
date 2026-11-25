@@ -2,14 +2,14 @@
 // Ogni disegno ha il colore di chi l'ha fatto; ognuno cancella i propri, il Master anche quelli degli altri.
 // Ping: tieni premuto mezzo secondo su un punto della mappa (strumento Sposta): a tutti compaiono anelli con il tuo nome.
 import { db, doc, collection, setDoc, deleteDoc, writeBatch } from '../firebase.js';
-import { $, vp, S, tid, isGm, grid, on, emit, tools, hooks, toast, errMsg, confirmInline, svgEl, SVGNS, memberName, userColor } from './stato.js';
+import { $, vp, S, tid, sp, isGm, grid, on, emit, tools, hooks, toast, errMsg, confirmInline, svgEl, SVGNS, memberName, userColor } from './stato.js';
 import { toWorld } from './camera.js';
 import { setTool, closeMenu } from './menu.js';
 
 export const AREA_NAMES = { cono: 'Cono', sfera: 'Sfera', linea: 'Linea', cubo: 'Cubo', cilindro: 'Cilindro', emanazione: 'Emanazione' };
 const MAX_DISEGNI = 300;
 const fmtM = v => v.toLocaleString('it-IT', { maximumFractionDigits: 1 });
-const drawRef = id => doc(db, 'tables', tid, 'draws', id);
+const drawRef = id => doc(db, ...sp('draws', id));
 const myColor = () => userColor(S.user.uid);
 
 /* ---------- geometria delle aree (pixel della mappa; 1 casella = 1,5 m) ---------- */
@@ -128,7 +128,7 @@ async function drawUp() {
     if (d.tok) { data.tok = d.tok; data.r0 = Math.round(d.r0); }
   }
   tmp();
-  try { await setDoc(doc(collection(db, 'tables', tid, 'draws')), data); } catch (er) { toast(errMsg(er), true); }
+  try { await setDoc(doc(collection(db, ...sp('draws'))), data); } catch (er) { toast(errMsg(er), true); }
 }
 function drawSketch() {
   const sv = $('drawsLayer');
@@ -202,7 +202,7 @@ function cancelHold() {
   hold = null;
 }
 export async function sendPing(x, y) {
-  const ref = doc(collection(db, 'tables', tid, 'pings'));
+  const ref = doc(collection(db, ...sp('pings')));
   if (seenPings) seenPings.add(ref.id);
   showPing({ id: ref.id, by: S.user.uid, x, y });                 // subito qui, senza aspettare il database
   try {
@@ -222,10 +222,11 @@ function showPing(p) {
   if (hooks.ping3d) hooks.ping3d(p, color, memberName(p.by));      // anche nella vista 3D
 }
 // arrivano tutti i ping del tavolo: si mostrano solo quelli nuovi (non quelli già presenti all'apertura)
-export function setPingsData(list) {
+export function setPingsData(list, reset) {
+  if (reset) { seenPings = null; return; }        // cambio di scena: i ping della nuova scena già presenti non si mostrano
   const fresh = list.filter(p => Date.now() - (p.ts || 0) < PING_LIFE);
   // il Master fa pulizia dei ping rimasti (per esempio se chi li ha mandati ha chiuso la pagina subito)
-  if (isGm()) list.filter(p => Date.now() - (p.ts || 0) > 60000).forEach(p => deleteDoc(doc(db, 'tables', tid, 'pings', p.id)).catch(() => {}));
+  if (isGm()) list.filter(p => Date.now() - (p.ts || 0) > 60000).forEach(p => deleteDoc(doc(db, ...sp('pings', p.id))).catch(() => {}));
   if (seenPings === null) { seenPings = new Set(list.map(p => p.id)); return; }
   fresh.forEach(p => { if (!seenPings.has(p.id)) { seenPings.add(p.id); showPing(p); } });
 }

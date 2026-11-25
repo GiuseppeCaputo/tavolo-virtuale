@@ -11,6 +11,8 @@ export const DEFAULT_BOARD = { w: 1500, h: 1000, grid: { size: 50, ox: 0, oy: 0,
 export const S = {
   user: null, role: null, table: null,
   board: DEFAULT_BOARD, tokens: [], members: [], rolls: [], rollsLoaded: false,
+  scene: null, scenes: [],       // scena che si sta guardando (per i giocatori: quella in onda); elenco delle scene (solo Master)
+  fog: { on: false, cells: [] }, // nebbia di guerra della scena: caselle rivelate «colonna,riga»
   walls: [], props: [], draws: [],                     // muri come li vede chi guarda (il Master vede anche le porte segrete)
   cam: { x: 0, y: 0, z: 1 }, fitted: false, selected: null,
   tool: 'move',                  // strumento in uso (vedi menu.js)
@@ -22,10 +24,12 @@ export const tools = {};
 // Agganci tra moduli che non si importano a vicenda (per esempio: il ping mostrato anche nella vista 3D)
 export const hooks = {};
 export const isGm = () => S.role === 'gm';
+// percorso dei dati della scena che si sta guardando: tables/{tavolo}/scenes/{scena}/...
+export const sp = (...p) => ['tables', tid, 'scenes', S.scene, ...p];
 export const grid = () => S.board.grid || DEFAULT_BOARD.grid;
 
 /* ---------- avvisi tra moduli ---------- */
-// Eventi: 'tavolo', 'membri', 'mappa', 'pedine', 'tiri', 'selezione', 'muri', 'oggetti', 'disegni', 'strumento', 'camera'
+// Eventi: 'tavolo', 'membri', 'mappa', 'pedine', 'tiri', 'selezione', 'muri', 'oggetti', 'disegni', 'strumento', 'camera', 'scena', 'scene', 'nebbia'
 const handlers = {};
 export function on(evt, fn) { (handlers[evt] = handlers[evt] || []).push(fn); }
 export function emit(evt) { (handlers[evt] || []).forEach(fn => fn()); }

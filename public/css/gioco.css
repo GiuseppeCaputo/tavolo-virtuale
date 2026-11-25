@@ -17,7 +17,7 @@ button,input,select{font:inherit;color:inherit}
   background-image:linear-gradient(45deg,#3f382b 25%,transparent 25%,transparent 75%,#3f382b 75%),linear-gradient(45deg,#3f382b 25%,transparent 25%,transparent 75%,#3f382b 75%);
   background-size:40px 40px;background-position:0 0,20px 20px}
 #mapImg{position:absolute;left:0;top:0;user-select:none;-webkit-user-drag:none;pointer-events:none}
-#gridCv{position:absolute;left:0;top:0;pointer-events:none}
+#gridCv,#fogCv{position:absolute;left:0;top:0;pointer-events:none}
 #tokens{position:absolute;left:0;top:0}
 #viewport.tooling{cursor:crosshair}
 #propsLayer{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
@@ -192,3 +192,12 @@ input[type=color]{width:42px;height:32px;padding:0;border:1px solid var(--line);
   -webkit-mask:radial-gradient(circle, transparent 15px, #000 16px);mask:radial-gradient(circle, transparent 15px, #000 16px)}
 @property --p{syntax:'<number>';inherits:false;initial-value:0}
 .hold3.go{--p:100;transition:--p .45s linear}
+
+/* scene */
+.scn{display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:6px;background:var(--panel2);margin-bottom:4px;cursor:pointer}
+.scn.cur{outline:1px solid var(--gold)}
+.scn .n{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.scn .live,#showBtn.live{background:#244d2b;color:#a6f0b2}
+.scn .live{font-size:10px;padding:1px 6px;border-radius:8px}
+#showBtn.live{border-color:#3fb950;cursor:default}
+select.tb{width:auto;max-width:220px;padding:0 8px}

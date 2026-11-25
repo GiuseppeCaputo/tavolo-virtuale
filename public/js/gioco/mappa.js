@@ -1,7 +1,8 @@
 // Mappa e griglia: disegno sulla vista 2D e scheda «Mappa» del Master (immagine, griglia, dimensioni).
 import { storage, db, doc, setDoc, storageRef, uploadBytes, getDownloadURL, deleteObject } from '../firebase.js';
-import { $, S, tid, isGm, grid, on, toast, errMsg } from './stato.js';
+import { $, S, tid, sp, isGm, grid, on, toast, errMsg } from './stato.js';
 import { fit } from './camera.js';
+import { mapUsedElsewhere } from './scene.js';
 
 let lastMapKey = '', lastGridKey = '';
 function renderMap() {
@@ -41,7 +42,7 @@ function renderMapPanel() {
   $('gShow').checked = !!g.show;
   $('mapState').textContent = b.mapUrl ? '✔ Mappa caricata (' + b.w + ' × ' + b.h + ' px)' : 'Nessuna immagine: si usa la griglia vuota.';
 }
-export const saveBoard = async f => { try { await setDoc(doc(db, 'tables', tid, 'board', 'main'), f, { merge: true }); } catch (er) { toast(errMsg(er), true); } };
+export const saveBoard = async f => { try { await setDoc(doc(db, ...sp('board', 'main')), f, { merge: true }); } catch (er) { toast(errMsg(er), true); } };
 ['gSize', 'gOx', 'gOy'].forEach(id => $(id).addEventListener('change', () => saveBoard({ grid: {
   size: Math.max(10, Math.min(500, Number($('gSize').value) || 50)), ox: Math.max(0, Number($('gOx').value) || 0), oy: Math.max(0, Number($('gOy').value) || 0), show: $('gShow').checked } })));
 $('gShow').onchange = () => saveBoard({ grid: Object.assign({}, grid(), { show: $('gShow').checked }) });
@@ -71,12 +72,13 @@ $('mapFile').onchange = async e => {
     const url = await getDownloadURL(r);
     const old = S.board.mapPath;
     await saveBoard({ mapUrl: url, mapPath: path, w, h });
-    if (old) deleteObject(storageRef(storage, old)).catch(() => {});      // la vecchia immagine non serve più
+    if (old && old !== path && !(await mapUsedElsewhere(old, S.scene))) deleteObject(storageRef(storage, old)).catch(() => {});   // la vecchia immagine non serve più (se nessun'altra scena la usa)
     S.fitted = false; fit(); S.fitted = true;
     toast('Mappa caricata ✔');
   } catch (er) { toast(errMsg(er), true); }
 };
 
+on('scena', () => { lastMapKey = ''; lastGridKey = ''; });
 on('mappa', () => {
   renderMap(); renderGrid(); renderMapPanel();
   if (!S.fitted) { fit(); S.fitted = true; }

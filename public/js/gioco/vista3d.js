@@ -11,6 +11,7 @@ import { onProp, propSize, PROP_FOOT } from './oggetti.js';
 import { areaGeom, sendPing } from './disegni.js';
 import { canMove, moveTo } from './pedine.js';
 import { view, barRows } from './barre.js';
+import { pointVisible, segVisible } from './nebbia.js';
 
 const HOLD_MS = 600;
 const MOVE_MAX_STEPS = 80;       // fin dove si calcola il percorso (in caselle)
@@ -125,7 +126,7 @@ function loadImg(src) {
 /* ---------- pavimento: mappa + griglia leggera + nebbia ---------- */
 async function buildFloor() {
   const T = v3.T, m = S.board, g = grid();
-  const key = [m.mapUrl, m.w, m.h, g.size, g.ox, g.oy, isGm()].join('|');
+  const key = [m.mapUrl, m.w, m.h, g.size, g.ox, g.oy, isGm(), S.fog.on, S.fog.cells.length, S.fog.cells.join(';')].join('|');
   if (key === v3.floorKey) return;
   v3.floorKey = key;
   let img = null;
@@ -145,8 +146,8 @@ async function buildFloor() {
   for (let gx = g.ox; gx <= m.w; gx += g.size) { x.moveTo(gx, g.oy); x.lineTo(gx, m.h); }
   for (let gy = g.oy; gy <= m.h; gy += g.size) { x.moveTo(g.ox, gy); x.lineTo(m.w, gy); }
   x.stroke();
-  if (false) {                                   // nebbia di guerra: arriverà con il blocco 5
-    const rev = new Set();
+  if (S.fog.on) {                                // nebbia di guerra: trasparente per il Master, nera per i giocatori
+    const rev = new Set(S.fog.cells);
     x.fillStyle = isGm() ? 'rgba(10,10,30,.45)' : '#000';
     const cols = Math.ceil((m.w - g.ox) / g.size), rows = Math.ceil((m.h - g.oy) / g.size);
     for (let cc = 0; cc < cols; cc++) for (let rr = 0; rr < rows; rr++)
@@ -167,19 +168,21 @@ async function buildFloor() {
 
 
 function buildProps() {
-  const key = JSON.stringify([S.props, grid().size]);
+  const props = (S.props || []).filter(o => isGm() || pointVisible(o.x, o.y));   // ai giocatori niente oggetti nella nebbia
+  const key = JSON.stringify([props, grid().size]);
   if (key === v3.propsKey) return;
   v3.propsKey = key;
   if (!v3.propGrp) { v3.propGrp = new v3.T.Group(); v3.scene.add(v3.propGrp); }
   v3.propGrp.clear();
   v3.flames = [];
-  (S.props || []).forEach(o => v3.propGrp.add(buildProp(o)));
+  props.forEach(o => v3.propGrp.add(buildProp(o)));
 }
 
 /* ---------- muri, porte, finestre ---------- */
 function buildWalls() {
   const T = v3.T, k = k3();
-  const key = JSON.stringify([S.walls, grid().size, isGm()]);
+  const walls = (S.walls || []).filter(w => isGm() || segVisible(w));          // ai giocatori niente muri nella nebbia
+  const key = JSON.stringify([walls, grid().size, isGm()]);
   if (key === v3.wallsKey) return;
   v3.wallsKey = key;
   v3.wallGrp.clear();
@@ -196,7 +199,7 @@ function buildWalls() {
   const woodMat = mats().door;
   const glassMat = new T.MeshStandardMaterial({ color: 0x9fd3ff, transparent: true, opacity: .25, roughness: .1 });
   const secretMat = new T.MeshStandardMaterial({ color: 0x8a6cc8, transparent: true, opacity: .55 });
-  (S.walls || []).forEach(w => {
+  walls.forEach(w => {
     const x1 = w.x1 * k, z1 = w.y1 * k, x2 = w.x2 * k, z2 = w.y2 * k;
     const len = Math.hypot(x2 - x1, z2 - z1); if (len < 0.01) return;
     const grp = new T.Group();
@@ -594,9 +597,9 @@ const wallBlocks = w => w.t === 'wall' || w.t === 'window' || w.t === 'secret' |
 function moveField(t) {
   const g = grid(), m = S.board, sz = t.size || 1;
   const cols = Math.ceil((m.w - g.ox) / g.size), rows = Math.ceil((m.h - g.oy) / g.size);
-  const fogOn = false, rev = null;     // nebbia di guerra: arriverà con il blocco 5
+  const fogOn = S.fog.on && !isGm(), rev = fogOn ? new Set(S.fog.cells) : null;   // i giocatori non entrano nella nebbia
   const propsBlock = !isGm();          // per i giocatori gli oggetti di scena sono ostacoli
-  const key = [t.id, t.x, t.y, sz, g.size, g.ox, g.oy, cols, rows, JSON.stringify(S.walls || []), '', propsBlock ? JSON.stringify(S.props || []) : ''].join('|');
+  const key = [t.id, t.x, t.y, sz, g.size, g.ox, g.oy, cols, rows, JSON.stringify(S.walls || []), fogOn ? S.fog.cells.length + S.fog.cells.join(';') : '', propsBlock ? JSON.stringify(S.props || []) : ''].join('|');
   if (v3.field && v3.field.key === key) return v3.field;
   // muri divisi in "secchi" per controllare solo quelli vicini
   const B = g.size * 2, buckets = {};
@@ -731,7 +734,7 @@ function moveClick3D(e) {
 
 /* ---------- collegamenti con il resto del gioco ---------- */
 hooks.ping3d = (p, color, name) => { if (v3.T && v3.scene) showPing3D(p, { color, name }); };
-['pedine', 'mappa', 'muri', 'oggetti', 'disegni', 'membri'].forEach(ev => on(ev, () => { if (v3.on) update3D(); }));
+['pedine', 'mappa', 'muri', 'oggetti', 'disegni', 'membri', 'nebbia', 'scena'].forEach(ev => on(ev, () => { if (v3.on) update3D(); }));
 on('selezione', () => { if (v3.on) syncTokens(); });
 // 📊 e 🙈 nel riquadro 3D: le stesse opzioni del menu «Mostra / nascondi»
 $('bars3dBtn').onclick = () => $('bars2dBtn').click();

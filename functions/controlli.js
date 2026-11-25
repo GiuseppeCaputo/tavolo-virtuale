@@ -30,25 +30,29 @@ export async function tira(db, uid, data, rnd) {
 }
 
 /* Spostamento di una pedina da parte di un giocatore: {tid, id, x, y}
-   Controlla che la pedina sia sua e visibile, che la casella sia dentro la mappa e che non ci sia un oggetto. */
+   Controlla che la pedina sia sua, visibile e nella scena in onda, che la casella sia dentro la mappa
+   e che non ci sia un oggetto. Le pedine «presenti in tutte le scene» hanno una posizione per scena (pos.{scena}). */
 export async function muovi(db, uid, data) {
   const d = data || {}, me = await membro(db, d.tid, uid);
   if (!idOk(d.id)) throw new Errore('invalid-argument', 'Pedina non valida');
   const x = d.x, y = d.y;
   if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x > 2000 || y > 2000) throw new Errore('invalid-argument', 'Posizione non valida');
   const base = 'tables/' + d.tid;
+  const tav = await db.doc(base).get(), active = tav.exists ? tav.data().active : '';
+  if (!active) throw new Errore('failed-precondition', 'Il Master non ha ancora aperto il tavolo');
   const t = await db.doc(base + '/tokens/' + d.id).get();
   if (!t.exists) throw new Errore('not-found', 'Pedina non trovata');
-  const tok = t.data(), sz = tok.size || 1;
-  if (me.role !== 'gm' && tok.owner !== uid) throw new Errore('permission-denied', 'Non puoi muovere questa pedina');
+  const tok = t.data(), sz = tok.size || 1, scena = tok.scene || active;
   if (me.role !== 'gm') {
-    const b = await db.doc(base + '/board/main').get();
+    if (tok.owner !== uid) throw new Errore('permission-denied', 'Non puoi muovere questa pedina');
+    if (scena !== active && scena !== '*') throw new Errore('failed-precondition', 'Questa pedina non è nella scena in onda');
+    const b = await db.doc(base + '/scenes/' + active + '/board/main').get();
     const board = b.exists ? b.data() : {}, g = Object.assign({}, DEFAULT_GRID, board.grid || {});
     const cols = Math.ceil(((board.w || 1500) - g.ox) / g.size), rows = Math.ceil(((board.h || 1000) - g.oy) / g.size);
     if (x + sz > cols || y + sz > rows) throw new Errore('out-of-range', 'Fuori dalla mappa');
-    const props = (await db.collection(base + '/props').get()).docs.map(p => p.data());
+    const props = (await db.collection(base + '/scenes/' + active + '/props').get()).docs.map(p => p.data());
     if (onPropCells(propCells(props, g), x, y, sz)) throw new Errore('failed-precondition', 'In quella casella c\'è un oggetto');
   }
-  await db.doc(base + '/tokens/' + d.id).update({ x, y });
+  await db.doc(base + '/tokens/' + d.id).update(scena === '*' ? { ['pos.' + active]: { x, y } } : { x, y });
   return { x, y };
 }

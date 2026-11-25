@@ -10,6 +10,7 @@ import { $, vp, S, tid, isGm, grid, on, emit, select, toast, errMsg, esc, confir
 import { toWorld, centerOn } from './camera.js';
 import { onProp } from './oggetti.js';
 import { view, barRows, barsHTML, renderBarsEd, cleanBars } from './barre.js';
+import { areaVisible, fogOn } from './nebbia.js';
 
 export const canMove = t => isGm() || (t.owner === S.user.uid && !t.hidden);
 const ref = (col, id) => doc(db, 'tables', tid, col, id);
@@ -19,19 +20,26 @@ const isPlayer = uid => !!uid && S.members.some(m => m.id === uid && m.role === 
 let pub = {}, priv = {}, hid = {}, local = {};
 let moving = {};          // spostamenti dei giocatori in attesa della conferma del server: id -> {x, y, t}
 const loaded = { pub: false, priv: false, hid: false };
+// le pedine «presenti in tutte le scene» (scene = '*') hanno una posizione per ogni scena (pos.{scena})
+const at = p => p.scene === '*' && p.pos && p.pos[S.scene] ? p.pos[S.scene] : { x: p.x, y: p.y };
+const inScene = p => !p.scene || p.scene === S.scene || p.scene === '*';
 function merge() {
   const list = [];
-  Object.values(pub).forEach(p => {
-    const mv = moving[p.id];
+  Object.values(pub).filter(inScene).forEach(p => {
+    const pp = at(p), mv = moving[p.id];
     // la pedina resta dove l'ho lasciata finché il database non la mostra lì (niente salti indietro)
-    if (mv && ((p.x === mv.x && p.y === mv.y) || Date.now() - mv.t > 15000)) delete moving[p.id];
-    const t = Object.assign({}, p, priv[p.id] || {}, local[p.id] || {}, moving[p.id] ? { x: moving[p.id].x, y: moving[p.id].y } : {});
-    t.id = p.id; t.owner = p.owner || ''; list.push(t);
+    if (mv && ((pp.x === mv.x && pp.y === mv.y) || Date.now() - mv.t > 15000)) delete moving[p.id];
+    const t = Object.assign({}, p, pp, priv[p.id] || {}, local[p.id] || {}, moving[p.id] ? { x: moving[p.id].x, y: moving[p.id].y } : {});
+    t.id = p.id; t.owner = p.owner || '';
+    // giocatori: le pedine altrui nella nebbia non si mostrano (il Master le nasconde anche nei dati, vedi fogSync)
+    if (!isGm() && t.owner !== S.user.uid && !areaVisible(t.x, t.y, t.size || 1)) return;
+    list.push(t);
   });
-  Object.values(hid).forEach(h => list.push(Object.assign({}, h, { hidden: true }, local[h.id] || {}, { id: h.id })));
+  Object.values(hid).filter(inScene).forEach(h => list.push(Object.assign({}, h, at(h), { hidden: true }, local[h.id] || {}, { id: h.id })));
   S.tokens = list;
   emit('pedine');
   if (isGm() && loaded.pub && loaded.priv && loaded.hid && S.members.length && !merge.migrated) { merge.migrated = true; migrate(); }
+  if (isGm()) fogSync();
 }
 const byId = list => Object.fromEntries(list.map(d => [d.id, d]));
 export function setPubTokens(list) { pub = byId(list); loaded.pub = true; merge(); }
@@ -44,7 +52,8 @@ function migrate() {
 
 // come appare la pedina a tutti, e i suoi dati completi
 function pubForm(t) {
-  const o = { name: t.name, color: t.color || '#7f1d1d', x: t.x, y: t.y, size: t.size || 1, owner: t.owner || '' };
+  const o = { name: t.name, color: t.color || '#7f1d1d', x: t.x, y: t.y, size: t.size || 1, owner: t.owner || '', scene: t.scene || S.scene };
+  if (o.scene === '*') o.pos = Object.assign({}, t.pos, { [S.scene]: { x: t.x, y: t.y } });   // posizione in questa scena
   if (t.createdAt) o.createdAt = t.createdAt;
   if (isPlayer(t.owner) && t.maxHp > 0) {
     if (t.hpHide) o.hpHide = true; else { o.hp = t.hp ?? 0; o.maxHp = t.maxHp; }
@@ -58,7 +67,7 @@ const privForm = t => {
   if (t.ca !== undefined && t.ca !== '') o.ca = t.ca;
   return o;
 };
-const fullForm = t => Object.assign(pubForm(t), privForm(t), { hidden: true });
+const fullForm = t => Object.assign(pubForm(t), privForm(t), { hidden: true }, t.fogHidden ? { fogHidden: true } : {});
 // salva la pedina dove deve stare: nascosta (solo Master) oppure visibile (dati pubblici + riservati)
 async function save(t, wasHidden) {
   const b = writeBatch(db);
@@ -84,10 +93,22 @@ export function change(id, f) {
     if (local[id] === mine) { delete local[id]; merge(); }
   }, f.hidden !== undefined ? 0 : 400);
 }
+// Nebbia (solo Master): i mostri e i PNG coperti del tutto dalla nebbia diventano nascosti ai giocatori
+// (fogHidden), e tornano visibili quando il Master rivela la loro zona. Le pedine dei giocatori non si toccano.
+function fogSync() {
+  if (!S.fogLoaded || !loaded.pub || !loaded.hid || !S.members.length) return;
+  S.tokens.forEach(t => {
+    if (isPlayer(t.owner) || t.scene === '*' || local[t.id]) return;
+    const vis = areaVisible(t.x, t.y, t.size || 1);
+    if (!t.hidden && fogOn() && !vis) change(t.id, { hidden: true, fogHidden: true });
+    else if (t.hidden && t.fogHidden && vis) change(t.id, { hidden: false, fogHidden: false });
+  });
+}
 // Il Master sposta direttamente; il giocatore chiede al server (funzione «muovi»), che controlla
 // che la pedina sia sua e che nella casella non ci sia un oggetto.
 export async function moveTo(t, x, y) {
-  if (isGm()) return updateDoc(ref(t.hidden ? 'gmTokens' : 'tokens', t.id), { x, y });
+  const raw = pub[t.id] || hid[t.id] || t;
+  if (isGm()) return updateDoc(ref(t.hidden ? 'gmTokens' : 'tokens', t.id), raw.scene === '*' ? { ['pos.' + S.scene]: { x, y } } : { x, y });
   const mv = moving[t.id] = { x, y, t: Date.now() };
   merge();
   try { await chiama('muovi', { tid, id: t.id, x, y }); }
@@ -205,7 +226,7 @@ function renderTokList() {
     d.innerHTML = '<span class="sw"></span><span class="n"></span><span class="meta"></span>';
     d.querySelector('.sw').style.background = t.color || '#7f1d1d';
     d.querySelector('.n').textContent = t.name;
-    d.querySelector('.meta').textContent = [t.hidden ? 'nascosta' : '', t.maxHp > 0 && t.hp !== undefined ? t.hp + '/' + t.maxHp + ' PF' : '', isGm() ? (t.owner ? memberName(t.owner) : 'Master') : ''].filter(Boolean).join(' · ');
+    d.querySelector('.meta').textContent = [t.hidden ? (t.fogHidden ? 'nella nebbia' : 'nascosta') : '', t.scene === '*' ? 'tutte le scene' : '', t.maxHp > 0 && t.hp !== undefined ? t.hp + '/' + t.maxHp + ' PF' : '', isGm() ? (t.owner ? memberName(t.owner) : 'Master') : ''].filter(Boolean).join(' · ');
     d.onclick = () => { select(t.id); centerOn(t); };
     box.appendChild(d);
   });
@@ -228,18 +249,21 @@ function renderEditor() {
       '<div class="row"><label>CA</label><input type="number" id="eCa" style="width:80px;flex:none"><span class="small muted">vista solo da te e dal proprietario</span></div>' +
       '<div class="row"><label>Taglia</label><select id="eSize"><option value="1">Media/Piccola (1)</option><option value="2">Grande (2×2)</option><option value="3">Enorme (3×3)</option><option value="4">Mastodontica (4×4)</option></select></div>' +
       '<div class="row"><label>Controllata da</label><select id="eOwner">' + opts + '</select></div>' +
-      '<div class="row"><label style="min-width:0"><input type="checkbox" id="eHid"> Nascosta ai giocatori</label>' +
+      '<div class="row"><label style="min-width:0"><input type="checkbox" id="eAll"> Presente in tutte le scene (PG, compagni)</label></div>' +
+      '<div class="row"><label style="min-width:0"><input type="checkbox" id="eHid"> Nascosta ai giocatori' + (t.fogHidden ? ' (dalla nebbia)' : '') + '</label>' +
       '<button class="btn danger" id="eDel" style="margin-left:auto">Elimina</button></div>' +
       '<div id="barsEd"></div>';
     ed.querySelector('#eName').value = t.name; ed.querySelector('#eColor').value = t.color || '#7f1d1d';
     ed.querySelector('#eCa').value = t.ca ?? ''; ed.querySelector('#eSize').value = String(t.size || 1);
     ed.querySelector('#eOwner').value = t.owner || ''; ed.querySelector('#eHid').checked = !!t.hidden;
+    ed.querySelector('#eAll').checked = t.scene === '*';
     ed.querySelector('#eName').onchange = e => set({ name: e.target.value.trim().slice(0, 40) || 'Pedina' });
     ed.querySelector('#eColor').onchange = e => set({ color: e.target.value });
     ed.querySelector('#eCa').onchange = e => set({ ca: e.target.value === '' ? '' : Math.max(0, Math.min(50, Math.round(Number(e.target.value) || 0))) });
     ed.querySelector('#eSize').onchange = e => set({ size: Number(e.target.value) });
     ed.querySelector('#eOwner').onchange = e => set({ owner: e.target.value });
-    ed.querySelector('#eHid').onchange = e => set({ hidden: e.target.checked });
+    ed.querySelector('#eHid').onchange = e => set({ hidden: e.target.checked, fogHidden: false });
+    ed.querySelector('#eAll').onchange = e => set({ scene: e.target.checked ? '*' : S.scene });
     ed.querySelector('#eDel').onclick = async e => {
       if (!confirmInline(e.currentTarget)) return;
       try {
@@ -264,7 +288,7 @@ $('addTok').onclick = async () => {
   // la pedina nuova nasce nascosta ai giocatori: il Master la prepara e poi la mostra
   const r0 = doc(collection(db, 'tables', tid, 'gmTokens'));
   try {
-    await setDoc(r0, fullForm({ name: 'Mostro', color: '#7f1d1d', x, y, size: 1, owner: '', hp: 10, maxHp: 10, bars: [] }));
+    await setDoc(r0, fullForm({ name: 'Mostro', color: '#7f1d1d', x, y, size: 1, owner: '', hp: 10, maxHp: 10, bars: [], scene: S.scene }));
     select(r0.id);
   } catch (er) { toast(errMsg(er), true); }
 };
@@ -273,5 +297,7 @@ $('meBtn').onclick = () => { const t = S.tokens.find(x => x.owner === S.user.uid
 const renderAll = () => { renderTokens(); renderTokList(); renderEditor(); };
 on('pedine', () => { renderAll(); $('meBtn').hidden = !S.tokens.some(t => t.owner === S.user.uid); });
 on('membri', merge);               // il proprietario decide quali PF sono pubblici
+on('scena', merge);                 // cambio di scena: si mostrano le pedine della nuova
+on('nebbia', merge);                // la nebbia nasconde mostri e PNG ai giocatori
 on('selezione', renderAll);
 on('mappa', renderTokens);
