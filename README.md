@@ -24,6 +24,7 @@ public/                  le pagine pubblicate su Firebase Hosting
       scene.js           più scene (mappe) per tavolo, scena «in onda», conversione dei tavoli vecchi
       nebbia.js          nebbia di guerra: pennello svela/copri, cosa vedono i giocatori
       pedine.js          pedine (dati pubblici, riservati e nascosti), trascinamento, elenco, scheda
+      immagini.js        immagini delle pedine (solo Master): finestra di ritaglio, caricamento su Storage
       barre.js           PF e barre extra con 👁/🙈, opzioni «Mostra / nascondi»
       dadi.js            formule, tiri, storico, riquadro del risultato
       menu.js            menu degli strumenti (Sposta, Muri e porte…)
@@ -39,7 +40,7 @@ functions/                funzioni del server (Cloud Functions), regione europe-
   package.json           librerie del server (si installano con npm install)
 cors.json                permesso al sito di leggere le immagini dello Storage (serve alla vista 3D)
 firestore.rules          regole di sicurezza del database
-storage.rules            regole di sicurezza delle immagini (mappe)
+storage.rules            regole di sicurezza delle immagini (mappe e pedine)
 firebase.json            configurazione di Firebase (hosting senza cache vecchia, regole, emulatori)
 public/version.json      versione pubblicata: stesso numero di js/versione.js
 .firebaserc              progetto Firebase collegato: tavolo-virtuale
@@ -70,6 +71,8 @@ lo si importa in `main.js` e ci si iscrive agli avvisi necessari.
 | `tables/{id}/scenes/{sid}/draws/{id}` | disegni e aree degli incantesimi | come sopra |
 | `tables/{id}/scenes/{sid}/pings/{id}` | ping (si cancellano da soli) | come sopra |
 | `tables/{id}/tokens/{id}` | pedine: ciò che vedono tutti; `scene` = scena della pedina (`*` = tutte, posizione in `pos.{sid}`) | Master; giocatori solo pedine della scena in onda |
+| Storage `tables/{id}/maps/…` | immagini delle mappe (massimo 15 MB) | membri; le carica il Master |
+| Storage `tables/{id}/tokens/…` | immagini delle pedine, JPEG 256×256 (campi `img` e `imgPath` della pedina) | membri; le carica solo il Master |
 | `tables/{id}/tokenPriv/{id}` | dati completi delle pedine: PF, barre anche 🙈, CA | Master e proprietario |
 | `tables/{id}/gmTokens/{id}` | pedine nascoste ai giocatori (anche quelle coperte dalla nebbia) | solo il Master |
 | `tables/{id}/rolls/{id}` | tiri di dado | membri |

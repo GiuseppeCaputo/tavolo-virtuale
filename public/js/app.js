@@ -293,18 +293,20 @@ function openTable(tid) {
   $('deleteBtn').onclick = async e => {
     if (!confirmInline(e.currentTarget, 'Eliminare per sempre?')) return;
     try {
-      // via anche pedine, tiri, segreti del Master, scene (con mappa, muri, oggetti, disegni, nebbia) e immagini delle mappe
+      // via anche pedine, tiri, segreti del Master, scene (con mappa, muri, oggetti, disegni, nebbia) e immagini di mappe e pedine
       const get = (...p) => getDocs(collection(db, 'tables', tid, ...p)).catch(() => ({ docs: [] }));
       const lists = await Promise.all(['tokens', 'tokenPriv', 'gmTokens', 'rolls', 'gmRolls', 'board', 'walls', 'secretWalls', 'props', 'draws', 'pings', 'gm', 'scenes'].map(c => get(c)));
       const scenes = lists[lists.length - 1].docs;
       for (const sc of scenes) for (const c of ['board', 'fog', 'walls', 'secretWalls', 'props', 'draws', 'pings']) lists.push(await get('scenes', sc.id, c));
       const refs = lists.flatMap(q => q.docs);
       const mapPaths = [...new Set(refs.filter(d => /\/board\/main$/.test(d.ref.path)).map(d => (d.data() || {}).mapPath).filter(Boolean))];
+      // immagini delle pedine (tokens e gmTokens hanno imgPath)
+      const imgPaths = [...new Set(refs.filter(d => /\/(tokens|gmTokens)\/[^/]+$/.test(d.ref.path)).map(d => (d.data() || {}).imgPath).filter(Boolean))];
       // un gruppo di scritture ne contiene al massimo 500: i documenti si cancellano a blocchi
       for (let i = 0; i < refs.length; i += 450) {
         const bb = writeBatch(db); refs.slice(i, i + 450).forEach(d => bb.delete(d.ref)); await bb.commit();
       }
-      for (const mp of mapPaths) await deleteObject(storageRef(storage, mp)).catch(() => {});   // anche le immagini delle mappe
+      for (const mp of mapPaths.concat(imgPaths)) await deleteObject(storageRef(storage, mp)).catch(() => {});   // anche le immagini di mappe e pedine
       const b = writeBatch(db);
       members.forEach(m => b.delete(doc(db, 'tables', tid, 'members', m.id)));
       if (table && table.invite) b.delete(doc(db, 'invites', table.invite));

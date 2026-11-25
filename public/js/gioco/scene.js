@@ -1,6 +1,7 @@
 // Scene (solo Master): più mappe preparate in anticipo, ognuna con griglia, muri, oggetti, disegni e nebbia.
 // I giocatori vedono solo la scena «in onda» (tables/{id}.active); il Master può lavorare su un'altra
 // e poi mostrarla con «📢 Mostra ai giocatori». Qui c'è anche la conversione dei tavoli creati prima delle scene.
+import { deleteTokenImage } from './immagini.js';
 import { db, doc, collection, getDocs, setDoc, updateDoc, writeBatch, storage, storageRef, deleteObject } from '../firebase.js';
 import { $, S, tid, isGm, on, toast, errMsg, esc, confirmInline, hooks } from './stato.js';
 
@@ -117,13 +118,17 @@ $('delScene').onclick = async e => {
       ops.push(b => b.delete(d.ref));
     });
     // le pedine di questa scena (non quelle presenti in tutte le scene)
+    const gone = [], kept = new Set();          // immagini delle pedine eliminate / ancora usate da altre pedine
     for (const c of ['tokens', 'gmTokens']) (await getDocs(collection(db, 'tables', tid, c))).docs.forEach(d => {
-      if (d.data().scene === sid) { ops.push(b => b.delete(d.ref)); ops.push(b => b.delete(doc(db, 'tables', tid, 'tokenPriv', d.id))); }
+      const v = d.data();
+      if (v.scene === sid) { ops.push(b => b.delete(d.ref)); ops.push(b => b.delete(doc(db, 'tables', tid, 'tokenPriv', d.id))); if (v.imgPath) gone.push(v.imgPath); }
+      else if (v.imgPath) kept.add(v.imgPath);
     });
     ops.push(b => b.delete(sref(sid)));
     hooks.switchScene(S.table.active);
     await inBatches(ops);
     if (mapPath && !(await mapUsedElsewhere(mapPath, sid))) deleteObject(storageRef(storage, mapPath)).catch(() => {});
+    [...new Set(gone)].filter(p => !kept.has(p)).forEach(deleteTokenImage);
     toast('Scena eliminata');
   } catch (er) { toast(errMsg(er), true); }
 };

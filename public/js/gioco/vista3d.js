@@ -290,7 +290,12 @@ function syncTokens() {
       v3.tokGrp.add(grp);
       s = v3.standees[t.id] = { grp, card, look, pos: null };
       grp.traverse(o => { o.userData.tokId = t.id; });
-      // (le immagini delle pedine arriveranno con il blocco 7)
+      if (t.img) {                                 // immagine della pedina: arriva dallo Storage (serve il CORS, come la mappa)
+        const tok = Object.assign({}, t), me = s;
+        loadImg(t.img).then(img => {
+          if (img && v3.standees[tok.id] === me) { mat.map.dispose(); mat.map = standeeTexture(tok, img); mat.needsUpdate = true; }
+        }).catch(() => {});
+      }
     }
     const half = (t.size || 1) / 2;
     s.target = [(g.ox + (t.x + half) * g.size) * k, (g.oy + (t.y + half) * g.size) * k];

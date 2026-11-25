@@ -184,6 +184,14 @@
 <div id="propSel" hidden><span id="psName"></span><button class="btn" id="psL" title="Ruota a sinistra di 45°">↺</button><button class="btn" id="psR" title="Ruota a destra di 45°">↻</button><button class="btn" id="psS" title="Più piccolo">−</button><button class="btn" id="psB" title="Più grande">＋</button><button class="btn danger" id="psD" title="Elimina (Canc)">🗑</button></div>
 <div id="rollPops"></div>
 <div id="toast"></div>
+<!-- finestra di ritaglio dell'immagine della pedina (solo Master) -->
+<div id="cropBox" hidden tabindex="-1"><div id="cropCard">
+  <h3>Ritaglia l'immagine</h3>
+  <p class="small muted">Trascina per spostare, rotellina o cursore per lo zoom. Il cerchio è ciò che si vede sulla pedina.</p>
+  <canvas id="cropCv" width="600" height="600"></canvas>
+  <div class="row"><span class="small">Zoom</span><input type="range" id="cropZoom" min="1" max="5" step="0.01" value="1"></div>
+  <div class="row"><button class="btn" id="cropCancel" style="flex:1">Annulla</button><button class="btn pri" id="cropOk" style="flex:1">Applica</button></div>
+</div></div>
 <script type="module" src="js/gioco/main.js"></script>
 <script type="module" src="js/versione.js"></script>
 </body>
