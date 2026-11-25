@@ -1,20 +1,38 @@
 # Tavolo virtuale
 
-Tavolo da gioco di ruolo online: account, tavoli con Master e giocatori, inviti tramite link.
-(Passo 1 di 5: la mappa condivisa arriverà nel passo 2.)
+Tavolo da gioco di ruolo online: account, tavoli con Master e giocatori, inviti tramite link,
+mappa condivisa con pedine e dadi in tempo reale.
 
 ## Struttura
 
 ```
-public/            la pagina pubblicata su Firebase Hosting
-  index.html
-  style.css
-  js/firebase.js   collegamento a Firebase (configurazione pubblica)
-  js/app.js        account, "I miei tavoli", inviti
-firestore.rules    regole di sicurezza del database (chi può leggere/scrivere cosa)
-firebase.json      configurazione di Firebase (hosting, regole, emulatori)
-.firebaserc        progetto Firebase collegato: tavolo-virtuale
+public/                  le pagine pubblicate su Firebase Hosting
+  index.html             accesso, "I miei tavoli", inviti
+  gioco.html             il tavolo da gioco
+  css/
+    style.css            stile delle pagine account e tavoli
+    gioco.css            stile del tavolo da gioco
+  js/
+    firebase.js          collegamento a Firebase (configurazione pubblica)
+    app.js               account, "I miei tavoli", inviti
+    gioco/               il tavolo da gioco, un file per argomento
+      main.js            avvio: accesso, ruolo, ascolto dei dati su Firestore
+      stato.js           dati condivisi, avvisi tra moduli (on/emit), utilità
+      camera.js          spostamento della vista, zoom, W A S D
+      mappa.js           immagine della mappa, griglia, scheda «Mappa» del Master
+      pedine.js          pedine, trascinamento con freccia, elenco, scheda della pedina
+      dadi.js            formule, tiri, storico, riquadro del risultato
+firestore.rules          regole di sicurezza del database
+storage.rules            regole di sicurezza delle immagini (mappe)
+firebase.json            configurazione di Firebase (hosting, regole, emulatori)
+.firebaserc              progetto Firebase collegato: tavolo-virtuale
 ```
+
+Come comunicano i moduli del gioco: `main.js` riceve i dati da Firestore, li mette in `S`
+(in `stato.js`) e lancia un avviso, per esempio `emit('pedine')`. Ogni modulo si iscrive agli
+avvisi che lo riguardano con `on('pedine', ...)` e ridisegna solo la sua parte.
+Per aggiungere una funzione nuova (muri, oggetti, 3D…) si crea un file in `js/gioco/`,
+lo si importa in `main.js` e ci si iscrive agli avvisi necessari.
 
 ## Dati nel database (Firestore)
 

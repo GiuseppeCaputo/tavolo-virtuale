@@ -1,0 +1,55 @@
+// Stato condiviso del tavolo da gioco e piccole utilità usate da tutti i moduli.
+// Gli altri file leggono e scrivono S.qualcosa; quando un dato cambia si "avvisa" con emit()
+// e ogni modulo ridisegna la sua parte (vedi on()).
+
+export const $ = id => document.getElementById(id);
+export const vp = $('viewport'), world = $('world');
+export const tid = new URLSearchParams(location.search).get('t');
+export const SVGNS = 'http://www.w3.org/2000/svg';
+export const DEFAULT_BOARD = { w: 1500, h: 1000, grid: { size: 50, ox: 0, oy: 0, show: true }, mapUrl: '', mapPath: '' };
+
+export const S = {
+  user: null, role: null, table: null,
+  board: DEFAULT_BOARD, tokens: [], members: [], rolls: [], rollsLoaded: false,
+  cam: { x: 0, y: 0, z: 1 }, fitted: false, selected: null,
+};
+export const isGm = () => S.role === 'gm';
+export const grid = () => S.board.grid || DEFAULT_BOARD.grid;
+
+/* ---------- avvisi tra moduli ---------- */
+// Eventi: 'tavolo', 'membri', 'mappa', 'pedine', 'tiri', 'selezione'
+const handlers = {};
+export function on(evt, fn) { (handlers[evt] = handlers[evt] || []).push(fn); }
+export function emit(evt) { (handlers[evt] || []).forEach(fn => fn()); }
+
+export function select(id) { S.selected = id; emit('selezione'); }
+
+/* ---------- utilità ---------- */
+export function toast(msg, err) {
+  const t = $('toast'); t.textContent = msg; t.className = 'show' + (err ? ' err' : '');
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.className = '', 2800);
+}
+export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ERR = { 'permission-denied': 'Operazione non permessa', 'storage/unauthorized': 'Non hai il permesso di caricare immagini qui',
+  'storage/quota-exceeded': 'Spazio esaurito', 'unavailable': 'Connessione assente: riprovo appena torna' };
+export const errMsg = e => ERR[e && e.code] || (e && e.message) || 'Errore';
+// conferma senza finestre: il primo clic arma il pulsante, il secondo esegue
+export function confirmInline(btn, text = 'Sicuro?') {
+  if (btn.dataset.armed) return true;
+  btn.dataset.armed = '1'; const old = btn.textContent; btn.textContent = text;
+  setTimeout(() => { delete btn.dataset.armed; btn.textContent = old; }, 2500);
+  return false;
+}
+export const memberName = uid => (S.members.find(m => m.id === uid) || {}).name || '?';
+// colore stabile per ogni utente (tiri, frecce, ping)
+export function userColor(uid) {
+  let h = 0; for (const c of String(uid)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return 'hsl(' + (h % 360) + ',65%,62%)';
+}
+export const initials = n => { const w = String(n || '?').trim().split(/\s+/); return (w.length > 1 ? w[0][0] + w[1][0] : w[0].slice(0, 2)).toUpperCase(); };
+// crea un elemento SVG con i suoi attributi e lo aggiunge a parent
+export function svgEl(parent, tag, attrs) {
+  const e = document.createElementNS(SVGNS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  parent.appendChild(e); return e;
+}

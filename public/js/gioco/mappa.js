@@ -1,0 +1,83 @@
+// Mappa e griglia: disegno sulla vista 2D e scheda «Mappa» del Master (immagine, griglia, dimensioni).
+import { storage, db, doc, setDoc, storageRef, uploadBytes, getDownloadURL, deleteObject } from '../firebase.js';
+import { $, S, tid, isGm, grid, on, toast, errMsg } from './stato.js';
+import { fit } from './camera.js';
+
+let lastMapKey = '', lastGridKey = '';
+function renderMap() {
+  const b = S.board, key = b.mapUrl + '|' + b.w + '|' + b.h;
+  if (key === lastMapKey) return;
+  lastMapKey = key;
+  const img = $('mapImg'), bg = $('mapBg');
+  [img, bg].forEach(el => { el.style.width = b.w + 'px'; el.style.height = b.h + 'px'; });
+  if (b.mapUrl) { img.src = b.mapUrl; img.hidden = false; img.onerror = () => toast('Impossibile caricare l\'immagine della mappa', true); }
+  else { img.removeAttribute('src'); img.hidden = true; }
+  $('emptyMap').hidden = !!b.mapUrl;
+  $('emptyText').textContent = isGm() ? 'Carica l\'immagine della mappa dalla scheda «Mappa» qui a destra, oppure usa la griglia vuota.' : 'Il Master non ha ancora caricato una mappa.';
+}
+function renderGrid() {
+  const b = S.board, g = grid(), key = [b.w, b.h, g.size, g.ox, g.oy, g.show].join('|');
+  if (key === lastGridKey) return;
+  lastGridKey = key;
+  const cv = $('gridCv'); cv.width = b.w; cv.height = b.h;
+  const x = cv.getContext('2d'); x.clearRect(0, 0, b.w, b.h);
+  // i livelli SVG sopra la mappa hanno le stesse dimensioni dell'immagine
+  document.querySelectorAll('#world svg').forEach(sv => { sv.setAttribute('width', b.w); sv.setAttribute('height', b.h); sv.setAttribute('viewBox', '0 0 ' + b.w + ' ' + b.h); });
+  if (!g.show) return;
+  // linea scura più spessa con un filo chiaro al centro: si vede sia sulle mappe chiare sia su quelle scure
+  x.beginPath();
+  for (let gx = g.ox; gx <= b.w; gx += g.size) { x.moveTo(gx, g.oy); x.lineTo(gx, b.h); }
+  for (let gy = g.oy; gy <= b.h; gy += g.size) { x.moveTo(g.ox, gy); x.lineTo(b.w, gy); }
+  const w = Math.max(2, Math.min(5, g.size * .035));
+  x.strokeStyle = 'rgba(0,0,0,.6)'; x.lineWidth = w; x.stroke();
+  x.strokeStyle = 'rgba(255,255,255,.22)'; x.lineWidth = Math.max(1, w * .35); x.stroke();
+}
+
+/* ---------- scheda «Mappa» (Master) ---------- */
+function renderMapPanel() {
+  if (!isGm()) return;
+  const b = S.board, g = grid(), idle = (id, v) => { if (document.activeElement !== $(id)) $(id).value = v; };
+  idle('gSize', g.size); idle('gOx', g.ox); idle('gOy', g.oy); idle('gW', b.w); idle('gH', b.h);
+  $('gShow').checked = !!g.show;
+  $('mapState').textContent = b.mapUrl ? '✔ Mappa caricata (' + b.w + ' × ' + b.h + ' px)' : 'Nessuna immagine: si usa la griglia vuota.';
+}
+export const saveBoard = async f => { try { await setDoc(doc(db, 'tables', tid, 'board', 'main'), f, { merge: true }); } catch (er) { toast(errMsg(er), true); } };
+['gSize', 'gOx', 'gOy'].forEach(id => $(id).addEventListener('change', () => saveBoard({ grid: {
+  size: Math.max(10, Math.min(500, Number($('gSize').value) || 50)), ox: Math.max(0, Number($('gOx').value) || 0), oy: Math.max(0, Number($('gOy').value) || 0), show: $('gShow').checked } })));
+$('gShow').onchange = () => saveBoard({ grid: Object.assign({}, grid(), { show: $('gShow').checked }) });
+$('gWHBtn').onclick = () => saveBoard({ w: Math.max(100, Math.min(20000, Number($('gW').value) || 1500)), h: Math.max(100, Math.min(20000, Number($('gH').value) || 1000)) });
+
+function imageInfo(file) {
+  return new Promise((res, rej) => { const img = new Image(); img.onload = () => res({ w: img.naturalWidth, h: img.naturalHeight, img }); img.onerror = () => rej(new Error('Immagine non leggibile')); img.src = URL.createObjectURL(file); });
+}
+$('mapFile').onchange = async e => {
+  const file = e.target.files[0]; e.target.value = '';
+  if (!file) return;
+  if (!/^image\//.test(file.type)) return toast('Scegli un file immagine (jpg, png, webp)', true);
+  try {
+    toast('Preparazione della mappa…');
+    let blob = file, { w, h, img } = await imageInfo(file);
+    // immagini enormi: ridotte a 6000 px di lato e ricompresse (più veloci da scaricare per tutti)
+    if (file.size > 8e6 || Math.max(w, h) > 6000) {
+      const k = Math.min(1, 6000 / Math.max(w, h)); w = Math.round(w * k); h = Math.round(h * k);
+      const cv = document.createElement('canvas'); cv.width = w; cv.height = h; cv.getContext('2d').drawImage(img, 0, 0, w, h);
+      blob = await new Promise(res => cv.toBlob(res, 'image/jpeg', .9));
+    }
+    if (blob.size > 15e6) return toast('Immagine troppo grande anche dopo la compressione (massimo 15 MB)', true);
+    toast('Caricamento della mappa…');
+    const path = 'tables/' + tid + '/maps/' + Date.now() + '-' + file.name.replace(/[^\w.-]+/g, '_').slice(-60);
+    const r = storageRef(storage, path);
+    await uploadBytes(r, blob, { contentType: blob.type || file.type });
+    const url = await getDownloadURL(r);
+    const old = S.board.mapPath;
+    await saveBoard({ mapUrl: url, mapPath: path, w, h });
+    if (old) deleteObject(storageRef(storage, old)).catch(() => {});      // la vecchia immagine non serve più
+    S.fitted = false; fit(); S.fitted = true;
+    toast('Mappa caricata ✔');
+  } catch (er) { toast(errMsg(er), true); }
+};
+
+on('mappa', () => {
+  renderMap(); renderGrid(); renderMapPanel();
+  if (!S.fitted) { fit(); S.fitted = true; }
+});

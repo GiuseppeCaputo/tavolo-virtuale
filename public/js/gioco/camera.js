@@ -1,0 +1,64 @@
+// Camera della vista 2D: trascinare lo sfondo, rotellina per lo zoom, W A S D o frecce per scorrere.
+import { $, vp, world, S, grid, select } from './stato.js';
+
+const cam = S.cam;
+export function applyCam() { world.style.transform = `translate(${cam.x}px,${cam.y}px) scale(${cam.z})`; }
+export function fit() {
+  const r = vp.getBoundingClientRect(), b = S.board;
+  cam.z = Math.max(.1, Math.min(3, Math.min(r.width / b.w, r.height / b.h) * .95));
+  cam.x = (r.width - b.w * cam.z) / 2; cam.y = (r.height - b.h * cam.z) / 2; applyCam();
+}
+export function centerOn(t) {
+  const r = vp.getBoundingClientRect(), g = grid(), s = (t.size || 1) / 2;
+  cam.x = r.width / 2 - (g.ox + (t.x + s) * g.size) * cam.z; cam.y = r.height / 2 - (g.oy + (t.y + s) * g.size) * cam.z; applyCam();
+}
+// da coordinate dello schermo a coordinate della mappa (pixel dell'immagine)
+export const toWorld = e => { const r = vp.getBoundingClientRect(); return { x: (e.clientX - r.left - cam.x) / cam.z, y: (e.clientY - r.top - cam.y) / cam.z }; };
+
+vp.addEventListener('wheel', e => {
+  e.preventDefault();
+  const r = vp.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+  const nz = Math.max(.1, Math.min(4, cam.z * (e.deltaY < 0 ? 1.12 : 1 / 1.12)));
+  cam.x = mx - (mx - cam.x) * nz / cam.z; cam.y = my - (my - cam.y) * nz / cam.z; cam.z = nz; applyCam();
+}, { passive: false });
+
+let pan = null;
+vp.addEventListener('pointerdown', e => {
+  if (e.target.closest('#toolbar') || e.target.closest('.token')) return;
+  pan = { sx: e.clientX, sy: e.clientY, cx: cam.x, cy: cam.y, moved: false };
+  vp.classList.add('panning'); vp.setPointerCapture(e.pointerId);
+});
+vp.addEventListener('pointermove', e => {
+  if (!pan) return;
+  cam.x = pan.cx + e.clientX - pan.sx; cam.y = pan.cy + e.clientY - pan.sy;
+  if (Math.abs(e.clientX - pan.sx) + Math.abs(e.clientY - pan.sy) > 4) pan.moved = true;
+  applyCam();
+});
+vp.addEventListener('pointerup', () => {
+  if (pan && !pan.moved && S.selected) select(null);     // clic sullo sfondo: deseleziona
+  pan = null; vp.classList.remove('panning');
+});
+vp.addEventListener('contextmenu', e => e.preventDefault());
+
+// W A S D / frecce (Maiusc = più veloce); non mentre si scrive in un campo
+const PAN_KEYS = { w: [0, 1], arrowup: [0, 1], s: [0, -1], arrowdown: [0, -1], a: [1, 0], arrowleft: [1, 0], d: [-1, 0], arrowright: [-1, 0] };
+const held = {}; let panLoop = null;
+window.addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  if (!PAN_KEYS[k] || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input,textarea,select')) return;
+  e.preventDefault(); held[k] = true; held.fast = e.shiftKey;
+  if (panLoop) return;
+  let last = performance.now();
+  panLoop = requestAnimationFrame(function step(now) {
+    const dt = Math.min(.05, (now - last) / 1000); last = now;
+    let dx = 0, dy = 0; for (const key in PAN_KEYS) if (held[key]) { dx += PAN_KEYS[key][0]; dy += PAN_KEYS[key][1]; }
+    if (!dx && !dy) { panLoop = null; return; }
+    const sp = (held.fast ? 1500 : 700) * dt; cam.x += dx * sp; cam.y += dy * sp; applyCam();
+    panLoop = requestAnimationFrame(step);
+  });
+});
+window.addEventListener('keyup', e => { const k = e.key.toLowerCase(); if (PAN_KEYS[k]) held[k] = false; if (e.key === 'Shift') held.fast = false; });
+window.addEventListener('blur', () => { for (const k in held) held[k] = false; });
+window.addEventListener('resize', () => { if (!S.fitted) fit(); });
+$('fitBtn').onclick = fit;
+applyCam();
