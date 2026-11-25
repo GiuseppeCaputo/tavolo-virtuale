@@ -70,6 +70,26 @@ service cloud.firestore {
           && request.resource.data.t in ['wall', 'door', 'window']
           && request.resource.data.open is bool && request.resource.data.locked is bool;
       }
+      // Disegni e aree: tutti li vedono; ognuno crea i propri, li cancella lui o il Master. Non si modificano.
+      match /draws/{d} {
+        allow read: if signedIn() && isMember(tid);
+        allow delete: if signedIn() && (resource.data.by == me() || isGm(tid));
+        allow create: if signedIn() && isMember(tid)
+          && request.resource.data.keys().hasOnly(['by', 'color', 'kind', 'ts', 'pts', 'shape', 'x', 'y', 'ang', 'size', 'w', 'tok', 'r0'])
+          && request.resource.data.by == me() && request.resource.data.kind in ['free', 'area']
+          && request.resource.data.color is string && request.resource.data.color.size() <= 40
+          && request.resource.data.ts is int
+          && (!('pts' in request.resource.data) || (request.resource.data.pts is list && request.resource.data.pts.size() <= 700));
+      }
+      // Ping: durano pochi secondi; ognuno crea i propri, li cancella lui o il Master.
+      match /pings/{p} {
+        allow read: if signedIn() && isMember(tid);
+        allow delete: if signedIn() && (resource.data.by == me() || isGm(tid));
+        allow create: if signedIn() && isMember(tid)
+          && request.resource.data.keys().hasOnly(['by', 'x', 'y', 'ts'])
+          && request.resource.data.by == me()
+          && request.resource.data.x is int && request.resource.data.y is int && request.resource.data.ts is int;
+      }
       // Oggetti di scena (colonne, tavoli…): li vedono tutti, li gestisce il Master.
       match /props/{o} {
         allow read: if signedIn() && isMember(tid);

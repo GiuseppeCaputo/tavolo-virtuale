@@ -1,0 +1,251 @@
+// Disegni a mano libera, aree degli incantesimi, gomma e ping. Li usano tutti, Master e giocatori.
+// Ogni disegno ha il colore di chi l'ha fatto; ognuno cancella i propri, il Master anche quelli degli altri.
+// Ping: tieni premuto mezzo secondo su un punto della mappa (strumento Sposta): a tutti compaiono anelli con il tuo nome.
+import { db, doc, collection, setDoc, deleteDoc, writeBatch } from '../firebase.js';
+import { $, vp, S, tid, isGm, grid, on, tools, toast, errMsg, confirmInline, svgEl, SVGNS, memberName, userColor } from './stato.js';
+import { toWorld } from './camera.js';
+import { setTool, closeMenu } from './menu.js';
+
+export const AREA_NAMES = { cono: 'Cono', sfera: 'Sfera', linea: 'Linea', cubo: 'Cubo', cilindro: 'Cilindro', emanazione: 'Emanazione' };
+const MAX_DISEGNI = 300;
+const fmtM = v => v.toLocaleString('it-IT', { maximumFractionDigits: 1 });
+const drawRef = id => doc(db, 'tables', tid, 'draws', id);
+const myColor = () => userColor(S.user.uid);
+
+/* ---------- geometria delle aree (pixel della mappa; 1 casella = 1,5 m) ---------- */
+export function areaGeom(d) {
+  const g = grid(), unit = g.size / 1.5, L = d.size * unit;
+  if (d.shape === 'sfera' || d.shape === 'cilindro') return { circle: true, cx: d.x, cy: d.y, r: L };
+  if (d.shape === 'emanazione') {
+    const t = d.tok && S.tokens.find(x => x.id === d.tok);      // segue la pedina
+    if (t) { const half = (t.size || 1) / 2; return { circle: true, cx: g.ox + (t.x + half) * g.size, cy: g.oy + (t.y + half) * g.size, r: L + half * g.size }; }
+    return { circle: true, cx: d.x, cy: d.y, r: L + (d.r0 || 0) };
+  }
+  const c = Math.cos(d.ang), s = Math.sin(d.ang), px = -s, py = c;
+  if (d.shape === 'cono') {   // la larghezza in fondo è uguale alla lunghezza
+    return { pts: [[d.x, d.y], [d.x + c * L + px * L / 2, d.y + s * L + py * L / 2], [d.x + c * L - px * L / 2, d.y + s * L - py * L / 2]] };
+  }
+  const W = (d.shape === 'cubo' ? d.size : (d.w || 1.5)) * unit;
+  return { pts: [[d.x + px * W / 2, d.y + py * W / 2], [d.x + px * W / 2 + c * L, d.y + py * W / 2 + s * L],
+                 [d.x - px * W / 2 + c * L, d.y - py * W / 2 + s * L], [d.x - px * W / 2, d.y - py * W / 2]] };
+}
+function areaLabel(d) {
+  const n = AREA_NAMES[d.shape];
+  if (d.shape === 'sfera' || d.shape === 'cilindro') return n + ', raggio ' + fmtM(d.size) + ' m';
+  if (d.shape === 'linea') return n + ' ' + fmtM(d.size) + ' × ' + fmtM(d.w || 1.5) + ' m';
+  return n + ' ' + fmtM(d.size) + ' m';
+}
+function drawShape(parent, d, color, preview) {
+  const g = grid();
+  if (d.kind === 'free') {
+    const pts = []; for (let i = 0; i < d.pts.length; i += 2) pts.push(d.pts[i] + ',' + d.pts[i + 1]);
+    const w = Math.max(3, g.size * .07), line = { points: pts.join(' '), fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' };
+    svgEl(parent, 'polyline', Object.assign({ stroke: 'rgba(0,0,0,0)', 'stroke-width': w + 14 }, line));     // fascia larga invisibile: facile da cliccare con la gomma
+    svgEl(parent, 'polyline', Object.assign({ stroke: '#000', 'stroke-opacity': .5, 'stroke-width': w + 3 }, line));
+    svgEl(parent, 'polyline', Object.assign({ stroke: color, 'stroke-width': w }, line));
+    return;
+  }
+  const geo = areaGeom(d);
+  const st = { fill: color, 'fill-opacity': preview ? .22 : .3, stroke: color, 'stroke-width': Math.max(2, g.size * .05), 'stroke-dasharray': preview ? '8 5' : 'none' };
+  if (geo.circle) svgEl(parent, 'circle', Object.assign({ cx: geo.cx, cy: geo.cy, r: geo.r }, st));
+  else svgEl(parent, 'polygon', Object.assign({ points: geo.pts.map(p => p.join(',')).join(' ') }, st));
+  svgEl(parent, 'circle', { cx: geo.circle ? geo.cx : d.x, cy: geo.circle ? geo.cy : d.y, r: Math.max(3, g.size * .07), fill: color, stroke: '#000', 'stroke-width': 1 });
+  if (!preview) return;      // nome e misura solo mentre si disegna: una volta confermata l'area resta pulita
+  const fs = Math.max(12, g.size * .3), label = areaLabel(d);
+  let lx = geo.circle ? geo.cx : d.x, ly = geo.circle ? geo.cy - geo.r - fs * .9 : d.y;
+  if (!geo.circle) { lx = geo.pts.reduce((a, p) => a + p[0], 0) / geo.pts.length; ly = geo.pts.reduce((a, p) => a + p[1], 0) / geo.pts.length; }
+  const tw = label.length * fs * .56 + fs;
+  svgEl(parent, 'rect', { x: lx - tw / 2, y: ly - fs * .8, width: tw, height: fs * 1.4, rx: fs * .5, fill: 'rgba(15,12,8,.85)', stroke: color, 'stroke-width': 1.5 });
+  svgEl(parent, 'text', { x: lx, y: ly, 'text-anchor': 'middle', 'dominant-baseline': 'middle', fill: '#fff', 'font-size': fs, 'font-weight': 700, 'font-family': 'Inter, sans-serif' }).textContent = label;
+}
+
+/* ---------- disegni salvati ---------- */
+let lastKey = '';
+function renderDraws() {
+  const sv = $('drawsLayer'), g = grid();
+  const emaPos = S.draws.filter(d => d.tok).map(d => { const t = S.tokens.find(x => x.id === d.tok); return t ? [t.x, t.y, t.size] : 0; });
+  const key = JSON.stringify([S.draws, g.size, g.ox, g.oy, emaPos]);
+  if (key === lastKey) return;
+  lastKey = key;
+  sv.querySelectorAll('.draw').forEach(e => e.remove());
+  S.draws.forEach(d => {
+    const grp = svgEl(sv, 'g', { class: 'draw' + (d.by === S.user.uid ? ' mine' : ''), 'data-id': d.id });
+    drawShape(grp, d, d.color || '#ccc', false);
+    grp.appendChild(document.createElementNS(SVGNS, 'title')).textContent = 'Disegno di ' + memberName(d.by);
+  });
+  const tmp = sv.querySelector('[data-k="tmp"]'); if (tmp) sv.appendChild(tmp);
+}
+export function setDrawsData(list) { S.draws = list.sort((a, b) => (a.ts || 0) - (b.ts || 0)); renderDraws(); }
+
+/* ---------- disegnare ---------- */
+let sketch = null;
+function drawDown(e) {
+  if (e.button !== 0) return;
+  const w = toWorld(e), tool = S.tool;
+  if (tool === 'erase') return eraseAt(e);
+  if (S.draws.length >= MAX_DISEGNI) return toast('Troppi disegni sulla mappa: cancellane qualcuno', true);
+  if (tool === 'draw') sketch = { kind: 'free', pts: [w.x, w.y] };
+  else if (tool === 'area') {
+    const shape = S.toolOpt.shape || 'cono';
+    if (shape === 'emanazione') {
+      const tEl = e.target.closest && e.target.closest('.token');
+      const tk = tEl && S.tokens.find(t => t.id === tEl.dataset.id);
+      if (!tk) return toast('Per l\'Emanazione clicca su una pedina e trascina', true);
+      const g = grid(), half = (tk.size || 1) / 2;
+      sketch = { kind: 'area', shape, x: g.ox + (tk.x + half) * g.size, y: g.oy + (tk.y + half) * g.size, ang: 0, size: 1.5, r0: half * g.size, tok: tk.id };
+    } else {
+      const g = grid();
+      sketch = { kind: 'area', shape, x: g.ox + Math.round((w.x - g.ox) / g.size) * g.size, y: g.oy + Math.round((w.y - g.oy) / g.size) * g.size, ang: 0, size: 1.5, w: Number($('lineW').value) || 1.5 };
+    }
+  }
+  vp.setPointerCapture(e.pointerId);
+  drawSketch();
+}
+function drawMove(e) {
+  if (!sketch) return;
+  if (e.pointerType === 'mouse' && (e.buttons & 1) === 0) return drawUp();
+  const w = toWorld(e);
+  if (sketch.kind === 'free') {
+    const n = sketch.pts.length;
+    if (Math.hypot(w.x - sketch.pts[n - 2], w.y - sketch.pts[n - 1]) * S.cam.z < 3) return;
+    sketch.pts.push(w.x, w.y);
+  } else {
+    const unit = grid().size / 1.5, dist = Math.hypot(w.x - sketch.x, w.y - sketch.y) - (sketch.r0 || 0);
+    sketch.size = Math.max(1.5, Math.round(dist / unit / 1.5) * 1.5);   // passi di 1,5 m
+    sketch.ang = Math.atan2(w.y - sketch.y, w.x - sketch.x);
+  }
+  drawSketch();
+}
+async function drawUp() {
+  const d = sketch; sketch = null;
+  const tmp = () => { const t = $('drawsLayer').querySelector('[data-k="tmp"]'); if (t) t.remove(); };
+  if (!d || (d.kind === 'free' && d.pts.length < 4)) return tmp();
+  const data = { by: S.user.uid, color: myColor(), kind: d.kind, ts: Date.now() };
+  if (d.kind === 'free') data.pts = simplify(d.pts).map(v => Math.round(v));
+  else {
+    Object.assign(data, { shape: d.shape, x: Math.round(d.x), y: Math.round(d.y), ang: Math.round(d.ang * 1000) / 1000, size: d.size });
+    if (d.shape === 'linea') data.w = d.w;
+    if (d.tok) { data.tok = d.tok; data.r0 = Math.round(d.r0); }
+  }
+  tmp();
+  try { await setDoc(doc(collection(db, 'tables', tid, 'draws')), data); } catch (er) { toast(errMsg(er), true); }
+}
+function drawSketch() {
+  const sv = $('drawsLayer');
+  let grp = sv.querySelector('[data-k="tmp"]');
+  if (!grp) grp = svgEl(sv, 'g', { 'data-k': 'tmp' });
+  grp.innerHTML = '';
+  if (sketch) drawShape(grp, sketch, myColor(), true);
+}
+// semplifica il tratto a mano libera (Ramer–Douglas–Peucker): al massimo 300 punti
+function simplify(flat) {
+  const pts = []; for (let i = 0; i < flat.length; i += 2) pts.push([flat[i], flat[i + 1]]);
+  const rdp = (arr, eps) => {
+    if (arr.length < 3) return arr;
+    const [ax, ay] = arr[0], [bx, by] = arr[arr.length - 1], L = Math.hypot(bx - ax, by - ay) || 1;
+    let idx = 0, dmax = 0;
+    for (let i = 1; i < arr.length - 1; i++) {
+      const dd = Math.abs((by - ay) * arr[i][0] - (bx - ax) * arr[i][1] + bx * ay - by * ax) / L;
+      if (dd > dmax) { dmax = dd; idx = i; }
+    }
+    if (dmax <= eps) return [arr[0], arr[arr.length - 1]];
+    return rdp(arr.slice(0, idx + 1), eps).slice(0, -1).concat(rdp(arr.slice(idx), eps));
+  };
+  let eps = 1.5, out = rdp(pts, eps);
+  while (out.length > 300) { eps *= 1.6; out = rdp(pts, eps); }
+  return [].concat(...out);
+}
+
+/* ---------- gomma e pulizia ---------- */
+async function eraseAt(e) {
+  const el = e.target.closest && e.target.closest('.draw');
+  if (!el) return;
+  const d = S.draws.find(x => x.id === el.dataset.id);
+  if (!d) return;
+  if (!isGm() && d.by !== S.user.uid) return toast('Puoi cancellare solo i tuoi disegni', true);
+  el.remove();
+  try { await deleteDoc(drawRef(d.id)); } catch (er) { toast(errMsg(er), true); }
+}
+async function clearDraws(all) {
+  const list = S.draws.filter(d => all || d.by === S.user.uid);
+  try {
+    for (let i = 0; i < list.length; i += 400) { const b = writeBatch(db); list.slice(i, i + 400).forEach(d => b.delete(drawRef(d.id))); await b.commit(); }
+    toast(list.length ? 'Disegni cancellati' : 'Nessun disegno da cancellare');
+  } catch (er) { toast(errMsg(er), true); }
+}
+$('eraseMine').onclick = e => { if (confirmInline(e.currentTarget)) { closeMenu(); clearDraws(false); } };
+$('eraseAll').onclick = e => { if (confirmInline(e.currentTarget)) { closeMenu(); clearDraws(true); } };
+
+/* ---------- ping ---------- */
+const HOLD_MS = 600, PING_LIFE = 8000;
+let hold = null, seenPings = null;
+function startHold(e) {
+  cancelHold();
+  const w = toWorld(e);
+  hold = { sx: e.clientX, sy: e.clientY, x: Math.round(w.x), y: Math.round(w.y), ring: null };
+  hold.t1 = setTimeout(() => {          // dopo un attimo compare l'anello che si riempie
+    if (!hold) return;
+    const g = grid(), r = Math.max(14, g.size * .45), C = 2 * Math.PI * r;
+    const grp = svgEl($('arrows'), 'g', { class: 'hold' });
+    svgEl(grp, 'circle', { cx: hold.x, cy: hold.y, r, fill: 'rgba(0,0,0,.35)', stroke: 'rgba(255,255,255,.35)', 'stroke-width': 3 });
+    const arc = svgEl(grp, 'circle', { cx: hold.x, cy: hold.y, r, fill: 'none', stroke: myColor(), 'stroke-width': 5,
+      'stroke-dasharray': C, 'stroke-dashoffset': C, transform: 'rotate(-90 ' + hold.x + ' ' + hold.y + ')' });
+    arc.animate([{ strokeDashoffset: C }, { strokeDashoffset: 0 }], { duration: HOLD_MS - 150, fill: 'forwards' });
+    hold.ring = grp;
+  }, 150);
+  hold.t2 = setTimeout(() => { if (!hold) return; const h = hold; cancelHold(); sendPing(h.x, h.y); }, HOLD_MS);
+}
+function cancelHold() {
+  if (!hold) return;
+  clearTimeout(hold.t1); clearTimeout(hold.t2);
+  if (hold.ring) hold.ring.remove();
+  hold = null;
+}
+async function sendPing(x, y) {
+  const ref = doc(collection(db, 'tables', tid, 'pings'));
+  if (seenPings) seenPings.add(ref.id);
+  showPing({ id: ref.id, by: S.user.uid, x, y });                 // subito qui, senza aspettare il database
+  try {
+    await setDoc(ref, { by: S.user.uid, x, y, ts: Date.now() });
+    setTimeout(() => deleteDoc(ref).catch(() => {}), PING_LIFE);  // il ping si cancella da solo
+  } catch (er) { toast(errMsg(er), true); }
+}
+function showPing(p) {
+  const color = userColor(p.by), g = grid(), r = Math.max(30, g.size * 1.2);
+  const grp = svgEl($('arrows'), 'g', { class: 'ping' });
+  svgEl(grp, 'circle', { cx: p.x, cy: p.y, r, fill: 'none', stroke: color, 'stroke-width': Math.max(4, g.size * .1) });
+  svgEl(grp, 'circle', { class: 'r2', cx: p.x, cy: p.y, r, fill: 'none', stroke: color, 'stroke-width': Math.max(3, g.size * .07) });
+  svgEl(grp, 'circle', { cx: p.x, cy: p.y, r: Math.max(5, g.size * .12), fill: color, stroke: '#000', 'stroke-width': 1.5 });
+  const fs = Math.max(13, g.size * .3);
+  svgEl(grp, 'text', { x: p.x, y: p.y - r * .55, 'text-anchor': 'middle', fill: '#fff', stroke: '#000', 'stroke-width': 3, 'paint-order': 'stroke', 'font-size': fs, 'font-weight': 700, 'font-family': 'Inter, sans-serif' }).textContent = memberName(p.by);
+  setTimeout(() => grp.remove(), 4800);
+}
+// arrivano tutti i ping del tavolo: si mostrano solo quelli nuovi (non quelli già presenti all'apertura)
+export function setPingsData(list) {
+  const fresh = list.filter(p => Date.now() - (p.ts || 0) < PING_LIFE);
+  // il Master fa pulizia dei ping rimasti (per esempio se chi li ha mandati ha chiuso la pagina subito)
+  if (isGm()) list.filter(p => Date.now() - (p.ts || 0) > 60000).forEach(p => deleteDoc(doc(db, 'tables', tid, 'pings', p.id)).catch(() => {}));
+  if (seenPings === null) { seenPings = new Set(list.map(p => p.id)); return; }
+  fresh.forEach(p => { if (!seenPings.has(p.id)) { seenPings.add(p.id); showPing(p); } });
+}
+// il ping parte con lo strumento Sposta, sulla mappa o su una pedina (fase di cattura: prima delle pedine)
+vp.addEventListener('pointerdown', e => {
+  if (S.tool !== 'move' || e.button !== 0 || e.target.closest('#toolbar, #propPanel')) return;
+  startHold(e);
+}, true);
+window.addEventListener('pointermove', e => { if (hold && Math.hypot(e.clientX - hold.sx, e.clientY - hold.sy) > 6) cancelHold(); });
+window.addEventListener('pointerup', cancelHold);
+window.addEventListener('pointercancel', cancelHold);
+
+/* ---------- strumenti ---------- */
+const drawTool = { down: drawDown, move: drawMove };
+tools.draw = drawTool; tools.area = drawTool; tools.erase = { down: drawDown };
+vp.addEventListener('pointerup', () => { if (sketch) drawUp(); });
+window.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || e.target.closest('input,textarea,select')) return;
+  if (sketch) { sketch = null; drawSketch(); return; }
+  if (['draw', 'area', 'erase'].includes(S.tool)) setTool('move');
+});
+on('strumento', () => { vp.classList.toggle('erasing', S.tool === 'erase'); if (sketch) { sketch = null; drawSketch(); } });
+on('pedine', renderDraws);          // le emanazioni seguono le pedine
+on('mappa', () => { lastKey = ''; renderDraws(); });

@@ -9,6 +9,7 @@ import './dadi.js';
 import './menu.js';
 import { setWallsData, setSecretsData } from './muri.js';
 import { setPropsData } from './oggetti.js';
+import { setDrawsData, setPingsData } from './disegni.js';
 
 if (!tid) location.replace('index.html');
 onAuthStateChanged(auth, async u => {
@@ -20,6 +21,7 @@ onAuthStateChanged(auth, async u => {
     S.role = me.data().role;
   } catch (e) { $('loading').textContent = 'Non puoi aprire questo tavolo.'; return; }
   document.querySelectorAll('.gmOnly').forEach(el => el.hidden = !isGm());
+  $('viewport').classList.toggle('gmv', isGm());
   $('who').textContent = (isGm() ? '👑 Master' : '🎲 Giocatore') + ' · ' + (u.displayName || u.email);
   listen();
 });
@@ -48,6 +50,8 @@ function listen() {
     S.tokens = s.docs.map(d => ({ id: d.id, ...d.data() }));
     emit('pedine');
   }, fail);
+  onSnapshot(collection(db, ...T('draws')), s => setDrawsData(s.docs.map(d => ({ id: d.id, ...d.data() }))), fail);
+  onSnapshot(collection(db, ...T('pings')), s => setPingsData(s.docs.map(d => ({ id: d.id, ...d.data() }))), fail);
   onSnapshot(collection(db, ...T('props')), s => setPropsData(s.docs.map(d => ({ id: d.id, ...d.data() }))), fail);
   onSnapshot(collection(db, ...T('walls')), s => setWallsData(s.docs.map(d => ({ id: d.id, ...d.data() }))), fail);
   if (isGm()) onSnapshot(collection(db, ...T('secretWalls')), s => {

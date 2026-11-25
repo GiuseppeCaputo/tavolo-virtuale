@@ -1,7 +1,7 @@
 # Tavolo virtuale
 
 Tavolo da gioco di ruolo online: account, tavoli con Master e giocatori, inviti tramite link,
-mappa condivisa con pedine, dadi, muri, porte e oggetti di scena in tempo reale.
+mappa condivisa con pedine, dadi, muri, porte, oggetti di scena, disegni, aree e ping in tempo reale.
 
 ## Struttura
 
@@ -25,6 +25,7 @@ public/                  le pagine pubblicate su Firebase Hosting
       menu.js            menu degli strumenti (Sposta, Muri e porte…)
       muri.js            muri, porte, finestre, porte segrete
       oggetti.js         oggetti di scena (piazzare, spostare, ruotare; ostacoli per i giocatori)
+      disegni.js         disegni a mano libera, aree degli incantesimi, gomma, ping
 firestore.rules          regole di sicurezza del database
 storage.rules            regole di sicurezza delle immagini (mappe)
 firebase.json            configurazione di Firebase (hosting, regole, emulatori)
@@ -51,6 +52,8 @@ lo si importa in `main.js` e ci si iscrive agli avvisi necessari.
 | `tables/{id}/rolls/{id}` | tiri di dado | membri |
 | `tables/{id}/walls/{id}` | muri, porte, finestre (le porte segrete appaiono come muri) | membri |
 | `tables/{id}/props/{id}` | oggetti di scena (tipo, posizione, rotazione, scala) | membri |
+| `tables/{id}/draws/{id}` | disegni a mano libera e aree degli incantesimi | membri |
+| `tables/{id}/pings/{id}` | ping (si cancellano da soli dopo pochi secondi) | membri |
 | `tables/{id}/secretWalls/{id}` | quali muri sono porte segrete | solo il Master |
 
 ## Pubblicare (dal proprio PC, Windows)

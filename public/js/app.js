@@ -294,7 +294,7 @@ function openTable(tid) {
     if (!confirmInline(e.currentTarget, 'Eliminare per sempre?')) return;
     try {
       // via anche pedine, tiri, muri, segreti del Master e impostazioni della mappa del tavolo
-      const extra = await Promise.all(['tokens', 'rolls', 'board', 'walls', 'secretWalls', 'props', 'gm'].map(c => getDocs(collection(db, 'tables', tid, c)).catch(() => ({ docs: [] }))));
+      const extra = await Promise.all(['tokens', 'rolls', 'board', 'walls', 'secretWalls', 'props', 'draws', 'pings', 'gm'].map(c => getDocs(collection(db, 'tables', tid, c)).catch(() => ({ docs: [] }))));
       const refs = extra.flatMap(q => q.docs);
       const mapPath = (refs.find(d => d.ref.path.endsWith('/board/main'))?.data() || {}).mapPath;
       // un gruppo di scritture ne contiene al massimo 500: i documenti si cancellano a blocchi

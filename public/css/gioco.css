@@ -38,6 +38,16 @@ button,input,select{font:inherit;color:inherit}
 #propSel{position:fixed;z-index:25;display:flex;align-items:center;gap:4px;background:rgba(31,28,23,.96);border:1px solid var(--gold);border-radius:9px;padding:4px 6px;box-shadow:0 6px 18px rgba(0,0,0,.5);transform:translate(-50%,-100%)}
 #propSel .btn{padding:3px 9px}
 #psName{font-size:12px;font-weight:600;margin-right:4px;white-space:nowrap}
+#drawsLayer{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
+#viewport.erasing #drawsLayer .draw{pointer-events:visiblePainted;cursor:pointer}
+#viewport.erasing #drawsLayer .draw.mine:hover,#viewport.erasing.gmv #drawsLayer .draw:hover{opacity:.45}
+#viewport.erasing .token{pointer-events:none}
+.ping circle{transform-box:fill-box;transform-origin:center;animation:pingr 1.6s ease-out 3}
+.ping circle.r2{animation-delay:.5s}
+@keyframes pingr{0%{transform:scale(.2);opacity:1}100%{transform:scale(1.6);opacity:0}}
+.mi.sub{padding-left:26px}
+.mi select{margin-left:auto;width:auto;padding:2px 4px;font-size:12px}
+.mlabel{padding:6px 10px 2px;font-size:11px;color:var(--muted)}
 #wallsLayer{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
 #wallsLayer .doorbtn{pointer-events:all;cursor:pointer}
 #viewport.tooling #wallsLayer .doorbtn{pointer-events:none}

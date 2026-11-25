@@ -11,7 +11,7 @@ export const DEFAULT_BOARD = { w: 1500, h: 1000, grid: { size: 50, ox: 0, oy: 0,
 export const S = {
   user: null, role: null, table: null,
   board: DEFAULT_BOARD, tokens: [], members: [], rolls: [], rollsLoaded: false,
-  walls: [], props: [],                     // muri come li vede chi guarda (il Master vede anche le porte segrete)
+  walls: [], props: [], draws: [],                     // muri come li vede chi guarda (il Master vede anche le porte segrete)
   cam: { x: 0, y: 0, z: 1 }, fitted: false, selected: null,
   tool: 'move',                  // strumento in uso (vedi menu.js)
 };

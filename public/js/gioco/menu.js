@@ -30,6 +30,7 @@ document.querySelectorAll('#toolMenu .mhead').forEach(h => h.onclick = e => {
   const g = h.parentNode; openGroup(g.classList.contains('open') ? '' : g.dataset.g);
 });
 $('toolMenu').addEventListener('click', e => {
+  if (e.target.closest('select')) return;              // la tendina della larghezza della Linea non chiude il menu
   const it = e.target.closest('[data-tool]');
   if (it) { setTool(it.dataset.tool, it); $('toolMenu').classList.remove('show'); }
 });
