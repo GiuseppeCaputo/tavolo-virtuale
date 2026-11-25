@@ -26,7 +26,7 @@ let pan = null;
 vp.addEventListener('pointerdown', e => {
   if (e.target.closest('#toolbar, #propPanel')) return;     // pannelli sopra la mappa
   const tl = tools[S.tool];
-  if (tl && e.button !== 1) { tl.down(e); return; }          // strumento attivo (il tasto centrale sposta sempre la vista)
+  if (tl && e.button !== 1) { e.preventDefault(); tl.down(e); return; }   // strumento attivo (il tasto centrale sposta sempre la vista)
   if (e.target.closest('.token') && e.button !== 1) return;  // le pedine si trascinano da sole (pedine.js)
   pan = { sx: e.clientX, sy: e.clientY, cx: cam.x, cy: cam.y, moved: false };
   vp.classList.add('panning'); vp.setPointerCapture(e.pointerId);
@@ -44,6 +44,11 @@ vp.addEventListener('pointerup', () => {
   pan = null; vp.classList.remove('panning');
 });
 vp.addEventListener('contextmenu', e => e.preventDefault());
+// Niente "trascina e rilascia" né selezione del testo del browser sulla mappa: se parte (per esempio fermandosi
+// un attimo mentre si disegna) il browser si prende il mouse, compare il divieto e il disegno si interrompe.
+document.addEventListener('dragstart', e => e.preventDefault());
+document.addEventListener('selectstart', e => { if (e.target.closest && e.target.closest('#viewport') && !e.target.closest('input,textarea,select')) e.preventDefault(); });
+vp.addEventListener('pointercancel', () => { pan = null; vp.classList.remove('panning'); });
 
 // W A S D / frecce (Maiusc = più veloce); non mentre si scrive in un campo
 const PAN_KEYS = { w: [0, 1], arrowup: [0, 1], s: [0, -1], arrowdown: [0, -1], a: [1, 0], arrowleft: [1, 0], d: [-1, 0], arrowright: [-1, 0] };

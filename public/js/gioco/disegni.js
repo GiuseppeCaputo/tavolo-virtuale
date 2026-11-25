@@ -241,6 +241,9 @@ window.addEventListener('pointercancel', cancelHold);
 const drawTool = { down: drawDown, move: drawMove };
 tools.draw = drawTool; tools.area = drawTool; tools.erase = { down: drawDown };
 vp.addEventListener('pointerup', () => { if (sketch) drawUp(); });
+// se il browser interrompe il puntatore, il tratto fatto fin lì si salva comunque
+vp.addEventListener('pointercancel', () => { if (sketch) drawUp(); });
+vp.addEventListener('lostpointercapture', () => { if (sketch) drawUp(); });
 window.addEventListener('keydown', e => {
   if (e.key !== 'Escape' || e.target.closest('input,textarea,select')) return;
   if (sketch) { sketch = null; drawSketch(); return; }

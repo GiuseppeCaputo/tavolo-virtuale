@@ -10,7 +10,7 @@ button,input,select{font:inherit;color:inherit}
 #app{display:flex;height:100vh}
 
 /* ---------- mappa ---------- */
-#viewport{position:relative;flex:1;overflow:hidden;background:radial-gradient(circle at 50% 40%,#2a251d 0,#14120e 70%);touch-action:none;cursor:grab}
+#viewport{user-select:none;-webkit-user-select:none;position:relative;flex:1;overflow:hidden;background:radial-gradient(circle at 50% 40%,#2a251d 0,#14120e 70%);touch-action:none;cursor:grab}
 #viewport.panning{cursor:grabbing}
 #world{position:absolute;left:0;top:0;transform-origin:0 0}
 #mapBg{position:absolute;left:0;top:0;background:#3b3428;
