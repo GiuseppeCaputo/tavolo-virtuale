@@ -43,7 +43,7 @@ export function renderTokens() {
 /* ---------- trascinamento ---------- */
 let drag = null;
 function tokenDown(e) {
-  if (e.button !== 0) return;
+  if (e.button !== 0 || S.tool !== 'move') return;      // con gli altri strumenti il clic passa alla mappa
   e.preventDefault(); e.stopPropagation();
   const el = e.currentTarget, t = S.tokens.find(x => x.id === el.dataset.id);
   if (!t) return;

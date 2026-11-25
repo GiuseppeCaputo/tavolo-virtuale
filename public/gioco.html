@@ -15,11 +15,30 @@
       <div id="mapBg"></div>
       <img id="mapImg" alt="" hidden>
       <canvas id="gridCv"></canvas>
+      <svg id="wallsLayer" xmlns="http://www.w3.org/2000/svg"></svg>
       <div id="tokens"></div>
       <svg id="arrows" xmlns="http://www.w3.org/2000/svg"></svg>
     </div>
     <div id="toolbar">
       <a class="tb" id="backLink" href="index.html">← I miei tavoli</a>
+      <div class="tbwrap gmOnly" hidden>
+        <span class="tb on" id="toolBtn" title="Strumenti">✋ Sposta ▾</span>
+        <div id="toolMenu" class="menu">
+          <div class="mi" data-tool="move" data-label="✋ Sposta">✋ Sposta pedine e mappa</div>
+          <div class="mgrp" data-g="walls">
+            <div class="mhead">🧱 Muri e porte <span class="chev">▸</span></div>
+            <div class="mbody">
+              <div class="mi" data-tool="wall" data-wt="wall" data-label="🧱 Muro">Traccia muro</div>
+              <div class="mi" data-tool="wall" data-wt="door" data-label="🚪 Porta">Traccia porta</div>
+              <div class="mi" data-tool="wall" data-wt="window" data-label="🪟 Finestra">Traccia finestra</div>
+              <div class="mi" data-tool="wall" data-wt="secret" data-label="🕳 Porta segreta">Traccia porta segreta</div>
+              <div class="mi" data-tool="walledit" data-label="🧱 Modifica muri">Modifica / elimina muri</div>
+              <div class="mi danger" id="wallsClear">Cancella tutti i muri</div>
+              <div class="mhint">Clic sugli angoli della griglia, uno dopo l'altro. Per finire: doppio clic, tasto destro o Esc. Le porte si aprono con un clic sul pulsante 🚪 (strumento Sposta).</div>
+            </div>
+          </div>
+        </div>
+      </div>
       <span class="tb" id="fitBtn" title="Adatta la mappa allo schermo">⤢ Adatta</span>
       <span class="tb" id="meBtn" title="Vai alla mia pedina" hidden>◎ La mia pedina</span>
     </div>
@@ -85,6 +104,7 @@
     </div>
   </aside>
 </div>
+<div id="wallPop" hidden></div>
 <div id="rollPops"></div>
 <div id="toast"></div>
 <script type="module" src="js/gioco/main.js"></script>

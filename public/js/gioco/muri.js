@@ -1,0 +1,208 @@
+// Muri, porte, finestre e porte segrete (vista 2D).
+// Il Master li traccia a catena sugli angoli della griglia e li modifica; solo lui apre e chiude le porte.
+// I giocatori vedono sulla mappa solo i pulsanti delle porte (i muri sono già disegnati sull'immagine).
+// Le porte segrete, per i giocatori, sono muri qualsiasi finché il Master non le apre.
+import { db, doc, collection, setDoc, updateDoc, deleteDoc, writeBatch } from '../firebase.js';
+import { $, S, tid, isGm, grid, on, tools, toast, errMsg, confirmInline, svgEl, SVGNS } from './stato.js';
+import { toWorld } from './camera.js';
+import { setTool, closeMenu } from './menu.js';
+
+export const WALL_NAMES = { wall: 'Muro', door: 'Porta', window: 'Finestra', secret: 'Porta segreta' };
+const WALL_COLORS = { wall: '#e8c170', door: '#4cc38a', window: '#5ab4e8', secret: '#b48cff' };
+const MAX_MURI = 1500;
+const fmtM = v => v.toLocaleString('it-IT', { maximumFractionDigits: 1 });
+
+/* ---------- dati ---------- */
+let pubWalls = [], secrets = {};       // muri come stanno nel database, porte segrete (solo Master)
+export function setWallsData(list) { pubWalls = list; merge(); }
+export function setSecretsData(map) { secrets = map; merge(); }
+function merge() {
+  // il Master vede le porte segrete per quello che sono
+  S.walls = pubWalls.map(w => secrets[w.id] ? Object.assign({}, w, { t: 'secret', locked: !!secrets[w.id].locked }) : w);
+  renderWalls();
+}
+const wallRef = id => doc(db, 'tables', tid, 'walls', id);
+const secretRef = id => doc(db, 'tables', tid, 'secretWalls', id);
+// come appare un muro nel database (quindi ai giocatori): una porta segreta chiusa è un muro, aperta è una porta
+function publicForm(w) {
+  const base = { x1: w.x1, y1: w.y1, x2: w.x2, y2: w.y2 };
+  if (w.t === 'secret') return Object.assign(base, { t: w.open ? 'door' : 'wall', open: !!w.open, locked: false });
+  return Object.assign(base, { t: w.t, open: !!w.open, locked: !!w.locked });
+}
+async function saveWall(w, wasSecret) {
+  try {
+    const b = writeBatch(db);
+    b.set(wallRef(w.id), publicForm(w));
+    if (w.t === 'secret') b.set(secretRef(w.id), { locked: !!w.locked });
+    else if (wasSecret) b.delete(secretRef(w.id));
+    await b.commit();
+  } catch (er) { toast(errMsg(er), true); }
+}
+async function addWalls(list) {
+  if (S.walls.length + list.length > MAX_MURI) return toast('Troppi muri su questa mappa (massimo ' + MAX_MURI + ')', true);
+  try {
+    const b = writeBatch(db);
+    list.forEach(w => {
+      const ref = doc(collection(db, 'tables', tid, 'walls'));
+      b.set(ref, publicForm(Object.assign({ open: false, locked: false }, w)));
+      if (w.t === 'secret') b.set(secretRef(ref.id), { locked: false });
+    });
+    await b.commit();
+  } catch (er) { toast(errMsg(er), true); }
+}
+async function delWall(w) {
+  try {
+    const b = writeBatch(db); b.delete(wallRef(w.id)); if (w.t === 'secret') b.delete(secretRef(w.id)); await b.commit();
+  } catch (er) { toast(errMsg(er), true); }
+}
+export function toggleDoor(w) {
+  if (!isGm()) return toast('Solo il Master può aprire e chiudere le porte: chiedi a lui (magari con una prova)', true);
+  if (w.t !== 'door' && w.t !== 'secret') return;
+  saveWall(Object.assign({}, w, { open: !w.open }), w.t === 'secret');
+}
+
+/* ---------- disegno ---------- */
+let lastKey = '';
+function renderWalls() {
+  const sv = $('wallsLayer'), g = grid(), editing = S.tool === 'wall' || S.tool === 'walledit';
+  const key = JSON.stringify([S.walls, g.size, isGm(), editing]);
+  if (key === lastKey) return;
+  lastKey = key;
+  sv.querySelectorAll('.wl').forEach(e => e.remove());
+  const w0 = Math.max(3, g.size * .08);
+  S.walls.forEach(w => {
+    if (!isGm() && w.t !== 'door') return;             // ai giocatori solo i pulsanti delle porte
+    const grp = svgEl(sv, 'g', { class: 'wl', 'data-id': w.id });
+    if (isGm()) {
+      const col = WALL_COLORS[w.t] || '#ccc';
+      svgEl(grp, 'line', { x1: w.x1, y1: w.y1, x2: w.x2, y2: w.y2, stroke: '#000', 'stroke-opacity': .6, 'stroke-width': w0 + 3, 'stroke-linecap': 'round' });
+      svgEl(grp, 'line', { x1: w.x1, y1: w.y1, x2: w.x2, y2: w.y2, stroke: col, 'stroke-width': w0, 'stroke-linecap': 'round',
+        'stroke-dasharray': w.t === 'secret' ? (w0 * 2) + ' ' + w0 : w.t === 'window' ? (w0 * .8) + ' ' + (w0 * .8) : 'none', opacity: w.open ? .45 : 1 });
+    }
+    if (w.t === 'door' || w.t === 'secret') {          // pulsante della porta: apri / chiudi con un clic
+      const mx = (w.x1 + w.x2) / 2, my = (w.y1 + w.y2) / 2, r = Math.max(8, g.size * .2);
+      const b = svgEl(grp, 'g', { class: 'doorbtn', 'data-id': w.id });
+      svgEl(b, 'circle', { cx: mx, cy: my, r, fill: w.open ? '#244d2b' : (w.locked ? '#5b2420' : '#3a2a16'), stroke: '#fff', 'stroke-width': 1.5 });
+      svgEl(b, 'text', { x: mx, y: my, 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': r * 1.1 }).textContent = !w.open && w.locked ? '🔒' : '🚪';
+      b.appendChild(document.createElementNS(SVGNS, 'title')).textContent = (w.open ? 'Porta aperta' : w.locked ? 'Porta chiusa a chiave' : 'Porta chiusa') +
+        (w.t === 'secret' ? ' (segreta)' : '') + (isGm() ? ' – clic per ' + (w.open ? 'chiudere' : 'aprire') : ' – solo il Master può aprirla');
+      if (!isGm()) b.style.cursor = 'help';
+      b.addEventListener('pointerdown', ev => {
+        if (S.tool !== 'move') return;
+        ev.stopPropagation(); ev.preventDefault();
+        toggleDoor(S.walls.find(x => x.id === w.id) || w);
+      });
+    }
+  });
+  const tmp = sv.querySelector('[data-k="wtmp"]'); if (tmp) sv.appendChild(tmp);
+}
+
+/* ---------- tracciamento a catena ---------- */
+// clic su un angolo della griglia, clic sul successivo… doppio clic, stesso punto due volte, Esc o tasto destro per finire
+let chain = null;
+function snapCorner(p) {
+  const g = grid();
+  return { x: g.ox + Math.round((p.x - g.ox) / g.size) * g.size, y: g.oy + Math.round((p.y - g.oy) / g.size) * g.size };
+}
+const wallType = () => S.toolOpt.wt || 'wall';
+function wallDown(e) {
+  if (e.button === 2) return finishChain();
+  if (e.button !== 0) return;
+  const p = snapCorner(toWorld(e));
+  if (!chain) chain = { pts: [[p.x, p.y]], cur: [p.x, p.y], t: wallType() };
+  else {
+    const last = chain.pts[chain.pts.length - 1];
+    if (last[0] === p.x && last[1] === p.y) return finishChain();
+    chain.pts.push([p.x, p.y]);
+  }
+  drawChain();
+}
+function wallMove(e) {
+  if (!chain) return;
+  const p = snapCorner(toWorld(e));
+  chain.cur = [p.x, p.y];
+  drawChain();
+}
+function drawChain() {
+  const sv = $('wallsLayer'), g = grid();
+  let grp = sv.querySelector('[data-k="wtmp"]');
+  if (!grp) grp = svgEl(sv, 'g', { 'data-k': 'wtmp' });
+  grp.innerHTML = '';
+  if (!chain) return;
+  const pts = chain.pts.concat([chain.cur]), col = WALL_COLORS[chain.t], w0 = Math.max(3, g.size * .08);
+  svgEl(grp, 'polyline', { points: pts.map(p => p.join(',')).join(' '), fill: 'none', stroke: col, 'stroke-width': w0, 'stroke-dasharray': '6 4', 'stroke-linecap': 'round' });
+  pts.forEach(p => svgEl(grp, 'circle', { cx: p[0], cy: p[1], r: w0 * 1.3, fill: col, stroke: '#000' }));
+  const a = chain.pts[chain.pts.length - 1], b = chain.cur;
+  const len = Math.hypot(b[0] - a[0], b[1] - a[1]) / g.size * 1.5;
+  if (len > 0) {
+    const fs = Math.max(12, g.size * .28);
+    svgEl(grp, 'text', { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 - fs * .6, 'text-anchor': 'middle', fill: '#fff', stroke: '#000', 'stroke-width': 3, 'paint-order': 'stroke', 'font-size': fs, 'font-weight': 700 })
+      .textContent = WALL_NAMES[chain.t] + ' ' + fmtM(Math.round(len * 10) / 10) + ' m';
+  }
+}
+function finishChain() {
+  const c = chain; chain = null;
+  const tmp = $('wallsLayer').querySelector('[data-k="wtmp"]'); if (tmp) tmp.remove();
+  if (!c || c.pts.length < 2) return;
+  const list = [];
+  for (let i = 1; i < c.pts.length; i++) list.push({ x1: c.pts[i - 1][0], y1: c.pts[i - 1][1], x2: c.pts[i][0], y2: c.pts[i][1], t: c.t });
+  addWalls(list);
+}
+
+/* ---------- modifica: clic vicino a un muro ---------- */
+function distSeg(px, py, w) {
+  const dx = w.x2 - w.x1, dy = w.y2 - w.y1, L2 = dx * dx + dy * dy || 1;
+  const t = Math.max(0, Math.min(1, ((px - w.x1) * dx + (py - w.y1) * dy) / L2));
+  return Math.hypot(px - (w.x1 + t * dx), py - (w.y1 + t * dy));
+}
+function editDown(e) {
+  if (e.button !== 0) return;
+  const p = toWorld(e);
+  let best = null, bd = 12 / S.cam.z;
+  S.walls.forEach(w => { const d = distSeg(p.x, p.y, w); if (d < bd) { bd = d; best = w; } });
+  if (!best) return hidePop();
+  showPop(best, e.clientX, e.clientY);
+}
+function showPop(w, x, y) {
+  const pop = $('wallPop');
+  pop.innerHTML = '<div class="row"><b>' + WALL_NAMES[w.t] + '</b></div>' +
+    '<div class="row"><select id="wpT">' + Object.keys(WALL_NAMES).map(k => '<option value="' + k + '"' + (k === w.t ? ' selected' : '') + '>' + WALL_NAMES[k] + '</option>').join('') + '</select></div>' +
+    (w.t === 'door' || w.t === 'secret' ? '<div class="row"><label style="min-width:0"><input type="checkbox" id="wpO"' + (w.open ? ' checked' : '') + '> Aperta</label>' +
+      '<label style="min-width:0;margin-left:8px"><input type="checkbox" id="wpL"' + (w.locked ? ' checked' : '') + '> Chiusa a chiave</label></div>' : '') +
+    '<div class="row"><button class="btn danger" id="wpDel" style="flex:1">Elimina</button><button class="btn" id="wpX">Chiudi</button></div>';
+  pop.style.left = Math.min(x + 10, window.innerWidth - 220) + 'px'; pop.style.top = Math.min(y + 10, window.innerHeight - 160) + 'px';
+  pop.hidden = false;
+  const cur = () => S.walls.find(o => o.id === w.id) || w;
+  $('wpT').onchange = ev => { const c = cur(); saveWall(Object.assign({}, c, { t: ev.target.value, open: false }), c.t === 'secret'); hidePop(); };
+  if ($('wpO')) $('wpO').onchange = ev => { const c = cur(); saveWall(Object.assign({}, c, { open: ev.target.checked }), c.t === 'secret'); };
+  if ($('wpL')) $('wpL').onchange = ev => { const c = cur(); saveWall(Object.assign({}, c, { locked: ev.target.checked }), c.t === 'secret'); };
+  $('wpDel').onclick = () => { delWall(cur()); hidePop(); };
+  $('wpX').onclick = hidePop;
+}
+const hidePop = () => { $('wallPop').hidden = true; };
+
+$('wallsClear').onclick = async e => {
+  if (!confirmInline(e.currentTarget)) return;
+  closeMenu();
+  try {
+    const list = S.walls.slice();
+    for (let i = 0; i < list.length; i += 200) {      // al massimo 500 scritture per gruppo: muro + eventuale segreto
+      const b = writeBatch(db);
+      list.slice(i, i + 200).forEach(w => { b.delete(wallRef(w.id)); if (w.t === 'secret') b.delete(secretRef(w.id)); });
+      await b.commit();
+    }
+    toast('Muri cancellati');
+  } catch (er) { toast(errMsg(er), true); }
+};
+
+tools.wall = { down: wallDown, move: wallMove };
+tools.walledit = { down: editDown };
+$('viewport').addEventListener('dblclick', () => { if (S.tool === 'wall') finishChain(); });
+window.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || e.target.closest('input,textarea,select')) return;
+  if (chain) return finishChain();
+  if (!$('wallPop').hidden) return hidePop();
+  if (S.tool === 'wall' || S.tool === 'walledit') setTool('move');
+});
+on('strumento', () => { if (chain) finishChain(); if (S.tool !== 'walledit') hidePop(); renderWalls(); });
+on('mappa', () => { lastKey = ''; renderWalls(); });

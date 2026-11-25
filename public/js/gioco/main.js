@@ -6,6 +6,8 @@ import './camera.js';
 import './mappa.js';
 import './pedine.js';
 import './dadi.js';
+import './menu.js';
+import { setWallsData, setSecretsData } from './muri.js';
 
 if (!tid) location.replace('index.html');
 onAuthStateChanged(auth, async u => {
@@ -44,6 +46,10 @@ function listen() {
   onSnapshot(collection(db, ...T('tokens')), s => {
     S.tokens = s.docs.map(d => ({ id: d.id, ...d.data() }));
     emit('pedine');
+  }, fail);
+  onSnapshot(collection(db, ...T('walls')), s => setWallsData(s.docs.map(d => ({ id: d.id, ...d.data() }))), fail);
+  if (isGm()) onSnapshot(collection(db, ...T('secretWalls')), s => {
+    const m = {}; s.docs.forEach(d => { m[d.id] = d.data(); }); setSecretsData(m);
   }, fail);
   onSnapshot(query(collection(db, ...T('rolls')), orderBy('ts', 'desc'), limit(40)), s => {
     S.rolls = s.docs.map(d => ({ id: d.id, ...d.data() })); S.rollsLoaded = true;

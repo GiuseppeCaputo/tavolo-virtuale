@@ -1,0 +1,37 @@
+// Menu degli strumenti (in alto a sinistra): Sposta, Muri e porte… diviso in gruppi che si aprono uno alla volta.
+// Ogni voce ha data-tool (e facoltativi data-wt, data-label); la scelta finisce in S.tool e si avvisa con emit('strumento').
+import { $, vp, S, emit } from './stato.js';
+
+let lastItem = null;
+export function setTool(tool, item) {
+  S.tool = tool;
+  S.toolOpt = item ? Object.assign({}, item.dataset) : {};
+  lastItem = item || document.querySelector('#toolMenu [data-tool="' + tool + '"]');
+  vp.classList.toggle('tooling', tool !== 'move');
+  updateToolUI();
+  emit('strumento');
+}
+function updateToolUI() {
+  const label = lastItem ? (lastItem.dataset.label || lastItem.textContent.trim()) : '✋ Sposta';
+  $('toolBtn').textContent = label + ' ▾';
+  document.querySelectorAll('#toolMenu [data-tool]').forEach(x => x.classList.toggle('on', x === lastItem));
+  document.querySelectorAll('#toolMenu .mgrp').forEach(g => g.classList.toggle('active', !!(lastItem && g.contains(lastItem))));
+}
+const openGroup = g => document.querySelectorAll('#toolMenu .mgrp').forEach(x => x.classList.toggle('open', x.dataset.g === g));
+
+$('toolBtn').onclick = e => {
+  e.stopPropagation();
+  const m = $('toolMenu');
+  if (!m.classList.contains('show')) openGroup(lastItem && lastItem.closest('.mgrp') ? lastItem.closest('.mgrp').dataset.g : '');
+  m.classList.toggle('show');
+};
+document.querySelectorAll('#toolMenu .mhead').forEach(h => h.onclick = e => {
+  e.stopPropagation();
+  const g = h.parentNode; openGroup(g.classList.contains('open') ? '' : g.dataset.g);
+});
+$('toolMenu').addEventListener('click', e => {
+  const it = e.target.closest('[data-tool]');
+  if (it) { setTool(it.dataset.tool, it); $('toolMenu').classList.remove('show'); }
+});
+export const closeMenu = () => $('toolMenu').classList.remove('show');
+document.addEventListener('pointerdown', e => { if (!e.target.closest('.tbwrap')) closeMenu(); });

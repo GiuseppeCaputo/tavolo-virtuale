@@ -1,5 +1,5 @@
 // Camera della vista 2D: trascinare lo sfondo, rotellina per lo zoom, W A S D o frecce per scorrere.
-import { $, vp, world, S, grid, select } from './stato.js';
+import { $, vp, world, S, grid, select, tools } from './stato.js';
 
 const cam = S.cam;
 export function applyCam() { world.style.transform = `translate(${cam.x}px,${cam.y}px) scale(${cam.z})`; }
@@ -24,11 +24,16 @@ vp.addEventListener('wheel', e => {
 
 let pan = null;
 vp.addEventListener('pointerdown', e => {
-  if (e.target.closest('#toolbar') || e.target.closest('.token')) return;
+  if (e.target.closest('#toolbar')) return;
+  const tl = tools[S.tool];
+  if (tl && e.button !== 1) { tl.down(e); return; }          // strumento attivo (il tasto centrale sposta sempre la vista)
+  if (e.target.closest('.token') && e.button !== 1) return;  // le pedine si trascinano da sole (pedine.js)
   pan = { sx: e.clientX, sy: e.clientY, cx: cam.x, cy: cam.y, moved: false };
   vp.classList.add('panning'); vp.setPointerCapture(e.pointerId);
 });
 vp.addEventListener('pointermove', e => {
+  const tl = tools[S.tool];
+  if (tl && tl.move) tl.move(e);
   if (!pan) return;
   cam.x = pan.cx + e.clientX - pan.sx; cam.y = pan.cy + e.clientY - pan.sy;
   if (Math.abs(e.clientX - pan.sx) + Math.abs(e.clientY - pan.sy) > 4) pan.moved = true;

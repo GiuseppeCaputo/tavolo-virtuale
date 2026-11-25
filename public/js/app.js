@@ -3,6 +3,7 @@ import {
   auth, db, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail,
   sendEmailVerification, updateProfile, signOut, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult,
   doc, collection, getDoc, setDoc, updateDoc, onSnapshot, writeBatch, serverTimestamp, getDocs,
+  storage, storageRef, deleteObject,
 } from './firebase.js';
 
 const $ = id => document.getElementById(id);
@@ -292,10 +293,16 @@ function openTable(tid) {
   $('deleteBtn').onclick = async e => {
     if (!confirmInline(e.currentTarget, 'Eliminare per sempre?')) return;
     try {
-      // via anche pedine, tiri e impostazioni della mappa del tavolo
-      const extra = await Promise.all(['tokens', 'rolls', 'board'].map(c => getDocs(collection(db, 'tables', tid, c)).catch(() => ({ docs: [] }))));
+      // via anche pedine, tiri, muri, segreti del Master e impostazioni della mappa del tavolo
+      const extra = await Promise.all(['tokens', 'rolls', 'board', 'walls', 'secretWalls', 'gm'].map(c => getDocs(collection(db, 'tables', tid, c)).catch(() => ({ docs: [] }))));
+      const refs = extra.flatMap(q => q.docs);
+      const mapPath = (refs.find(d => d.ref.path.endsWith('/board/main'))?.data() || {}).mapPath;
+      // un gruppo di scritture ne contiene al massimo 500: i documenti si cancellano a blocchi
+      for (let i = 0; i < refs.length; i += 450) {
+        const bb = writeBatch(db); refs.slice(i, i + 450).forEach(d => bb.delete(d.ref)); await bb.commit();
+      }
+      if (mapPath) await deleteObject(storageRef(storage, mapPath)).catch(() => {});   // anche l'immagine della mappa
       const b = writeBatch(db);
-      extra.forEach(q => q.docs.forEach(d => b.delete(d.ref)));
       members.forEach(m => b.delete(doc(db, 'tables', tid, 'members', m.id)));
       if (table && table.invite) b.delete(doc(db, 'invites', table.invite));
       b.delete(doc(db, 'tables', tid));

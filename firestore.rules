@@ -58,6 +58,26 @@ service cloud.firestore {
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['x', 'y', 'hp'])
             && request.resource.data.x is int && request.resource.data.y is int));
       }
+      // Muri, porte e finestre: li vedono i membri, li crea e modifica solo il Master.
+      // Le porte segrete qui sembrano muri (t = 'wall'): il fatto che siano segrete sta in secretWalls.
+      match /walls/{w} {
+        allow read: if signedIn() && isMember(tid);
+        allow delete: if signedIn() && isGm(tid);
+        allow create, update: if signedIn() && isGm(tid)
+          && request.resource.data.keys().hasOnly(['x1', 'y1', 'x2', 'y2', 't', 'open', 'locked'])
+          && request.resource.data.x1 is int && request.resource.data.y1 is int
+          && request.resource.data.x2 is int && request.resource.data.y2 is int
+          && request.resource.data.t in ['wall', 'door', 'window']
+          && request.resource.data.open is bool && request.resource.data.locked is bool;
+      }
+      // Porte segrete: un documento per porta (con l'id del muro), visibile solo al Master.
+      match /secretWalls/{w} {
+        allow read, write: if signedIn() && isGm(tid);
+      }
+      // Altri segreti del Master (in futuro: note, mostri nascosti…): solo il Master.
+      match /gm/{d} {
+        allow read, write: if signedIn() && isGm(tid);
+      }
       // Tiri di dado: ognuno scrive solo i propri; nessuno li modifica; il Master può svuotare lo storico.
       match /rolls/{r} {
         allow read: if signedIn() && isMember(tid);
