@@ -27,6 +27,17 @@ service cloud.firestore {
           && okName(request.resource.data.name, 60)
           && request.resource.data.role in ['gm', 'player'];
       }
+      // bestiario personale del Master: creature personalizzate e immagine per tipo di creatura (solo lui)
+      match /creatures/{c} {
+        allow read, delete: if signedIn() && me() == uid;
+        allow create, update: if signedIn() && me() == uid && okName(request.resource.data.n, 60);
+      }
+      match /creatureImgs/{m} {
+        allow read, delete: if signedIn() && me() == uid;
+        allow create, update: if signedIn() && me() == uid
+          && request.resource.data.keys().hasOnly(['img', 'imgPath'])
+          && request.resource.data.img is string && request.resource.data.img.size() < 2000;
+      }
     }
 
     match /tables/{tid} {

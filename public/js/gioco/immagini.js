@@ -2,7 +2,7 @@
 // come JPEG 256×256, eliminazione delle immagini che non usa più nessuna pedina.
 // Le pedine tengono l'indirizzo dell'immagine (img) e il percorso del file (imgPath).
 import { storage, storageRef, uploadBytes, getDownloadURL, deleteObject } from '../firebase.js';
-import { $, tid, toast, errMsg } from './stato.js';
+import { $, S, tid, toast, errMsg } from './stato.js';
 
 const CROP = 600, OUT = 256;              // canvas interno 600 px (mostrato a 300 per nitidezza); file finale 256 px
 const crop = { img: null, z: 1, cx: 0, cy: 0, drag: null, done: null };
@@ -78,8 +78,9 @@ $('cropOk').onclick = () => {
 };
 
 // Carica il JPEG ritagliato: restituisce { img: indirizzo, imgPath: percorso del file }
-export async function uploadTokenImage(blob) {
-  const path = 'tables/' + tid + '/tokens/' + Date.now() + '-' + Math.random().toString(36).slice(2, 10) + '.jpg';
+// forType: immagine per tutte le creature di un tipo → nella cartella del Master (vale in tutti i suoi tavoli)
+export async function uploadTokenImage(blob, forType) {
+  const path = (forType ? 'users/' + S.user.uid + '/creatures/' : 'tables/' + tid + '/tokens/') + Date.now() + '-' + Math.random().toString(36).slice(2, 10) + '.jpg';
   const r = storageRef(storage, path);
   await uploadBytes(r, blob, { contentType: 'image/jpeg' });
   return { img: await getDownloadURL(r), imgPath: path };

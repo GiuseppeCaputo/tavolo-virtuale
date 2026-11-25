@@ -301,7 +301,7 @@ function openTable(tid) {
       const refs = lists.flatMap(q => q.docs);
       const mapPaths = [...new Set(refs.filter(d => /\/board\/main$/.test(d.ref.path)).map(d => (d.data() || {}).mapPath).filter(Boolean))];
       // immagini delle pedine (tokens e gmTokens hanno imgPath)
-      const imgPaths = [...new Set(refs.filter(d => /\/(tokens|gmTokens)\/[^/]+$/.test(d.ref.path)).map(d => (d.data() || {}).imgPath).filter(Boolean))];
+      const imgPaths = [...new Set(refs.filter(d => /\/(tokens|gmTokens)\/[^/]+$/.test(d.ref.path)).map(d => (d.data() || {}).imgPath).filter(p => p && p.startsWith('tables/' + tid + '/')))];   // le immagini per tipo del bestiario restano
       // un gruppo di scritture ne contiene al massimo 500: i documenti si cancellano a blocchi
       for (let i = 0; i < refs.length; i += 450) {
         const bb = writeBatch(db); refs.slice(i, i + 450).forEach(d => bb.delete(d.ref)); await bb.commit();

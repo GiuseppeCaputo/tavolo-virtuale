@@ -124,6 +124,7 @@
       <div class="tab on" data-pane="pDice">Dadi</div>
       <div class="tab" data-pane="pTok">Pedine</div>
       <div class="tab gmOnly" data-pane="pMap" hidden>Mappa</div>
+      <div class="tab gmOnly" data-pane="pBest" hidden>Bestiario</div>
     </div>
 
     <!-- DADI -->
@@ -178,12 +179,28 @@
       <p class="small muted">Usa ☀️ Rivela e 🌑 Copri dal menu ✋ ▾ → Nebbia di guerra e trascina sulla mappa. Tu la vedi trasparente, i giocatori nera. Mostri e PNG coperti dalla nebbia vengono nascosti ai giocatori in automatico.</p>
       <div class="row"><button class="btn" id="fogAllR" style="flex:1">Rivela tutto</button><button class="btn" id="fogAllC" style="flex:1">Copri tutto</button></div>
     </div>
+
+    <!-- BESTIARIO (Master) -->
+    <div class="pane" id="pBest">
+      <div id="bestLoad" class="small muted">Apri questa scheda per caricare il bestiario…</div>
+      <div id="bestUi" hidden>
+        <div class="row"><input type="text" id="bSearch" placeholder="Cerca (anche in inglese): goblin, drago rosso…"></div>
+        <div class="row"><select id="bType"></select><select id="bCr" title="Grado di Sfida massimo"></select></div>
+        <div class="row"><button class="btn wide" id="bNew">＋ Nuova creatura personalizzata</button></div>
+        <div class="small muted" id="bCount"></div>
+        <div class="blist" id="bList"></div>
+        <div id="bPrev"></div>
+        <p class="small muted srd">Questo lavoro include materiale del System Reference Document 5.2 («SRD 5.2») di Wizards of the Coast LLC, disponibile su https://dnd.wizards.com/resources/systems-reference-document. L'SRD 5.2 è concesso in licenza secondo la Creative Commons Attribuzione 4.0 Internazionale (https://creativecommons.org/licenses/by/4.0/legalcode). Traduzione italiana non ufficiale, con distanze convertite in metri.</p>
+      </div>
+    </div>
   </aside>
 </div>
 <div id="wallPop" hidden></div>
 <div id="propSel" hidden><span id="psName"></span><button class="btn" id="psL" title="Ruota a sinistra di 45°">↺</button><button class="btn" id="psR" title="Ruota a destra di 45°">↻</button><button class="btn" id="psS" title="Più piccolo">−</button><button class="btn" id="psB" title="Più grande">＋</button><button class="btn danger" id="psD" title="Elimina (Canc)">🗑</button></div>
 <div id="rollPops"></div>
 <div id="toast"></div>
+<!-- finestra per la scheda della creatura e il modulo delle creature personalizzate -->
+<div id="modal" hidden><div id="modalCard"><button id="modalClose" title="Chiudi">×</button><div id="modalBody"></div></div></div>
 <!-- finestra di ritaglio dell'immagine della pedina (solo Master) -->
 <div id="cropBox" hidden tabindex="-1"><div id="cropCard">
   <h3>Ritaglia l'immagine</h3>

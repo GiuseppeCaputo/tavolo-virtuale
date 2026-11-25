@@ -12,6 +12,8 @@ public/                  le pagine pubblicate su Firebase Hosting
   css/
     style.css            stile delle pagine account e tavoli
     gioco.css            stile del tavolo da gioco
+  data/
+    bestiario_it.json    le 341 creature dell'SRD 5.2 in italiano (licenza CC BY 4.0, attribuzione nella scheda Bestiario)
   js/
     firebase.js          collegamento a Firebase (configurazione pubblica)
     versione.js          numero di versione e avviso «È disponibile un aggiornamento»
@@ -25,6 +27,7 @@ public/                  le pagine pubblicate su Firebase Hosting
       nebbia.js          nebbia di guerra: pennello svela/copri, cosa vedono i giocatori
       pedine.js          pedine (dati pubblici, riservati e nascosti), trascinamento, elenco, scheda
       immagini.js        immagini delle pedine (solo Master): finestra di ritaglio, caricamento su Storage
+      bestiario.js       bestiario (solo Master): creature SRD e personali, scheda con tiri, aggiunta alla scena
       barre.js           PF e barre extra con 👁/🙈, opzioni «Mostra / nascondi»
       dadi.js            formule, tiri, storico, riquadro del risultato
       menu.js            menu degli strumenti (Sposta, Muri e porte…)
@@ -58,6 +61,9 @@ lo si importa in `main.js` e ci si iscrive agli avvisi necessari.
 |---|---|---|
 | `users/{uid}` | nome visibile agli altri | solo l'utente |
 | `users/{uid}/tables/{id}` | elenco "I miei tavoli" (nome, ruolo) | solo l'utente |
+| `users/{uid}/creatures/{id}` | creature personalizzate del bestiario (valgono in tutti i tavoli dell'utente) | solo l'utente |
+| `users/{uid}/creatureImgs/{creatura}` | immagine usata per tutte le creature di quel tipo | solo l'utente |
+| Storage `users/{uid}/creatures/…` | i file delle immagini per tipo di creatura | le carica solo l'utente |
 | `tables/{id}` | nome del tavolo, proprietario, codice invito | membri del tavolo |
 | `tables/{id}/members/{uid}` | ruolo (gm / player) e nome | membri del tavolo |
 | `invites/{codice}` | tavolo a cui porta, attivo sì/no | chi conosce il codice (registrato) |
@@ -73,7 +79,7 @@ lo si importa in `main.js` e ci si iscrive agli avvisi necessari.
 | `tables/{id}/tokens/{id}` | pedine: ciò che vedono tutti; `scene` = scena della pedina (`*` = tutte, posizione in `pos.{sid}`) | Master; giocatori solo pedine della scena in onda |
 | Storage `tables/{id}/maps/…` | immagini delle mappe (massimo 15 MB) | membri; le carica il Master |
 | Storage `tables/{id}/tokens/…` | immagini delle pedine, JPEG 256×256 (campi `img` e `imgPath` della pedina) | membri; le carica solo il Master |
-| `tables/{id}/tokenPriv/{id}` | dati completi delle pedine: PF, barre anche 🙈, CA | Master e proprietario |
+| `tables/{id}/tokenPriv/{id}` | dati completi delle pedine: PF, barre anche 🙈, CA, creatura del bestiario (`mon`) | Master e proprietario |
 | `tables/{id}/gmTokens/{id}` | pedine nascoste ai giocatori (anche quelle coperte dalla nebbia) | solo il Master |
 | `tables/{id}/rolls/{id}` | tiri di dado | membri |
 | `tables/{id}/gmRolls/{id}` | tiri segreti del Master | solo il Master |

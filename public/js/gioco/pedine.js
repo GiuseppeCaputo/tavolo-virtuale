@@ -6,7 +6,7 @@
 //   tokenPriv/{id}  i dati completi (PF, barre anche 🙈, CA): li leggono il Master e il proprietario
 //   gmTokens/{id}   le pedine nascoste ai giocatori, per intero: solo il Master
 import { db, doc, collection, setDoc, updateDoc, deleteDoc, writeBatch, chiama } from '../firebase.js';
-import { $, vp, S, tid, isGm, grid, on, emit, select, toast, errMsg, esc, confirmInline, memberName, initials, svgEl } from './stato.js';
+import { $, vp, S, tid, isGm, grid, on, emit, select, toast, errMsg, esc, confirmInline, memberName, initials, svgEl, hooks } from './stato.js';
 import { toWorld, centerOn } from './camera.js';
 import { onProp } from './oggetti.js';
 import { view, barRows, barsHTML, renderBarsEd, cleanBars } from './barre.js';
@@ -67,6 +67,7 @@ function pubForm(t) {
 const privForm = t => {
   const o = { owner: t.owner || '', hp: t.hp ?? 0, maxHp: t.maxHp || 0, hpHide: !!t.hpHide, bars: cleanBars(t.bars) };
   if (t.ca !== undefined && t.ca !== '') o.ca = t.ca;
+  if (t.mon) o.mon = String(t.mon).slice(0, 80);     // creatura del bestiario: la sa solo il Master
   return o;
 };
 const fullForm = t => Object.assign(pubForm(t), privForm(t), { hidden: true }, t.fogHidden ? { fogHidden: true } : {});
@@ -81,6 +82,19 @@ async function save(t, wasHidden) {
   }
   await b.commit();
 }
+// pedine nuove (bestiario): nascoste in gmTokens, oppure visibili (dati pubblici + riservati)
+async function createTokens(list) {
+  for (let i = 0; i < list.length; i += 150) {
+    const b = writeBatch(db);
+    list.slice(i, i + 150).forEach(t => {
+      const id = doc(collection(db, 'tables', tid, 'gmTokens')).id;
+      if (t.hidden) b.set(ref('gmTokens', id), fullForm(t));
+      else { b.set(ref('tokens', id), pubForm(t)); b.set(ref('tokenPriv', id), privForm(t)); }
+    });
+    await b.commit();
+  }
+}
+hooks.createTokens = createTokens;
 // modifica: subito a schermo, salvataggio dopo 0,4 s (più clic di fila = un solo salvataggio)
 const timers = {};
 export function change(id, f) {
@@ -259,6 +273,8 @@ function renderEditor() {
       '<div class="row imgRow"><label>Immagine</label><img class="thumb" id="eThumb" alt="" hidden>' +
       '<label class="btn" style="min-width:0;margin:0">🖼 Scegli…<input type="file" id="eImg" accept="image/*" hidden></label>' +
       '<button class="btn danger" id="eImgDel" title="Togli l\'immagine">✕</button></div>' +
+      (t.mon ? '<div class="row"><label style="min-width:0"><input type="checkbox" id="eImgAll" checked> Usa l\'immagine per tutte le creature di questo tipo</label></div>' +
+        '<div class="row"><button class="btn wide" id="eSheet">📖 Scheda della creatura e tiri</button></div>' : '') +
       '<div class="row"><label>Taglia</label><select id="eSize"><option value="1">Media/Piccola (1)</option><option value="2">Grande (2×2)</option><option value="3">Enorme (3×3)</option><option value="4">Mastodontica (4×4)</option></select></div>' +
       '<div class="row"><label>Controllata da</label><select id="eOwner">' + opts + '</select></div>' +
       '<div class="row"><label style="min-width:0"><input type="checkbox" id="eAll"> Presente in tutte le scene (PG, compagni)</label></div>' +
@@ -279,12 +295,23 @@ function renderEditor() {
       try {
         toast('Caricamento dell\'immagine…');
         const old = (S.tokens.find(x => x.id === t.id) || {}).imgPath;
-        const up = await uploadTokenImage(blob);
+        const all = t.mon && ed.querySelector('#eImgAll') && ed.querySelector('#eImgAll').checked;
+        const up = await uploadTokenImage(blob, all);
         change(t.id, up);
         dropImage(old, t.id);
-        toast('Immagine applicata ✔');
+        if (all) {
+          // stessa immagine per le altre creature di questo tipo (di tutte le scene) senza immagine o con quella del tipo
+          const prev = await hooks.setTypeImage(t.mon, up);
+          [...Object.values(pub), ...Object.values(hid)].forEach(p => {
+            const mon = (priv[p.id] || p).mon, cur = (local[p.id] && local[p.id].img !== undefined) ? local[p.id].img : p.img;
+            if (p.id === t.id || mon !== t.mon) return;
+            if (!cur || (prev && cur === prev.img)) { if (S.tokens.some(x => x.id === p.id)) change(p.id, up); else saveImgOther(p, up); }
+          });
+        }
+        toast(all ? 'Immagine applicata a tutte le creature di questo tipo ✔' : 'Immagine applicata ✔');
       } catch (er) { toast(errMsg(er), true); }
     };
+    if (t.mon) ed.querySelector('#eSheet').onclick = () => hooks.openSheet && hooks.openSheet(t);
     ed.querySelector('#eImgDel').onclick = () => { const old = t.imgPath; change(t.id, { img: '', imgPath: '' }); dropImage(old, t.id); };
     ed.querySelector('#eName').onchange = e => set({ name: e.target.value.trim().slice(0, 40) || 'Pedina' });
     ed.querySelector('#eColor').onchange = e => set({ color: e.target.value });
@@ -306,6 +333,10 @@ function renderEditor() {
   renderBarsEd(ed.querySelector('#barsEd'), t, set);
 }
 
+// pedina di un'altra scena (non in S.tokens): si aggiorna direttamente l'immagine nel database
+function saveImgOther(p, up) {
+  updateDoc(ref(hid[p.id] ? 'gmTokens' : 'tokens', p.id), up).catch(() => {});
+}
 // il file dell'immagine si elimina solo se nessun'altra pedina (di nessuna scena) lo usa
 function dropImage(path, exceptId) {
   if (!path) return;
