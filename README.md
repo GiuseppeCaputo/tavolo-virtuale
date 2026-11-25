@@ -14,6 +14,7 @@ public/                  le pagine pubblicate su Firebase Hosting
     gioco.css            stile del tavolo da gioco
   js/
     firebase.js          collegamento a Firebase (configurazione pubblica)
+    versione.js          numero di versione e avviso «È disponibile un aggiornamento»
     app.js               account, "I miei tavoli", inviti
     gioco/               il tavolo da gioco, un file per argomento
       main.js            avvio: accesso, ruolo, ascolto dei dati su Firestore
@@ -29,7 +30,8 @@ public/                  le pagine pubblicate su Firebase Hosting
       disegni.js         disegni a mano libera, aree degli incantesimi, gomma, ping
 firestore.rules          regole di sicurezza del database
 storage.rules            regole di sicurezza delle immagini (mappe)
-firebase.json            configurazione di Firebase (hosting, regole, emulatori)
+firebase.json            configurazione di Firebase (hosting senza cache vecchia, regole, emulatori)
+public/version.json      versione pubblicata: stesso numero di js/versione.js
 .firebaserc              progetto Firebase collegato: tavolo-virtuale
 ```
 
