@@ -125,16 +125,25 @@ function loadImg(src) {
 
 /* ---------- pavimento: mappa + griglia leggera + nebbia ---------- */
 async function buildFloor() {
-  const T = v3.T, m = S.board, g = grid();
-  const key = [m.mapUrl, m.w, m.h, g.size, g.ox, g.oy, isGm(), S.fog.on, S.fog.cells.length, S.fog.cells.join(';')].join('|');
+  const m = S.board, g = grid();
+  // finché la nebbia della scena non è arrivata, per i giocatori il pavimento è tutto coperto
+  const fogAll = !isGm() && !S.fogLoaded;
+  const key = [m.mapUrl, m.w, m.h, g.size, g.ox, g.oy, isGm(), S.fog.on, fogAll, S.fog.cells.length, S.fog.cells.join(';')].join('|');
   if (key === v3.floorKey) return;
   v3.floorKey = key;
   let img = null;
   if (m.mapUrl) {
+    // mappa diversa da quella di prima (cambio di scena): subito un pavimento senza immagine, niente avanzi
+    if (v3.floorMap !== m.mapUrl) drawFloor(null, fogAll);
     img = await loadImg(m.mapUrl).catch(() => null);
     if (key !== v3.floorKey) return;            // nel frattempo è cambiato qualcosa
     if (!img && !v3.warnedCors) { v3.warnedCors = true; toast('La mappa non si vede in 3D: lo Storage non permette ancora al browser di leggerla (impostazione CORS)', true); }
   }
+  drawFloor(img, fogAll);
+  v3.floorMap = m.mapUrl;
+}
+function drawFloor(img, fogAll) {
+  const T = v3.T, m = S.board, g = grid();
   const maxSide = 4096, sc = Math.min(1, maxSide / Math.max(m.w, m.h));
   const c = document.createElement('canvas'); c.width = Math.round(m.w * sc); c.height = Math.round(m.h * sc);
   const x = c.getContext('2d');
@@ -146,7 +155,8 @@ async function buildFloor() {
   for (let gx = g.ox; gx <= m.w; gx += g.size) { x.moveTo(gx, g.oy); x.lineTo(gx, m.h); }
   for (let gy = g.oy; gy <= m.h; gy += g.size) { x.moveTo(g.ox, gy); x.lineTo(m.w, gy); }
   x.stroke();
-  if (S.fog.on) {                                // nebbia di guerra: trasparente per il Master, nera per i giocatori
+  if (fogAll) { x.fillStyle = '#000'; x.fillRect(0, 0, m.w, m.h); }
+  else if (S.fog.on) {                           // nebbia di guerra: trasparente per il Master, nera per i giocatori
     const rev = new Set(S.fog.cells);
     x.fillStyle = isGm() ? 'rgba(10,10,30,.45)' : '#000';
     const cols = Math.ceil((m.w - g.ox) / g.size), rows = Math.ceil((m.h - g.oy) / g.size);

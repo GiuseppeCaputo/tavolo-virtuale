@@ -5,14 +5,31 @@ import { fit } from './camera.js';
 import { mapUsedElsewhere } from './scene.js';
 
 let lastMapKey = '', lastGridKey = '';
+// Cambio di scena: la mappa resta coperta finché non sono arrivati i dati della scena nuova, l'immagine
+// è caricata e la nebbia è nota, così non si vede per un attimo la scena vecchia (né quella nuova senza nebbia).
+let waiting = false, boardSeen = false, imgReady = true, fallback = 0;
+function reveal() {
+  if (!waiting || !boardSeen || !imgReady || !S.fogLoaded) return;
+  waiting = false; clearTimeout(fallback);
+  $('world').style.visibility = '';
+}
 function renderMap() {
   const b = S.board, key = b.mapUrl + '|' + b.w + '|' + b.h;
   if (key === lastMapKey) return;
   lastMapKey = key;
   const img = $('mapImg'), bg = $('mapBg');
   [img, bg].forEach(el => { el.style.width = b.w + 'px'; el.style.height = b.h + 'px'; });
-  if (b.mapUrl) { img.src = b.mapUrl; img.hidden = false; img.onerror = () => toast('Impossibile caricare l\'immagine della mappa', true); }
-  else { img.removeAttribute('src'); img.hidden = true; }
+  if (b.mapUrl) {
+    const url = b.mapUrl;
+    imgReady = false;
+    // l'immagine nuova si mostra solo quando è caricata: fino ad allora niente avanzi della precedente
+    const done = () => { if (img.getAttribute('src') !== url) return; img.hidden = false; imgReady = true; reveal(); };
+    img.hidden = true;
+    img.onload = done;
+    img.onerror = () => { imgReady = true; reveal(); toast('Impossibile caricare l\'immagine della mappa', true); };
+    img.src = url;
+    if (img.complete && img.naturalWidth) done();
+  } else { img.onload = img.onerror = null; img.removeAttribute('src'); img.hidden = true; imgReady = true; }
   $('emptyMap').hidden = !!b.mapUrl;
   $('emptyText').textContent = isGm() ? 'Carica l\'immagine della mappa dalla scheda «Mappa» qui a destra, oppure usa la griglia vuota.' : 'Il Master non ha ancora caricato una mappa.';
 }
@@ -78,8 +95,19 @@ $('mapFile').onchange = async e => {
   } catch (er) { toast(errMsg(er), true); }
 };
 
-on('scena', () => { lastMapKey = ''; lastGridKey = ''; });
+on('scena', () => {
+  lastMapKey = ''; lastGridKey = '';
+  const img = $('mapImg'); img.onload = img.onerror = null; img.removeAttribute('src'); img.hidden = true;
+  waiting = true; boardSeen = false; imgReady = false;
+  $('world').style.visibility = 'hidden';
+  clearTimeout(fallback);
+  // rete lenta: dopo qualche secondo si mostra comunque (la nebbia invece si aspetta sempre)
+  fallback = setTimeout(() => { imgReady = true; reveal(); }, 6000);
+});
 on('mappa', () => {
+  boardSeen = true;
   renderMap(); renderGrid(); renderMapPanel();
   if (!S.fitted) { fit(); S.fitted = true; }
+  reveal();
 });
+on('nebbia', reveal);

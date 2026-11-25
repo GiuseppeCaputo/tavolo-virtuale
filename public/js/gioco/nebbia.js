@@ -10,11 +10,13 @@ import { setTool, closeMenu } from './menu.js';
 let rev = new Set(), revKey = null;
 const revealed = () => { const k = S.fog.cells; if (k !== revKey) { rev = new Set(k); revKey = k; } return rev; };
 export const fogOn = () => !!S.fog.on;
+// per i giocatori, finché la nebbia della scena non è arrivata si considera tutto coperto
+const active = () => S.fog.on || (!isGm() && !S.fogLoaded);
 // la casella (colonna, riga) è visibile ai giocatori?
-export const cellVisible = (c, r) => !S.fog.on || revealed().has(c + ',' + r);
+export const cellVisible = (c, r) => !active() || revealed().has(c + ',' + r);
 // una pedina (o un'area di lato sz) è visibile se almeno una sua casella è rivelata
 export function areaVisible(x, y, sz) {
-  if (!S.fog.on) return true;
+  if (!active()) return true;
   for (let i = 0; i < (sz || 1); i++) for (let j = 0; j < (sz || 1); j++) if (revealed().has((x + i) + ',' + (y + j))) return true;
   return false;
 }
@@ -25,7 +27,7 @@ export function pointVisible(px, py) {
 }
 // un muro è visibile ai giocatori se tocca una zona rivelata (si controllano punti lungo il segmento)
 export function segVisible(w) {
-  if (!S.fog.on) return true;
+  if (!active()) return true;
   const g = grid(), n = Math.max(1, Math.ceil(Math.hypot(w.x2 - w.x1, w.y2 - w.y1) / (g.size / 2)));
   for (let i = 0; i <= n; i++) {
     const px = w.x1 + (w.x2 - w.x1) * i / n, py = w.y1 + (w.y2 - w.y1) * i / n;
