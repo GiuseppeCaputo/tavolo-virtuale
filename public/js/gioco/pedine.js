@@ -2,6 +2,7 @@
 import { db, doc, collection, setDoc, updateDoc, deleteDoc, serverTimestamp } from '../firebase.js';
 import { $, vp, S, tid, isGm, grid, on, select, toast, errMsg, esc, confirmInline, memberName, initials, svgEl } from './stato.js';
 import { toWorld, centerOn } from './camera.js';
+import { onProp } from './oggetti.js';
 
 export const canMove = t => isGm() || t.owner === S.user.uid;
 const tokRef = id => doc(db, 'tables', tid, 'tokens', id);
@@ -61,20 +62,25 @@ function dragMove(e) {
   const p = toWorld(e), dx = p.x - drag.sx, dy = p.y - drag.sy;
   if (!drag.moved) { if ((Math.abs(dx) + Math.abs(dy)) * S.cam.z < 5) return; drag.moved = true; drag.el.classList.add('dragging'); }
   drag.el.style.left = (drag.left + dx) + 'px'; drag.el.style.top = (drag.top + dy) + 'px';
-  const g = grid();
-  drawArrow(drag.fx, drag.fy, Math.max(0, Math.round((drag.left + dx - g.ox) / g.size)), Math.max(0, Math.round((drag.top + dy - g.oy) / g.size)), drag.size, drag.color);
+  const g = grid(), cx = Math.max(0, Math.round((drag.left + dx - g.ox) / g.size)), cy = Math.max(0, Math.round((drag.top + dy - g.oy) / g.size));
+  // per i giocatori: casella con un oggetto = pedina e freccia rosse (al rilascio la pedina torna indietro)
+  const blocked = !isGm() && onProp(cx, cy, drag.size);
+  drag.el.classList.toggle('blocked', blocked);
+  drawArrow(drag.fx, drag.fy, cx, cy, drag.size, blocked ? '#e5534b' : drag.color);
 }
 async function dragEnd() {
   window.removeEventListener('pointermove', dragMove); window.removeEventListener('pointerup', dragEnd); window.removeEventListener('pointercancel', dragEnd);
   const d = drag; drag = null;
   $('arrows').querySelectorAll('.live').forEach(x => x.remove());
   if (!d) return;
-  d.el.classList.remove('dragging');
+  d.el.classList.remove('dragging', 'blocked');
   if (!d.moved) return renderTokens();
   const g = grid();
   const x = Math.max(0, Math.round((parseFloat(d.el.style.left) - g.ox) / g.size));
   const y = Math.max(0, Math.round((parseFloat(d.el.style.top) - g.oy) / g.size));
-  const t = S.tokens.find(k => k.id === d.id); if (t) { t.x = x; t.y = y; }
+  const t = S.tokens.find(k => k.id === d.id);
+  if (t && !isGm() && onProp(x, y, t.size || 1)) { renderTokens(); return toast('In quella casella c\'è un oggetto', true); }
+  if (t) { t.x = x; t.y = y; }
   renderTokens();
   // Firestore mostra subito la modifica qui e la invia agli altri; se viene rifiutata, torna indietro da sola
   try { await updateDoc(tokRef(d.id), { x, y }); }

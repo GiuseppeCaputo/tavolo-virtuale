@@ -20,6 +20,24 @@ button,input,select{font:inherit;color:inherit}
 #gridCv{position:absolute;left:0;top:0;pointer-events:none}
 #tokens{position:absolute;left:0;top:0}
 #viewport.tooling{cursor:crosshair}
+#propsLayer{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
+.token.blocked{box-shadow:0 0 0 4px #e5534b,0 8px 18px rgba(0,0,0,.7);opacity:.8}
+#propPanel{position:absolute;left:12px;top:54px;z-index:6;width:236px;background:rgba(31,28,23,.94);border:1px solid var(--line);border-radius:10px;padding:8px;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+.ppT{font-weight:600;color:var(--gold);margin-bottom:6px}
+#propPal{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+#propPal button{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:4px 0 3px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:1px;font-size:20px;line-height:1.1}
+#propPal button span{font-size:9.5px;color:var(--muted)}
+#propPal button:hover{border-color:var(--gold)}
+#propPal button.on{background:var(--gold);border-color:var(--gold)}
+#propPal button.on span{color:#1a1611;font-weight:600}
+.ppRot{display:flex;align-items:center;gap:6px;margin:8px 0 6px;font-size:12px;color:var(--muted)}
+.ppRot span{flex:1}
+.ppRot .btn{padding:2px 10px}
+.ppRot b{min-width:38px;text-align:center;color:var(--text)}
+.ppHint{line-height:1.5;color:var(--muted)}
+#propSel{position:fixed;z-index:25;display:flex;align-items:center;gap:4px;background:rgba(31,28,23,.96);border:1px solid var(--gold);border-radius:9px;padding:4px 6px;box-shadow:0 6px 18px rgba(0,0,0,.5);transform:translate(-50%,-100%)}
+#propSel .btn{padding:3px 9px}
+#psName{font-size:12px;font-weight:600;margin-right:4px;white-space:nowrap}
 #wallsLayer{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
 #wallsLayer .doorbtn{pointer-events:all;cursor:pointer}
 #viewport.tooling #wallsLayer .doorbtn{pointer-events:none}

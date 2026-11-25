@@ -8,6 +8,7 @@ import './pedine.js';
 import './dadi.js';
 import './menu.js';
 import { setWallsData, setSecretsData } from './muri.js';
+import { setPropsData } from './oggetti.js';
 
 if (!tid) location.replace('index.html');
 onAuthStateChanged(auth, async u => {
@@ -47,6 +48,7 @@ function listen() {
     S.tokens = s.docs.map(d => ({ id: d.id, ...d.data() }));
     emit('pedine');
   }, fail);
+  onSnapshot(collection(db, ...T('props')), s => setPropsData(s.docs.map(d => ({ id: d.id, ...d.data() }))), fail);
   onSnapshot(collection(db, ...T('walls')), s => setWallsData(s.docs.map(d => ({ id: d.id, ...d.data() }))), fail);
   if (isGm()) onSnapshot(collection(db, ...T('secretWalls')), s => {
     const m = {}; s.docs.forEach(d => { m[d.id] = d.data(); }); setSecretsData(m);

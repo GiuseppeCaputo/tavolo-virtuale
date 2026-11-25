@@ -1,8 +1,8 @@
 // Camera della vista 2D: trascinare lo sfondo, rotellina per lo zoom, W A S D o frecce per scorrere.
-import { $, vp, world, S, grid, select, tools } from './stato.js';
+import { $, vp, world, S, grid, select, tools, emit } from './stato.js';
 
 const cam = S.cam;
-export function applyCam() { world.style.transform = `translate(${cam.x}px,${cam.y}px) scale(${cam.z})`; }
+export function applyCam() { world.style.transform = `translate(${cam.x}px,${cam.y}px) scale(${cam.z})`; emit('camera'); }
 export function fit() {
   const r = vp.getBoundingClientRect(), b = S.board;
   cam.z = Math.max(.1, Math.min(3, Math.min(r.width / b.w, r.height / b.h) * .95));
@@ -24,7 +24,7 @@ vp.addEventListener('wheel', e => {
 
 let pan = null;
 vp.addEventListener('pointerdown', e => {
-  if (e.target.closest('#toolbar')) return;
+  if (e.target.closest('#toolbar, #propPanel')) return;     // pannelli sopra la mappa
   const tl = tools[S.tool];
   if (tl && e.button !== 1) { tl.down(e); return; }          // strumento attivo (il tasto centrale sposta sempre la vista)
   if (e.target.closest('.token') && e.button !== 1) return;  // le pedine si trascinano da sole (pedine.js)

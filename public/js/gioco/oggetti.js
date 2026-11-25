@@ -1,0 +1,278 @@
+// Oggetti di scena (colonne, tavoli, forzieri…): il Master li piazza, sposta, ruota e ridimensiona nella vista 2D.
+// Tutti li vedono dall'alto; per i giocatori le caselle occupate da un oggetto sono ostacoli.
+// La stessa forma e la stessa rotazione verranno usate dalla vista 3D.
+import { db, doc, collection, setDoc, updateDoc, deleteDoc, writeBatch } from '../firebase.js';
+import { $, vp, S, tid, isGm, grid, on, tools, toast, errMsg, confirmInline, svgEl, SVGNS } from './stato.js';
+import { toWorld } from './camera.js';
+import { setTool, closeMenu } from './menu.js';
+
+// ingombro visto dall'alto in metri [larghezza x, profondità z], forma ('c' = rotonda) e se ha un lato frontale
+export const PROP_FOOT = {
+  colonna: [.95, .95, 'r', 0], tavolo: [2.4, 1.1, 'r', 0], sedia: [.5, .5, 'r', 1], forziere: [1.0, .62, 'r', 1],
+  cassa: [1.0, 1.0, 'r', 0], barile: [.84, .84, 'c', 0], libreria: [1.4, .4, 'r', 1], letto: [1.1, 2.1, 'r', 1],
+  altare: [1.8, 1.0, 'r', 1], statua: [1.05, 1.05, 'r', 1], braciere: [.75, .75, 'c', 0], roccia: [1.1, 1.1, 'c', 0],
+  albero: [2.2, 2.2, 'c', 0], sarcofago: [1.05, 2.2, 'r', 1],
+};
+export const PROP_INFO = {
+  colonna: ['🏛️', 'Colonna'], tavolo: ['🍽️', 'Tavolo'], sedia: ['🪑', 'Sedia'], forziere: ['💰', 'Forziere'],
+  cassa: ['📦', 'Cassa'], barile: ['🛢️', 'Barile'], libreria: ['📚', 'Libreria'], letto: ['🛏️', 'Letto'],
+  altare: ['⛩️', 'Altare'], statua: ['🗿', 'Statua'], braciere: ['🔥', 'Braciere'], roccia: ['🪨', 'Roccia'],
+  albero: ['🌳', 'Albero'], sarcofago: ['⚰️', 'Sarcofago'],
+};
+const MAX_OGGETTI = 300;
+const propRef = id => doc(db, 'tables', tid, 'props', id);
+
+/* ---------- geometria ---------- */
+let local = {};                         // modifiche in corso di trascinamento (non ancora salvate)
+const eff = o => local[o.id] ? Object.assign({}, o, local[o.id]) : o;
+const propsEff = () => S.props.map(eff);
+// ingombro in pixel della mappa
+export function propSize(k, s) {
+  const g = grid(), u = g.size / 1.5 * (s || 1), f = PROP_FOOT[k] || [1, 1, 'r', 0];
+  return [Math.max(f[0] * u, 10), Math.max(f[1] * u, 10)];
+}
+// aggancio alla griglia: un lato che occupa un numero pari di caselle si centra su una linea, dispari al centro della casella
+function snapProp(k, rot, s, px, py) {
+  const g = grid(), f = PROP_FOOT[k] || [1, 1], r = ((rot % 180) + 180) % 180;
+  let w = f[0] * (s || 1), d = f[1] * (s || 1);
+  if (r === 90) [w, d] = [d, w];
+  const straight = r % 90 === 0;
+  const n = m => Math.max(1, Math.ceil(m / 1.5 - 0.15));
+  const ax = (p, o, m) => (straight && n(m) % 2 === 0) ? o + Math.round((p - o) / g.size - 1e-6) * g.size : o + (Math.floor((p - o) / g.size) + .5) * g.size;
+  return [Math.round(ax(px, g.ox, w)), Math.round(ax(py, g.oy, d))];
+}
+// caselle occupate dagli oggetti: il centro della casella cade dentro la sagoma ruotata
+let cellsCache = { key: '', set: new Set() };
+export function propCells() {
+  const g = grid(), key = JSON.stringify([S.props, g.size, g.ox, g.oy]);
+  if (cellsCache.key === key) return cellsCache.set;
+  const out = new Set();
+  S.props.forEach(o => {
+    const f = PROP_FOOT[o.k] || [1, 1, 'r'], [W2, D2] = propSize(o.k, o.s), W = W2 / 2, D = D2 / 2, R = Math.hypot(W, D);
+    const a = (o.rot || 0) * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a);
+    for (let c = Math.floor((o.x - R - g.ox) / g.size); c <= Math.floor((o.x + R - g.ox) / g.size); c++)
+      for (let r = Math.floor((o.y - R - g.oy) / g.size); r <= Math.floor((o.y + R - g.oy) / g.size); r++) {
+        const dx = g.ox + (c + .5) * g.size - o.x, dy = g.oy + (r + .5) * g.size - o.y;
+        const lx = dx * ca + dy * sa, ly = -dx * sa + dy * ca;
+        if (f[2] === 'c' ? (lx * lx) / (W * W) + (ly * ly) / (D * D) <= 1 : Math.abs(lx) <= W && Math.abs(ly) <= D) out.add(c + ',' + r);
+      }
+  });
+  cellsCache = { key, set: out };
+  return out;
+}
+// una pedina di lato sz messa in x,y finirebbe su un oggetto?
+export function onProp(x, y, sz) {
+  const busy = propCells();
+  for (let i = 0; i < (sz || 1); i++) for (let j = 0; j < (sz || 1); j++) if (busy.has((x + i) + ',' + (y + j))) return true;
+  return false;
+}
+// l'oggetto sotto il punto (forma e rotazione comprese); vince quello disegnato sopra
+function propAt(p) {
+  const list = propsEff(), pad = 4 / S.cam.z;
+  for (let i = list.length - 1; i >= 0; i--) {
+    const o = list[i], a = (o.rot || 0) * Math.PI / 180, [W, D] = propSize(o.k, o.s);
+    const dx = p.x - o.x, dy = p.y - o.y;
+    const lx = dx * Math.cos(a) + dy * Math.sin(a), ly = -dx * Math.sin(a) + dy * Math.cos(a);
+    if (Math.abs(lx) <= W / 2 + pad && Math.abs(ly) <= D / 2 + pad) return o;
+  }
+  return null;
+}
+// pallino di rotazione: davanti all'oggetto (lato frontale)
+function knobPos(o) {
+  const g = grid(), [, D] = propSize(o.k, o.s), a = (o.rot || 0) * Math.PI / 180, R = D / 2 + g.size * .5;
+  return [o.x - R * Math.sin(a), o.y + R * Math.cos(a), g.size * .22];
+}
+
+/* ---------- disegno dall'alto ---------- */
+let selId = null, op = null, lastKey = '', lastEv = null;
+let kind = 'colonna', rotP = 0;           // oggetto e rotazione per il prossimo piazzamento
+const editing = () => S.tool === 'props' && isGm();
+function propShape(parent, k, x, y, rot, s, ghost) {
+  const g = grid(), u = g.size / 1.5 * s, f = PROP_FOOT[k] || [1, 1, 'r', 0];
+  const W = Math.max(f[0] * u, 10), D = Math.max(f[1] * u, 10);
+  const grp = svgEl(parent, 'g', { transform: 'translate(' + x + ' ' + y + ') rotate(' + rot + ')', opacity: ghost ? .6 : 1 });
+  const st = { fill: ghost ? 'rgba(212,162,76,.25)' : 'rgba(20,16,10,.72)', stroke: '#d4a24c', 'stroke-width': 1.5, 'stroke-dasharray': ghost ? '4 3' : 'none' };
+  if (f[2] === 'c') svgEl(grp, 'ellipse', Object.assign({ cx: 0, cy: 0, rx: W / 2, ry: D / 2 }, st));
+  else svgEl(grp, 'rect', Object.assign({ x: -W / 2, y: -D / 2, width: W, height: D, rx: Math.min(W, D) * .08 }, st));
+  if (f[3]) {           // freccia sul lato frontale
+    const a = Math.max(6, Math.min(W, u) * .22);
+    svgEl(grp, 'polygon', { points: (-a) + ',' + (D / 2 - a * .2) + ' ' + a + ',' + (D / 2 - a * .2) + ' 0,' + (D / 2 + a * 1.1), fill: '#d4a24c', stroke: '#000', 'stroke-width': 1 });
+  }
+  const fs = Math.max(11, Math.min(W, D, g.size) * .55);
+  svgEl(grp, 'text', { x: 0, y: 0, 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': fs, transform: 'rotate(' + (-rot) + ')' }).textContent = (PROP_INFO[k] || ['?'])[0];
+  return grp;
+}
+function renderProps() {
+  const sv = $('propsLayer'), g = grid(), list = propsEff();
+  if (selId && !list.find(o => o.id === selId)) selId = null;
+  const key = JSON.stringify([list, g.size, selId, editing()]);
+  if (key === lastKey) { placeSel(); return; }
+  lastKey = key;
+  sv.querySelectorAll('.pl').forEach(e => e.remove());
+  list.forEach(o => {
+    const grp = propShape(sv, o.k, o.x, o.y, o.rot || 0, o.s || 1, false);
+    grp.setAttribute('class', 'pl'); grp.dataset.id = o.id;
+    grp.appendChild(document.createElementNS(SVGNS, 'title')).textContent = (PROP_INFO[o.k] || ['', o.k])[1];
+    if (o.id === selId && editing()) {
+      const [W, D] = propSize(o.k, o.s), pad = g.size * .08, [kx, ky, kr] = knobPos(o);
+      const sel = svgEl(sv, 'g', { class: 'pl', transform: 'translate(' + o.x + ' ' + o.y + ') rotate(' + (o.rot || 0) + ')' });
+      svgEl(sel, 'rect', { x: -W / 2 - pad, y: -D / 2 - pad, width: W + pad * 2, height: D + pad * 2, rx: pad, fill: 'none', stroke: '#ffd27a', 'stroke-width': 2.5, 'stroke-dasharray': '7 4' });
+      const h = svgEl(sv, 'g', { class: 'pl' });
+      svgEl(h, 'line', { x1: o.x, y1: o.y, x2: kx, y2: ky, stroke: '#ffd27a', 'stroke-width': 2 });
+      svgEl(h, 'circle', { cx: kx, cy: ky, r: kr, fill: '#ffd27a', stroke: '#1a1611', 'stroke-width': 2 });
+      svgEl(h, 'text', { x: kx, y: ky, 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': kr * 1.3, fill: '#1a1611', 'font-weight': 700 }).textContent = '↻';
+    }
+  });
+  const gh = sv.querySelector('[data-k="pghost"]'); if (gh) sv.appendChild(gh);
+  placeSel();
+}
+// anteprima del prossimo oggetto che segue il mouse
+function ghost(e) {
+  const sv = $('propsLayer'); let gh = sv.querySelector('[data-k="pghost"]');
+  if (gh) gh.remove();
+  if (!editing() || !e || op) return;
+  const p = toWorld(e);
+  if (propAt(p)) { vp.style.cursor = 'move'; return; }
+  const so = selId && propsEff().find(o => o.id === selId);
+  if (so) { const [kx, ky, kr] = knobPos(so); if (Math.hypot(p.x - kx, p.y - ky) < kr * 1.4) { vp.style.cursor = 'grab'; return; } }
+  vp.style.cursor = '';
+  const [cx, cy] = snapProp(kind, rotP, 1, p.x, p.y);
+  gh = propShape(sv, kind, cx, cy, rotP, 1, true); gh.dataset.k = 'pghost';
+}
+
+/* ---------- pannello e barra dell'oggetto selezionato ---------- */
+$('propPal').innerHTML = Object.keys(PROP_INFO).map(k => '<button data-k="' + k + '" title="' + PROP_INFO[k][1] + '">' + PROP_INFO[k][0] + '<span>' + PROP_INFO[k][1] + '</span></button>').join('');
+function palUI() {
+  $('propPal').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.k === kind));
+  $('propRotLbl').textContent = rotP + '°';
+}
+$('propPal').onclick = e => { const b = e.target.closest('button'); if (!b) return; kind = b.dataset.k; select(null); palUI(); };
+function rotatePlacement(d) { rotP = ((rotP + d) % 360 + 360) % 360; palUI(); if (lastEv) ghost(lastEv); }
+$('ppRotL').onclick = () => rotatePlacement(-45);
+$('ppRotR').onclick = () => rotatePlacement(45);
+palUI();
+
+function select(id) { selId = id; renderProps(); }
+function placeSel() {
+  const bar = $('propSel');
+  const o = selId && editing() && !op ? propsEff().find(x => x.id === selId) : null;
+  if (!o) { bar.hidden = true; return; }
+  const r = vp.getBoundingClientRect(), [W, D] = propSize(o.k, o.s), cam = S.cam;
+  const top = o.y - Math.max(W, D) / 2 - grid().size * .25;
+  bar.style.left = (r.left + cam.x + o.x * cam.z) + 'px';
+  bar.style.top = Math.max(r.top + 50, r.top + cam.y + top * cam.z) + 'px';
+  const info = PROP_INFO[o.k] || ['', o.k];
+  $('psName').textContent = info[0] + ' ' + info[1] + ' · ' + (o.rot || 0) + '°' + ((o.s || 1) !== 1 ? ' · ×' + o.s : '');
+  bar.hidden = false;
+}
+
+/* ---------- salvataggio ---------- */
+async function update(id, f) {
+  local[id] = Object.assign({}, local[id], f); renderProps();           // subito a schermo
+  try { await updateDoc(propRef(id), f); } catch (er) { toast(errMsg(er), true); }
+  delete local[id]; renderProps();
+}
+function rotate(id, d) {
+  const o = propsEff().find(x => x.id === id); if (!o) return;
+  const rot = (((o.rot || 0) + d) % 360 + 360) % 360, [x, y] = snapProp(o.k, rot, o.s, o.x, o.y);
+  update(id, { rot, x, y });
+}
+function resize(id, d) {
+  const o = propsEff().find(x => x.id === id); if (!o) return;
+  update(id, { s: Math.max(.5, Math.min(3, (o.s || 1) + d)) });
+}
+async function remove(id) {
+  select(null);
+  try { await deleteDoc(propRef(id)); } catch (er) { toast(errMsg(er), true); }
+}
+$('psL').onclick = () => rotate(selId, -45);
+$('psR').onclick = () => rotate(selId, 45);
+$('psS').onclick = () => resize(selId, -.25);
+$('psB').onclick = () => resize(selId, .25);
+$('psD').onclick = () => remove(selId);
+
+/* ---------- puntatore ---------- */
+function propDown(e) {
+  if (e.button !== 0) return;
+  const p = toWorld(e);
+  // 1) pallino di rotazione dell'oggetto selezionato
+  const sel = selId && propsEff().find(o => o.id === selId);
+  if (sel) {
+    const [kx, ky, kr] = knobPos(sel);
+    if (Math.hypot(p.x - kx, p.y - ky) < kr * 1.4) return startOp(e, { mode: 'rot', o: sel });
+  }
+  // 2) oggetto esistente: selezione e trascinamento
+  const hit = propAt(p);
+  if (hit) { select(hit.id); return startOp(e, { mode: 'move', o: hit, dx: hit.x - p.x, dy: hit.y - p.y }); }
+  // 3) casella vuota: il primo clic fuori deseleziona soltanto, poi si piazza
+  if (selId) return select(null);
+  if (S.props.length >= MAX_OGGETTI) return toast('Troppi oggetti su questa mappa (massimo ' + MAX_OGGETTI + ')', true);
+  const [x, y] = snapProp(kind, rotP, 1, p.x, p.y);
+  const ref = doc(collection(db, 'tables', tid, 'props'));
+  setDoc(ref, { k: kind, x, y, rot: rotP, s: 1 }).catch(er => toast(errMsg(er), true));
+  select(ref.id);
+}
+function startOp(e, o) {
+  e.preventDefault();
+  op = Object.assign(o, { moved: false, sx: e.clientX, sy: e.clientY });
+  ghost(null); placeSel();
+  window.addEventListener('pointermove', opMove);
+  window.addEventListener('pointerup', opUp);
+  window.addEventListener('pointercancel', opUp);
+}
+function opMove(e) {
+  if (!op) return;
+  if (!op.moved && Math.hypot(e.clientX - op.sx, e.clientY - op.sy) < 4) return;
+  op.moved = true;
+  const p = toWorld(e), o = op.o;
+  if (op.mode === 'move') {
+    const [x, y] = snapProp(o.k, o.rot || 0, o.s, p.x + op.dx, p.y + op.dy);
+    op.res = { x, y };
+  } else {
+    let a = Math.atan2(-(p.x - o.x), p.y - o.y) * 180 / Math.PI;     // 0° = lato frontale in basso
+    a = ((Math.round(a / 15) * 15) % 360 + 360) % 360;                // scatti di 15°
+    const [x, y] = snapProp(o.k, a, o.s, o.x, o.y);
+    op.res = { rot: a, x, y };
+  }
+  local[o.id] = Object.assign({}, local[o.id], op.res);
+  vp.style.cursor = op.mode === 'move' ? 'move' : 'grabbing';
+  renderProps();
+}
+function opUp() {
+  window.removeEventListener('pointermove', opMove); window.removeEventListener('pointerup', opUp); window.removeEventListener('pointercancel', opUp);
+  const o = op; op = null;
+  vp.style.cursor = '';
+  if (o && o.moved && o.res) {
+    const r = o.res, b = o.o;
+    if (r.x !== b.x || r.y !== b.y || (r.rot !== undefined && r.rot !== (b.rot || 0))) update(b.id, r);
+    else { delete local[b.id]; renderProps(); }
+  }
+  placeSel();
+}
+
+tools.props = { down: propDown, move: e => { lastEv = e; ghost(e); } };
+vp.addEventListener('pointerleave', () => { ghost(null); if (S.tool === 'props') vp.style.cursor = ''; });
+window.addEventListener('keydown', e => {
+  if (!editing() || e.target.closest('input,textarea,select')) return;
+  if (e.key === 'r' || e.key === 'R') { const d = e.shiftKey ? -45 : 45; selId ? rotate(selId, d) : rotatePlacement(d); }
+  else if ((e.key === 'Delete' || e.key === 'Backspace') && selId) { e.preventDefault(); remove(selId); }
+  else if (e.key === 'Escape') { if (selId) select(null); else setTool('move'); }
+});
+$('propsClear').onclick = async e => {
+  if (!confirmInline(e.currentTarget)) return;
+  closeMenu(); select(null);
+  try {
+    const list = S.props.slice();
+    for (let i = 0; i < list.length; i += 400) { const b = writeBatch(db); list.slice(i, i + 400).forEach(o => b.delete(propRef(o.id))); await b.commit(); }
+    toast('Oggetti cancellati');
+  } catch (er) { toast(errMsg(er), true); }
+};
+
+export function setPropsData(list) { S.props = list; renderProps(); }
+on('strumento', () => {
+  $('propPanel').hidden = !editing();
+  if (!editing()) { selId = null; ghost(null); vp.style.cursor = ''; }
+  renderProps();
+});
+on('camera', placeSel);
+on('mappa', () => { lastKey = ''; renderProps(); });

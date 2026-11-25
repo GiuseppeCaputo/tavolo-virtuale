@@ -15,6 +15,7 @@
       <div id="mapBg"></div>
       <img id="mapImg" alt="" hidden>
       <canvas id="gridCv"></canvas>
+      <svg id="propsLayer" xmlns="http://www.w3.org/2000/svg"></svg>
       <svg id="wallsLayer" xmlns="http://www.w3.org/2000/svg"></svg>
       <div id="tokens"></div>
       <svg id="arrows" xmlns="http://www.w3.org/2000/svg"></svg>
@@ -37,10 +38,24 @@
               <div class="mhint">Clic sugli angoli della griglia, uno dopo l'altro. Per finire: doppio clic, tasto destro o Esc. Le porte si aprono con un clic sul pulsante 🚪 (strumento Sposta).</div>
             </div>
           </div>
+          <div class="mgrp" data-g="props">
+            <div class="mhead">🏺 Oggetti di scena <span class="chev">▸</span></div>
+            <div class="mbody">
+              <div class="mi" data-tool="props" data-label="🏺 Oggetti">Piazza / modifica oggetti</div>
+              <div class="mi danger" id="propsClear">Cancella tutti gli oggetti</div>
+            </div>
+          </div>
         </div>
       </div>
       <span class="tb" id="fitBtn" title="Adatta la mappa allo schermo">⤢ Adatta</span>
       <span class="tb" id="meBtn" title="Vai alla mia pedina" hidden>◎ La mia pedina</span>
+    </div>
+    <div id="propPanel" hidden>
+      <div class="ppT">🏺 Oggetti di scena</div>
+      <div id="propPal"></div>
+      <div class="ppRot"><span>Rotazione</span>
+        <button class="btn" id="ppRotL" title="Ruota a sinistra (Maiusc+R)">↺</button><b id="propRotLbl">0°</b><button class="btn" id="ppRotR" title="Ruota a destra (R)">↻</button></div>
+      <div class="small ppHint">• <b>Clic</b> su una casella vuota: piazza<br>• <b>Trascina</b> un oggetto: spostalo<br>• <b>Trascina il pallino</b> giallo: ruotalo<br>• <b>R</b> ruota di 45° · <b>Canc</b> elimina · <b>Esc</b> deseleziona</div>
     </div>
     <div id="emptyMap" hidden>
       <div class="card">
@@ -105,6 +120,7 @@
   </aside>
 </div>
 <div id="wallPop" hidden></div>
+<div id="propSel" hidden><span id="psName"></span><button class="btn" id="psL" title="Ruota a sinistra di 45°">↺</button><button class="btn" id="psR" title="Ruota a destra di 45°">↻</button><button class="btn" id="psS" title="Più piccolo">−</button><button class="btn" id="psB" title="Più grande">＋</button><button class="btn danger" id="psD" title="Elimina (Canc)">🗑</button></div>
 <div id="rollPops"></div>
 <div id="toast"></div>
 <script type="module" src="js/gioco/main.js"></script>
