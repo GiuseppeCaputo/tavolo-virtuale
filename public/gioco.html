@@ -76,8 +76,16 @@
           <div class="mhint">📍 Ping: con lo strumento Sposta tieni premuto mezzo secondo su un punto della mappa</div>
         </div>
       </div>
+      <span class="tb" id="view3dBtn" title="Passa alla vista 3D in prima persona">🧊 Vista 3D</span>
       <span class="tb" id="fitBtn" title="Adatta la mappa allo schermo">⤢ Adatta</span>
       <span class="tb" id="meBtn" title="Vai alla mia pedina" hidden>◎ La mia pedina</span>
+    </div>
+    <div id="hud3d">
+      <div style="display:flex;gap:6px;align-items:center"><select id="viewSel" title="Da quale pedina guardare" style="flex:1"></select>
+      <button class="btn" id="bars3dBtn" title="Barre sopra le pedine (solo per te)">📊</button>
+      <button class="btn gmOnly" id="hidBars3dBtn" hidden title="Barre invisibili: mostrale o nascondile (solo per te, Master)">🙈</button></div>
+      <div class="small" id="hud3dInfo" style="margin-bottom:4px;color:var(--gold)"></div>
+      <div class="small" id="hud3dHint"></div>
     </div>
     <div id="propPanel" hidden>
       <div class="ppT">🏺 Oggetti di scena</div>

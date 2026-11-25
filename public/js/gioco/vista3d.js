@@ -1,0 +1,740 @@
+// Vista 3D in prima persona (portata dal vecchio Tavolo D&D).
+// Giocatori: guardano dalla propria pedina e si spostano cliccando le caselle del pavimento; il percorso
+// gira intorno a muri, porte chiuse e (per i giocatori) oggetti. Master: telecamera libera (W A S D, Q/E),
+// clic su una pedina per selezionarla, clic su una porta per aprirla o chiuderla. Tieni premuto: ping.
+// La libreria three.js si scarica dal web solo quando si apre la vista 3D.
+import { $, vp, S, isGm, grid, on, select, toast, esc, initials, userColor, hooks } from './stato.js';
+import { v3, k3, WALL_H, WALL_T, EYE, cnv, stoneSet, mats, buildProp } from './modelli3d.js';
+import { setTool } from './menu.js';
+import { toggleDoor } from './muri.js';
+import { onProp, propSize, PROP_FOOT } from './oggetti.js';
+import { areaGeom, sendPing } from './disegni.js';
+import { canMove, moveTo } from './pedine.js';
+import { view, barRows } from './barre.js';
+
+const HOLD_MS = 600;
+const MOVE_MAX_STEPS = 80;       // fin dove si calcola il percorso (in caselle)
+// Si guarda, si aprono le porte e ci si sposta cliccando sulle caselle del pavimento (stessa griglia del 2D).
+// Unità: metri. 1 casella = 1,5 m. Il punto (x, y) della mappa in pixel diventa (x*k, 0, y*k).
+const THREE_URLS = ['https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js',
+                    'https://unpkg.com/three@0.160.0/build/three.module.min.js'];
+
+async function loadThree() {
+  if (v3.T) return v3.T;
+  for (const u of THREE_URLS) {
+    try { v3.T = await import(u); return v3.T; } catch (e) { /* prova la fonte successiva */ }
+  }
+  throw new Error('Non riesco a caricare la grafica 3D (serve la connessione a internet)');
+}
+
+async function toggle3D() {
+  if (v3.on) return exit3D();
+  try {
+    toast('Preparazione della vista 3D…');
+    const T = await loadThree();
+    if (!v3.renderer) init3D(T);
+    v3.on = true; S.mode3d = true;
+    vp.classList.add('mode3d');
+    $('view3dBtn').textContent = '🗺 Torna al 2D';
+    setTool('move');
+    v3.floorKey = ''; v3.wallsKey = ''; v3.propsKey = ''; v3.emaKey = '';
+    $('hud3dHint').textContent = isGm()
+      ? 'Clic su una pedina: la selezioni e ne vedi la scheda · clic su una porta: aprila o chiudila · tieni premuto: ping · trascina: guardati intorno · WASD, Q/E: muovi la telecamera libera'
+      : 'Clic su una casella del pavimento per spostarti · tieni premuto: ping · trascina per guardarti intorno · rotellina: zoom · frecce: ruota';
+    resetViewer(true);
+    update3D();
+    resize3D();
+    v3.lastT = performance.now();
+    requestAnimationFrame(loop3D);
+  } catch (e) { toast(e.message || 'Errore 3D', true); }
+}
+function exit3D() {
+  v3.on = false; S.mode3d = false;
+  clearHover3D(); cancelHold3D();
+  vp.classList.remove('mode3d');
+  $('view3dBtn').textContent = '🧊 Vista 3D';
+}
+
+function init3D(T) {
+  const r = new T.WebGLRenderer({ antialias: true });
+  r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  r.domElement.id = 'c3d';
+  vp.appendChild(r.domElement);
+  v3.renderer = r;
+  const sc = new T.Scene();
+  sc.background = new T.Color(0x0d0c0a);
+  sc.fog = new T.Fog(0x0d0c0a, 18, 70);
+  v3.scene = sc;
+  v3.camera = new T.PerspectiveCamera(v3.fov, 1, 0.05, 400);
+  v3.camera.rotation.order = 'YXZ';
+  // illuminazione di base, uniforme (luci e scurovisione arriveranno più avanti)
+  sc.add(new T.HemisphereLight(0xfff2dd, 0x2a241c, 1.05));
+  const dl = new T.DirectionalLight(0xfff4e6, 0.9); dl.position.set(18, 30, 12); sc.add(dl);
+  const dl2 = new T.DirectionalLight(0xcfd8ff, 0.3); dl2.position.set(-15, 20, -18); sc.add(dl2);
+  v3.floorGrp = new T.Group(); v3.wallGrp = new T.Group(); v3.tokGrp = new T.Group(); v3.hlGrp = new T.Group();
+  sc.add(v3.floorGrp, v3.wallGrp, v3.tokGrp, v3.hlGrp);
+  v3.stoneSet = stoneSet(512, 8, 4);          // pietra dei muri, con rilievo
+  v3.stone = v3.stoneSet.map;
+  v3.ray = new T.Raycaster();
+
+  // guardarsi intorno trascinando; clic senza trascinare = aprire/chiudere una porta
+  const cv = r.domElement;
+  let dragL = null;
+  cv.addEventListener('pointerdown', e => {
+    dragL = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false };
+    cv.setPointerCapture(e.pointerId);
+    if (e.button === 0) startHold3D(e);
+  });
+  cv.addEventListener('pointermove', e => {
+    if (!dragL) { hover3D(e); hoverStandee(e); return; }
+    const dx = e.clientX - dragL.x, dy = e.clientY - dragL.y;
+    if (Math.hypot(e.clientX - dragL.sx, e.clientY - dragL.sy) > 6) cancelHold3D();
+    if (Math.abs(dx) + Math.abs(dy) > 3) dragL.moved = true;
+    v3.yaw -= dx * 0.005; v3.pitch = Math.max(-1.3, Math.min(1.3, v3.pitch - dy * 0.005));
+    dragL.x = e.clientX; dragL.y = e.clientY;
+  });
+  cv.addEventListener('pointerup', e => {
+    const pinged = hold3 && hold3.fired; cancelHold3D();
+    if (dragL && !dragL.moved && !pinged) click3D(e);   // dopo un ping il rilascio non conta come clic
+    dragL = null; hover3D(e);
+  });
+  cv.addEventListener('pointercancel', () => { cancelHold3D(); dragL = null; });
+  cv.addEventListener('pointerleave', () => { if (!dragL) clearHover3D(); });
+  cv.addEventListener('wheel', e => { e.preventDefault(); v3.fov = Math.max(35, Math.min(95, v3.fov + (e.deltaY > 0 ? 4 : -4))); }, { passive: false });
+  window.addEventListener('keydown', e => { if (v3.on && !e.target.closest('input,textarea,select')) v3.keys[e.key.toLowerCase()] = true; });
+  window.addEventListener('keyup', e => { v3.keys[e.key.toLowerCase()] = false; });
+  new ResizeObserver(() => { if (v3.on) resize3D(); }).observe(vp);
+  $('viewSel').onchange = e => { v3.viewer = e.target.value; resetViewer(false); };
+}
+function resize3D() {
+  const w = vp.clientWidth, h = vp.clientHeight;
+  v3.renderer.setSize(w, h, false);
+  v3.renderer.domElement.style.width = w + 'px'; v3.renderer.domElement.style.height = h + 'px';
+  v3.camera.aspect = w / Math.max(1, h); v3.camera.updateProjectionMatrix();
+}
+
+
+/* ---------- immagine della mappa per il pavimento ---------- */
+// Per disegnarla in 3D il browser deve poterla leggere: lo Storage deve permetterlo (impostazione CORS, una tantum).
+const imgCache = {};
+function loadImg(src) {
+  if (!imgCache[src]) imgCache[src] = new Promise((res, rej) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => res(i); i.onerror = rej; i.src = src; });
+  return imgCache[src];
+}
+
+/* ---------- pavimento: mappa + griglia leggera + nebbia ---------- */
+async function buildFloor() {
+  const T = v3.T, m = S.board, g = grid();
+  const key = [m.mapUrl, m.w, m.h, g.size, g.ox, g.oy, isGm()].join('|');
+  if (key === v3.floorKey) return;
+  v3.floorKey = key;
+  let img = null;
+  if (m.mapUrl) {
+    img = await loadImg(m.mapUrl).catch(() => null);
+    if (key !== v3.floorKey) return;            // nel frattempo è cambiato qualcosa
+    if (!img && !v3.warnedCors) { v3.warnedCors = true; toast('La mappa non si vede in 3D: lo Storage non permette ancora al browser di leggerla (impostazione CORS)', true); }
+  }
+  const maxSide = 4096, sc = Math.min(1, maxSide / Math.max(m.w, m.h));
+  const c = document.createElement('canvas'); c.width = Math.round(m.w * sc); c.height = Math.round(m.h * sc);
+  const x = c.getContext('2d');
+  if (img) x.drawImage(img, 0, 0, c.width, c.height);
+  else { x.fillStyle = '#3b3428'; x.fillRect(0, 0, c.width, c.height); }
+  x.scale(sc, sc);
+  x.strokeStyle = 'rgba(0,0,0,.25)'; x.lineWidth = 1 / sc;
+  x.beginPath();
+  for (let gx = g.ox; gx <= m.w; gx += g.size) { x.moveTo(gx, g.oy); x.lineTo(gx, m.h); }
+  for (let gy = g.oy; gy <= m.h; gy += g.size) { x.moveTo(g.ox, gy); x.lineTo(m.w, gy); }
+  x.stroke();
+  if (false) {                                   // nebbia di guerra: arriverà con il blocco 5
+    const rev = new Set();
+    x.fillStyle = isGm() ? 'rgba(10,10,30,.45)' : '#000';
+    const cols = Math.ceil((m.w - g.ox) / g.size), rows = Math.ceil((m.h - g.oy) / g.size);
+    for (let cc = 0; cc < cols; cc++) for (let rr = 0; rr < rows; rr++)
+      if (!rev.has(cc + ',' + rr)) x.fillRect(g.ox + cc * g.size, g.oy + rr * g.size, g.size + .5, g.size + .5);
+    if (!isGm()) { x.fillRect(0, 0, m.w, g.oy); x.fillRect(0, 0, g.ox, m.h); }
+  }
+  const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 8;
+  const k = k3(), W = m.w * k, H = m.h * k;
+  v3.floorGrp.clear();
+  const pl = new T.Mesh(new T.PlaneGeometry(W, H), new T.MeshStandardMaterial({ map: tex, roughness: 1 }));
+  pl.rotation.x = -Math.PI / 2; pl.position.set(W / 2, 0, H / 2);
+  v3.floorGrp.add(pl);
+  // terreno scuro tutto intorno, per non "cadere nel vuoto"
+  const ground = new T.Mesh(new T.PlaneGeometry(W + 400, H + 400), new T.MeshStandardMaterial({ color: 0x14110d, roughness: 1 }));
+  ground.rotation.x = -Math.PI / 2; ground.position.set(W / 2, -0.02, H / 2);
+  v3.floorGrp.add(ground);
+}
+
+
+function buildProps() {
+  const key = JSON.stringify([S.props, grid().size]);
+  if (key === v3.propsKey) return;
+  v3.propsKey = key;
+  if (!v3.propGrp) { v3.propGrp = new v3.T.Group(); v3.scene.add(v3.propGrp); }
+  v3.propGrp.clear();
+  v3.flames = [];
+  (S.props || []).forEach(o => v3.propGrp.add(buildProp(o)));
+}
+
+/* ---------- muri, porte, finestre ---------- */
+function buildWalls() {
+  const T = v3.T, k = k3();
+  const key = JSON.stringify([S.walls, grid().size, isGm()]);
+  if (key === v3.wallsKey) return;
+  v3.wallsKey = key;
+  v3.wallGrp.clear();
+  v3.doorMeshes = [];
+  v3.slidingDoors = [];
+  const joints = {};
+  const box = (len, h, t, mat) => new T.Mesh(new T.BoxGeometry(len, h, t), mat);
+  const stoneMat = len => {
+    const rx = Math.max(.5, len / 3), ry = WALL_H / 3;
+    const tx = v3.stoneSet.map.clone(); tx.needsUpdate = true; tx.repeat.set(rx, ry);
+    const nm = v3.stoneSet.normal.clone(); nm.needsUpdate = true; nm.repeat.set(rx, ry);
+    return new T.MeshStandardMaterial({ map: tx, normalMap: nm, normalScale: new T.Vector2(1.2, 1.2), roughness: .95 });
+  };
+  const woodMat = mats().door;
+  const glassMat = new T.MeshStandardMaterial({ color: 0x9fd3ff, transparent: true, opacity: .25, roughness: .1 });
+  const secretMat = new T.MeshStandardMaterial({ color: 0x8a6cc8, transparent: true, opacity: .55 });
+  (S.walls || []).forEach(w => {
+    const x1 = w.x1 * k, z1 = w.y1 * k, x2 = w.x2 * k, z2 = w.y2 * k;
+    const len = Math.hypot(x2 - x1, z2 - z1); if (len < 0.01) return;
+    const grp = new T.Group();
+    grp.position.set((x1 + x2) / 2, 0, (z1 + z2) / 2);
+    grp.rotation.y = -Math.atan2(z2 - z1, x2 - x1);
+    const add = (mesh, y) => { mesh.position.y = y; grp.add(mesh); return mesh; };
+    // lunghezza esatta: niente sovrapposizioni tra pareti (causavano lo sfarfallio agli angoli)
+    if (w.t === 'wall') add(box(len, WALL_H, WALL_T, stoneMat(len)), WALL_H / 2);
+    else if (w.t === 'window') {
+      add(box(len, 1, WALL_T, stoneMat(len)), 0.5);
+      add(box(len, WALL_H - 2.2, WALL_T, stoneMat(len)), 2.2 + (WALL_H - 2.2) / 2);
+      add(box(len, 1.2, 0.04, glassMat), 1.6);
+    } else {   // porta scorrevole (o porta segreta vista dal Master): aperta, scorre dentro il muro accanto
+      const lintel = add(box(len, WALL_H - 2.4, WALL_T, stoneMat(len)), 2.4 + (WALL_H - 2.4) / 2);
+      const panel = box(len * 0.96, 2.4, 0.08, w.t === 'secret' ? secretMat : woodMat);
+      // scorre verso il lato dove c'è un altro muro (così sparisce dentro); se non ce n'è, verso la fine
+      const touches = (px, py) => (S.walls || []).some(o => o.id !== w.id && ((Math.abs(o.x1 - px) < 1 && Math.abs(o.y1 - py) < 1) || (Math.abs(o.x2 - px) < 1 && Math.abs(o.y2 - py) < 1)));
+      const dir = touches(w.x2, w.y2) ? 1 : touches(w.x1, w.y1) ? -1 : 1;
+      const target = w.open ? dir * len * 0.98 : 0;
+      v3.doorPos = v3.doorPos || {};
+      panel.position.set(v3.doorPos[w.id] !== undefined ? v3.doorPos[w.id] : target, 1.2, 0);
+      panel.userData = { wallId: w.id, slide: target };
+      grp.add(panel);
+      lintel.userData.wallId = w.id;               // l'architrave resta cliccabile anche a porta aperta
+      v3.doorMeshes.push(panel, lintel);
+      v3.slidingDoors.push(panel);
+    }
+    v3.wallGrp.add(grp);
+    joints[x1.toFixed(2) + ',' + z1.toFixed(2)] = [x1, z1];
+    joints[x2.toFixed(2) + ',' + z2.toFixed(2)] = [x2, z2];
+  });
+  // un pilastro su ogni giuntura e su ogni estremità: copre l'incastro tra le pareti
+  const pillarMat = stoneMat(0.4);
+  Object.values(joints).forEach(([x, z]) => {
+    const p = box(WALL_T * 1.3, WALL_H + 0.04, WALL_T * 1.3, pillarMat);
+    p.position.set(x, (WALL_H + 0.04) / 2, z);
+    v3.wallGrp.add(p);
+  });
+}
+
+/* ---------- sagome delle pedine ---------- */
+function standeeTexture(t, img) {
+  const T = v3.T, W = 256, H = 336;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const x = c.getContext('2d');
+  x.fillStyle = t.color; x.beginPath(); x.roundRect(0, 0, W, H, 18); x.fill();
+  x.fillStyle = '#1c1812'; x.beginPath(); x.roundRect(10, 10, W - 20, W - 20, 12); x.fill();
+  if (img) { x.save(); x.beginPath(); x.roundRect(10, 10, W - 20, W - 20, 12); x.clip(); x.drawImage(img, 10, 10, W - 20, W - 20); x.restore(); }
+  else {
+    x.fillStyle = t.color; x.beginPath(); x.arc(W / 2, W / 2, 90, 0, 7); x.fill();
+    x.fillStyle = '#fff'; x.font = 'bold 84px Inter, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText(initials(t.name), W / 2, W / 2 + 4);
+  }
+  x.fillStyle = 'rgba(0,0,0,.55)'; x.fillRect(10, W - 4, W - 20, H - W - 6);
+  x.fillStyle = '#fff'; x.font = 'bold 30px Inter, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  let name = t.name; while (x.measureText(name).width > W - 30 && name.length > 3) name = name.slice(0, -2) + '…';
+  x.fillText(name, W / 2, W + (H - W) / 2 - 4);
+  const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace;
+  return tex;
+}
+function syncTokens() {
+  const T = v3.T, g = grid(), k = k3();
+  const ids = new Set();
+  S.tokens.forEach(t => {
+    if (t.id === v3.viewer) return;                 // la mia pedina non la vedo: sono io
+    ids.add(t.id);
+    let s = v3.standees[t.id];
+    const look = [t.name, t.color, t.img, t.size, !!t.hidden].join('|');
+    if (!s || s.look !== look) {
+      if (s) v3.tokGrp.remove(s.grp);
+      const size = t.size || 1, wd = size * 1.5 * 0.85, ht = wd * 1.31;
+      const grp = new T.Group();
+      const base = new T.Mesh(new T.CylinderGeometry(size * 1.5 * 0.42, size * 1.5 * 0.45, 0.06, 32), new T.MeshStandardMaterial({ color: t.color }));
+      base.position.y = 0.03; grp.add(base);
+      const mat = new T.MeshStandardMaterial({ map: standeeTexture(t, null), side: T.DoubleSide, transparent: true, opacity: t.hidden ? 0.5 : 1, roughness: .7 });
+      const card = new T.Mesh(new T.PlaneGeometry(wd, ht), mat);
+      card.position.y = 0.06 + ht / 2; grp.add(card);
+      v3.tokGrp.add(grp);
+      s = v3.standees[t.id] = { grp, card, look, pos: null };
+      grp.traverse(o => { o.userData.tokId = t.id; });
+      // (le immagini delle pedine arriveranno con il blocco 7)
+    }
+    const half = (t.size || 1) / 2;
+    s.target = [(g.ox + (t.x + half) * g.size) * k, (g.oy + (t.y + half) * g.size) * k];
+    if (!s.pos) s.pos = s.target.slice();
+    standeeBars(s, t);
+  });
+  Object.keys(v3.standees).forEach(id => { if (!ids.has(id)) { v3.tokGrp.remove(v3.standees[id].grp); delete v3.standees[id]; } });
+}
+
+/* ---------- chi guarda ---------- */
+function viewerOptions() {
+  const sel = $('viewSel'), mine = S.tokens.filter(t => isGm() || t.owner === S.user.uid);
+  const opts = (isGm() ? [['', '🎥 Telecamera libera']] : []).concat(mine.map(t => [t.id, '👁 ' + t.name]));
+  const key = JSON.stringify(opts);
+  if (sel.dataset.k !== key) {
+    sel.dataset.k = key;
+    sel.innerHTML = opts.map(o => '<option value="' + o[0] + '">' + esc(o[1]) + '</option>').join('');
+  }
+  if (!isGm() && !opts.length) sel.innerHTML = '<option value="">Telecamera libera</option>';
+  sel.value = v3.viewer;
+}
+function resetViewer(first) {
+  if (first) {
+    const own = S.tokens.find(t => t.owner === S.user.uid);
+    v3.viewer = isGm() ? '' : (own ? own.id : '');        // il Master parte dalla telecamera libera
+  }
+  const t = S.tokens.find(x => x.id === v3.viewer);
+  if (!t) {
+    v3.viewer = '';
+    const m = S.board, k = k3();
+    v3.free = { x: m.w * k / 2, y: 10, z: m.h * k * 0.95 };
+    v3.yaw = 0; v3.pitch = -0.5;
+  } else v3.camPos = null;
+  viewerOptions();
+  syncTokens();
+}
+
+function update3D() {
+  if (!v3.on) return;
+  const step = (name, fn) => {
+    try { fn(); }
+    catch (e) { if (!v3.errs) v3.errs = {}; if (!v3.errs[name]) { v3.errs[name] = 1; toast('Vista 3D, errore in ' + name + ': ' + (e.message || e), true); console.error(e); } }
+  };
+  step('pavimento', () => buildFloor().catch(e => toast('Vista 3D, errore nel pavimento: ' + e.message, true)));
+  step('muri', buildWalls);
+  step('oggetti', buildProps);
+  step('aree', buildEmanations);
+  const info = $('hud3dInfo');
+  if (info) info.textContent = isGm() ? 'Muri: ' + (S.walls || []).length + ' · Oggetti: ' + (S.props || []).length : '';
+  if (v3.viewer && !S.tokens.find(t => t.id === v3.viewer)) resetViewer(true);   // la pedina è sparita o è nella nebbia
+  syncTokens();
+  viewerOptions();
+}
+
+function loop3D(now) {
+  if (!v3.on) return;
+  const dt = Math.min(0.1, (now - v3.lastT) / 1000); v3.lastT = now;
+  const T = v3.T, cam = v3.camera, g = grid(), k = k3();
+  const kk = v3.keys;
+  if (v3.viewer) {
+    const t = S.tokens.find(x => x.id === v3.viewer);
+    if (t) {
+      const half = (t.size || 1) / 2, eye = EYE + ((t.size || 1) - 1) * 1.2;
+      const tx = (g.ox + (t.x + half) * g.size) * k, tz = (g.oy + (t.y + half) * g.size) * k;
+      if (!v3.camPos) v3.camPos = [tx, tz];
+      v3.camPos[0] += (tx - v3.camPos[0]) * Math.min(1, dt * 6);     // scivola dolcemente alla nuova posizione
+      v3.camPos[1] += (tz - v3.camPos[1]) * Math.min(1, dt * 6);
+      cam.position.set(v3.camPos[0], eye, v3.camPos[1]);
+    }
+    if (kk['arrowleft'] || kk['a']) v3.yaw += dt * 1.8;
+    if (kk['arrowright'] || kk['d']) v3.yaw -= dt * 1.8;
+  } else if (v3.free) {
+    const sp = (kk['shift'] ? 16 : 7) * dt, f = v3.free;
+    const fx = -Math.sin(v3.yaw), fz = -Math.cos(v3.yaw);
+    if (kk['w'] || kk['arrowup']) { f.x += fx * sp; f.z += fz * sp; }
+    if (kk['s'] || kk['arrowdown']) { f.x -= fx * sp; f.z -= fz * sp; }
+    if (kk['a'] || kk['arrowleft']) { f.x += fz * sp; f.z -= fx * sp; }
+    if (kk['d'] || kk['arrowright']) { f.x -= fz * sp; f.z += fx * sp; }
+    if (kk['e']) f.y += sp; if (kk['q']) f.y = Math.max(0.5, f.y - sp);
+    cam.position.set(f.x, f.y, f.z);
+  }
+  cam.rotation.set(v3.pitch, v3.yaw, 0);
+  if (cam.fov !== v3.fov) { cam.fov = v3.fov; cam.updateProjectionMatrix(); }
+  // sagome: scivolano verso la nuova casella e si girano verso chi guarda
+  Object.values(v3.standees).forEach(s => {
+    s.pos[0] += (s.target[0] - s.pos[0]) * Math.min(1, dt * 5);
+    s.pos[1] += (s.target[1] - s.pos[1]) * Math.min(1, dt * 5);
+    s.grp.position.set(s.pos[0], 0, s.pos[1]);
+    s.card.rotation.y = Math.atan2(cam.position.x - s.pos[0], cam.position.z - s.pos[1]);
+  });
+  if (v3.flames && v3.flames.length) {          // fiamme che tremolano
+    const tt = now / 1000;
+    v3.flames.forEach(f => { const ph = f.userData.flame, s = 1 + .18 * Math.sin(tt * 11 + ph) + .1 * Math.sin(tt * 23 + ph * 2); f.scale.set(1 / Math.sqrt(s), s, 1 / Math.sqrt(s)); });
+  }
+  (v3.slidingDoors || []).forEach(p => {            // porte che scorrono
+    const d = p.userData.slide - p.position.x;
+    if (Math.abs(d) > .001) p.position.x += d * Math.min(1, dt * 4); else p.position.x = p.userData.slide;
+    v3.doorPos[p.userData.wallId] = p.position.x;
+  });
+  selRing3D(now);
+  ping3DTick(now);
+  emaTick(now);
+  if (v3.hl && v3.hl.on) {                       // la casella puntata pulsa
+    const pulse = .5 + .5 * Math.sin(now / 180);
+    v3.hl.main.material.opacity = .38 + .22 * pulse;
+    v3.hl.edge.material.opacity = .7 + .3 * pulse;
+  }
+  v3.renderer.render(v3.scene, cam);
+  requestAnimationFrame(loop3D);
+}
+
+function click3D(e) {
+  const r = v3.renderer.domElement.getBoundingClientRect();
+  const p = new v3.T.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  v3.ray.setFromCamera(p, v3.camera);
+  const hit = (v3.doorMeshes && v3.doorMeshes.length) ? v3.ray.intersectObjects(v3.doorMeshes, false)[0] : null;
+  if (isGm()) {                     // il Master seleziona pedine e creature per vederne le statistiche
+    const th = v3.ray.intersectObjects(v3.tokGrp.children, true)[0];
+    if (th && (!hit || th.distance < hit.distance)) {
+      const id = th.object.userData.tokId;
+      if (id) { select(id); const tab = document.querySelector('.tab[data-pane="pTok"]'); if (tab) tab.click(); const t = S.tokens.find(x => x.id === id); if (t) toast('Selezionata: ' + t.name); }
+      return;
+    }
+  }
+  // guardando da una pedina la porta va toccata da vicino; con la telecamera libera (Master) a qualsiasi distanza
+  if (!hit || (v3.viewer && hit.distance > 12)) return moveClick3D(e);
+  const w = (S.walls || []).find(x => x.id === hit.object.userData.wallId);
+  if (!w) return;
+  toggleDoor(w);           // solo il Master: per i giocatori mostra l'avviso
+}
+$('view3dBtn').onclick = toggle3D;
+
+
+// etichetta con PF e barre sopra la sagoma (stesse righe della vista 2D, barre.js)
+function standeeBars(s, t) {
+  const rows = barRows(t);
+  const key = view.bars ? JSON.stringify(rows) : '';
+  if (s.barsKey === key) return;
+  s.barsKey = key;
+  if (s.barsSpr) { s.grp.remove(s.barsSpr); s.barsSpr.material.map.dispose(); s.barsSpr.material.dispose(); s.barsSpr = null; }
+  if (!key || !rows.length) return;
+  const T = v3.T, W = 320, RH = 40, H = rows.length * RH + 8;
+  const [c, x] = cnv(W, H);
+  x.fillStyle = 'rgba(12,10,8,.78)'; x.beginPath(); x.roundRect(0, 0, W, H, 12); x.fill();
+  rows.forEach((b, i) => {
+    const y = 4 + i * RH, pct = b.m > 0 ? Math.max(0, Math.min(1, b.v / b.m)) : 0;
+    x.fillStyle = '#000a'; x.beginPath(); x.roundRect(8, y + 4, W - 16, RH - 8, 7); x.fill();
+    x.fillStyle = b.c; x.globalAlpha = b.vis === false ? .55 : 1;
+    x.beginPath(); x.roundRect(8, y + 4, Math.max(0, (W - 16) * pct), RH - 8, 7); x.fill(); x.globalAlpha = 1;
+    x.font = 'bold 23px Inter, sans-serif'; x.textBaseline = 'middle'; x.lineWidth = 5; x.strokeStyle = '#000';
+    const label = b.n + (b.vis === false ? ' 🙈' : ''), val = b.v + (b.m ? '/' + b.m : '');
+    x.textAlign = 'left'; x.strokeText(label, 16, y + RH / 2); x.fillStyle = '#fff'; x.fillText(label, 16, y + RH / 2);
+    x.textAlign = 'right'; x.strokeText(val, W - 16, y + RH / 2); x.fillText(val, W - 16, y + RH / 2);
+  });
+  const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace;
+  const spr = new T.Sprite(new T.SpriteMaterial({ map: tex, transparent: true }));
+  const w = Math.max(1.6, (t.size || 1) * 1.6);
+  spr.scale.set(w, w * H / W, 1);
+  spr.position.y = s.card.position.y + s.card.geometry.parameters.height / 2 + .12 + w * H / W / 2;
+  spr.userData.tokId = t.id;
+  s.grp.add(spr); s.barsSpr = spr;
+}
+
+/* ---------- 3D: aree di Emanazione ---------- */
+function buildEmanations() {
+  const T = v3.T, g = grid(), k = k3();
+  const list = (S.draws || []).filter(d => d.kind === 'area' && d.shape === 'emanazione');
+  const key = JSON.stringify([list, g.size, list.map(d => { const t = d.tok && S.tokens.find(x => x.id === d.tok); return t ? t.size || 1 : 0; })]);
+  if (v3.emaKey === key) return;
+  v3.emaKey = key;
+  if (!v3.emaGrp) { v3.emaGrp = new T.Group(); v3.scene.add(v3.emaGrp); }
+  v3.emaGrp.children.slice().forEach(o => { v3.emaGrp.remove(o); o.traverse(m => { if (m.geometry) m.geometry.dispose(); if (m.material) m.material.dispose(); }); });
+  if (!v3.emaFade) {                                // muro di luce che sfuma verso l'alto
+    const [c, x] = cnv(4, 64), gr = x.createLinearGradient(0, 0, 0, 64);
+    gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(255,255,255,1)');
+    x.fillStyle = gr; x.fillRect(0, 0, 4, 64);
+    v3.emaFade = new T.CanvasTexture(c);
+  }
+  list.forEach(d => {
+    const r = areaGeom(d).r * k, col = new T.Color(d.color || '#ccc');
+    const mat = (o) => new T.MeshBasicMaterial(Object.assign({ color: col, transparent: true, depthWrite: false, side: T.DoubleSide }, o));
+    const grp = new T.Group();
+    const disc = new T.Mesh(new T.CircleGeometry(r, 64), mat({ opacity: .16 })); disc.rotation.x = -Math.PI / 2; disc.position.y = .015;
+    const ring = new T.Mesh(new T.RingGeometry(r - .06, r, 96), mat({ opacity: .85 })); ring.rotation.x = -Math.PI / 2; ring.position.y = .02;
+    const wall = new T.Mesh(new T.CylinderGeometry(r, r, 1.4, 96, 1, true), mat({ opacity: .32, map: v3.emaFade, blending: T.AdditiveBlending })); wall.position.y = .7;
+    grp.add(disc, ring, wall);
+    grp.userData.d = d;
+    v3.emaGrp.add(grp);
+  });
+  emaTick(performance.now());
+}
+// l'area segue la sagoma (anche mentre scivola) o, se è la mia pedina, la mia posizione
+function emaTick(now) {
+  if (!v3.emaGrp) return;
+  const g = grid(), k = k3();
+  v3.emaGrp.children.forEach(grp => {
+    const d = grp.userData.d, s = d.tok && v3.standees[d.tok];
+    if (s && s.pos) grp.position.set(s.pos[0], 0, s.pos[1]);
+    else { const a = areaGeom(d); grp.position.set(a.cx * k, 0, a.cy * k); }
+    grp.children[2].material.opacity = .26 + .08 * Math.sin(now / 400);
+  });
+}
+
+
+/* ---------- 3D: selezione delle pedine (Master), ping a pressione prolungata ---------- */
+function hoverStandee(e) {
+  if (!isGm() || !v3.T) return;
+  const r = v3.renderer.domElement.getBoundingClientRect();
+  v3.ray.setFromCamera(new v3.T.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), v3.camera);
+  const on = !!v3.ray.intersectObjects(v3.tokGrp.children, true)[0];
+  v3.renderer.domElement.style.cursor = on ? 'pointer' : '';
+}
+// anello dorato sotto la pedina selezionata
+function selRing3D(now) {
+  const T = v3.T, selected = S.selected, s = selected && v3.standees[selected];
+  if (!v3.selRing) {
+    v3.selRing = new T.Mesh(new T.RingGeometry(1, 1.22, 48), new T.MeshBasicMaterial({ color: 0xffc857, transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending }));
+    v3.selRing.rotation.x = -Math.PI / 2; v3.scene.add(v3.selRing);
+  }
+  const t = s && S.tokens.find(x => x.id === selected);
+  v3.selRing.visible = !!(s && t && isGm());
+  if (!v3.selRing.visible) return;
+  const sz = (t.size || 1) * .74 * (1 + .06 * Math.sin(now / 200));     // appena fuori dalla base della sagoma
+  v3.selRing.scale.set(sz, sz, 1);
+  v3.selRing.position.set(s.pos[0], .07, s.pos[1]);
+  v3.selRing.material.opacity = .7 + .3 * Math.sin(now / 200);
+}
+// punto della mappa (pixel) sotto il puntatore: pavimento, oppure il muro colpito
+function mapPointAt(e) {
+  const T = v3.T, r = v3.renderer.domElement.getBoundingClientRect();
+  v3.ray.setFromCamera(new T.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), v3.camera);
+  const o = v3.ray.ray.origin, d = v3.ray.ray.direction, k = k3();
+  let dist = d.y < -1e-4 ? -o.y / d.y : Infinity;
+  const hits = v3.ray.intersectObjects([v3.wallGrp, v3.tokGrp, v3.propGrp].filter(Boolean), true);
+  if (hits[0] && hits[0].distance < dist) dist = hits[0].distance;
+  if (!isFinite(dist) || dist > 120) return null;
+  const x = (o.x + d.x * dist) / k, y = (o.z + d.z * dist) / k;
+  if (x < 0 || y < 0 || x > S.board.w || y > S.board.h) return null;
+  return { x: Math.round(x), y: Math.round(y) };
+}
+let hold3 = null;
+function startHold3D(e) {
+  cancelHold3D();
+  const pt = mapPointAt(e);
+  if (!pt) return;
+  const ring = document.createElement('div');
+  ring.className = 'hold3';
+  ring.style.left = e.clientX + 'px'; ring.style.top = e.clientY + 'px';
+  ring.style.setProperty('--c', userColor(S.user.uid));
+  hold3 = { pt, ring, fired: false };
+  hold3.t1 = setTimeout(() => { if (hold3) { document.body.appendChild(ring); ring.offsetWidth; ring.classList.add('go'); } }, 150);
+  hold3.t2 = setTimeout(() => {
+    if (!hold3) return;
+    hold3.fired = true; ring.remove();
+    sendPing(hold3.pt.x, hold3.pt.y);
+  }, HOLD_MS);
+}
+function cancelHold3D() {
+  if (!hold3) return;
+  clearTimeout(hold3.t1); clearTimeout(hold3.t2);
+  hold3.ring.remove();
+  if (!hold3.fired) hold3 = null;
+  else setTimeout(() => { hold3 = null; }, 0);
+}
+// ping visibile in 3D: colonna di luce, anelli che si allargano sul pavimento e nome
+function showPing3D(p, pl) {
+  const T = v3.T, k = k3(), col = new T.Color(pl.color || '#fff');
+  const grp = new T.Group(); grp.position.set(p.x * k, 0, p.y * k);
+  const glow = () => new T.MeshBasicMaterial({ color: col, transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide });
+  const beam = new T.Mesh(new T.CylinderGeometry(.12, .3, 7, 16, 1, true), glow()); beam.position.y = 3.5; beam.material.opacity = .55;
+  const r1 = new T.Mesh(new T.RingGeometry(.55, .75, 48), glow()); r1.rotation.x = -Math.PI / 2; r1.position.y = .04;
+  const r2 = new T.Mesh(new T.RingGeometry(.55, .7, 48), glow()); r2.rotation.x = -Math.PI / 2; r2.position.y = .05;
+  const dot = new T.Mesh(new T.CircleGeometry(.22, 24), glow()); dot.rotation.x = -Math.PI / 2; dot.position.y = .06; dot.material.opacity = .9;
+  const [lc, lx] = cnv(256, 64);
+  lx.font = 'bold 34px Inter, sans-serif'; lx.textAlign = 'center'; lx.textBaseline = 'middle';
+  lx.lineWidth = 7; lx.strokeStyle = '#000'; lx.strokeText(pl.name || '', 128, 32); lx.fillStyle = '#fff'; lx.fillText(pl.name || '', 128, 32);
+  const lt = new T.CanvasTexture(lc); lt.colorSpace = T.SRGBColorSpace;
+  const label = new T.Sprite(new T.SpriteMaterial({ map: lt, transparent: true, depthTest: false }));
+  label.scale.set(2, .5, 1); label.position.y = 2.4; label.renderOrder = 11;
+  grp.add(beam, r1, r2, dot, label);
+  v3.scene.add(grp);
+  (v3.pings3 = v3.pings3 || []).push({ grp, beam, r1, r2, t0: performance.now() });
+}
+function ping3DTick(now) {
+  if (!v3.pings3 || !v3.pings3.length) return;
+  v3.pings3 = v3.pings3.filter(pg => {
+    const a = (now - pg.t0) / 1000;
+    if (a > 4.8) { v3.scene.remove(pg.grp); pg.grp.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); return false; }
+    const fade = a > 3.8 ? 1 - (a - 3.8) : 1;
+    const ph1 = (a % 1.2) / 1.2, ph2 = ((a + .6) % 1.2) / 1.2;
+    pg.r1.scale.setScalar(1 + ph1 * 2.2); pg.r1.material.opacity = (1 - ph1) * fade;
+    pg.r2.scale.setScalar(1 + ph2 * 2.2); pg.r2.material.opacity = (1 - ph2) * fade;
+    pg.beam.material.opacity = .55 * fade * (.8 + .2 * Math.sin(a * 8));
+    pg.grp.children.forEach(o => { if (o.isSprite) o.material.opacity = fade; });
+    return true;
+  });
+}
+
+
+/* ---------- movimento a caselle in 3D ---------- */
+// Si punta il pavimento: la casella si illumina (oro = raggiungibile, rosso = no) con i metri da percorrere.
+// Il percorso gira intorno a muri, finestre e porte chiuse; ogni passo costa 1,5 m, anche in diagonale (regole 2024).
+function segHit(ax, ay, bx, by, cx, cy, dx, dy) {        // i due segmenti si toccano (estremi compresi)?
+  const o = (px, py, qx, qy, rx, ry) => Math.sign((qx - px) * (ry - py) - (qy - py) * (rx - px));
+  const on = (px, py, qx, qy, rx, ry) => Math.min(px, qx) - .01 <= rx && rx <= Math.max(px, qx) + .01 && Math.min(py, qy) - .01 <= ry && ry <= Math.max(py, qy) + .01;
+  const o1 = o(ax, ay, bx, by, cx, cy), o2 = o(ax, ay, bx, by, dx, dy), o3 = o(cx, cy, dx, dy, ax, ay), o4 = o(cx, cy, dx, dy, bx, by);
+  if (o1 !== o2 && o3 !== o4) return true;
+  return (o1 === 0 && on(ax, ay, bx, by, cx, cy)) || (o2 === 0 && on(ax, ay, bx, by, dx, dy)) ||
+         (o3 === 0 && on(cx, cy, dx, dy, ax, ay)) || (o4 === 0 && on(cx, cy, dx, dy, bx, by));
+}
+const wallBlocks = w => w.t === 'wall' || w.t === 'window' || w.t === 'secret' || (w.t === 'door' && !w.open);
+
+// Calcola, a partire dalla pedina, la distanza in passi di ogni casella raggiungibile
+function moveField(t) {
+  const g = grid(), m = S.board, sz = t.size || 1;
+  const cols = Math.ceil((m.w - g.ox) / g.size), rows = Math.ceil((m.h - g.oy) / g.size);
+  const fogOn = false, rev = null;     // nebbia di guerra: arriverà con il blocco 5
+  const propsBlock = !isGm();          // per i giocatori gli oggetti di scena sono ostacoli
+  const key = [t.id, t.x, t.y, sz, g.size, g.ox, g.oy, cols, rows, JSON.stringify(S.walls || []), '', propsBlock ? JSON.stringify(S.props || []) : ''].join('|');
+  if (v3.field && v3.field.key === key) return v3.field;
+  // muri divisi in "secchi" per controllare solo quelli vicini
+  const B = g.size * 2, buckets = {};
+  (S.walls || []).filter(wallBlocks).forEach(w => {
+    for (let bx = Math.floor(Math.min(w.x1, w.x2) / B); bx <= Math.floor(Math.max(w.x1, w.x2) / B); bx++)
+      for (let by = Math.floor(Math.min(w.y1, w.y2) / B); by <= Math.floor(Math.max(w.y1, w.y2) / B); by++)
+        (buckets[bx + ',' + by] = buckets[bx + ',' + by] || []).push(w);
+  });
+  const ctr = (x, y) => [g.ox + (x + sz / 2) * g.size, g.oy + (y + sz / 2) * g.size];
+  const blocked = (x1, y1, x2, y2) => {
+    const [ax, ay] = ctr(x1, y1), [bx, by] = ctr(x2, y2), seen = new Set();
+    for (let i = Math.floor(Math.min(ax, bx) / B); i <= Math.floor(Math.max(ax, bx) / B); i++)
+      for (let j = Math.floor(Math.min(ay, by) / B); j <= Math.floor(Math.max(ay, by) / B); j++)
+        for (const w of (buckets[i + ',' + j] || [])) {
+          if (seen.has(w)) continue; seen.add(w);
+          if (segHit(ax, ay, bx, by, w.x1, w.y1, w.x2, w.y2)) return true;
+        }
+    return false;
+  };
+  const visible = (x, y) => {
+    if (!rev) return true;
+    for (let a = 0; a < sz; a++) for (let b = 0; b < sz; b++) if (!rev.has((x + a) + ',' + (y + b))) return false;
+    return true;
+  };
+  const dist = new Map(), prev = new Map(), id = (x, y) => x + ',' + y;
+  dist.set(id(t.x, t.y), 0);
+  const q = [[t.x, t.y]];
+  for (let qi = 0; qi < q.length; qi++) {
+    const [x, y] = q[qi], d = dist.get(id(x, y));
+    if (d >= MOVE_MAX_STEPS) continue;
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+      if (!dx && !dy) continue;
+      const nx = x + dx, ny = y + dy, nk = id(nx, ny);
+      if (nx < 0 || ny < 0 || nx + sz > cols || ny + sz > rows || dist.has(nk)) continue;
+      if (!visible(nx, ny) || blocked(x, y, nx, ny) || (propsBlock && onProp(nx, ny, sz))) continue;
+      dist.set(nk, d + 1); prev.set(nk, id(x, y)); q.push([nx, ny]);
+    }
+  }
+  v3.field = { key, dist, prev };
+  return v3.field;
+}
+
+// Pedina che sto guidando in 3D (solo se posso muoverla)
+function moverToken() {
+  if (!v3.viewer) return null;
+  const t = S.tokens.find(x => x.id === v3.viewer);
+  return t && canMove(t) ? t : null;
+}
+
+// Casella del pavimento sotto il puntatore (null se fuori dalla mappa o dietro un muro)
+function floorCellAt(e, t) {
+  const T = v3.T, r = v3.renderer.domElement.getBoundingClientRect();
+  const p = new T.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  v3.ray.setFromCamera(p, v3.camera);
+  const o = v3.ray.ray.origin, d = v3.ray.ray.direction;
+  if (d.y >= -1e-4) return null;
+  const dist = -o.y / d.y;
+  if (dist > 60) return null;
+  const wh = v3.ray.intersectObjects(v3.wallGrp.children, true)[0];
+  if (wh && wh.distance < dist - 0.05) return null;          // il muro copre il pavimento
+  const g = grid(), k = k3(), px = (o.x + d.x * dist) / k, py = (o.z + d.z * dist) / k;
+  const sz = t.size || 1;
+  const cx = Math.floor((px - g.ox) / g.size - (sz - 1) / 2), cy = Math.floor((py - g.oy) / g.size - (sz - 1) / 2);
+  if (cx < 0 || cy < 0) return null;
+  return [cx, cy];
+}
+
+function hlMeshes() {
+  if (v3.hl) return v3.hl;
+  const T = v3.T;
+  const glow = c => new T.MeshBasicMaterial({ color: c, transparent: true, opacity: .5, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide });
+  const main = new T.Mesh(new T.PlaneGeometry(1, 1), glow(0xffc857));
+  main.rotation.x = -Math.PI / 2;
+  const edgeG = new T.EdgesGeometry(new T.PlaneGeometry(1, 1));
+  const edge = new T.LineSegments(edgeG, new T.LineBasicMaterial({ color: 0xffe2a0, transparent: true, depthWrite: false }));
+  edge.rotation.x = -Math.PI / 2;
+  const [lc] = cnv(256, 96);
+  const ltex = new T.CanvasTexture(lc); ltex.colorSpace = T.SRGBColorSpace;
+  const label = new T.Sprite(new T.SpriteMaterial({ map: ltex, depthTest: false, transparent: true }));
+  label.renderOrder = 10;
+  v3.hl = { main, edge, label, lc, ltex, key: '', on: false };
+  v3.hlGrp.add(main, edge, label);
+  return v3.hl;
+}
+function clearHover3D() {
+  if (!v3.hl) return;
+  v3.hl.on = false; v3.hl.key = ''; v3.hl.target = null;
+  v3.hlGrp.visible = false;
+}
+function hover3D(e) {
+  const t = moverToken();
+  if (!t || !v3.T) return clearHover3D();
+  const cell = floorCellAt(e, t);
+  if (!cell || (cell[0] === t.x && cell[1] === t.y)) return clearHover3D();
+  const f = moveField(t), hl = hlMeshes(), T = v3.T, g = grid(), k = k3(), sz = t.size || 1;
+  const ck = cell[0] + ',' + cell[1];
+  const occupied = S.tokens.some(o => o.id !== t.id && !o.hidden && o.x < cell[0] + sz && cell[0] < o.x + (o.size || 1) && o.y < cell[1] + sz && cell[1] < o.y + (o.size || 1));
+  const steps = f.dist.get(ck), propHere = !isGm() && onProp(cell[0], cell[1], sz);
+  const ok = steps !== undefined && !occupied && !propHere;
+  const key = ck + '|' + f.key + '|' + occupied + '|' + propHere;
+  hl.on = true; v3.hlGrp.visible = true;
+  hl.target = ok ? { x: cell[0], y: cell[1], steps } : { x: cell[0], y: cell[1], why: occupied ? 'La casella è occupata' : propHere ? 'In quella casella c\'è un oggetto' : 'Non ci puoi arrivare: muri, porte chiuse o oggetti bloccano il passaggio' };
+  if (key === hl.key) return;
+  hl.key = key;
+  const cellW = g.size * k, side = cellW * sz;
+  const cxm = (g.ox + (cell[0] + sz / 2) * g.size) * k, czm = (g.oy + (cell[1] + sz / 2) * g.size) * k;
+  const col = ok ? 0xffc857 : 0xff4a3a;
+  hl.main.material.color.setHex(col); hl.edge.material.color.setHex(ok ? 0xffe2a0 : 0xff9a8a);
+  hl.main.scale.set(side * .96, side * .96, 1); hl.main.position.set(cxm, 0.025, czm);
+  hl.edge.scale.set(side * .96, side * .96, 1); hl.edge.position.set(cxm, 0.03, czm);
+  // etichetta con i metri
+  const x = hl.lc.getContext('2d');
+  x.clearRect(0, 0, 256, 96);
+  x.fillStyle = 'rgba(15,12,8,.82)'; x.beginPath(); x.roundRect(8, 14, 240, 68, 18); x.fill();
+  x.strokeStyle = ok ? '#ffc857' : '#ff6a5a'; x.lineWidth = 4; x.stroke();
+  x.fillStyle = ok ? '#ffe9b8' : '#ffb4a8'; x.font = 'bold 40px Inter, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillText(ok ? (steps * 1.5).toLocaleString('it-IT', { maximumFractionDigits: 1 }) + ' m' : '✕', 128, 50);
+  hl.ltex.needsUpdate = true;
+  hl.label.scale.set(1.1, 1.1 * 96 / 256, 1);
+  hl.label.position.set(cxm, 0.55, czm);
+}
+function moveClick3D(e) {
+  hover3D(e);
+  const t = moverToken(), h = v3.hl && v3.hl.on && v3.hl.target;
+  if (!t || !h) return;
+  if (h.why) return toast(h.why, true);
+  const x = h.x, y = h.y;
+  clearHover3D();
+  // come in 2D: il Master sposta direttamente, il giocatore passa dal server (la pedina resta ferma lì nel frattempo)
+  moveTo(t, x, y).catch(er => toast(er.message || 'Spostamento non salvato, riprova', true));
+}
+
+/* ---------- collegamenti con il resto del gioco ---------- */
+hooks.ping3d = (p, color, name) => { if (v3.T && v3.scene) showPing3D(p, { color, name }); };
+['pedine', 'mappa', 'muri', 'oggetti', 'disegni', 'membri'].forEach(ev => on(ev, () => { if (v3.on) update3D(); }));
+on('selezione', () => { if (v3.on) syncTokens(); });
+// 📊 e 🙈 nel riquadro 3D: le stesse opzioni del menu «Mostra / nascondi»
+$('bars3dBtn').onclick = () => $('bars2dBtn').click();
+$('hidBars3dBtn').onclick = () => $('hidBars2dBtn').click();
+const bars3dUI = () => { $('bars3dBtn').classList.toggle('pri', view.bars); $('hidBars3dBtn').classList.toggle('pri', view.hidBars); };
+on('pedine', bars3dUI); bars3dUI();

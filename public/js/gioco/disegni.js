@@ -2,7 +2,7 @@
 // Ogni disegno ha il colore di chi l'ha fatto; ognuno cancella i propri, il Master anche quelli degli altri.
 // Ping: tieni premuto mezzo secondo su un punto della mappa (strumento Sposta): a tutti compaiono anelli con il tuo nome.
 import { db, doc, collection, setDoc, deleteDoc, writeBatch } from '../firebase.js';
-import { $, vp, S, tid, isGm, grid, on, tools, toast, errMsg, confirmInline, svgEl, SVGNS, memberName, userColor } from './stato.js';
+import { $, vp, S, tid, isGm, grid, on, emit, tools, hooks, toast, errMsg, confirmInline, svgEl, SVGNS, memberName, userColor } from './stato.js';
 import { toWorld } from './camera.js';
 import { setTool, closeMenu } from './menu.js';
 
@@ -75,7 +75,7 @@ function renderDraws() {
   });
   const tmp = sv.querySelector('[data-k="tmp"]'); if (tmp) sv.appendChild(tmp);
 }
-export function setDrawsData(list) { S.draws = list.sort((a, b) => (a.ts || 0) - (b.ts || 0)); renderDraws(); }
+export function setDrawsData(list) { S.draws = list.sort((a, b) => (a.ts || 0) - (b.ts || 0)); renderDraws(); emit('disegni'); }
 
 /* ---------- disegnare ---------- */
 let sketch = null;
@@ -201,7 +201,7 @@ function cancelHold() {
   if (hold.ring) hold.ring.remove();
   hold = null;
 }
-async function sendPing(x, y) {
+export async function sendPing(x, y) {
   const ref = doc(collection(db, 'tables', tid, 'pings'));
   if (seenPings) seenPings.add(ref.id);
   showPing({ id: ref.id, by: S.user.uid, x, y });                 // subito qui, senza aspettare il database
@@ -219,6 +219,7 @@ function showPing(p) {
   const fs = Math.max(13, g.size * .3);
   svgEl(grp, 'text', { x: p.x, y: p.y - r * .55, 'text-anchor': 'middle', fill: '#fff', stroke: '#000', 'stroke-width': 3, 'paint-order': 'stroke', 'font-size': fs, 'font-weight': 700, 'font-family': 'Inter, sans-serif' }).textContent = memberName(p.by);
   setTimeout(() => grp.remove(), 4800);
+  if (hooks.ping3d) hooks.ping3d(p, color, memberName(p.by));      // anche nella vista 3D
 }
 // arrivano tutti i ping del tavolo: si mostrano solo quelli nuovi (non quelli già presenti all'apertura)
 export function setPingsData(list) {
@@ -230,7 +231,7 @@ export function setPingsData(list) {
 }
 // il ping parte con lo strumento Sposta, sulla mappa o su una pedina (fase di cattura: prima delle pedine)
 vp.addEventListener('pointerdown', e => {
-  if (S.tool !== 'move' || e.button !== 0 || e.target.closest('#toolbar, #propPanel')) return;
+  if (S.mode3d || S.tool !== 'move' || e.button !== 0 || e.target.closest('#toolbar, #propPanel')) return;   // in 3D il ping lo gestisce vista3d.js
   startHold(e);
 }, true);
 window.addEventListener('pointermove', e => { if (hold && Math.hypot(e.clientX - hold.sx, e.clientY - hold.sy) > 6) cancelHold(); });

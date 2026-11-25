@@ -2,7 +2,7 @@
 // Tutti li vedono dall'alto; per i giocatori le caselle occupate da un oggetto sono ostacoli.
 // La stessa forma e la stessa rotazione verranno usate dalla vista 3D.
 import { db, doc, collection, setDoc, updateDoc, deleteDoc, writeBatch } from '../firebase.js';
-import { $, vp, S, tid, isGm, grid, on, tools, toast, errMsg, confirmInline, svgEl, SVGNS } from './stato.js';
+import { $, vp, S, tid, isGm, grid, on, emit, tools, toast, errMsg, confirmInline, svgEl, SVGNS } from './stato.js';
 import { toWorld } from './camera.js';
 import { setTool, closeMenu } from './menu.js';
 
@@ -155,7 +155,7 @@ palUI();
 function select(id) { selId = id; renderProps(); }
 function placeSel() {
   const bar = $('propSel');
-  const o = selId && editing() && !op ? propsEff().find(x => x.id === selId) : null;
+  const o = selId && editing() && !op && !S.mode3d ? propsEff().find(x => x.id === selId) : null;
   if (!o) { bar.hidden = true; return; }
   const r = vp.getBoundingClientRect(), [W, D] = propSize(o.k, o.s), cam = S.cam;
   const top = o.y - Math.max(W, D) / 2 - grid().size * .25;
@@ -268,7 +268,7 @@ $('propsClear').onclick = async e => {
   } catch (er) { toast(errMsg(er), true); }
 };
 
-export function setPropsData(list) { S.props = list; renderProps(); }
+export function setPropsData(list) { S.props = list; renderProps(); emit('oggetti'); }
 on('strumento', () => {
   $('propPanel').hidden = !editing();
   if (!editing()) { selId = null; ghost(null); vp.style.cursor = ''; }

@@ -17,6 +17,7 @@ export const toWorld = e => { const r = vp.getBoundingClientRect(); return { x: 
 
 vp.addEventListener('wheel', e => {
   e.preventDefault();
+  if (S.mode3d) return;                                       // in 3D la rotellina la usa vista3d.js
   const r = vp.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
   const nz = Math.max(.1, Math.min(4, cam.z * (e.deltaY < 0 ? 1.12 : 1 / 1.12)));
   cam.x = mx - (mx - cam.x) * nz / cam.z; cam.y = my - (my - cam.y) * nz / cam.z; cam.z = nz; applyCam();
@@ -24,7 +25,7 @@ vp.addEventListener('wheel', e => {
 
 let pan = null;
 vp.addEventListener('pointerdown', e => {
-  if (e.target.closest('#toolbar, #propPanel')) return;     // pannelli sopra la mappa
+  if (S.mode3d || e.target.closest('#toolbar, #propPanel, #hud3d')) return;     // pannelli sopra la mappa; in 3D comanda vista3d.js
   const tl = tools[S.tool];
   if (tl && e.button !== 1) { e.preventDefault(); tl.down(e); return; }   // strumento attivo (il tasto centrale sposta sempre la vista)
   if (e.target.closest('.token') && e.button !== 1) return;  // le pedine si trascinano da sole (pedine.js)
@@ -55,7 +56,7 @@ const PAN_KEYS = { w: [0, 1], arrowup: [0, 1], s: [0, -1], arrowdown: [0, -1], a
 const held = {}; let panLoop = null;
 window.addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
-  if (!PAN_KEYS[k] || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input,textarea,select')) return;
+  if (S.mode3d || !PAN_KEYS[k] || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input,textarea,select')) return;
   e.preventDefault(); held[k] = true; held.fast = e.shiftKey;
   if (panLoop) return;
   let last = performance.now();

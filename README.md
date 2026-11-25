@@ -28,11 +28,14 @@ public/                  le pagine pubblicate su Firebase Hosting
       muri.js            muri, porte, finestre, porte segrete
       oggetti.js         oggetti di scena (piazzare, spostare, ruotare; ostacoli per i giocatori)
       disegni.js         disegni a mano libera, aree degli incantesimi, gomma, ping
+      vista3d.js         vista 3D: scena, telecamera, movimento a caselle, porte, ping
+      modelli3d.js       modelli 3D degli oggetti e materiali (legno, pietra, ferro…)
 functions/                funzioni del server (Cloud Functions), regione europe-west1
   index.js               le due funzioni: «tira» (dadi) e «muovi» (spostamenti dei giocatori)
   controlli.js           cosa fanno, con tutti i controlli (membro del tavolo, pedina propria, oggetti)
   logica.js              formule dei dadi, caselle occupate dagli oggetti
   package.json           librerie del server (si installano con npm install)
+cors.json                permesso al sito di leggere le immagini dello Storage (serve alla vista 3D)
 firestore.rules          regole di sicurezza del database
 storage.rules            regole di sicurezza delle immagini (mappe)
 firebase.json            configurazione di Firebase (hosting senza cache vecchia, regole, emulatori)
@@ -114,3 +117,13 @@ firebase deploy --only functions
 
 A ogni pubblicazione cambia il numero in `public/js/versione.js` e in `public/version.json` (stesso valore):
 chi ha la pagina aperta vede l'avviso «È disponibile un aggiornamento».
+
+## Mappa nella vista 3D (CORS, una tantum)
+
+Per disegnare l'immagine della mappa sul pavimento 3D il browser deve poterla leggere dallo Storage.
+Si imposta una sola volta da Google Cloud Shell (console.cloud.google.com, progetto tavolo-virtuale):
+
+```
+gcloud storage buckets update gs://tavolo-virtuale.firebasestorage.app --cors-file=cors.json
+```
+(prima si crea cors.json in Cloud Shell con lo stesso contenuto del file del progetto)

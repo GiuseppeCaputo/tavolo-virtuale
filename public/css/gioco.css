@@ -177,3 +177,18 @@ input[type=color]{width:42px;height:32px;padding:0;border:1px solid var(--line);
 /* tiri */
 .badge{font-size:10px;background:#5b2420;color:#ffb3ab;padding:1px 6px;border-radius:8px;margin-left:4px}
 .badge.c{background:#244d2b;color:#a6f0b2}
+
+/* vista 3D */
+#c3d{position:absolute;left:0;top:0;display:none !important;cursor:grab;touch-action:none;pointer-events:auto}
+#viewport.mode3d #c3d{display:block !important}   /* !important: la libreria 3D imposta da sola display:block */
+#viewport.mode3d #world,#viewport.mode3d #emptyMap,#viewport.mode3d #propPanel{display:none !important}
+#viewport.mode3d #toolbar > *:not(#view3dBtn):not(#backLink){display:none !important}
+#hud3d{display:none;position:absolute;left:12px;top:54px;z-index:6;background:rgba(31,28,23,.9);border:1px solid var(--line);border-radius:8px;padding:8px;max-width:340px}
+#viewport.mode3d #hud3d{display:block}
+#hud3d select{margin-bottom:6px;width:auto}
+#hud3d .btn.pri{background:var(--gold);color:#1a1611;border-color:var(--gold)}
+.hold3{position:fixed;z-index:40;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;pointer-events:none;
+  background:conic-gradient(var(--c) calc(var(--p,0) * 1%), rgba(255,255,255,.25) 0);
+  -webkit-mask:radial-gradient(circle, transparent 15px, #000 16px);mask:radial-gradient(circle, transparent 15px, #000 16px)}
+@property --p{syntax:'<number>';inherits:false;initial-value:0}
+.hold3.go{--p:100;transition:--p .45s linear}

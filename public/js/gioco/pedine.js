@@ -86,7 +86,7 @@ export function change(id, f) {
 }
 // Il Master sposta direttamente; il giocatore chiede al server (funzione «muovi»), che controlla
 // che la pedina sia sua e che nella casella non ci sia un oggetto.
-async function moveTo(t, x, y) {
+export async function moveTo(t, x, y) {
   if (isGm()) return updateDoc(ref(t.hidden ? 'gmTokens' : 'tokens', t.id), { x, y });
   const mv = moving[t.id] = { x, y, t: Date.now() };
   merge();

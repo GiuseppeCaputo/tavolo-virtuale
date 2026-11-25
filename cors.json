@@ -1,0 +1,7 @@
+[
+  {
+    "origin": ["https://tavolo-virtuale.web.app", "https://tavolo-virtuale.firebaseapp.com", "http://localhost:5000"],
+    "method": ["GET"],
+    "maxAgeSeconds": 3600
+  }
+]

@@ -14,15 +14,18 @@ export const S = {
   walls: [], props: [], draws: [],                     // muri come li vede chi guarda (il Master vede anche le porte segrete)
   cam: { x: 0, y: 0, z: 1 }, fitted: false, selected: null,
   tool: 'move',                  // strumento in uso (vedi menu.js)
+  mode3d: false,                 // vista 3D aperta (vista3d.js)
 };
 // Strumenti della mappa: ogni modulo registra qui cosa fare con il puntatore quando il suo strumento è attivo.
 // tools.nome = { down(e), move(e) }  – down riceve anche tasto destro e centrale.
 export const tools = {};
+// Agganci tra moduli che non si importano a vicenda (per esempio: il ping mostrato anche nella vista 3D)
+export const hooks = {};
 export const isGm = () => S.role === 'gm';
 export const grid = () => S.board.grid || DEFAULT_BOARD.grid;
 
 /* ---------- avvisi tra moduli ---------- */
-// Eventi: 'tavolo', 'membri', 'mappa', 'pedine', 'tiri', 'selezione', 'muri', 'strumento', 'camera'
+// Eventi: 'tavolo', 'membri', 'mappa', 'pedine', 'tiri', 'selezione', 'muri', 'oggetti', 'disegni', 'strumento', 'camera'
 const handlers = {};
 export function on(evt, fn) { (handlers[evt] = handlers[evt] || []).push(fn); }
 export function emit(evt) { (handlers[evt] || []).forEach(fn => fn()); }

@@ -10,6 +10,7 @@ import './menu.js';
 import { setWallsData, setSecretsData } from './muri.js';
 import { setPropsData } from './oggetti.js';
 import { setDrawsData, setPingsData } from './disegni.js';
+import './vista3d.js';
 
 if (!tid) location.replace('index.html');
 onAuthStateChanged(auth, async u => {

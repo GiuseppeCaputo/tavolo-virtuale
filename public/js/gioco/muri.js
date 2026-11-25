@@ -3,7 +3,7 @@
 // I giocatori vedono sulla mappa solo i pulsanti delle porte (i muri sono già disegnati sull'immagine).
 // Le porte segrete, per i giocatori, sono muri qualsiasi finché il Master non le apre.
 import { db, doc, collection, setDoc, updateDoc, deleteDoc, writeBatch } from '../firebase.js';
-import { $, S, tid, isGm, grid, on, tools, toast, errMsg, confirmInline, svgEl, SVGNS } from './stato.js';
+import { $, S, tid, isGm, grid, on, emit, tools, toast, errMsg, confirmInline, svgEl, SVGNS } from './stato.js';
 import { toWorld } from './camera.js';
 import { setTool, closeMenu } from './menu.js';
 
@@ -20,6 +20,7 @@ function merge() {
   // il Master vede le porte segrete per quello che sono
   S.walls = pubWalls.map(w => secrets[w.id] ? Object.assign({}, w, { t: 'secret', locked: !!secrets[w.id].locked }) : w);
   renderWalls();
+  emit('muri');
 }
 const wallRef = id => doc(db, 'tables', tid, 'walls', id);
 const secretRef = id => doc(db, 'tables', tid, 'secretWalls', id);
