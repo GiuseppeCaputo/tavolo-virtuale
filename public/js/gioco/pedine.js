@@ -9,7 +9,7 @@ import { db, doc, collection, setDoc, updateDoc, deleteDoc, writeBatch, serverTi
 import { $, vp, S, tid, isGm, grid, on, emit, select, toast, errMsg, esc, confirmInline, memberName, initials, svgEl } from './stato.js';
 import { toWorld, centerOn } from './camera.js';
 import { onProp } from './oggetti.js';
-import { view, barRows, barsHTML, renderBarsEd, cleanBars, hpColor } from './barre.js';
+import { view, barRows, barsHTML, renderBarsEd, cleanBars } from './barre.js';
 
 export const canMove = t => isGm() || (t.owner === S.user.uid && !t.hidden);
 const ref = (col, id) => doc(db, 'tables', tid, col, id);
@@ -91,7 +91,7 @@ export function renderTokens() {
     let el = layer.querySelector('[data-id="' + t.id + '"]');
     if (!el) {
       el = document.createElement('div'); el.className = 'token'; el.dataset.id = t.id;
-      el.innerHTML = '<span class="ini"></span><span class="nm"></span><span class="hp"><i></i></span><span class="eye" title="Nascosta ai giocatori">👁‍🗨</span><span class="bars"></span>';
+      el.innerHTML = '<span class="ini"></span><span class="nm"></span><span class="eye" title="Nascosta ai giocatori">👁‍🗨</span><span class="bars"></span>';
       el.addEventListener('pointerdown', tokenDown);
       layer.appendChild(el);
     }
@@ -113,13 +113,6 @@ export function renderTokens() {
       bEl.style.width = Math.max(s * 1.15, g.size * 1.35) + 'px';
       bEl.innerHTML = bk ? barsHTML(rows) : '';
     }
-    // barretta dei PF sotto la pedina, quando l'etichetta è spenta
-    const hp = el.querySelector('.hp');
-    if (t.maxHp > 0 && t.hp !== undefined && !bk && (!t.hpHide || (isGm() && view.hidBars))) {
-      hp.hidden = false;
-      const pct = Math.max(0, Math.min(1, t.hp / t.maxHp));
-      hp.firstChild.style.width = pct * 100 + '%'; hp.firstChild.style.background = hpColor(pct);
-    } else hp.hidden = true;
     el.querySelector('.eye').hidden = !t.hidden;
     el.classList.toggle('hiddenTok', !!t.hidden);
     el.classList.toggle('mine', canMove(t));
