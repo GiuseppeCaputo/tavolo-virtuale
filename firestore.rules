@@ -82,9 +82,16 @@ service cloud.firestore {
       match /gmTokens/{k} {
         allow read, write: if signedIn() && isGm(tid);
       }
-      // Altri segreti del Master (in futuro: note, mostri nascosti…): solo il Master.
+      // Segreti del Master (note): solo il Master.
       match /gm/{d} {
         allow read, write: if signedIn() && isGm(tid);
+      }
+      // chi è in linea: ognuno scrive solo l'ora del proprio ultimo segnale
+      match /presence/{u} {
+        allow read: if signedIn() && isMember(tid);
+        allow create, update: if signedIn() && me() == u && isMember(tid)
+          && request.resource.data.keys().hasOnly(['ts']) && request.resource.data.ts is int;
+        allow delete: if signedIn() && (me() == u || isGm(tid));
       }
       // Tiri di dado: ognuno scrive solo i propri; nessuno li modifica; il Master può svuotare lo storico.
       // Dati di prima delle scene (tavoli vecchi): solo il Master li legge e li cancella, per la conversione.

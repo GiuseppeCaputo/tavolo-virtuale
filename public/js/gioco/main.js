@@ -16,6 +16,8 @@ import { setFogData } from './nebbia.js';
 import { migrate, savedScene, saveScene } from './scene.js';
 import './vista3d.js';
 import './bestiario.js';
+import { startPresence } from './presenza.js';
+import { startNotes } from './note.js';
 
 if (!tid) location.replace('index.html');
 onAuthStateChanged(auth, async u => {
@@ -30,6 +32,8 @@ onAuthStateChanged(auth, async u => {
   $('viewport').classList.toggle('gmv', isGm());
   $('who').textContent = (isGm() ? '👑 Master' : '🎲 Giocatore') + ' · ' + (u.displayName || u.email);
   listen();
+  startPresence();
+  startNotes();
 });
 
 const leave = msg => { toast(msg, true); setTimeout(() => location.replace('index.html'), 1500); };

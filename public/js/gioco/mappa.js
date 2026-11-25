@@ -1,6 +1,6 @@
 // Mappa e griglia: disegno sulla vista 2D e scheda «Mappa» del Master (immagine, griglia, dimensioni).
 import { storage, db, doc, setDoc, storageRef, uploadBytes, getDownloadURL, deleteObject } from '../firebase.js';
-import { $, S, tid, sp, isGm, grid, on, toast, errMsg } from './stato.js';
+import { $, S, tid, sp, isGm, grid, on, toast, errMsg, confirmInline } from './stato.js';
 import { fit } from './camera.js';
 import { mapUsedElsewhere } from './scene.js';
 
@@ -57,7 +57,8 @@ function renderMapPanel() {
   const b = S.board, g = grid(), idle = (id, v) => { if (document.activeElement !== $(id)) $(id).value = v; };
   idle('gSize', g.size); idle('gOx', g.ox); idle('gOy', g.oy); idle('gW', b.w); idle('gH', b.h);
   $('gShow').checked = !!g.show;
-  $('mapState').textContent = b.mapUrl ? '✔ Mappa caricata (' + b.w + ' × ' + b.h + ' px)' : 'Nessuna immagine: si usa la griglia vuota.';
+  $('mapState').textContent = b.mapUrl ? '✔ Mappa ' + (b.mapPath ? 'caricata' : 'da link') + ' (' + b.w + ' × ' + b.h + ' px)' : 'Nessuna immagine: si usa la griglia vuota.';
+  $('mapDel').hidden = !b.mapUrl;
 }
 export const saveBoard = async f => { try { await setDoc(doc(db, ...sp('board', 'main')), f, { merge: true }); } catch (er) { toast(errMsg(er), true); } };
 ['gSize', 'gOx', 'gOy'].forEach(id => $(id).addEventListener('change', () => saveBoard({ grid: {
@@ -89,10 +90,42 @@ $('mapFile').onchange = async e => {
     const url = await getDownloadURL(r);
     const old = S.board.mapPath;
     await saveBoard({ mapUrl: url, mapPath: path, w, h });
-    if (old && old !== path && !(await mapUsedElsewhere(old, S.scene))) deleteObject(storageRef(storage, old)).catch(() => {});   // la vecchia immagine non serve più (se nessun'altra scena la usa)
+    if (old !== path) dropMap(old);   // la vecchia immagine non serve più (se nessun'altra scena la usa)
     S.fitted = false; fit(); S.fitted = true;
     toast('Mappa caricata ✔');
   } catch (er) { toast(errMsg(er), true); }
+};
+
+// la vecchia immagine caricata si cancella dallo Storage solo se nessun'altra scena la usa
+async function dropMap(old) {
+  if (old && !(await mapUsedElsewhere(old, S.scene))) deleteObject(storageRef(storage, old)).catch(() => {});
+}
+// mappa da link: un'immagine https su un altro sito (non occupa spazio nello Storage)
+$('mapUrlBtn').onclick = async () => {
+  const url = $('mapUrl').value.trim();
+  if (!/^https:\/\/\S+$/i.test(url) || url.length > 1500) return toast('Incolla un link che inizi con https://', true);
+  toast('Apertura del link…');
+  try {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('x')); i.src = url; });
+    let w = img.naturalWidth, h = img.naturalHeight;
+    if (!w || !h) throw new Error('x');
+    const k = Math.min(1, 8000 / Math.max(w, h)); w = Math.round(w * k); h = Math.round(h * k);
+    const old = S.board.mapPath;
+    await saveBoard({ mapUrl: url, mapPath: '', w, h });
+    dropMap(old);
+    $('mapUrl').value = '';
+    S.fitted = false; fit(); S.fitted = true;
+    toast('Mappa impostata dal link ✔ (in 3D si vede solo se il sito lo permette)');
+  } catch (er) { toast('Non riesco ad aprire quel link come immagine', true); }
+};
+$('mapUrl').addEventListener('keydown', e => { if (e.key === 'Enter') $('mapUrlBtn').click(); });
+// rimuovi mappa: la scena resta con la griglia vuota (stesse misure)
+$('mapDel').onclick = async e => {
+  if (!confirmInline(e.currentTarget, 'Rimuovere la mappa?')) return;
+  const old = S.board.mapPath;
+  await saveBoard({ mapUrl: '', mapPath: '' });
+  dropMap(old);
+  toast('Mappa rimossa');
 };
 
 on('scena', () => {

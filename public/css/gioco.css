@@ -101,7 +101,7 @@ h1{font-size:18px;margin:0 0 4px}h2{font-size:18px;margin:0 0 8px}h3{font-size:1
 .pane.on{display:block}
 .row{display:flex;gap:8px;align-items:center;margin-bottom:8px}
 .row label{color:var(--muted);font-size:12px;min-width:70px}
-input[type=text],input[type=number],select{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:6px 8px;width:100%;outline:none}
+input[type=text],input[type=url],input[type=number],select{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:6px 8px;width:100%;outline:none}
 input:focus,select:focus{border-color:var(--gold)}
 input[type=color]{width:42px;height:32px;padding:0;border:1px solid var(--line);border-radius:6px;background:none;flex:none}
 .btn{white-space:nowrap;background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:7px 10px;cursor:pointer}
@@ -246,3 +246,12 @@ select.tb{width:auto;max-width:220px;padding:0 8px}
 .cf input,.cf select,.cf textarea{width:100%;box-sizing:border-box}
 .cf .g6{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
 .cf textarea{font-family:inherit;font-size:12px;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px}
+
+/* chi è al tavolo, note */
+#people{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:6px;font-size:12px}
+#people .pp{display:inline-flex;align-items:center;gap:5px;opacity:.6}
+#people .pp.on{opacity:1}
+#people .pp i{width:8px;height:8px;border-radius:50%;background:#5c564b;flex:none}
+#people .pp.on i{background:var(--ok);box-shadow:0 0 6px var(--ok)}
+#people .pp b{font-weight:600}
+#notes{width:100%;box-sizing:border-box;min-height:380px;resize:vertical;font-family:inherit;font-size:13px;line-height:1.45;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px}

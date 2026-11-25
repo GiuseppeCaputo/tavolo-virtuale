@@ -22,12 +22,14 @@ public/                  le pagine pubblicate su Firebase Hosting
       main.js            avvio: accesso, ruolo, ascolto dei dati su Firestore
       stato.js           dati condivisi, avvisi tra moduli (on/emit), utilità
       camera.js          spostamento della vista, zoom, W A S D
-      mappa.js           immagine della mappa, griglia, scheda «Mappa» del Master
+      mappa.js           immagine della mappa (file o link), rimuovi mappa, griglia, scheda «Mappa» del Master
       scene.js           più scene (mappe) per tavolo, scena «in onda», conversione dei tavoli vecchi
       nebbia.js          nebbia di guerra: pennello svela/copri, cosa vedono i giocatori
       pedine.js          pedine (dati pubblici, riservati e nascosti), trascinamento, elenco, scheda
       immagini.js        immagini delle pedine (solo Master): finestra di ritaglio, caricamento su Storage
       bestiario.js       bestiario (solo Master): creature SRD e personali, scheda con tiri, aggiunta alla scena
+      presenza.js        chi è al tavolo e chi è in linea (pallino verde)
+      note.js            note segrete del Master con salvataggio automatico
       barre.js           PF e barre extra con 👁/🙈, opzioni «Mostra / nascondi»
       dadi.js            formule, tiri, storico, riquadro del risultato
       menu.js            menu degli strumenti (Sposta, Muri e porte…)
@@ -83,6 +85,8 @@ lo si importa in `main.js` e ci si iscrive agli avvisi necessari.
 | `tables/{id}/gmTokens/{id}` | pedine nascoste ai giocatori (anche quelle coperte dalla nebbia) | solo il Master |
 | `tables/{id}/rolls/{id}` | tiri di dado | membri |
 | `tables/{id}/gmRolls/{id}` | tiri segreti del Master | solo il Master |
+| `tables/{id}/gm/notes` | note segrete del Master | solo il Master |
+| `tables/{id}/presence/{uid}` | ora dell'ultimo segnale di ciascuno (in linea = negli ultimi 3 minuti) | membri; ognuno scrive solo il suo |
 
 I vecchi `tables/{id}/board`, `walls`, `props`… (prima delle scene) vengono spostati in «Scena 1»
 la prima volta che il Master apre il tavolo, poi cancellati.

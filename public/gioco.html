@@ -119,12 +119,14 @@
     <div id="head">
       <h1 id="tableName">⚔ …</h1>
       <div id="who" class="muted small"></div>
+      <div id="people" title="Al tavolo: pallino verde = in linea"></div>
     </div>
     <div id="tabs">
       <div class="tab on" data-pane="pDice">Dadi</div>
       <div class="tab" data-pane="pTok">Pedine</div>
       <div class="tab gmOnly" data-pane="pMap" hidden>Mappa</div>
       <div class="tab gmOnly" data-pane="pBest" hidden>Bestiario</div>
+      <div class="tab gmOnly" data-pane="pNotes" hidden>Note</div>
     </div>
 
     <!-- DADI -->
@@ -166,6 +168,8 @@
       <div class="row"><button class="btn" id="sceneUp" title="Sposta su">↑</button><button class="btn" id="sceneDown" title="Sposta giù">↓</button><button class="btn danger" id="delScene" style="margin-left:auto">Elimina questa scena</button></div>
       <h3>Immagine della mappa</h3>
       <div class="row"><input type="file" id="mapFile" accept="image/*"></div>
+      <div class="row"><input type="url" id="mapUrl" placeholder="…oppure incolla un link https a un'immagine"><button class="btn" id="mapUrlBtn">Usa</button></div>
+      <div class="row"><button class="btn danger" id="mapDel" hidden>Rimuovi mappa</button></div>
       <p class="small muted" id="mapState"></p>
       <h3>Griglia</h3>
       <div class="row"><label>Cella (px)</label><input type="number" id="gSize" min="10" max="500"></div>
@@ -178,6 +182,13 @@
       <div class="row"><label style="min-width:0"><input type="checkbox" id="fogOn"> Attiva la nebbia in questa scena</label></div>
       <p class="small muted">Usa ☀️ Rivela e 🌑 Copri dal menu ✋ ▾ → Nebbia di guerra e trascina sulla mappa. Tu la vedi trasparente, i giocatori nera. Mostri e PNG coperti dalla nebbia vengono nascosti ai giocatori in automatico.</p>
       <div class="row"><button class="btn" id="fogAllR" style="flex:1">Rivela tutto</button><button class="btn" id="fogAllC" style="flex:1">Copri tutto</button></div>
+    </div>
+
+    <!-- NOTE (Master) -->
+    <div class="pane" id="pNotes">
+      <p class="small muted">Le vedi solo tu. Si salvano da sole mentre scrivi.</p>
+      <textarea id="notes" rows="24" maxlength="100000" placeholder="Trama, PNG, tesori, cosa è successo nell'ultima sessione…"></textarea>
+      <p class="small muted" id="notesState"></p>
     </div>
 
     <!-- BESTIARIO (Master) -->
