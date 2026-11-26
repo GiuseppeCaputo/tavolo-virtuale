@@ -778,7 +778,8 @@ function hover3D(e) {
   if (!cell || (cell[0] === t.x && cell[1] === t.y)) return clearHover3D();
   const f = moveField(t), hl = hlMeshes(), T = v3.T, g = grid(), k = k3(), sz = t.size || 1;
   const ck = cell[0] + ',' + cell[1];
-  const occupied = S.tokens.some(o => o.id !== t.id && !o.hidden && o.x < cell[0] + sz && cell[0] < o.x + (o.size || 1) && o.y < cell[1] + sz && cell[1] < o.y + (o.size || 1));
+  // occupata da una pedina viva (sopra le pedine a terra ci si può fermare, come in 2D)
+  const occupied = S.tokens.some(o => o.id !== t.id && !o.hidden && !isDown(o) && o.x < cell[0] + sz && cell[0] < o.x + (o.size || 1) && o.y < cell[1] + sz && cell[1] < o.y + (o.size || 1));
   const steps = f.dist.get(ck), propHere = !isGm() && onProp(cell[0], cell[1], sz);
   const ok = steps !== undefined && !occupied && !propHere;
   const key = ck + '|' + f.key + '|' + occupied + '|' + propHere;

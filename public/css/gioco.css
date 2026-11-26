@@ -342,3 +342,10 @@ select.tb{width:auto;max-width:220px;padding:0 8px}
 
 .rpop.wait .rt{animation:diceSpin .7s linear infinite;display:inline-block}
 @keyframes diceSpin{to{transform:rotate(360deg)}}
+
+/* ordine delle pedine sovrapposte: a terra sotto, le proprie sopra, la selezionata in cima */
+.token{z-index:2}
+.token.down{z-index:1}
+.token.mine{z-index:3}
+.token.sel{z-index:4}
+.token.dragging{z-index:50}
