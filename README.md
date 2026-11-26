@@ -30,7 +30,8 @@ public/                  le pagine pubblicate su Firebase Hosting
       bestiario.js       bestiario (solo Master): creature SRD e personali, scheda con tiri, aggiunta alla scena
       presenza.js        chi è al tavolo e chi è in linea (pallino verde)
       note.js            note segrete del Master con salvataggio automatico
-      condizioni.js      le 15 condizioni ufficiali: icone sulle pedine, riquadro nella scheda
+      condizioni.js      le 15 condizioni ufficiali: icone sulle pedine, riquadro per metterle e toglierle
+      menupedina.js      menu della pedina con il tasto destro (2D e 3D): per ora le condizioni
       combattimento.js   iniziativa, turni e round nella finestra fluttuante (Master e giocatori)
       barre.js           PF e barre extra con 👁/🙈, opzioni «Mostra / nascondi»
       dadi.js            formule, tiri, storico, riquadro del risultato

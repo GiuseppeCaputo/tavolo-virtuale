@@ -11,7 +11,7 @@ export const CONDS = [
   ['assordato', 'Assordato', '🔇'], ['avvelenato', 'Avvelenato', '🤢'], ['incapacitato', 'Incapacitato', '💫'],
   ['indebolimento', 'Indebolimento', '😩'], ['invisibile', 'Invisibile', '👻'], ['paralizzato', 'Paralizzato', '⚡'],
   ['pietrificato', 'Pietrificato', '🗿'], ['privo', 'Privo di sensi', '💤'], ['prono', 'Prono', '🛌'],
-  ['spaventato', 'Spaventato', '😱'], ['stordito', 'Stordito', '🌀'], ['trattenuto', 'Trattenuto', '⛓'],
+  ['spaventato', 'Spaventato', '😱'], ['stordito', 'Stordito', '🌀'], ['trattenuto', 'Trattenuto', '🔗'],
 ];
 const INFO = Object.fromEntries(CONDS.map(([c, n, i]) => [c, { n, i }]));
 export const EXH_MAX = 6;

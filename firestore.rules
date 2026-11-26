@@ -68,7 +68,7 @@ service cloud.firestore {
         allow update: if signedIn() && (
           (isGm(tid) && okName(request.resource.data.name, 40)) ||
           (resource.data.owner == me()
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hp', 'maxHp', 'hpHide', 'bars', 'conds'])
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hp', 'maxHp', 'hpHide', 'bars', 'conds', 'down'])
             && (!('bars' in request.resource.data) || (request.resource.data.bars is list && request.resource.data.bars.size() <= 6))
             && (!('conds' in request.resource.data) || (request.resource.data.conds is map && request.resource.data.conds.size() <= 15))));
       }

@@ -51,15 +51,23 @@ function entryName(e, ids) {
   if (e.toks.length > 1) return (e.base || (ts[0] && ts[0].name) || '?') + ' ×' + ts.length;
   return ts[0] ? ts[0].name : (e.base || '?');
 }
+// Ai giocatori non si dice di chi è il turno, se non è un personaggio: così non si capisce
+// quando agisce una creatura nascosta. turn/next = id del personaggio di turno / successivo, altrimenti ''.
 function projection(g) {
-  const out = { on: true, round: g.round || 1, hideOthers: !!g.hideOthers, started: !!g.turn, turn: '', entries: [] };
+  const out = { on: true, round: g.round || 1, hideOthers: !!g.hideOthers, started: !!g.turn, turn: '', next: '', entries: [] };
   g.entries.forEach(e => {
     const vis = e.toks.filter(id => { const t = tok(id); return t && !t.hidden; });
     if (!vis.length) return;                               // nascosto ai giocatori: non compare
     out.entries.push({ id: e.id, toks: vis, name: entryName(e, vis), pc: !!e.pc, ini: e.pc ? e.ini ?? null : null, set: e.ini != null, dead: dead(e) });
-    if (g.turn === e.id) out.turn = e.id;
   });
-  if (g.turn && !out.turn) out.turn = '?';                 // è il turno di qualcuno di nascosto
+  if (g.turn) {
+    const L = g.entries, i = L.findIndex(e => e.id === g.turn), cur = L[i];
+    if (cur && cur.pc) out.turn = cur.id;
+    for (let n = 1; n <= L.length && i >= 0; n++) {
+      const e = L[(i + n) % L.length];
+      if (alive(e) && !dead(e)) { if (e.pc && e.id !== g.turn) out.next = e.id; break; }
+    }
+  }
   return out;
 }
 function publish() {
@@ -180,13 +188,13 @@ function onPub() {
       if (!mine && C.wasMine) C.min = true;
     }
     C.wasMine = !!mine;
-    if (nowOn && p.turn && p.turn !== C.prevTurn && !C.first && mine) {
-      if (p.turn === mine.id) toast('⚔ Tocca a te!');
-      else { const nx = nextAfter(p.entries, p.turn); if (nx && nx.id === mine.id) toast('Sei il prossimo'); }
+    if (nowOn && !C.first && mine) {
+      if (p.turn === mine.id && C.prevTurn !== mine.id) toast('⚔ Tocca a te!');
+      else if (p.next === mine.id && C.prevNext !== mine.id && p.turn !== mine.id) toast('Sei il prossimo');
     }
     if (nowOn && mine && C.min && p.turn === mine.id && p.turn !== C.prevTurn) C.min = false;
   }
-  C.prevOn = nowOn; C.prevTurn = nowOn ? p.turn : undefined; C.first = false;
+  C.prevOn = nowOn; C.prevTurn = nowOn ? p.turn : undefined; C.prevNext = nowOn ? p.next : undefined; C.first = false;
   turnTokens(); render();
 }
 // pedine di turno (anello in 2D e 3D)
@@ -234,8 +242,9 @@ function render() {
   win.innerHTML = h;
   wire(gm);
 }
-function turnLine(list, turn, round, started, mine, gm) {
+function turnLine(list, turn, round, started, mine, gm, next) {
   if (!started) return gm ? 'Scrivi le iniziative mancanti, poi premi <b>Inizia ▶</b>' : 'Iniziativa in corso…';
+  if (!gm) return 'Round ' + round + (mine && turn === mine.id ? ' · <b>tocca a te!</b>' : mine && next === mine.id ? ' · poi tocca a te' : '');
   if (turn === '?') return 'Round ' + round + ' · turno del Master';
   const cur = list.find(e => e.id === turn), nx = cur && nextAfter(list, turn);
   if (!cur) return 'Round ' + round;
@@ -245,7 +254,7 @@ function turnLine(list, turn, round, started, mine, gm) {
 function renderPill(gm, g, p, mine) {
   const list = gm ? g.entries.map(e => ({ id: e.id, name: entryName(e), dead: dead(e) })) : p.entries;
   const started = gm ? !!g.turn : p.started, turn = gm ? g.turn : p.turn, round = gm ? g.round : p.round;
-  const txt = gm && C.mode ? 'Preparazione' : turnLine(list, turn, round, started, mine, false).replace(/<[^>]+>/g, '');
+  const txt = gm && C.mode ? 'Preparazione' : turnLine(list, turn, round, started, mine, gm, gm ? '' : p.next).replace(/<[^>]+>/g, '');
   const me = mine && turn === mine.id;
   win.innerHTML = '<div class="cbPill' + (me ? ' me' : '') + '" id="cbHead"><span>⚔ ' + esc(txt) + (!gm && !mine ? ' · non partecipi' : '') + '</span><button class="cbIcon" id="cbMax" title="Apri">▴</button></div>';
   win.querySelector('#cbMax').onclick = () => { C.min = false; saveMin(); render(); };
@@ -257,8 +266,8 @@ function gmHTML(g) {
   let h = '<div class="cbTurn">' + turnLine(list, g.turn, g.round, !!g.turn, null, true) + '</div><div class="cbList">';
   g.entries.forEach((e, i) => {
     const hidden = e.toks.every(id => { const t = tok(id); return !t || t.hidden; }), dd = dead(e);
-    h += '<div class="cbRow' + (g.turn === e.id ? ' cur' : '') + (dd ? ' dead' : '') + (hidden ? ' hid' : '') + '" draggable="true" data-id="' + e.id + '" data-i="' + i + '">' +
-      '<span class="cbGrip" title="Trascina per cambiare l\'ordine">⋮⋮</span>' + avatar(e.toks[0]) +
+    h += '<div class="cbRow gm' + (g.turn === e.id ? ' cur' : '') + (dd ? ' dead' : '') + (hidden ? ' hid' : '') + '" data-id="' + e.id + '" data-i="' + i + '">' +
+      '<span class="cbMove"><button class="cbIcon" data-act="up" title="Sposta su"' + (i ? '' : ' disabled') + '>▲</button><button class="cbIcon" data-act="down" title="Sposta giù"' + (i < g.entries.length - 1 ? '' : ' disabled') + '>▼</button></span>' + avatar(e.toks[0]) +
       '<span class="cbName" title="Centra sulla mappa"><span class="nmT">' + (dd ? '💀 ' : '') + (hidden ? '👁‍🗨 ' : '') + esc(entryName(e)) + (e.bonus != null ? ' <span class="muted small">(' + (e.bonus >= 0 ? '+' : '') + e.bonus + ')</span>' : '') +
       '</span><span class="cbConds">' + condsOf(e.toks) + '</span></span>' +
       '<input class="cbIni" type="number" value="' + (e.ini ?? '') + '" placeholder="…" title="Iniziativa">' +
@@ -274,7 +283,7 @@ function gmHTML(g) {
 }
 function playerHTML(p, mine) {
   const waiting = p.entries.filter(e => !e.set).map(e => e.name);
-  let h = '<div class="cbTurn' + (mine && p.turn === mine.id ? ' me' : '') + '">' + turnLine(p.entries, p.turn, p.round, p.started, mine, false) + '</div><div class="cbList">';
+  let h = '<div class="cbTurn' + (mine && p.turn === mine.id ? ' me' : '') + '">' + turnLine(p.entries, p.turn, p.round, p.started, mine, false, p.next) + '</div><div class="cbList">';
   p.entries.forEach(e => {
     const me = mine && e.id === mine.id;
     h += '<div class="cbRow' + (p.turn === e.id ? ' cur' : '') + (e.dead ? ' dead' : '') + (me ? ' mine' : '') + '" data-id="' + e.id + '">' + avatar(e.toks[0]) +
@@ -325,17 +334,9 @@ function wire(gm) {
   win.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
     const id = b.closest('.cbRow').dataset.id;
     if (b.dataset.act === 'jump') jump(id);
+    if (b.dataset.act === 'up' || b.dataset.act === 'down') { const i = Number(b.closest('.cbRow').dataset.i); moveEntry(id, b.dataset.act === 'up' ? i - 1 : i + 2); }
     if (b.dataset.act === 'del') { if (confirmInline(b, '✕?')) removeEntry(id); }
     if (b.dataset.act === 'd20') { const v = d20(); toast('🎲 d20 segreto: ' + v + ' (aggiungi il modificatore se serve)'); setIni(id, v); }
-  });
-  // riordino trascinando le righe
-  let dragId = null;
-  win.querySelectorAll('.cbRow[draggable]').forEach(r => {
-    r.ondragstart = e => { dragId = r.dataset.id; e.dataTransfer.effectAllowed = 'move'; r.classList.add('drag'); };
-    r.ondragend = () => r.classList.remove('drag');
-    r.ondragover = e => { e.preventDefault(); r.classList.add('over'); };
-    r.ondragleave = () => r.classList.remove('over');
-    r.ondrop = e => { e.preventDefault(); r.classList.remove('over'); if (dragId && dragId !== r.dataset.id) moveEntry(dragId, Number(r.dataset.i)); dragId = null; };
   });
   q('#cbPrev').onclick = () => step(-1);
   q('#cbNext').onclick = () => step(1);

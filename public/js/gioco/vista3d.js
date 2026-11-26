@@ -9,7 +9,7 @@ import { setTool } from './menu.js';
 import { toggleDoor } from './muri.js';
 import { onProp, propSize, PROP_FOOT } from './oggetti.js';
 import { areaGeom, sendPing } from './disegni.js';
-import { canMove, moveTo } from './pedine.js';
+import { canMove, moveTo, isDown } from './pedine.js';
 import { view, barRows } from './barre.js';
 import { pointVisible, segVisible } from './nebbia.js';
 import { condList } from './condizioni.js';
@@ -82,6 +82,13 @@ function init3D(T) {
   // guardarsi intorno trascinando; clic senza trascinare = aprire/chiudere una porta
   const cv = r.domElement;
   let dragL = null;
+  cv.addEventListener('contextmenu', e => {
+    e.preventDefault();
+    const r = cv.getBoundingClientRect();
+    v3.ray.setFromCamera(new v3.T.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), v3.camera);
+    const th = v3.ray.intersectObjects(v3.tokGrp.children, true)[0], id = th && th.object.userData.tokId;
+    if (id && hooks.tokMenu) hooks.tokMenu(id, e.clientX, e.clientY);
+  });
   cv.addEventListener('pointerdown', e => {
     dragL = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false };
     cv.setPointerCapture(e.pointerId);
@@ -97,7 +104,7 @@ function init3D(T) {
   });
   cv.addEventListener('pointerup', e => {
     const pinged = hold3 && hold3.fired; cancelHold3D();
-    if (dragL && !dragL.moved && !pinged) click3D(e);   // dopo un ping il rilascio non conta come clic
+    if (dragL && !dragL.moved && !pinged && e.button !== 2) click3D(e);   // dopo un ping il rilascio non conta come clic
     dragL = null; hover3D(e);
   });
   cv.addEventListener('pointercancel', () => { cancelHold3D(); dragL = null; });
@@ -301,8 +308,11 @@ function syncTokens() {
     const half = (t.size || 1) / 2;
     s.target = [(g.ox + (t.x + half) * g.size) * k, (g.oy + (t.y + half) * g.size) * k];
     if (!s.pos) s.pos = s.target.slice();
+    s.down = isDown(t);
     standeeBars(s, t);
+    standeeConds(s, t);
     turnRing(s, t);
+    if (s.card.material.color) s.card.material.color.setHex(s.down ? 0x777777 : 0xffffff);
   });
   Object.keys(v3.standees).forEach(id => { if (!ids.has(id)) { v3.tokGrp.remove(v3.standees[id].grp); delete v3.standees[id]; } });
 }
@@ -388,7 +398,14 @@ function loop3D(now) {
     s.pos[0] += (s.target[0] - s.pos[0]) * Math.min(1, dt * 5);
     s.pos[1] += (s.target[1] - s.pos[1]) * Math.min(1, dt * 5);
     s.grp.position.set(s.pos[0], 0, s.pos[1]);
-    s.card.rotation.y = Math.atan2(cam.position.x - s.pos[0], cam.position.z - s.pos[1]);
+    if (s.down) {                                  // a terra: la sagoma è sdraiata sulla base
+      const ht = s.card.geometry.parameters.height;
+      s.card.rotation.set(-Math.PI / 2, 0, 0); s.card.position.set(0, 0.08, 0);
+      s.card.scale.setScalar(Math.min(1, s.card.geometry.parameters.width * 1.15 / ht));
+    } else {
+      s.card.scale.setScalar(1); s.card.position.set(0, 0.06 + s.card.geometry.parameters.height / 2, 0);
+      s.card.rotation.set(0, Math.atan2(cam.position.x - s.pos[0], cam.position.z - s.pos[1]), 0);
+    }
   });
   if (v3.flames && v3.flames.length) {          // fiamme che tremolano
     const tt = now / 1000;
@@ -434,6 +451,33 @@ $('view3dBtn').onclick = toggle3D;
 
 
 // etichetta con PF e barre sopra la sagoma (stesse righe della vista 2D, barre.js)
+// icone delle condizioni sulla sagoma: in alto a sinistra, sopra l'immagine (righe da 5)
+function standeeConds(s, t) {
+  const cl = condList(t), key = JSON.stringify(cl);
+  if (s.condKey === key) return;
+  s.condKey = key;
+  if (s.condMesh) { s.card.remove(s.condMesh); s.condMesh.material.map.dispose(); s.condMesh.material.dispose(); s.condMesh.geometry.dispose(); s.condMesh = null; }
+  if (!cl.length) return;
+  const T = v3.T, CELL = 46, PER = 5, rowsN = Math.ceil(cl.length / PER), cols = Math.min(PER, cl.length);
+  const W = cols * CELL + 6, H = rowsN * CELL + 6;
+  const [c, x] = cnv(W, H);
+  x.textAlign = 'center'; x.textBaseline = 'middle';
+  cl.forEach((k, i) => {
+    const cx = 3 + (i % PER) * CELL + CELL / 2, cy = 3 + Math.floor(i / PER) * CELL + CELL / 2;
+    x.fillStyle = 'rgba(15,12,8,.85)'; x.beginPath(); x.arc(cx, cy, CELL / 2 - 2, 0, 7); x.fill();
+    x.lineWidth = 2.5; x.strokeStyle = k.secret ? '#d4a24c' : '#6b5b3e'; if (k.secret) x.setLineDash([5, 4]);
+    x.beginPath(); x.arc(cx, cy, CELL / 2 - 2, 0, 7); x.stroke(); x.setLineDash([]);
+    x.font = '26px sans-serif'; x.fillText(k.i, cx, cy + 1);
+    if (k.c === 'indebolimento') { x.font = 'bold 17px Inter, sans-serif'; x.lineWidth = 4; x.strokeStyle = '#000'; x.strokeText(k.lvl, cx + 14, cy + 14); x.fillStyle = '#fff'; x.fillText(k.lvl, cx + 14, cy + 14); }
+  });
+  const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace;
+  const p = s.card.geometry.parameters, px = p.width / 256;           // 1 pixel della sagoma (256 px di larghezza)
+  const w = W * px * 0.9, h = H * px * 0.9;
+  const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
+  m.position.set(-p.width / 2 + 12 * px + w / 2, p.height / 2 - 12 * px - h / 2, 0.004);
+  m.userData.tokId = t.id;
+  s.card.add(m); s.condMesh = m;
+}
 // anello dorato alla base della pedina di turno nel combattimento
 function turnRing(s, t) {
   const on = !!(S.turnToks && S.turnToks.has(t.id));
@@ -444,28 +488,17 @@ function turnRing(s, t) {
   s.ring.rotation.x = Math.PI / 2; s.ring.position.y = 0.08;
   s.grp.add(s.ring);
 }
-// sopra la sagoma: una fila con le icone delle condizioni e, sotto, le barre (se sono attive)
+// barre sopra la sagoma (se sono attive)
 function standeeBars(s, t) {
-  const rows = view.bars ? barRows(t) : [], cl = condList(t);
-  const key = JSON.stringify([rows, cl]);
+  const rows = view.bars && !s.down ? barRows(t) : [];
+  const key = JSON.stringify(rows);
   if (s.barsKey === key) return;
   s.barsKey = key;
   if (s.barsSpr) { s.grp.remove(s.barsSpr); s.barsSpr.material.map.dispose(); s.barsSpr.material.dispose(); s.barsSpr = null; }
-  if (!rows.length && !cl.length) return;
-  const T = v3.T, W = 320, RH = 40, CH = cl.length ? 48 : 0, H = CH + rows.length * RH + 8;
+  if (!rows.length) return;
+  const T = v3.T, W = 320, RH = 40, CH = 0, H = rows.length * RH + 8;
   const [c, x] = cnv(W, H);
   x.fillStyle = 'rgba(12,10,8,.78)'; x.beginPath(); x.roundRect(0, 0, W, H, 12); x.fill();
-  if (cl.length) {
-    const max = 7, list = cl.length > max ? cl.slice(0, max - 1) : cl, n = list.length + (cl.length > max ? 1 : 0), step = Math.min(44, (W - 16) / n);
-    x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '30px sans-serif';
-    list.forEach((k, i) => {
-      const cx = W / 2 + (i - (n - 1) / 2) * step;
-      if (k.secret) { x.strokeStyle = '#d4a24c'; x.lineWidth = 3; x.setLineDash([5, 4]); x.beginPath(); x.arc(cx, 26, 19, 0, 7); x.stroke(); x.setLineDash([]); }
-      x.fillText(k.i, cx, 27);
-      if (k.c === 'indebolimento') { x.font = 'bold 18px Inter, sans-serif'; x.lineWidth = 4; x.strokeStyle = '#000'; x.strokeText(k.lvl, cx + 13, 38); x.fillStyle = '#fff'; x.fillText(k.lvl, cx + 13, 38); x.font = '30px sans-serif'; }
-    });
-    if (cl.length > max) { x.font = 'bold 20px Inter, sans-serif'; x.fillStyle = '#fff'; x.fillText('+' + (cl.length - max + 1), W / 2 + (n - 1 - (n - 1) / 2) * step, 27); }
-  }
   rows.forEach((b, i) => {
     const y = CH + 4 + i * RH, pct = b.m > 0 ? Math.max(0, Math.min(1, b.v / b.m)) : 0;
     x.fillStyle = '#000a'; x.beginPath(); x.roundRect(8, y + 4, W - 16, RH - 8, 7); x.fill();

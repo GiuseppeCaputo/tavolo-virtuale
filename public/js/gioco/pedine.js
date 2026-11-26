@@ -12,9 +12,12 @@ import { onProp } from './oggetti.js';
 import { view, barRows, barsHTML, renderBarsEd, cleanBars } from './barre.js';
 import { areaVisible, fogOn } from './nebbia.js';
 import { openCrop, uploadTokenImage, deleteTokenImage } from './immagini.js';
-import { cleanConds, condIconsHTML, renderCondEd } from './condizioni.js';
+import { cleanConds, condIconsHTML } from './condizioni.js';
+import { openTokMenu, refreshTokMenu } from './menupedina.js';
 
 export const canMove = t => isGm() || (t.owner === S.user.uid && !t.hidden);
+// a terra: PF a 0 (chi conosce i PF) oppure segnato nei dati pubblici
+export const isDown = t => (t.maxHp > 0 && t.hp !== undefined && t.hp <= 0) || (!!t.down && !(t.maxHp > 0 && t.hp > 0));
 const ref = (col, id) => doc(db, 'tables', tid, col, id);
 const isPlayer = uid => !!uid && S.members.some(m => m.id === uid && m.role === 'player');
 
@@ -65,6 +68,7 @@ function pubForm(t) {
   if (vis.length) o.bars = vis;
   const cd = cleanConds(t.conds);
   if (Object.keys(cd).length) o.conds = cd;                    // condizioni visibili a tutti
+  if (t.maxHp > 0 && (t.hp ?? 0) <= 0) o.down = true;          // a terra (0 PF): lo vedono tutti, anche per i mostri
   return o;
 }
 const privForm = t => {
@@ -100,6 +104,7 @@ async function createTokens(list) {
   }
 }
 hooks.createTokens = createTokens;
+hooks.changeTok = (id, f) => change(id, f);
 // modifica: subito a schermo, salvataggio dopo 0,4 s (più clic di fila = un solo salvataggio)
 const timers = {};
 export function change(id, f) {
@@ -145,6 +150,7 @@ export function renderTokens() {
       el = document.createElement('div'); el.className = 'token'; el.dataset.id = t.id;
       el.innerHTML = '<img class="face" alt="" hidden draggable="false"><span class="ini"></span><span class="nm"></span><span class="eye" title="Nascosta ai giocatori">👁‍🗨</span><span class="bars"></span><span class="conds"></span>';
       el.addEventListener('pointerdown', tokenDown);
+      el.addEventListener('contextmenu', e => { e.preventDefault(); e.stopPropagation(); openTokMenu(el.dataset.id, e.clientX, e.clientY); });
       layer.appendChild(el);
     }
     if (el.classList.contains('dragging')) return;
@@ -175,7 +181,8 @@ export function renderTokens() {
     // condizioni: icone piccole sul bordo in basso della pedina
     const cEl = el.querySelector('.conds'), ck = condIconsHTML(t, 4) + '|' + s;
     if (cEl.dataset.k !== ck) { cEl.dataset.k = ck; cEl.innerHTML = condIconsHTML(t, 4); cEl.style.fontSize = Math.max(7, g.size * .22) + 'px'; }
-    el.classList.toggle('turn', !!(S.turnToks && S.turnToks.has(t.id)));   // di turno nel combattimento
+    el.classList.toggle('turn', !!(S.turnToks && S.turnToks.has(t.id)));
+    el.classList.toggle('down', isDown(t));   // di turno nel combattimento
     el.querySelector('.eye').hidden = !t.hidden;
     el.classList.toggle('hiddenTok', !!t.hidden);
     el.classList.toggle('mine', canMove(t));
@@ -272,7 +279,7 @@ function renderEditor() {
   ed.dataset.id = t.id;
   const set = f => change(t.id, f);
   if (!isGm()) {
-    ed.innerHTML = '<h3 style="margin-top:0"></h3><div id="barsEd"></div><div id="condEd"></div>';
+    ed.innerHTML = '<h3 style="margin-top:0"></h3><div id="barsEd"></div><p class="small muted">Condizioni: tasto destro sulla pedina.</p>';
     ed.querySelector('h3').textContent = t.name;
   } else {
     const opts = '<option value="">Master (PNG o mostro)</option>' + S.members.filter(m => m.role === 'player').map(m => '<option value="' + esc(m.id) + '">' + esc(m.name) + '</option>').join('');
@@ -289,7 +296,7 @@ function renderEditor() {
       '<div class="row"><label style="min-width:0"><input type="checkbox" id="eAll"> Presente in tutte le scene (PG, compagni)</label></div>' +
       '<div class="row"><label style="min-width:0"><input type="checkbox" id="eHid"> Nascosta ai giocatori' + (t.fogHidden ? ' (dalla nebbia)' : '') + '</label>' +
       '<button class="btn danger" id="eDel" style="margin-left:auto">Elimina</button></div>' +
-      '<div id="barsEd"></div><div id="condEd"></div>';
+      '<div id="barsEd"></div><p class="small muted">Condizioni: tasto destro sulla pedina.</p>';
     ed.querySelector('#eName').value = t.name; ed.querySelector('#eColor').value = t.color || '#7f1d1d';
     ed.querySelector('#eCa').value = t.ca ?? ''; ed.querySelector('#eSize').value = String(t.size || 1);
     ed.querySelector('#eOwner').value = t.owner || ''; ed.querySelector('#eHid').checked = !!t.hidden;
@@ -340,7 +347,6 @@ function renderEditor() {
     };
   }
   renderBarsEd(ed.querySelector('#barsEd'), t, set);
-  renderCondEd(ed.querySelector('#condEd'), t, set);
 }
 
 // pedina di un'altra scena (non in S.tokens): si aggiorna direttamente l'immagine nel database
@@ -373,7 +379,7 @@ $('addTok').onclick = async () => {
 $('meBtn').onclick = () => { const t = S.tokens.find(x => x.owner === S.user.uid && !x.hidden); if (t) { centerOn(t); select(t.id); } };
 
 const renderAll = () => { renderTokens(); renderTokList(); renderEditor(); };
-on('pedine', () => { renderAll(); $('meBtn').hidden = !S.tokens.some(t => t.owner === S.user.uid); });
+on('pedine', () => { renderAll(); refreshTokMenu(); $('meBtn').hidden = !S.tokens.some(t => t.owner === S.user.uid); });
 on('membri', merge);               // il proprietario decide quali PF sono pubblici
 on('scena', merge);                 // cambio di scena: si mostrano le pedine della nuova
 on('nebbia', merge);                // la nebbia nasconde mostri e PNG ai giocatori
