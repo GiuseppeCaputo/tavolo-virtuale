@@ -17,6 +17,9 @@ async function membro(db, tid, uid) {
 
 /* Tiro di dado: {tid, formula, label, secret} → il risultato viene scritto in rolls (o gmRolls se segreto, solo Master) */
 export async function tira(db, uid, data, rnd) {
+  // «riscaldamento»: il browser chiama la funzione a vuoto all'apertura del tavolo, così il primo tiro
+  // vero non aspetta l'avvio del server (che dopo un po' di inattività si spegne)
+  if (data && data.warm) return { ok: true };
   const d = data || {}, me = await membro(db, d.tid, uid);
   const formula = String(d.formula || '').slice(0, 80), label = String(d.label || '').trim().slice(0, 40);
   const secret = !!d.secret && me.role === 'gm';
@@ -26,13 +29,14 @@ export async function tira(db, uid, data, rnd) {
   if (secret) doc.secret = true;
   const ref = db.collection('tables/' + d.tid + '/' + (secret ? 'gmRolls' : 'rolls')).doc();
   await ref.set(doc);
-  return { id: ref.id, total: r.total };
+  return Object.assign({ id: ref.id }, doc);       // il risultato completo: il browser lo mostra subito
 }
 
 /* Spostamento di una pedina da parte di un giocatore: {tid, id, x, y}
    Controlla che la pedina sia sua, visibile e nella scena in onda, che la casella sia dentro la mappa
    e che non ci sia un oggetto. Le pedine «presenti in tutte le scene» hanno una posizione per scena (pos.{scena}). */
 export async function muovi(db, uid, data) {
+  if (data && data.warm) return { ok: true };
   const d = data || {}, me = await membro(db, d.tid, uid);
   if (!idOk(d.id)) throw new Errore('invalid-argument', 'Pedina non valida');
   const x = d.x, y = d.y;

@@ -276,9 +276,17 @@ select.tb{width:auto;max-width:220px;padding:0 8px}
 .exhRow .btn{padding:2px 10px}
 
 /* finestra del combattimento */
-#cbWin{position:fixed;z-index:60;width:370px;max-width:calc(100vw - 16px);background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.55);font-size:13px}
+#cbWin{position:fixed;z-index:60;width:370px;min-width:260px;min-height:120px;max-width:calc(100vw - 8px);max-height:calc(100vh - 8px);background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.55);font-size:13px;display:flex;flex-direction:column;resize:both;overflow:hidden}
+#cbWin>*{flex:none}
+#cbWin .cbList{flex:1 1 auto;max-height:none;min-height:40px}
+#cbDock{border-bottom:1px solid var(--line);font-size:13px;display:flex;flex-direction:column;max-height:48vh}
+#cbDock[hidden]{display:none}
+#cbDock .cbList{flex:1 1 auto;max-height:none;overflow:auto}
+#cbDock .cbHead{cursor:default}
+#cbDock.min{border-bottom:1px solid var(--line)}
+#cbDock .cbPill{box-shadow:none;border:none;border-radius:0;cursor:default}
 #cbWin[hidden]{display:none}
-#cbWin.min{width:auto;background:none;border:none;box-shadow:none}
+#cbWin.min{width:auto !important;height:auto !important;min-height:0;min-width:0;background:none;border:none;box-shadow:none;resize:none}
 .cbHead{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--line);cursor:move;font-family:Cinzel,serif;color:var(--gold);font-weight:700;user-select:none;touch-action:none}
 .cbHead>span{flex:1}
 .cbIcon{background:none;border:none;color:var(--muted);cursor:pointer;font-size:14px;padding:2px 4px;border-radius:4px}
@@ -287,7 +295,7 @@ select.tb{width:auto;max-width:220px;padding:0 8px}
 .cbTurn.me{background:#3b2f10;color:#ffd970;font-weight:600}
 .cbList{max-height:46vh;overflow:auto}
 .cbRow{display:grid;grid-template-columns:26px minmax(0,1fr) 34px 64px;gap:6px;align-items:center;padding:5px 8px;border-bottom:1px solid #2f2a22}
-#cbWin .cbRow.gm{grid-template-columns:26px minmax(0,1fr) 46px 56px auto}
+.cbRow.gm{grid-template-columns:26px minmax(0,1fr) 46px 56px auto}
 .cbMove{display:flex;flex-direction:column;line-height:1}
 .cbMove .cbIcon{font-size:9px;padding:1px 3px}
 .cbIcon:disabled{opacity:.25;cursor:default;background:none}
@@ -331,3 +339,6 @@ select.tb{width:auto;max-width:220px;padding:0 8px}
 .tmSubBody{padding:6px 10px 4px}
 .tmSubBody .condHead b{display:none}
 .tmSubBody .condHead{justify-content:flex-end;margin-bottom:4px}
+
+.rpop.wait .rt{animation:diceSpin .7s linear infinite;display:inline-block}
+@keyframes diceSpin{to{transform:rotate(360deg)}}

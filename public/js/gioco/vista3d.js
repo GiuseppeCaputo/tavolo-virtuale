@@ -298,7 +298,10 @@ function syncTokens() {
       const card = new T.Mesh(new T.PlaneGeometry(wd, ht), mat);
       card.position.y = ht / 2; pivot.add(card);
       v3.tokGrp.add(grp);
-      s = v3.standees[t.id] = { grp, pivot, card, look, pos: null, fall: 0, yaw: 0 };
+      // a terra la sagoma resta sdraiata sopra la sua base, rimpicciolita per starci dentro: niente pezzi
+      // sotto la base, sotto gli oggetti vicini o nelle caselle accanto
+      const R = size * 1.5 * 0.42, lieK = Math.min(1, 0.92 * 2 * R / ht);
+      s = v3.standees[t.id] = { grp, pivot, card, look, pos: null, fall: 0, yaw: 0, ht, lieK };
       grp.traverse(o => { o.userData.tokId = t.id; });
       if (t.img) {                                 // immagine della pedina: arriva dallo Storage (serve il CORS, come la mappa)
         const tok = Object.assign({}, t), me = s;
@@ -400,11 +403,16 @@ function loop3D(now) {
     s.pos[0] += (s.target[0] - s.pos[0]) * Math.min(1, dt * 5);
     s.pos[1] += (s.target[1] - s.pos[1]) * Math.min(1, dt * 5);
     s.grp.position.set(s.pos[0], 0, s.pos[1]);
-    // in piedi si gira verso chi guarda; a terra cade all'indietro (verso il lato opposto) e resta lì
+    // in piedi si gira verso chi guarda; a terra cade all'indietro e resta sdraiata sopra la base.
+    // Il perno scivola verso il bordo anteriore della base e la sagoma si rimpicciolisce mentre cade,
+    // così da sdraiata è centrata sulla base e non esce dal suo cerchio.
     if (!s.down || s.fall === 0) s.yaw = Math.atan2(cam.position.x - s.pos[0], cam.position.z - s.pos[1]);
-    s.fall += ((s.down ? 1 : 0) - s.fall) * Math.min(1, dt * 6);
+    s.fall += ((s.down ? 1 : 0) - s.fall) * Math.min(1, dt * 5);
     if (Math.abs(s.fall - (s.down ? 1 : 0)) < 0.002) s.fall = s.down ? 1 : 0;
-    s.pivot.rotation.set(-(Math.PI / 2 + 0.03) * s.fall, s.yaw, 0);   // leggermente oltre 90°: la testa tocca il pavimento
+    const f = s.fall * s.fall * (3 - 2 * s.fall), sc = 1 + (s.lieK - 1) * f, off = f * s.ht * s.lieK / 2;
+    s.pivot.rotation.set(-Math.PI / 2 * f, s.yaw, 0);
+    s.pivot.position.set(Math.sin(s.yaw) * off, 0.06 + 0.012 * f, Math.cos(s.yaw) * off);
+    s.pivot.scale.setScalar(sc);
   });
   if (v3.flames && v3.flames.length) {          // fiamme che tremolano
     const tt = now / 1000;
@@ -618,7 +626,7 @@ function cancelHold3D() {
   if (!hold3.fired) hold3 = null;
   else setTimeout(() => { hold3 = null; }, 0);
 }
-// ping visibile in 3D: colonna di luce, anelli che si allargano sul pavimento e nome
+// ping visibile in 3D: colonna di luce e anelli che si allargano sul pavimento (senza nome)
 function showPing3D(p, pl) {
   const T = v3.T, k = k3(), col = new T.Color(pl.color || '#fff');
   const grp = new T.Group(); grp.position.set(p.x * k, 0, p.y * k);
@@ -633,7 +641,8 @@ function showPing3D(p, pl) {
   const lt = new T.CanvasTexture(lc); lt.colorSpace = T.SRGBColorSpace;
   const label = new T.Sprite(new T.SpriteMaterial({ map: lt, transparent: true, depthTest: false }));
   label.scale.set(2, .5, 1); label.position.y = 2.4; label.renderOrder = 11;
-  grp.add(beam, r1, r2, dot, label);
+  grp.add(beam, r1, r2, dot);
+  if (pl.name) grp.add(label);
   v3.scene.add(grp);
   (v3.pings3 = v3.pings3 || []).push({ grp, beam, r1, r2, t0: performance.now() });
 }

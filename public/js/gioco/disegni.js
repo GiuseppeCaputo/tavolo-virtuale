@@ -1,6 +1,6 @@
 // Disegni a mano libera, aree degli incantesimi, gomma e ping. Li usano tutti, Master e giocatori.
 // Ogni disegno ha il colore di chi l'ha fatto; ognuno cancella i propri, il Master anche quelli degli altri.
-// Ping: tieni premuto mezzo secondo su un punto della mappa (strumento Sposta): a tutti compaiono anelli con il tuo nome.
+// Ping: tieni premuto mezzo secondo su un punto della mappa (strumento Sposta): a tutti compaiono degli anelli del tuo colore (senza nome).
 import { db, doc, collection, setDoc, deleteDoc, writeBatch } from '../firebase.js';
 import { $, vp, S, tid, sp, isGm, grid, on, emit, tools, hooks, toast, errMsg, confirmInline, svgEl, SVGNS, memberName, userColor } from './stato.js';
 import { toWorld } from './camera.js';
@@ -216,10 +216,8 @@ function showPing(p) {
   svgEl(grp, 'circle', { cx: p.x, cy: p.y, r, fill: 'none', stroke: color, 'stroke-width': Math.max(4, g.size * .1) });
   svgEl(grp, 'circle', { class: 'r2', cx: p.x, cy: p.y, r, fill: 'none', stroke: color, 'stroke-width': Math.max(3, g.size * .07) });
   svgEl(grp, 'circle', { cx: p.x, cy: p.y, r: Math.max(5, g.size * .12), fill: color, stroke: '#000', 'stroke-width': 1.5 });
-  const fs = Math.max(13, g.size * .3);
-  svgEl(grp, 'text', { x: p.x, y: p.y - r * .55, 'text-anchor': 'middle', fill: '#fff', stroke: '#000', 'stroke-width': 3, 'paint-order': 'stroke', 'font-size': fs, 'font-weight': 700, 'font-family': 'Inter, sans-serif' }).textContent = memberName(p.by);
   setTimeout(() => grp.remove(), 4800);
-  if (hooks.ping3d) hooks.ping3d(p, color, memberName(p.by));      // anche nella vista 3D
+  if (hooks.ping3d) hooks.ping3d(p, color, '');      // anche nella vista 3D
 }
 // arrivano tutti i ping del tavolo: si mostrano solo quelli nuovi (non quelli già presenti all'apertura)
 export function setPingsData(list, reset) {

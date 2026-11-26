@@ -6,15 +6,35 @@ import { $, S, tid, isGm, on, emit, toast, errMsg, esc, confirmInline, memberNam
 // Il tiro lo fa il server (funzione «tira»): nessuno può truccare il risultato dal proprio browser.
 // secret: tiro segreto del Master, salvato in gmRolls (lo leggono solo i Master)
 let busy = 0;
+const shown = new Set();          // tiri già mostrati nel riquadro appena arrivata la risposta del server
 export async function roll(formula, label, secret) {
   if (label === undefined) { label = $('rollLabel').value.trim(); $('rollLabel').value = ''; }
   if (secret === undefined) secret = isGm() && $('secret').checked;
   if (busy > 3) return toast('Un attimo: i tiri precedenti sono ancora in viaggio', true);
   busy++;
-  try { await chiama('tira', { tid, formula: String(formula).slice(0, 80), label: String(label).slice(0, 40), secret: !!secret }); }
-  catch (er) { toast(er.message, true); }
+  const wait = pendingPopup(formula, label);                 // subito un riquadro «🎲 …»
+  try {
+    const r = await chiama('tira', { tid, formula: String(formula).slice(0, 80), label: String(label).slice(0, 40), secret: !!secret });
+    wait.remove();
+    // il risultato si mostra appena risponde il server, senza aspettare che arrivi dal database
+    if (r && r.id && r.total !== undefined) { shown.add(r.id); rollPopup(r); }
+  } catch (er) { wait.remove(); toast(er.message, true); }
   finally { busy--; }
 }
+function pendingPopup(formula, label) {
+  const d = document.createElement('div');
+  d.className = 'rpop wait'; d.style.borderLeftColor = userColor(S.user.uid);
+  d.innerHTML = '<span class="rt">🎲</span><span class="ri"><div class="rw"></div><div class="rd">tiro in corso…</div></span>';
+  d.querySelector('.rw').textContent = (label ? label + ' · ' : '') + formula;
+  $('rollPops').appendChild(d);
+  return d;
+}
+// all'apertura del tavolo e poi ogni 10 minuti (con la pagina in primo piano) si «sveglia» il server dei dadi,
+// così il primo tiro non aspetta qualche secondo che parta
+function warm() { if (document.visibilityState === 'visible') { chiama('tira', { warm: true }).catch(() => {}); chiama('muovi', { warm: true }).catch(() => {}); } }
+setTimeout(warm, 1500);
+setInterval(warm, 10 * 60 * 1000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') warm(); });
 // i tiri arrivano da due raccolte (pubblici e segreti): si uniscono in ordine di tempo
 let pubRolls = [], gmRolls = [], loadedPub = false, loadedGm = false;
 function mergeRolls() {
@@ -42,7 +62,7 @@ let seenRolls = null;
 function renderRolls() {
   const box = $('rolls'), rolls = S.rolls;
   // i tiri già presenti all'apertura finiscono solo nello storico; il riquadro compare per quelli nuovi
-  const fresh = seenRolls ? rolls.filter(r => !seenRolls.has(r.id)) : [];
+  const fresh = seenRolls ? rolls.filter(r => !seenRolls.has(r.id) && !shown.has(r.id)) : [];
   if (S.rollsLoaded) seenRolls = new Set(rolls.map(r => r.id));
   fresh.slice(0, 4).reverse().forEach(rollPopup);
   box.innerHTML = rolls.map(r => '<div class="roll' + (r.crit ? ' ' + r.crit : '') + '" style="border-left-color:' + userColor(r.by) + '">' +

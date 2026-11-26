@@ -189,7 +189,8 @@ export function renderTokens() {
     el.classList.toggle('sel', S.selected === t.id);
   });
   layer.querySelectorAll('.token').forEach(el => { if (!ids.has(el.dataset.id)) el.remove(); });
-  if (S.selected && !ids.has(S.selected)) S.selected = null;
+  // la selezione resta anche se la pedina sparisce per un attimo (per esempio mentre diventa nascosta);
+  // se viene eliminata, la scheda si chiude da sola perché la pedina non c'è più
 }
 
 /* ---------- trascinamento ---------- */
@@ -273,7 +274,8 @@ function renderTokList() {
 }
 function renderEditor() {
   const ed = $('editor'), t = S.tokens.find(x => x.id === S.selected);
-  if (!t || (!isGm() && t.owner !== S.user.uid)) { ed.hidden = true; ed.dataset.id = ''; return; }
+  if (!t) { if (ed.dataset.id && ed.dataset.id === S.selected && !ed.hidden) return; ed.hidden = true; ed.dataset.id = ''; return; }   // sparita per un attimo: la scheda resta
+  if (!isGm() && t.owner !== S.user.uid) { ed.hidden = true; ed.dataset.id = ''; return; }
   ed.hidden = false;
   if (ed.dataset.id === t.id && ed.contains(document.activeElement) && document.activeElement.tagName !== 'BUTTON') return;   // non disturbare mentre si scrive
   ed.dataset.id = t.id;

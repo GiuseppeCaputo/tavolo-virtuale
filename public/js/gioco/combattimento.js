@@ -15,13 +15,16 @@ import { loadBest, findMon } from './bestiario.js';
 import { condIconsHTML } from './condizioni.js';
 
 const C = { pub: null, gm: null, mode: '', unsub: [], lastPub: '', min: false, open: false, prevTurn: undefined, prevOn: false, first: true };
-const win = $('cbWin');
+const floatWin = $('cbWin'), dockBox = $('cbDock');
+let win = floatWin;                       // dove si disegna: la finestra fluttuante o il riquadro nel pannello
 const pubRef = () => doc(db, ...sp('combat', 'main'));
 const gmRef = () => doc(db, ...sp('combatGm', 'main'));
 const d20 = () => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % 20 + 1; };
 const tok = id => S.tokens.find(t => t.id === id);
 const isPlayerTok = t => !!t && !!t.owner && S.members.some(m => m.id === t.owner && m.role === 'player');
-const POS_KEY = 'tv_cbpos_' + tid, MIN_KEY = 'tv_cbmin_' + tid;
+const POS_KEY = 'tv_cbpos_' + tid, MIN_KEY = 'tv_cbmin_' + tid, DOCK_KEY = 'tv_cbdock_' + tid, SIZE_KEY = 'tv_cbsize_' + tid;
+const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
+let docked = ls(DOCK_KEY) === '1';
 
 /* ---------- ascolto (per scena) ---------- */
 on('scena', () => {
@@ -221,13 +224,17 @@ function render() {
   const active = gm ? (!!g || !!C.mode) : !!(p && p.on);
   const mine = !gm && myEntry(p);
   const hiddenForMe = !gm && p && p.hideOthers && !mine;
-  if (!active || hiddenForMe || (!gm && !C.open)) { win.hidden = true; $('cbBtn').classList.toggle('live', false); return; }
+  if (!active || hiddenForMe || (!gm && !C.open)) { floatWin.hidden = true; dockBox.hidden = true; floatWin.innerHTML = dockBox.innerHTML = ''; $('cbBtn').classList.toggle('live', false); return; }
   $('cbBtn').classList.toggle('live', gm && !!g);
+  win = docked ? dockBox : floatWin;
+  const other = docked ? floatWin : dockBox;
+  other.hidden = true; other.innerHTML = '';                 // niente doppioni di pulsanti nascosti
   win.hidden = false;
-  placeWin();
+  if (!docked) { applySize(); placeWin(); }
   win.classList.toggle('min', C.min);
   if (C.min) return renderPill(gm, g, p, mine);
   let h = '<div class="cbHead" id="cbHead"><span>⚔ Combattimento' + (!gm && !mine ? ' <span class="muted small">· non partecipi</span>' : '') + '</span>' +
+    '<button class="cbIcon" id="cbDockBtn" title="' + (docked ? 'Sgancia: torna finestra fluttuante' : 'Aggancia al pannello di destra') + '">' + (docked ? '⇱' : '⇥') + '</button>' +
     '<button class="cbIcon" id="cbMin" title="Riduci">–</button></div>';
   if (gm && C.mode) h += setupHTML();
   else if (gm) h += gmHTML(g);
@@ -251,7 +258,7 @@ function renderPill(gm, g, p, mine) {
   const me = mine && turn === mine.id;
   win.innerHTML = '<div class="cbPill' + (me ? ' me' : '') + '" id="cbHead"><span>⚔ ' + esc(txt) + (!gm && !mine ? ' · non partecipi' : '') + '</span><button class="cbIcon" id="cbMax" title="Apri">▴</button></div>';
   win.querySelector('#cbMax').onclick = () => { C.min = false; saveMin(); render(); };
-  dragWin(win.querySelector('#cbHead'));
+  if (!docked) dragWin(win.querySelector('#cbHead'));
 }
 function gmHTML(g) {
   const list = g.entries.map(e => ({ id: e.id, name: entryName(e), dead: dead(e) }));
@@ -265,7 +272,7 @@ function gmHTML(g) {
       '</span><span class="cbConds">' + condsOf(e.toks) + '</span></span>' +
       '<input class="cbIni" type="number" value="' + (e.ini ?? '') + '" placeholder="…" title="Iniziativa">' +
       hpBar(e.toks, true) +
-      '<span class="cbAct">' + (!e.mon ? '<button class="cbIcon" data-act="d20" title="Tira un d20 (segreto)">🎲</button>' : '') +
+      '<span class="cbAct">' +
       '<button class="cbIcon" data-act="jump" title="Vai a questo turno">▶</button><button class="cbIcon" data-act="del" title="Togli dal combattimento">✕</button></span></div>';
   });
   h += '</div>' + (waiting.length ? '<div class="cbWait">In attesa di iniziativa: ' + esc(waiting.join(', ')) + '</div>' : '') +
@@ -308,7 +315,8 @@ function setupHTML() {
 function wire(gm) {
   const q = s => win.querySelector(s);
   q('#cbMin').onclick = () => { C.min = true; saveMin(); render(); };
-  dragWin(q('#cbHead'));
+  q('#cbDockBtn').onclick = () => { docked = !docked; ls(DOCK_KEY, docked ? '1' : ''); C.min = false; render(); };
+  if (!docked) dragWin(q('#cbHead'));
   win.querySelectorAll('.cbRow[data-id] .cbName').forEach(n => n.onclick = () => {
     const id = n.closest('.cbRow').dataset.id, e = (gm ? C.gm.entries : C.pub.entries).find(x => x.id === id);
     const t = e && e.toks.map(tok).find(Boolean); if (t) centerOn(t);
@@ -328,7 +336,6 @@ function wire(gm) {
     const id = b.closest('.cbRow').dataset.id;
     if (b.dataset.act === 'jump') jump(id);
     if (b.dataset.act === 'del') { if (confirmInline(b, '✕?')) removeEntry(id); }
-    if (b.dataset.act === 'd20') { const v = d20(); toast('🎲 d20 segreto: ' + v + ' (aggiungi il modificatore se serve)'); setIni(id, v); }
   });
   q('#cbPrev').onclick = () => step(-1);
   q('#cbNext').onclick = () => step(1);
@@ -340,21 +347,45 @@ function wire(gm) {
 /* ---------- posizione, riduzione e trascinamento della finestra ---------- */
 function loadPos() { try { return JSON.parse(localStorage.getItem(POS_KEY)); } catch (e) { return null; } }
 function saveMin() { try { localStorage.setItem(MIN_KEY, C.min ? '1' : ''); } catch (e) { /* niente */ } }
+// la finestra resta sempre dentro la pagina, anche quando la si rimpicciolisce
 function placeWin() {
-  const p = loadPos(), vw = window.innerWidth, vh = window.innerHeight;
-  const x = p ? Math.min(Math.max(0, p.x), vw - 120) : vw - 360 - 360, y = p ? Math.min(Math.max(0, p.y), vh - 60) : 64;
-  win.style.left = Math.max(8, x) + 'px'; win.style.top = y + 'px';
+  const p = loadPos(), vw = window.innerWidth, vh = window.innerHeight, w = floatWin.offsetWidth || 370, h = floatWin.offsetHeight || 60;
+  const x = p ? p.x : vw - 380 - 360, y = p ? p.y : 64;
+  floatWin.style.left = Math.max(4, Math.min(x, vw - Math.min(w, vw) - 4)) + 'px';
+  floatWin.style.top = Math.max(4, Math.min(y, vh - Math.min(h, 80) - 4)) + 'px';
 }
+window.addEventListener('resize', () => { if (!floatWin.hidden) placeWin(); });
+// dimensioni scelte trascinando l'angolo in basso a destra (ognuno le sue, su questo dispositivo)
+function applySize() {
+  if (C.min) { floatWin.style.width = ''; floatWin.style.height = ''; return; }
+  let sz = null; try { sz = JSON.parse(ls(SIZE_KEY)); } catch (e) { sz = null; }
+  floatWin.style.width = sz && sz.w ? Math.min(sz.w, window.innerWidth - 8) + 'px' : '';
+  floatWin.style.height = sz && sz.h ? Math.min(sz.h, window.innerHeight - 8) + 'px' : '';
+}
+let sizeT = 0;
+new ResizeObserver(() => {
+  if (floatWin.hidden || C.min || !floatWin.style.width && !floatWin.dataset.user) return;
+  clearTimeout(sizeT);
+  sizeT = setTimeout(() => ls(SIZE_KEY, JSON.stringify({ w: floatWin.offsetWidth, h: floatWin.offsetHeight })), 300);
+}).observe(floatWin);
+// il ridimensionamento parte dall'angolo: da lì in poi le misure sono quelle dell'utente
+floatWin.addEventListener('pointerdown', e => {
+  const r = floatWin.getBoundingClientRect();
+  if (e.clientX > r.right - 18 && e.clientY > r.bottom - 18) floatWin.dataset.user = '1';
+});
 function dragWin(handle) {
   if (!handle) return;
   handle.onpointerdown = e => {
     if (e.target.closest('button')) return;
     e.preventDefault();
-    const r = win.getBoundingClientRect(), ox = e.clientX - r.left, oy = e.clientY - r.top;
-    const mv = ev => { win.style.left = Math.max(0, ev.clientX - ox) + 'px'; win.style.top = Math.max(0, ev.clientY - oy) + 'px'; };
+    const r = floatWin.getBoundingClientRect(), ox = e.clientX - r.left, oy = e.clientY - r.top;
+    const mv = ev => {
+      floatWin.style.left = Math.max(0, Math.min(ev.clientX - ox, window.innerWidth - 60)) + 'px';
+      floatWin.style.top = Math.max(0, Math.min(ev.clientY - oy, window.innerHeight - 40)) + 'px';
+    };
     const up = () => {
       window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up);
-      try { localStorage.setItem(POS_KEY, JSON.stringify({ x: parseFloat(win.style.left), y: parseFloat(win.style.top) })); } catch (er) { /* niente */ }
+      ls(POS_KEY, JSON.stringify({ x: parseFloat(floatWin.style.left), y: parseFloat(floatWin.style.top) }));
     };
     window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up);
   };
