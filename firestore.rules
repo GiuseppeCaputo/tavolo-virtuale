@@ -12,6 +12,8 @@ service cloud.firestore {
     function isMember(t) { return exists(memberPath(t, me())); }
     function isGm(t) { return isMember(t) && get(memberPath(t, me())).data.role == 'gm'; }
     function okName(n, max) { return n is string && n.size() > 0 && n.size() <= max; }
+    // nome della pedina: può essere vuoto (creatura con il nome nascosto ai giocatori)
+    function okTokName(n) { return n is string && n.size() <= 40; }
     function activeScene(t) { return get(/databases/$(database)/documents/tables/$(t)).data.get('active', ''); }
     function canSee(t, s) { return isGm(t) || (isMember(t) && activeScene(t) == s); }
 
@@ -60,13 +62,13 @@ service cloud.firestore {
       match /tokens/{k} {
         allow read: if signedIn() && (isGm(tid) || (isMember(tid)
           && (resource.data.scene == '*' || resource.data.scene == activeScene(tid))));
-        allow create: if signedIn() && isGm(tid) && okName(request.resource.data.name, 40)
+        allow create: if signedIn() && isGm(tid) && okTokName(request.resource.data.name)
           && request.resource.data.x is int && request.resource.data.y is int;
         allow delete: if signedIn() && isGm(tid);
         // il proprietario aggiorna ciò che gli altri vedono dei suoi PF, delle sue barre e delle sue condizioni;
         // la posizione invece la cambia solo il server (funzione «muovi»), che controlla gli ostacoli
         allow update: if signedIn() && (
-          (isGm(tid) && okName(request.resource.data.name, 40)) ||
+          (isGm(tid) && okTokName(request.resource.data.name)) ||
           (resource.data.owner == me()
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hp', 'maxHp', 'hpHide', 'bars', 'conds', 'down', 'ds'])
             && (!('ds' in request.resource.data) || (request.resource.data.ds is map && request.resource.data.ds.keys().hasOnly(['s', 'f'])))
@@ -117,6 +119,15 @@ service cloud.firestore {
         }
         match /combatGm/{d} {
           allow read, write: if signedIn() && isGm(tid);
+        }
+        // «Termina turno»: il giocatore lascia una richiesta (solo la sua), la legge e la cancella il Master
+        match /combatReq/{u} {
+          allow read: if signedIn() && (isGm(tid) || me() == u);
+          allow create, update: if signedIn() && me() == u && canSee(tid, sid)
+            && request.resource.data.keys().hasOnly(['entry', 'round', 'ts'])
+            && request.resource.data.entry is string && request.resource.data.entry.size() <= 20
+            && request.resource.data.round is int && request.resource.data.ts is int;
+          allow delete: if signedIn() && (isGm(tid) || me() == u);
         }
         // Righello condiviso: ognuno scrive solo il proprio (uno per persona), lo vedono quelli della scena
         match /rulers/{u} {

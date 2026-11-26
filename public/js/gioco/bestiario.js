@@ -11,6 +11,7 @@ import { db, doc, collection, getDocs, setDoc, deleteDoc } from '../firebase.js'
 import { $, vp, S, isGm, grid, toast, errMsg, esc, confirmInline, hooks } from './stato.js';
 import { toWorld } from './camera.js';
 import { roll } from './dadi.js';
+import { nameHidden } from './pedine.js';
 
 const SIZE_CELLS = { 'Minuscola': 1, 'Piccola': 1, 'Media': 1, 'Media o Piccola': 1, 'Grande': 2, 'Enorme': 3, 'Mastodontica': 4 };
 const CR_LIST = ['0', '1/8', '1/4', '1/2'].concat(Array.from({ length: 30 }, (_, i) => String(i + 1)));
@@ -152,11 +153,15 @@ export function statblockHTML(m, who) {
 
 // un solo gestore per tutti i pulsanti di tiro (anteprima del bestiario e scheda della pedina)
 let sheetSecret = true;                       // i tiri dei mostri partono segreti
+let sheetTok = null;                          // pedina della scheda aperta
 document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('.sb .rb');
   if (!b || !isGm()) return;
   const secret = b.closest('#modal') ? sheetSecret : true;
-  roll(b.dataset.f, b.dataset.l.slice(0, 40), secret);   // il risultato compare nel riquadro in basso
+  let label = b.dataset.l;
+  // tiro visibile a tutti di una creatura con il nome nascosto: nell'etichetta niente nome
+  if (!secret && b.closest('#modal') && sheetTok && nameHidden(sheetTok) && sheetTok.name && label.startsWith(sheetTok.name)) label = 'Creatura' + label.slice(sheetTok.name.length);
+  roll(b.dataset.f, label.slice(0, 40), secret);   // il risultato compare nel riquadro in basso
 });
 
 /* ---------- finestra (scheda e modulo) ---------- */
@@ -171,6 +176,7 @@ async function openSheet(t) {
   try { await loadBest(); } catch (er) { return; }
   const m = findMon(t.mon);
   if (!m) return toast('Creatura non trovata nel bestiario (forse una creatura personale eliminata)', true);
+  sheetTok = t;
   openModal('<div class="row shHead"><b id="shName"></b><span class="small" id="shHp"></span>' +
     '<label style="margin-left:auto;min-width:0"><input type="checkbox" id="shSecret"' + (sheetSecret ? ' checked' : '') + '> 🔒 Tiri segreti</label></div>' +
     statblockHTML(m, t.name));

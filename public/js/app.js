@@ -297,7 +297,7 @@ function openTable(tid) {
       const get = (...p) => getDocs(collection(db, 'tables', tid, ...p)).catch(() => ({ docs: [] }));
       const lists = await Promise.all(['tokens', 'tokenPriv', 'gmTokens', 'rolls', 'gmRolls', 'board', 'walls', 'secretWalls', 'props', 'draws', 'pings', 'gm', 'presence', 'scenes'].map(c => get(c)));
       const scenes = lists[lists.length - 1].docs;
-      for (const sc of scenes) for (const c of ['board', 'fog', 'walls', 'secretWalls', 'props', 'draws', 'pings', 'combat', 'combatGm', 'rulers']) lists.push(await get('scenes', sc.id, c));
+      for (const sc of scenes) for (const c of ['board', 'fog', 'walls', 'secretWalls', 'props', 'draws', 'pings', 'combat', 'combatGm', 'combatReq', 'rulers']) lists.push(await get('scenes', sc.id, c));
       const refs = lists.flatMap(q => q.docs);
       const mapPaths = [...new Set(refs.filter(d => /\/board\/main$/.test(d.ref.path)).map(d => (d.data() || {}).mapPath).filter(Boolean))];
       // immagini delle pedine (tokens e gmTokens hanno imgPath)

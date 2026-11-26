@@ -7,19 +7,23 @@
 //                                il turno; niente mostri nascosti né valori dei mostri
 // Il Master tiene la versione completa e ne ricava ogni volta quella pubblica (publish).
 // I mostri del bestiario tirano da soli (d20 + bonus della scheda, nel browser del Master, in segreto);
-// le iniziative degli altri le scrive il Master. I turni li fa avanzare solo il Master.
-import { db, doc, setDoc, deleteDoc, onSnapshot } from '../firebase.js';
+// le iniziative degli altri le scrive il Master. I turni li fa avanzare il Master; il giocatore di turno
+// può premere «Termina turno»: lascia una richiesta in scenes/{sid}/combatReq/{uid} e la pagina del Master,
+// dopo aver controllato che sia davvero il suo turno, passa al successivo.
+import { db, doc, collection, setDoc, deleteDoc, onSnapshot } from '../firebase.js';
 import { $, S, tid, sp, isGm, on, emit, toast, errMsg, esc, confirmInline, initials } from './stato.js';
 import { centerOn } from './camera.js';
 import { loadBest, findMon } from './bestiario.js';
 import { condIconsHTML } from './condizioni.js';
 import { dsHTML } from './tirimorte.js';
+import { nameHidden } from './pedine.js';
 
 const C = { pub: null, gm: null, mode: '', unsub: [], lastPub: '', min: false, open: false, prevTurn: undefined, prevOn: false, first: true };
 const floatWin = $('cbWin'), dockBox = $('cbDock');
 let win = floatWin;                       // dove si disegna: la finestra fluttuante o il riquadro nel pannello
 const pubRef = () => doc(db, ...sp('combat', 'main'));
 const gmRef = () => doc(db, ...sp('combatGm', 'main'));
+const reqRef = uid => doc(db, ...sp('combatReq', uid));
 const d20 = () => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % 20 + 1; };
 const tok = id => S.tokens.find(t => t.id === id);
 const isPlayerTok = t => !!t && !!t.owner && S.members.some(m => m.id === t.owner && m.role === 'player');
@@ -30,14 +34,16 @@ let docked = ls(DOCK_KEY) === '1';
 /* ---------- ascolto (per scena) ---------- */
 on('scena', () => {
   C.unsub.forEach(u => u()); C.unsub = [];
-  C.pub = null; C.gm = null; C.mode = ''; C.lastPub = ''; C.prevTurn = undefined; C.prevOn = false; C.first = true;
+  C.pub = null; C.gm = null; C.gmLoaded = false; C.reqs = []; C.mode = ''; C.lastPub = ''; C.prevTurn = undefined; C.prevOn = false; C.first = true;
   if (!S.scene) return render();
   C.unsub.push(onSnapshot(pubRef(), s => { C.pub = s.exists() ? s.data() : null; onPub(); }, () => {}));
   if (isGm()) C.unsub.push(onSnapshot(gmRef(), s => {
     C.gm = s.exists() ? s.data() : null;
+    C.gmLoaded = true;
     if (C.gm) { C.mode = ''; publish(); }
-    turnTokens(); render();
+    turnTokens(); render(); checkReqs();
   }, () => {}));
+  if (isGm()) C.unsub.push(onSnapshot(collection(db, ...sp('combatReq')), s => { C.reqs = s.docs.map(d => [d.id, d.data()]); checkReqs(); }, () => {}));
   render();
 });
 on('pedine', () => { if (isGm() && C.gm) publish(); turnTokens(); render(); });
@@ -55,6 +61,12 @@ function entryName(e, ids) {
   if (e.toks.length > 1) return (e.base || (ts[0] && ts[0].name) || '?') + ' ×' + ts.length;
   return ts[0] ? ts[0].name : (e.base || '?');
 }
+// nome per i giocatori: le creature con il nome nascosto diventano «Creatura» («Creature ×3»)
+function pubName(e, ids) {
+  const ts = ids.map(tok).filter(Boolean);
+  if (e.pc || !ts.length || !ts.every(nameHidden)) return entryName(e, ids);
+  return ts.length > 1 || e.toks.length > 1 ? 'Creature ×' + ts.length : 'Creatura';
+}
 // Ai giocatori non si dice di chi è il turno, se non è un personaggio: così non si capisce
 // quando agisce una creatura nascosta. turn/next = id del personaggio di turno / successivo, altrimenti ''.
 function projection(g) {
@@ -62,7 +74,7 @@ function projection(g) {
   g.entries.forEach(e => {
     const vis = e.toks.filter(id => { const t = tok(id); return t && !t.hidden; });
     if (!vis.length) return;                               // nascosto ai giocatori: non compare
-    out.entries.push({ id: e.id, toks: vis, name: entryName(e, vis), pc: !!e.pc, ini: e.pc ? e.ini ?? null : null, set: e.ini != null, dead: dead(e) });
+    out.entries.push({ id: e.id, toks: vis, name: pubName(e, vis), pc: !!e.pc, ini: e.pc ? e.ini ?? null : null, set: e.ini != null, dead: dead(e) });
   });
   if (g.turn) {
     const L = g.entries, i = L.findIndex(e => e.id === g.turn), cur = L[i];
@@ -149,6 +161,22 @@ function step(dir) {
   g.turn = L[i].id;
   save(g);
 }
+// richiesta «Termina turno» di un giocatore: vale solo se è davvero il turno della sua pedina, in questo round
+function checkReqs() {
+  if (!C.gmLoaded || !C.reqs || !C.reqs.length) return;      // si aspetta lo stato del combattimento
+  const list = C.reqs; C.reqs = [];
+  list.forEach(([uid, r]) => endRequest(uid, r));
+}
+function endRequest(uid, r) {
+  deleteDoc(reqRef(uid)).catch(() => {});
+  const g = C.gm;
+  if (!g || !g.turn || r.entry !== g.turn || r.round !== g.round) return;
+  const e = g.entries.find(x => x.id === g.turn);
+  if (!e || !e.pc || !e.toks.some(id => { const t = tok(id); return t && t.owner === uid; })) return;
+  const m = S.members.find(x => x.id === uid);
+  toast((m ? m.name : 'Il giocatore') + ' ha terminato il turno');
+  step(1);
+}
 function jump(id) { const g = clone(); g.turn = id; save(g); }
 function removeEntry(id) {
   const g = clone(), i = g.entries.findIndex(e => e.id === id);
@@ -185,6 +213,7 @@ function onPub() {
       if (!mine && C.wasMine) C.min = true;
     }
     C.wasMine = !!mine;
+    if (!myTurn(p, mine)) C.ended = '';                      // il turno è passato (o il Master è tornato indietro dopo)
     if (nowOn && !C.first && mine) {
       if (p.turn === mine.id && C.prevTurn !== mine.id) toast('⚔ Tocca a te!');
       else if (p.next === mine.id && C.prevNext !== mine.id && p.turn !== mine.id) toast('Sei il prossimo');
@@ -209,7 +238,7 @@ function turnTokens() {
 function avatar(id, color) {
   const t = tok(id);
   if (t && t.img) return '<span class="cbAv" style="background:center/cover url(&quot;' + esc(t.img) + '&quot;)"></span>';
-  return '<span class="cbAv" style="background:' + esc((t && t.color) || color || '#555') + '">' + esc(initials(t ? t.name : '?')) + '</span>';
+  return '<span class="cbAv" style="background:' + esc((t && t.color) || color || '#555') + '">' + esc(t && t.name ? initials(t.name) : '?') + '</span>';
 }
 function hpBar(ids, gm) {
   const ts = ids.map(tok).filter(t => t && t.maxHp > 0 && t.hp !== undefined);
@@ -257,8 +286,10 @@ function renderPill(gm, g, p, mine) {
   const started = gm ? !!g.turn : p.started, turn = gm ? g.turn : p.turn, round = gm ? g.round : p.round;
   const txt = gm && C.mode ? 'Preparazione' : turnLine(list, turn, round, started, mine, gm, gm ? '' : p.next).replace(/<[^>]+>/g, '');
   const me = mine && turn === mine.id;
-  win.innerHTML = '<div class="cbPill' + (me ? ' me' : '') + '" id="cbHead"><span>⚔ ' + esc(txt) + (!gm && !mine ? ' · non partecipi' : '') + '</span><button class="cbIcon" id="cbMax" title="Apri">▴</button></div>';
+  win.innerHTML = '<div class="cbPill' + (me ? ' me' : '') + '" id="cbHead"><span>⚔ ' + esc(txt) + (!gm && !mine ? ' · non partecipi' : '') + '</span>' +
+    (!gm && myTurn(p, mine) ? endBtn(p) : '') + '<button class="cbIcon" id="cbMax" title="Apri">▴</button></div>';
   win.querySelector('#cbMax').onclick = () => { C.min = false; saveMin(); render(); };
+  const eb = win.querySelector('.cbEndTurn'); if (eb) eb.onclick = endTurn;
   if (!docked) dragWin(win.querySelector('#cbHead'));
 }
 function gmHTML(g) {
@@ -293,7 +324,19 @@ function playerHTML(p, mine) {
       (e.pc ? hpBar(e.toks, false) : '<span></span>') + '</div>';
   });
   h += '</div>' + (waiting.length ? '<div class="cbWait">In attesa di iniziativa: ' + esc(waiting.join(', ')) + '</div>' : '');
+  if (myTurn(p, mine)) h += '<div class="cbFoot">' + endBtn(p) + '</div>';
   return h;
+}
+// «Termina turno»: solo per il giocatore di turno; dopo il clic resta in attesa finché il turno non passa
+const myTurn = (p, mine) => !!(p && p.started && mine && p.turn === mine.id);
+const endKey = p => p.round + '|' + p.turn;
+const endBtn = p => C.ended === endKey(p) ? '<button class="btn pri cbEndTurn" disabled>Turno terminato…</button>' : '<button class="btn pri cbEndTurn">✅ Termina turno</button>';
+async function endTurn() {
+  const p = C.pub, mine = myEntry(p);
+  if (!myTurn(p, mine) || C.ended === endKey(p)) return;
+  C.ended = endKey(p); render();
+  try { await setDoc(reqRef(S.user.uid), { entry: mine.id, round: p.round, ts: Date.now() }); }
+  catch (er) { C.ended = ''; render(); toast(errMsg(er), true); }
 }
 // preparazione (avvio) e aggiunta di partecipanti
 function setupHTML() {
@@ -322,7 +365,7 @@ function wire(gm) {
     const id = n.closest('.cbRow').dataset.id, e = (gm ? C.gm.entries : C.pub.entries).find(x => x.id === id);
     const t = e && e.toks.map(tok).find(Boolean); if (t) centerOn(t);
   });
-  if (!gm) return;
+  if (!gm) { const eb = q('.cbEndTurn'); if (eb) eb.onclick = endTurn; return; }
   if (C.mode) {
     const picked = () => [...win.querySelectorAll('.cbPick input:checked')].map(i => i.value);
     q('#cbCancel').onclick = () => { C.mode = ''; render(); };

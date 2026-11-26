@@ -370,3 +370,11 @@ select.tb{width:auto;max-width:220px;padding:0 8px}
 .dsReset{width:100%}
 .dsHint{font-size:11px;opacity:.65;margin-top:6px;max-width:210px}
 #tokens.nonames .token .ds{top:calc(100% + 3px)}
+
+/* Master: nome della creatura che i giocatori non vedono */
+.token .nm.nh{opacity:.6;font-style:italic;border:1px dashed rgba(255,255,255,.5)}
+.token .nm[hidden]{display:none}
+
+/* «Termina turno» del giocatore */
+.cbEndTurn{width:100%}
+.cbPill .cbEndTurn{width:auto;padding:3px 10px;font-size:12px;margin-left:8px;flex:none}

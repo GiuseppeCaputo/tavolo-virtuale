@@ -56,6 +56,13 @@ export async function muovi(db, uid, data) {
     if (x + sz > cols || y + sz > rows) throw new Errore('out-of-range', 'Fuori dalla mappa');
     const props = (await db.collection(base + '/scenes/' + active + '/props').get()).docs.map(p => p.data());
     if (onPropCells(propCells(props, g), x, y, sz)) throw new Errore('failed-precondition', 'In quella casella c\'è un oggetto');
+    // nebbia di guerra: il giocatore non può lasciare la pedina su caselle coperte (tutte devono essere rivelate)
+    const f = await db.doc(base + '/scenes/' + active + '/fog/main').get(), fog = f.exists ? f.data() : {};
+    if (fog.on) {
+      const rev = new Set(Array.isArray(fog.cells) ? fog.cells : []);
+      for (let i = 0; i < sz; i++) for (let j = 0; j < sz; j++)
+        if (!rev.has((x + i) + ',' + (y + j))) throw new Errore('failed-precondition', 'Lì c\'è la nebbia: non puoi andarci');
+    }
   }
   await db.doc(base + '/tokens/' + d.id).update(scena === '*' ? { ['pos.' + active]: { x, y } } : { x, y });
   return { x, y };

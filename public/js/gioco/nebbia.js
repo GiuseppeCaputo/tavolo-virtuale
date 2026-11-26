@@ -20,6 +20,12 @@ export function areaVisible(x, y, sz) {
   for (let i = 0; i < (sz || 1); i++) for (let j = 0; j < (sz || 1); j++) if (revealed().has((x + i) + ',' + (y + j))) return true;
   return false;
 }
+// tutte le caselle dell'area sono rivelate? (dove un giocatore può lasciare la sua pedina)
+export function areaClear(x, y, sz) {
+  if (!active()) return true;
+  for (let i = 0; i < (sz || 1); i++) for (let j = 0; j < (sz || 1); j++) if (!revealed().has((x + i) + ',' + (y + j))) return false;
+  return true;
+}
 // un punto della mappa (pixel) è in una casella rivelata?
 export function pointVisible(px, py) {
   const g = grid();

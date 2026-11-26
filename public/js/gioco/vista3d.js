@@ -270,12 +270,15 @@ function standeeTexture(t, img) {
   else {
     x.fillStyle = t.color; x.beginPath(); x.arc(W / 2, W / 2, 90, 0, 7); x.fill();
     x.fillStyle = '#fff'; x.font = 'bold 84px Inter, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.fillText(initials(t.name), W / 2, W / 2 + 4);
+    x.fillText(t.name ? initials(t.name) : '?', W / 2, W / 2 + 4);
   }
+  // targhetta del nome (vuota se ai giocatori il nome della creatura è nascosto)
   x.fillStyle = 'rgba(0,0,0,.55)'; x.fillRect(10, W - 4, W - 20, H - W - 6);
-  x.fillStyle = '#fff'; x.font = 'bold 30px Inter, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
-  let name = t.name; while (x.measureText(name).width > W - 30 && name.length > 3) name = name.slice(0, -2) + '…';
-  x.fillText(name, W / 2, W + (H - W) / 2 - 4);
+  if (t.name) {
+    x.fillStyle = '#fff'; x.font = 'bold 30px Inter, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    let name = t.name; while (x.measureText(name).width > W - 30 && name.length > 3) name = name.slice(0, -2) + '…';
+    x.fillText(name, W / 2, W + (H - W) / 2 - 4);
+  }
   const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace;
   return tex;
 }

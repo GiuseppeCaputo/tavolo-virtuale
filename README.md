@@ -85,8 +85,9 @@ lo si importa in `main.js` e ci si iscrive agli avvisi necessari.
 | `tables/{id}/scenes/{sid}/pings/{id}` | ping (si cancellano da soli) | come sopra |
 | `tables/{id}/scenes/{sid}/combat/main` | combattimento visto dai giocatori: ordine, round, turno, iniziativa dei personaggi | Master; giocatori se la scena è in onda |
 | `tables/{id}/scenes/{sid}/combatGm/main` | combattimento completo: valori dei mostri, combattenti nascosti | solo il Master |
+| `tables/{id}/scenes/{sid}/combatReq/{uid}` | richiesta «Termina turno» del giocatore di turno (pedina e round); la pagina del Master la controlla, passa al turno successivo e la cancella | la scrive solo il giocatore, la legge e cancella il Master |
 | `tables/{id}/scenes/{sid}/rulers/{uid}` | righello in uso: caselle di partenza e arrivo (sparisce 2,5 s dopo il rilascio) | lo vedono quelli della scena, lo scrive solo chi misura |
-| `tables/{id}/tokens/{id}` | pedine: ciò che vedono tutti (anche le condizioni, `conds`, e i tiri contro la morte, `ds` = {s, f}); `scene` = scena della pedina (`*` = tutte, posizione in `pos.{sid}`) | Master; giocatori solo pedine della scena in onda |
+| `tables/{id}/tokens/{id}` | pedine: ciò che vedono tutti (anche le condizioni, `conds`, e i tiri contro la morte, `ds` = {s, f}; per mostri e PNG il nome è vuoto finché il Master non spunta «Nome visibile ai giocatori», `nv`: il nome vero sta in `tokenPriv`); `scene` = scena della pedina (`*` = tutte, posizione in `pos.{sid}`) | Master; giocatori solo pedine della scena in onda |
 | Storage `tables/{id}/maps/…` | immagini delle mappe (massimo 15 MB) | membri; le carica il Master |
 | Storage `tables/{id}/tokens/…` | immagini delle pedine, JPEG 256×256 (campi `img` e `imgPath` della pedina) | membri; le carica solo il Master |
 | `tables/{id}/tokenPriv/{id}` | dati completi delle pedine: PF, barre anche 🙈, CA, creatura del bestiario (`mon`), condizioni segrete del Master (`scond`) | Master e proprietario |

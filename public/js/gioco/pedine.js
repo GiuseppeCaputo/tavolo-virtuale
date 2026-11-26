@@ -10,7 +10,7 @@ import { $, vp, S, tid, isGm, grid, on, emit, select, toast, errMsg, esc, confir
 import { toWorld, centerOn } from './camera.js';
 import { onProp } from './oggetti.js';
 import { view, barRows, barsHTML, renderBarsEd, cleanBars } from './barre.js';
-import { areaVisible, fogOn } from './nebbia.js';
+import { areaVisible, areaClear, fogOn } from './nebbia.js';
 import { openCrop, uploadTokenImage, deleteTokenImage } from './immagini.js';
 import { cleanConds, condIconsHTML } from './condizioni.js';
 import { cleanDs, dsHTML } from './tirimorte.js';
@@ -21,6 +21,10 @@ export const canMove = t => isGm() || (t.owner === S.user.uid && !t.hidden);
 export const isDown = t => (t.maxHp > 0 && t.hp !== undefined && t.hp <= 0) || (!!t.down && !(t.maxHp > 0 && t.hp > 0));
 const ref = (col, id) => doc(db, 'tables', tid, col, id);
 const isPlayer = uid => !!uid && S.members.some(m => m.id === uid && m.role === 'player');
+// Nome delle creature (mostri e PNG): nascosto ai giocatori finché il Master non spunta «Nome visibile ai
+// giocatori» (nv). Il nome vero sta nei dati riservati; in quelli pubblici il nome è vuoto.
+export const nameHidden = t => !!t && !isPlayer(t.owner) && !t.nv;
+export const shownName = t => (t && t.name) || 'Creatura';
 
 /* ---------- dati ---------- */
 let pub = {}, priv = {}, hid = {}, local = {};
@@ -54,13 +58,17 @@ export function setHidTokens(list) { hid = byId(list); loaded.hid = true; merge(
 // pedine create prima di questa versione: PF e barre passano nei dati riservati
 function migrate() {
   S.tokens.filter(t => !t.hidden && !priv[t.id]).forEach(t => save(t, false).catch(() => {}));
+  // nomi delle creature: da questa versione sono nascosti ai giocatori finché il Master non li mostra
+  S.tokens.filter(t => !t.hidden && priv[t.id] && nameHidden(t) && pub[t.id] && pub[t.id].name).forEach(t => save(t, false).catch(() => {}));
 }
 
 // come appare la pedina a tutti, e i suoi dati completi
 function pubForm(t) {
-  const o = { name: t.name, color: t.color || '#7f1d1d', x: t.x, y: t.y, size: t.size || 1, owner: t.owner || '', scene: t.scene || S.scene };
+  const hideName = nameHidden(t);
+  const o = { name: hideName ? '' : t.name, color: t.color || '#7f1d1d', x: t.x, y: t.y, size: t.size || 1, owner: t.owner || '', scene: t.scene || S.scene };
   if (o.scene === '*') o.pos = Object.assign({}, t.pos, { [S.scene]: { x: t.x, y: t.y } });   // posizione in questa scena
   if (t.createdAt) o.createdAt = t.createdAt;
+  if (!hideName && !isPlayer(t.owner)) o.nv = true;            // nome della creatura mostrato ai giocatori
   if (t.img) { o.img = t.img; o.imgPath = t.imgPath || ''; }   // immagine: la cambia solo il Master
   if (isPlayer(t.owner) && t.maxHp > 0) {
     if (t.hpHide) o.hpHide = true; else { o.hp = t.hp ?? 0; o.maxHp = t.maxHp; }
@@ -76,6 +84,7 @@ function pubForm(t) {
 }
 const privForm = t => {
   const o = { owner: t.owner || '', hp: t.hp ?? 0, maxHp: t.maxHp || 0, hpHide: !!t.hpHide, bars: cleanBars(t.bars) };
+  if (nameHidden(t)) o.name = t.name;                 // nome vero della creatura: solo Master (e proprietario)
   if (t.ca !== undefined && t.ca !== '') o.ca = t.ca;
   if (t.mon) o.mon = String(t.mon).slice(0, 80);     // creatura del bestiario: la sa solo il Master
   const sc = cleanConds(t.scond);
@@ -162,7 +171,7 @@ export function renderTokens() {
     el.style.width = el.style.height = s + 'px';
     el.style.background = t.color || '#7f1d1d';
     el.style.fontSize = Math.max(10, s * .36) + 'px';
-    el.querySelector('.ini').textContent = initials(t.name);
+    el.querySelector('.ini').textContent = t.name ? initials(t.name) : '?';
     const face = el.querySelector('.face');
     if (face.dataset.src !== (t.img || '')) {
       face.dataset.src = t.img || '';
@@ -170,8 +179,10 @@ export function renderTokens() {
       else { face.removeAttribute('src'); face.hidden = true; }
       el.classList.toggle('hasImg', !!t.img);
     }
-    el.querySelector('.nm').textContent = t.name;
-    el.title = t.name + (t.owner ? ' · ' + memberName(t.owner) : '') + (t.hidden ? ' · nascosta ai giocatori' : '');
+    const nm = el.querySelector('.nm'), nh = isGm() && nameHidden(t);
+    nm.textContent = t.name; nm.hidden = !t.name;
+    nm.classList.toggle('nh', nh);                                 // Master: nome che i giocatori non vedono
+    el.title = shownName(t) + (nh ? ' · nome nascosto ai giocatori' : '') + (t.owner ? ' · ' + memberName(t.owner) : '') + (t.hidden ? ' · nascosta ai giocatori' : '');
     // etichetta con PF e barre (nome e valori); «Barre sopra le pedine» la nasconde
     const rows = barRows(t), bEl = el.querySelector('.bars');
     const bk = view.bars && rows.length ? JSON.stringify([rows, g.size, s]) : '';
@@ -221,8 +232,8 @@ function dragMove(e) {
   if (!drag.moved) { if ((Math.abs(dx) + Math.abs(dy)) * S.cam.z < 5) return; drag.moved = true; drag.el.classList.add('dragging'); }
   drag.el.style.left = (drag.left + dx) + 'px'; drag.el.style.top = (drag.top + dy) + 'px';
   const g = grid(), cx = Math.max(0, Math.round((drag.left + dx - g.ox) / g.size)), cy = Math.max(0, Math.round((drag.top + dy - g.oy) / g.size));
-  // per i giocatori: casella con un oggetto = pedina e freccia rosse (al rilascio la pedina torna indietro)
-  const blocked = !isGm() && onProp(cx, cy, drag.size);
+  // per i giocatori: casella con un oggetto o nella nebbia = pedina e freccia rosse (al rilascio la pedina torna indietro)
+  const blocked = !isGm() && (onProp(cx, cy, drag.size) || !areaClear(cx, cy, drag.size));
   drag.el.classList.toggle('blocked', blocked);
   drawArrow(drag.fx, drag.fy, cx, cy, drag.size, blocked ? '#e5534b' : drag.color);
 }
@@ -238,6 +249,7 @@ async function dragEnd() {
   const y = Math.max(0, Math.round((parseFloat(d.el.style.top) - g.oy) / g.size));
   const t = S.tokens.find(k => k.id === d.id);
   if (t && !isGm() && onProp(x, y, t.size || 1)) { renderTokens(); return toast('In quella casella c\'è un oggetto', true); }
+  if (t && !isGm() && !areaClear(x, y, t.size || 1)) { renderTokens(); return toast('Lì c\'è la nebbia: non puoi andarci', true); }
   if (t) { t.x = x; t.y = y; }
   renderTokens();
   // Firestore mostra subito la modifica qui e la invia agli altri; se viene rifiutata, torna indietro da sola
@@ -267,11 +279,11 @@ function drawArrow(fx, fy, tx, ty, size, color) {
 /* ---------- elenco e scheda della pedina ---------- */
 function renderTokList() {
   const box = $('tlist'); box.innerHTML = '';
-  S.tokens.slice().sort((a, b) => (a.owner ? 0 : 1) - (b.owner ? 0 : 1) || a.name.localeCompare(b.name)).forEach(t => {
+  S.tokens.slice().sort((a, b) => (a.owner ? 0 : 1) - (b.owner ? 0 : 1) || shownName(a).localeCompare(shownName(b))).forEach(t => {
     const d = document.createElement('div'); d.className = 'titem' + (S.selected === t.id ? ' sel' : '');
     d.innerHTML = '<span class="sw"></span><span class="n"></span><span class="meta"></span>';
     d.querySelector('.sw').style.background = t.img ? 'center/cover url("' + t.img.replace(/"/g, '%22') + '")' : (t.color || '#7f1d1d');
-    d.querySelector('.n').textContent = t.name;
+    d.querySelector('.n').textContent = shownName(t);
     d.querySelector('.meta').textContent = [t.hidden ? (t.fogHidden ? 'nella nebbia' : 'nascosta') : '', t.scene === '*' ? 'tutte le scene' : '', t.maxHp > 0 && t.hp !== undefined ? t.hp + '/' + t.maxHp + ' PF' : '', isGm() ? (t.owner ? memberName(t.owner) : 'Master') : ''].filter(Boolean).join(' · ');
     d.onclick = () => { select(t.id); centerOn(t); };
     box.appendChild(d);
@@ -301,6 +313,7 @@ function renderEditor() {
         '<div class="row"><button class="btn wide" id="eSheet">📖 Scheda della creatura e tiri</button></div>' : '') +
       '<div class="row"><label>Taglia</label><select id="eSize"><option value="1">Media/Piccola (1)</option><option value="2">Grande (2×2)</option><option value="3">Enorme (3×3)</option><option value="4">Mastodontica (4×4)</option></select></div>' +
       '<div class="row"><label>Controllata da</label><select id="eOwner">' + opts + '</select></div>' +
+      (isPlayer(t.owner) ? '' : '<div class="row"><label style="min-width:0"><input type="checkbox" id="eNv"> Nome visibile ai giocatori</label></div>') +
       '<div class="row"><label style="min-width:0"><input type="checkbox" id="eAll"> Presente in tutte le scene (PG, compagni)</label></div>' +
       '<div class="row"><label style="min-width:0"><input type="checkbox" id="eHid"> Nascosta ai giocatori' + (t.fogHidden ? ' (dalla nebbia)' : '') + '</label>' +
       '<button class="btn danger" id="eDel" style="margin-left:auto">Elimina</button></div>' +
@@ -309,6 +322,7 @@ function renderEditor() {
     ed.querySelector('#eCa').value = t.ca ?? ''; ed.querySelector('#eSize').value = String(t.size || 1);
     ed.querySelector('#eOwner').value = t.owner || ''; ed.querySelector('#eHid').checked = !!t.hidden;
     ed.querySelector('#eAll').checked = t.scene === '*';
+    if (ed.querySelector('#eNv')) { ed.querySelector('#eNv').checked = !!t.nv; ed.querySelector('#eNv').onchange = e => set({ nv: e.target.checked }); }
     const th = ed.querySelector('#eThumb');
     if (t.img) { th.src = t.img; th.hidden = false; }
     ed.querySelector('#eImgDel').hidden = !t.img;
