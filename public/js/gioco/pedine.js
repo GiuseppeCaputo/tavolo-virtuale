@@ -337,7 +337,20 @@ function renderEditor() {
     ed.querySelector('#eSize').onchange = e => set({ size: Number(e.target.value) });
     ed.querySelector('#eOwner').onchange = e => set({ owner: e.target.value });
     ed.querySelector('#eHid').onchange = e => set({ hidden: e.target.checked, fogHidden: false });
-    ed.querySelector('#eAll').onchange = e => set({ scene: e.target.checked ? '*' : S.scene });
+    // Togliendo la spunta, la pedina di un giocatore resta nella scena IN ONDA (dove giocano i giocatori),
+    // anche se il Master ne sta guardando un'altra; le altre pedine restano nella scena che si sta guardando.
+    ed.querySelector('#eAll').onchange = async e => {
+      if (e.target.checked) return set({ scene: '*' });
+      const active = S.table && S.table.active, keep = isPlayer(t.owner) && active ? active : S.scene;
+      const p = (t.pos && t.pos[keep]) || { x: t.x, y: t.y };
+      const nt = Object.assign({}, t, { scene: keep, x: p.x, y: p.y }); delete nt.pos;
+      if (keep === S.scene) return set({ scene: keep, x: p.x, y: p.y, pos: null });
+      try {
+        await save(nt, !!hid[t.id]); select(null);
+        const sc = (S.scenes || []).find(x => x.id === keep);
+        toast('«' + t.name + '» ora è solo nella scena in onda' + (sc ? ' «' + sc.name + '»' : '') + ', dove giocano i giocatori');
+      } catch (er) { toast(errMsg(er), true); e.target.checked = true; }
+    };
     ed.querySelector('#eDel').onclick = async e => {
       if (!confirmInline(e.currentTarget)) return;
       try {

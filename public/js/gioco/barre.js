@@ -82,6 +82,17 @@ export function renderBarsEd(box, t, change) {
     row.querySelector('.bvis').onclick = () => upd({ vis: !b.vis });
     row.querySelector('.bdel').onclick = e => { if (confirmInline(e.currentTarget)) { bars.splice(i, 1); change({ bars }); } };
   });
+  // la barra a destra segue subito il numero (anche con le freccette del campo, mentre la scheda resta aperta)
+  box.querySelectorAll('#hpRow, .barRow[data-i]').forEach(row => {
+    const v = row.querySelector('input.bv'), m = row.querySelector('input.bx'), tr = row.querySelector('.track i');
+    if (!v || !tr) return;
+    const live = () => {
+      const vv = Number(v.value) || 0, mm = m ? Number(m.value) || 0 : 0, pct = mm > 0 ? Math.max(0, Math.min(1, vv / mm)) : 0;
+      tr.style.width = pct * 100 + '%';
+      if (row.id === 'hpRow') { tr.style.background = hpColor(pct); const dot = row.querySelector('.hpDot'); if (dot) dot.style.background = hpColor(pct); }
+    };
+    v.addEventListener('input', live); if (m) m.addEventListener('input', live);
+  });
   const add = box.querySelector('#barAdd');
   if (add) add.onclick = () => {
     const p = BAR_PRESETS[Number(box.querySelector('#barPreset').value) || 0];

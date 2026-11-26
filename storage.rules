@@ -23,5 +23,13 @@ service firebase.storage {
         && request.resource.contentType.matches('image/.*');
       allow delete: if isGm(tid);
     }
+    // immagini per tipo di creatura del bestiario personale del Master (valgono in tutti i suoi tavoli)
+    match /users/{uid}/creatures/{file} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.size < 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
   }
 }
