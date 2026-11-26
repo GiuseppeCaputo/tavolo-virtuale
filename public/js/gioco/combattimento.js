@@ -130,13 +130,6 @@ function setIni(id, v) {
   place(g.entries, e);
   save(g);
 }
-function moveEntry(id, toIdx) {
-  const g = clone(), i = g.entries.findIndex(e => e.id === id);
-  if (i < 0) return;
-  const e = g.entries.splice(i, 1)[0];
-  g.entries.splice(Math.max(0, Math.min(g.entries.length, toIdx > i ? toIdx - 1 : toIdx)), 0, e);
-  save(g);
-}
 // turni: si saltano gli sconfitti; tornando in cima il round sale, tornando indietro oltre il primo scende
 function step(dir) {
   const g = clone(), L = g.entries, ok = e => alive(e) && !dead(e);
@@ -267,7 +260,7 @@ function gmHTML(g) {
   g.entries.forEach((e, i) => {
     const hidden = e.toks.every(id => { const t = tok(id); return !t || t.hidden; }), dd = dead(e);
     h += '<div class="cbRow gm' + (g.turn === e.id ? ' cur' : '') + (dd ? ' dead' : '') + (hidden ? ' hid' : '') + '" data-id="' + e.id + '" data-i="' + i + '">' +
-      '<span class="cbMove"><button class="cbIcon" data-act="up" title="Sposta su"' + (i ? '' : ' disabled') + '>▲</button><button class="cbIcon" data-act="down" title="Sposta giù"' + (i < g.entries.length - 1 ? '' : ' disabled') + '>▼</button></span>' + avatar(e.toks[0]) +
+      avatar(e.toks[0]) +
       '<span class="cbName" title="Centra sulla mappa"><span class="nmT">' + (dd ? '💀 ' : '') + (hidden ? '👁‍🗨 ' : '') + esc(entryName(e)) + (e.bonus != null ? ' <span class="muted small">(' + (e.bonus >= 0 ? '+' : '') + e.bonus + ')</span>' : '') +
       '</span><span class="cbConds">' + condsOf(e.toks) + '</span></span>' +
       '<input class="cbIni" type="number" value="' + (e.ini ?? '') + '" placeholder="…" title="Iniziativa">' +
@@ -334,7 +327,6 @@ function wire(gm) {
   win.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
     const id = b.closest('.cbRow').dataset.id;
     if (b.dataset.act === 'jump') jump(id);
-    if (b.dataset.act === 'up' || b.dataset.act === 'down') { const i = Number(b.closest('.cbRow').dataset.i); moveEntry(id, b.dataset.act === 'up' ? i - 1 : i + 2); }
     if (b.dataset.act === 'del') { if (confirmInline(b, '✕?')) removeEntry(id); }
     if (b.dataset.act === 'd20') { const v = d20(); toast('🎲 d20 segreto: ' + v + ' (aggiungi il modificatore se serve)'); setIni(id, v); }
   });

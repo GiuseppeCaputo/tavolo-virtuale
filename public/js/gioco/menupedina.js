@@ -1,41 +1,67 @@
-// Menu della pedina (tasto destro sulla pedina, in 2D e in 3D). Per ora contiene le condizioni;
-// qui andranno anche le altre azioni rapide sulla pedina.
+// Menu della pedina (tasto destro sulla pedina, in 2D e in 3D): un elenco di categorie; cliccandone una
+// si apre accanto il suo sottomenu. Per ora c'è «Condizioni»; qui andranno le altre azioni rapide.
 // Lo apre il Master su qualsiasi pedina, il giocatore solo sulla propria.
-import { $, S, isGm, hooks, esc } from './stato.js';
+import { $, S, isGm, hooks } from './stato.js';
 import { renderCondEd, condList } from './condizioni.js';
 
-const menu = $('tokMenu');
-let curId = null, open = { conds: true };
+const menu = $('tokMenu'), sub = $('tokSub');
+let curId = null, curSub = '';
+
+// categorie del menu: etichetta, conteggio (facoltativo) e contenuto del sottomenu
+const CATS = [
+  { id: 'conds', label: '🩹 Condizioni', count: t => condList(t).length, fill: (box, t) => renderCondEd(box, t, f => hooks.changeTok(t.id, f)) },
+];
 
 export function openTokMenu(id, clientX, clientY) {
   const t = S.tokens.find(x => x.id === id);
   if (!t || !(isGm() || t.owner === S.user.uid)) return;
-  curId = id;
-  render();
+  curId = id; curSub = '';
+  renderMenu();
+  sub.hidden = true;
   menu.hidden = false;
-  // dentro lo schermo
   const r = menu.getBoundingClientRect();
   menu.style.left = Math.max(6, Math.min(clientX, window.innerWidth - r.width - 6)) + 'px';
   menu.style.top = Math.max(6, Math.min(clientY, window.innerHeight - r.height - 6)) + 'px';
 }
-export function closeTokMenu() { menu.hidden = true; curId = null; }
+export function closeTokMenu() { menu.hidden = true; sub.hidden = true; curId = null; curSub = ''; }
 hooks.tokMenu = openTokMenu;
 
-function render() {
+function renderMenu() {
   const t = S.tokens.find(x => x.id === curId);
   if (!t) return closeTokMenu();
-  const n = condList(t).length;
-  menu.innerHTML = '<div class="tmHead"><b></b><button class="cbIcon" id="tmClose" title="Chiudi">✕</button></div>' +
-    '<div class="tmItem" id="tmConds">🩹 Condizioni' + (n ? ' <span class="tmCount">' + n + '</span>' : '') + '<span class="tmArrow">' + (open.conds ? '▾' : '▸') + '</span></div>' +
-    '<div id="tmCondBox"' + (open.conds ? '' : ' hidden') + '></div>';
-  menu.querySelector('.tmHead b').textContent = t.name;
-  menu.querySelector('#tmClose').onclick = closeTokMenu;
-  menu.querySelector('#tmConds').onclick = () => { open.conds = !open.conds; render(); };
-  if (open.conds) renderCondEd(menu.querySelector('#tmCondBox'), t, f => hooks.changeTok(t.id, f));
+  menu.innerHTML = '<div class="tmHead"></div>' + CATS.map(c => {
+    const n = c.count ? c.count(t) : 0;
+    return '<div class="tmItem' + (curSub === c.id ? ' on' : '') + '" data-cat="' + c.id + '">' + c.label + (n ? ' <span class="tmCount">' + n + '</span>' : '') + '<span class="tmArrow">▸</span></div>';
+  }).join('');
+  menu.querySelector('.tmHead').textContent = t.name;
+  menu.querySelectorAll('.tmItem').forEach(it => it.onclick = () => {
+    curSub = curSub === it.dataset.cat ? '' : it.dataset.cat;
+    renderMenu(); renderSub();
+  });
+}
+function renderSub() {
+  const t = S.tokens.find(x => x.id === curId), cat = CATS.find(c => c.id === curSub);
+  if (!t || !cat) { sub.hidden = true; return; }
+  sub.innerHTML = '<div class="tmHead">' + cat.label + '</div><div class="tmSubBody"></div>';
+  cat.fill(sub.querySelector('.tmSubBody'), t);
+  sub.hidden = false;
+  // accanto alla voce: a destra del menu, oppure a sinistra se non c'è spazio
+  const item = menu.querySelector('.tmItem[data-cat="' + curSub + '"]'), mr = menu.getBoundingClientRect(), ir = item.getBoundingClientRect(), sr = sub.getBoundingClientRect();
+  const left = mr.right + 4 + sr.width <= window.innerWidth - 6 ? mr.right + 4 : Math.max(6, mr.left - 4 - sr.width);
+  sub.style.left = left + 'px';
+  sub.style.top = Math.max(6, Math.min(ir.top - 6, window.innerHeight - sr.height - 6)) + 'px';
 }
 // si aggiorna se la pedina cambia (anche da un altro giocatore o dal Master)
-export function refreshTokMenu() { if (!menu.hidden && curId) { if (!menu.contains(document.activeElement) || document.activeElement.tagName === 'BUTTON') render(); } }
+export function refreshTokMenu() {
+  if (menu.hidden || !curId) return;
+  if (!S.tokens.some(x => x.id === curId)) return closeTokMenu();
+  renderMenu();
+  if (curSub && !(sub.contains(document.activeElement) && document.activeElement.tagName !== 'BUTTON')) {
+    const top = sub.style.top, left = sub.style.left;
+    renderSub(); sub.style.top = top; sub.style.left = left;
+  }
+}
 
-document.addEventListener('pointerdown', e => { if (!menu.hidden && !menu.contains(e.target)) closeTokMenu(); }, true);
+document.addEventListener('pointerdown', e => { if (!menu.hidden && !menu.contains(e.target) && !sub.contains(e.target)) closeTokMenu(); }, true);
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !menu.hidden) closeTokMenu(); });
-menu.addEventListener('contextmenu', e => e.preventDefault());
+[menu, sub].forEach(el => el.addEventListener('contextmenu', e => e.preventDefault()));

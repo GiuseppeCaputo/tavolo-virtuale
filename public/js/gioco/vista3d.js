@@ -293,10 +293,12 @@ function syncTokens() {
       const base = new T.Mesh(new T.CylinderGeometry(size * 1.5 * 0.42, size * 1.5 * 0.45, 0.06, 32), new T.MeshStandardMaterial({ color: t.color }));
       base.position.y = 0.03; grp.add(base);
       const mat = new T.MeshStandardMaterial({ map: standeeTexture(t, null), side: T.DoubleSide, transparent: true, opacity: t.hidden ? 0.5 : 1, roughness: .7 });
+      // la sagoma è appesa a un perno sul bordo inferiore: così, a terra, cade all'indietro e resta sdraiata
+      const pivot = new T.Group(); pivot.rotation.order = 'YXZ'; pivot.position.y = 0.06; grp.add(pivot);
       const card = new T.Mesh(new T.PlaneGeometry(wd, ht), mat);
-      card.position.y = 0.06 + ht / 2; grp.add(card);
+      card.position.y = ht / 2; pivot.add(card);
       v3.tokGrp.add(grp);
-      s = v3.standees[t.id] = { grp, card, look, pos: null };
+      s = v3.standees[t.id] = { grp, pivot, card, look, pos: null, fall: 0, yaw: 0 };
       grp.traverse(o => { o.userData.tokId = t.id; });
       if (t.img) {                                 // immagine della pedina: arriva dallo Storage (serve il CORS, come la mappa)
         const tok = Object.assign({}, t), me = s;
@@ -398,14 +400,11 @@ function loop3D(now) {
     s.pos[0] += (s.target[0] - s.pos[0]) * Math.min(1, dt * 5);
     s.pos[1] += (s.target[1] - s.pos[1]) * Math.min(1, dt * 5);
     s.grp.position.set(s.pos[0], 0, s.pos[1]);
-    if (s.down) {                                  // a terra: la sagoma è sdraiata sulla base
-      const ht = s.card.geometry.parameters.height;
-      s.card.rotation.set(-Math.PI / 2, 0, 0); s.card.position.set(0, 0.08, 0);
-      s.card.scale.setScalar(Math.min(1, s.card.geometry.parameters.width * 1.15 / ht));
-    } else {
-      s.card.scale.setScalar(1); s.card.position.set(0, 0.06 + s.card.geometry.parameters.height / 2, 0);
-      s.card.rotation.set(0, Math.atan2(cam.position.x - s.pos[0], cam.position.z - s.pos[1]), 0);
-    }
+    // in piedi si gira verso chi guarda; a terra cade all'indietro (verso il lato opposto) e resta lì
+    if (!s.down || s.fall === 0) s.yaw = Math.atan2(cam.position.x - s.pos[0], cam.position.z - s.pos[1]);
+    s.fall += ((s.down ? 1 : 0) - s.fall) * Math.min(1, dt * 6);
+    if (Math.abs(s.fall - (s.down ? 1 : 0)) < 0.002) s.fall = s.down ? 1 : 0;
+    s.pivot.rotation.set(-(Math.PI / 2 + 0.03) * s.fall, s.yaw, 0);   // leggermente oltre 90°: la testa tocca il pavimento
   });
   if (v3.flames && v3.flames.length) {          // fiamme che tremolano
     const tt = now / 1000;
@@ -513,7 +512,7 @@ function standeeBars(s, t) {
   const spr = new T.Sprite(new T.SpriteMaterial({ map: tex, transparent: true }));
   const w = Math.max(1.6, (t.size || 1) * 1.6);
   spr.scale.set(w, w * H / W, 1);
-  spr.position.y = s.card.position.y + s.card.geometry.parameters.height / 2 + .12 + w * H / W / 2;
+  spr.position.y = 0.06 + s.card.geometry.parameters.height + .12 + w * H / W / 2;   // dalla misura della sagoma, non dalla sua posizione (che cambia quando cade)
   spr.userData.tokId = t.id;
   s.grp.add(spr); s.barsSpr = spr;
 }
