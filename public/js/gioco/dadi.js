@@ -6,7 +6,7 @@ import { $, S, tid, isGm, on, emit, toast, errMsg, esc, confirmInline, memberNam
 // Il tiro lo fa il server (funzione «tira»): nessuno può truccare il risultato dal proprio browser.
 // secret: tiro segreto del Master, salvato in gmRolls (lo leggono solo i Master)
 let busy = 0;
-const shown = new Set();          // tiri già mostrati nel riquadro appena arrivata la risposta del server
+const shown = new Set();          // tiri già mostrati nel riquadro (dalla risposta del server o dal database: mai due volte)
 export async function roll(formula, label, secret) {
   if (label === undefined) { label = $('rollLabel').value.trim(); $('rollLabel').value = ''; }
   if (secret === undefined) secret = isGm() && $('secret').checked;
@@ -17,7 +17,7 @@ export async function roll(formula, label, secret) {
     const r = await chiama('tira', { tid, formula: String(formula).slice(0, 80), label: String(label).slice(0, 40), secret: !!secret });
     wait.remove();
     // il risultato si mostra appena risponde il server, senza aspettare che arrivi dal database
-    if (r && r.id && r.total !== undefined) { shown.add(r.id); rollPopup(r); }
+    if (r && r.id && r.total !== undefined && !shown.has(r.id)) { shown.add(r.id); rollPopup(r); }
   } catch (er) { wait.remove(); toast(er.message, true); }
   finally { busy--; }
 }
@@ -64,7 +64,7 @@ function renderRolls() {
   // i tiri già presenti all'apertura finiscono solo nello storico; il riquadro compare per quelli nuovi
   const fresh = seenRolls ? rolls.filter(r => !seenRolls.has(r.id) && !shown.has(r.id)) : [];
   if (S.rollsLoaded) seenRolls = new Set(rolls.map(r => r.id));
-  fresh.slice(0, 4).reverse().forEach(rollPopup);
+  fresh.slice(0, 4).reverse().forEach(r => { shown.add(r.id); rollPopup(r); });
   box.innerHTML = rolls.map(r => '<div class="roll' + (r.crit ? ' ' + r.crit : '') + '" style="border-left-color:' + userColor(r.by) + '">' +
     '<div class="top"><div><span class="who" style="color:' + userColor(r.by) + '">' + esc(r.name || memberName(r.by)) + '</span>' + (r.label ? '<span class="small muted"> · ' + esc(r.label) + '</span>' : '') +
       (r.secret ? '<span class="badge">🔒 segreto</span>' : '') + (r.crit === 'max' ? '<span class="badge c">20 naturale!</span>' : r.crit === 'min' ? '<span class="badge">1 naturale</span>' : '') + '</div>' +

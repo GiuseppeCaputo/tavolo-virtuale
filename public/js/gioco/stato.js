@@ -42,7 +42,7 @@ export function toast(msg, err) {
   clearTimeout(toast.t); toast.t = setTimeout(() => t.className = '', 2800);
 }
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const ERR = { 'permission-denied': 'Operazione non permessa', 'storage/unauthorized': 'Non hai il permesso di caricare immagini qui',
+const ERR = { 'permission-denied': 'Operazione non permessa', 'storage/unauthorized': 'Caricamento dell\'immagine rifiutato dallo Storage (permessi o regole dello Storage non aggiornate)',
   'storage/quota-exceeded': 'Spazio esaurito', 'unavailable': 'Connessione assente: riprovo appena torna' };
 export const errMsg = e => ERR[e && e.code] || (e && e.message) || 'Errore';
 // conferma senza finestre: il primo clic arma il pulsante, il secondo esegue
