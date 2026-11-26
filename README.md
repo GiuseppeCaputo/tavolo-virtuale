@@ -30,6 +30,8 @@ public/                  le pagine pubblicate su Firebase Hosting
       bestiario.js       bestiario (solo Master): creature SRD e personali, scheda con tiri, aggiunta alla scena
       presenza.js        chi è al tavolo e chi è in linea (pallino verde)
       note.js            note segrete del Master con salvataggio automatico
+      condizioni.js      le 15 condizioni ufficiali: icone sulle pedine, riquadro nella scheda
+      combattimento.js   iniziativa, turni e round nella finestra fluttuante (Master e giocatori)
       barre.js           PF e barre extra con 👁/🙈, opzioni «Mostra / nascondi»
       dadi.js            formule, tiri, storico, riquadro del risultato
       menu.js            menu degli strumenti (Sposta, Muri e porte…)
@@ -78,10 +80,12 @@ lo si importa in `main.js` e ci si iscrive agli avvisi necessari.
 | `tables/{id}/scenes/{sid}/props/{id}` | oggetti di scena | come sopra |
 | `tables/{id}/scenes/{sid}/draws/{id}` | disegni e aree degli incantesimi | come sopra |
 | `tables/{id}/scenes/{sid}/pings/{id}` | ping (si cancellano da soli) | come sopra |
-| `tables/{id}/tokens/{id}` | pedine: ciò che vedono tutti; `scene` = scena della pedina (`*` = tutte, posizione in `pos.{sid}`) | Master; giocatori solo pedine della scena in onda |
+| `tables/{id}/scenes/{sid}/combat/main` | combattimento visto dai giocatori: ordine, round, turno, iniziativa dei personaggi | Master; giocatori se la scena è in onda |
+| `tables/{id}/scenes/{sid}/combatGm/main` | combattimento completo: valori dei mostri, combattenti nascosti | solo il Master |
+| `tables/{id}/tokens/{id}` | pedine: ciò che vedono tutti (anche le condizioni, `conds`); `scene` = scena della pedina (`*` = tutte, posizione in `pos.{sid}`) | Master; giocatori solo pedine della scena in onda |
 | Storage `tables/{id}/maps/…` | immagini delle mappe (massimo 15 MB) | membri; le carica il Master |
 | Storage `tables/{id}/tokens/…` | immagini delle pedine, JPEG 256×256 (campi `img` e `imgPath` della pedina) | membri; le carica solo il Master |
-| `tables/{id}/tokenPriv/{id}` | dati completi delle pedine: PF, barre anche 🙈, CA, creatura del bestiario (`mon`) | Master e proprietario |
+| `tables/{id}/tokenPriv/{id}` | dati completi delle pedine: PF, barre anche 🙈, CA, creatura del bestiario (`mon`), condizioni segrete del Master (`scond`) | Master e proprietario |
 | `tables/{id}/gmTokens/{id}` | pedine nascoste ai giocatori (anche quelle coperte dalla nebbia) | solo il Master |
 | `tables/{id}/rolls/{id}` | tiri di dado | membri |
 | `tables/{id}/gmRolls/{id}` | tiri segreti del Master | solo il Master |

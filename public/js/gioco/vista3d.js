@@ -12,6 +12,7 @@ import { areaGeom, sendPing } from './disegni.js';
 import { canMove, moveTo } from './pedine.js';
 import { view, barRows } from './barre.js';
 import { pointVisible, segVisible } from './nebbia.js';
+import { condList } from './condizioni.js';
 
 const HOLD_MS = 600;
 const MOVE_MAX_STEPS = 80;       // fin dove si calcola il percorso (in caselle)
@@ -301,6 +302,7 @@ function syncTokens() {
     s.target = [(g.ox + (t.x + half) * g.size) * k, (g.oy + (t.y + half) * g.size) * k];
     if (!s.pos) s.pos = s.target.slice();
     standeeBars(s, t);
+    turnRing(s, t);
   });
   Object.keys(v3.standees).forEach(id => { if (!ids.has(id)) { v3.tokGrp.remove(v3.standees[id].grp); delete v3.standees[id]; } });
 }
@@ -432,18 +434,40 @@ $('view3dBtn').onclick = toggle3D;
 
 
 // etichetta con PF e barre sopra la sagoma (stesse righe della vista 2D, barre.js)
+// anello dorato alla base della pedina di turno nel combattimento
+function turnRing(s, t) {
+  const on = !!(S.turnToks && S.turnToks.has(t.id));
+  if (!!s.ring === on) return;
+  if (!on) { s.grp.remove(s.ring); s.ring.geometry.dispose(); s.ring.material.dispose(); s.ring = null; return; }
+  const T = v3.T, r = (t.size || 1) * 1.5 * 0.5;
+  s.ring = new T.Mesh(new T.TorusGeometry(r, 0.05, 8, 48), new T.MeshBasicMaterial({ color: 0xf2c14e }));
+  s.ring.rotation.x = Math.PI / 2; s.ring.position.y = 0.08;
+  s.grp.add(s.ring);
+}
+// sopra la sagoma: una fila con le icone delle condizioni e, sotto, le barre (se sono attive)
 function standeeBars(s, t) {
-  const rows = barRows(t);
-  const key = view.bars ? JSON.stringify(rows) : '';
+  const rows = view.bars ? barRows(t) : [], cl = condList(t);
+  const key = JSON.stringify([rows, cl]);
   if (s.barsKey === key) return;
   s.barsKey = key;
   if (s.barsSpr) { s.grp.remove(s.barsSpr); s.barsSpr.material.map.dispose(); s.barsSpr.material.dispose(); s.barsSpr = null; }
-  if (!key || !rows.length) return;
-  const T = v3.T, W = 320, RH = 40, H = rows.length * RH + 8;
+  if (!rows.length && !cl.length) return;
+  const T = v3.T, W = 320, RH = 40, CH = cl.length ? 48 : 0, H = CH + rows.length * RH + 8;
   const [c, x] = cnv(W, H);
   x.fillStyle = 'rgba(12,10,8,.78)'; x.beginPath(); x.roundRect(0, 0, W, H, 12); x.fill();
+  if (cl.length) {
+    const max = 7, list = cl.length > max ? cl.slice(0, max - 1) : cl, n = list.length + (cl.length > max ? 1 : 0), step = Math.min(44, (W - 16) / n);
+    x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '30px sans-serif';
+    list.forEach((k, i) => {
+      const cx = W / 2 + (i - (n - 1) / 2) * step;
+      if (k.secret) { x.strokeStyle = '#d4a24c'; x.lineWidth = 3; x.setLineDash([5, 4]); x.beginPath(); x.arc(cx, 26, 19, 0, 7); x.stroke(); x.setLineDash([]); }
+      x.fillText(k.i, cx, 27);
+      if (k.c === 'indebolimento') { x.font = 'bold 18px Inter, sans-serif'; x.lineWidth = 4; x.strokeStyle = '#000'; x.strokeText(k.lvl, cx + 13, 38); x.fillStyle = '#fff'; x.fillText(k.lvl, cx + 13, 38); x.font = '30px sans-serif'; }
+    });
+    if (cl.length > max) { x.font = 'bold 20px Inter, sans-serif'; x.fillStyle = '#fff'; x.fillText('+' + (cl.length - max + 1), W / 2 + (n - 1 - (n - 1) / 2) * step, 27); }
+  }
   rows.forEach((b, i) => {
-    const y = 4 + i * RH, pct = b.m > 0 ? Math.max(0, Math.min(1, b.v / b.m)) : 0;
+    const y = CH + 4 + i * RH, pct = b.m > 0 ? Math.max(0, Math.min(1, b.v / b.m)) : 0;
     x.fillStyle = '#000a'; x.beginPath(); x.roundRect(8, y + 4, W - 16, RH - 8, 7); x.fill();
     x.fillStyle = b.c; x.globalAlpha = b.vis === false ? .55 : 1;
     x.beginPath(); x.roundRect(8, y + 4, Math.max(0, (W - 16) * pct), RH - 8, 7); x.fill(); x.globalAlpha = 1;
@@ -753,6 +777,7 @@ function moveClick3D(e) {
 hooks.ping3d = (p, color, name) => { if (v3.T && v3.scene) showPing3D(p, { color, name }); };
 ['pedine', 'mappa', 'muri', 'oggetti', 'disegni', 'membri', 'nebbia', 'scena'].forEach(ev => on(ev, () => { if (v3.on) update3D(); }));
 on('selezione', () => { if (v3.on) syncTokens(); });
+on('turno', () => { if (v3.on) syncTokens(); });
 // il Master cambia la scena in onda: il giocatore torna alla vista 2D (la scena nuova la vede prima dall'alto)
 on('scena', () => {
   if (!v3.on || isGm()) return;
