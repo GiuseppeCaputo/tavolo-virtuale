@@ -13,6 +13,7 @@ import { $, S, tid, sp, isGm, on, emit, toast, errMsg, esc, confirmInline, initi
 import { centerOn } from './camera.js';
 import { loadBest, findMon } from './bestiario.js';
 import { condIconsHTML } from './condizioni.js';
+import { dsHTML } from './tirimorte.js';
 
 const C = { pub: null, gm: null, mode: '', unsub: [], lastPub: '', min: false, open: false, prevTurn: undefined, prevOn: false, first: true };
 const floatWin = $('cbWin'), dockBox = $('cbDock');
@@ -217,7 +218,7 @@ function hpBar(ids, gm) {
   const c = pct > .5 ? '#3fb950' : pct > .25 ? '#d29922' : '#e5534b';
   return '<span class="cbHp" title="' + ts.map(t => t.hp + '/' + t.maxHp).join(', ') + ' PF"><i style="width:' + Math.round(pct * 100) + '%;background:' + c + '"></i></span>';
 }
-const condsOf = ids => { const t = tok(ids[0]); return t ? condIconsHTML(t, 4) : ''; };
+const condsOf = ids => { const t = tok(ids[0]); return t ? condIconsHTML(t, 4) + dsHTML(t) : ''; };
 
 function render() {
   const gm = isGm(), g = C.gm, p = C.pub;

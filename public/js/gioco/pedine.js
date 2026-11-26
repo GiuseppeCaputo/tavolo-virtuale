@@ -13,6 +13,7 @@ import { view, barRows, barsHTML, renderBarsEd, cleanBars } from './barre.js';
 import { areaVisible, fogOn } from './nebbia.js';
 import { openCrop, uploadTokenImage, deleteTokenImage } from './immagini.js';
 import { cleanConds, condIconsHTML } from './condizioni.js';
+import { cleanDs, dsHTML } from './tirimorte.js';
 import { openTokMenu, refreshTokMenu } from './menupedina.js';
 
 export const canMove = t => isGm() || (t.owner === S.user.uid && !t.hidden);
@@ -69,6 +70,8 @@ function pubForm(t) {
   const cd = cleanConds(t.conds);
   if (Object.keys(cd).length) o.conds = cd;                    // condizioni visibili a tutti
   if (t.maxHp > 0 && (t.hp ?? 0) <= 0) o.down = true;          // a terra (0 PF): lo vedono tutti, anche per i mostri
+  const ds = cleanDs(t.ds);
+  if (ds) o.ds = ds;                                           // tiri contro la morte (contatore manuale)
   return o;
 }
 const privForm = t => {
@@ -148,7 +151,7 @@ export function renderTokens() {
     let el = layer.querySelector('[data-id="' + t.id + '"]');
     if (!el) {
       el = document.createElement('div'); el.className = 'token'; el.dataset.id = t.id;
-      el.innerHTML = '<img class="face" alt="" hidden draggable="false"><span class="ini"></span><span class="nm"></span><span class="eye" title="Nascosta ai giocatori">👁‍🗨</span><span class="bars"></span><span class="conds"></span>';
+      el.innerHTML = '<img class="face" alt="" hidden draggable="false"><span class="ini"></span><span class="nm"></span><span class="eye" title="Nascosta ai giocatori">👁‍🗨</span><span class="bars"></span><span class="conds"></span><span class="ds"></span>';
       el.addEventListener('pointerdown', tokenDown);
       el.addEventListener('contextmenu', e => { e.preventDefault(); e.stopPropagation(); openTokMenu(el.dataset.id, e.clientX, e.clientY); });
       layer.appendChild(el);
@@ -181,6 +184,9 @@ export function renderTokens() {
     // condizioni: icone piccole sul bordo in basso della pedina
     const cEl = el.querySelector('.conds'), ck = condIconsHTML(t, 4) + '|' + s;
     if (cEl.dataset.k !== ck) { cEl.dataset.k = ck; cEl.innerHTML = condIconsHTML(t, 4); cEl.style.fontSize = Math.max(7, g.size * .22) + 'px'; }
+    // tiri contro la morte: pallini sotto le condizioni
+    const dEl = el.querySelector('.ds'), dk = dsHTML(t) + '|' + s;
+    if (dEl.dataset.k !== dk) { dEl.dataset.k = dk; dEl.innerHTML = dsHTML(t); dEl.style.fontSize = Math.max(8, g.size * .22) + 'px'; }
     el.classList.toggle('turn', !!(S.turnToks && S.turnToks.has(t.id)));
     el.classList.toggle('down', isDown(t));   // di turno nel combattimento
     el.querySelector('.eye').hidden = !t.hidden;

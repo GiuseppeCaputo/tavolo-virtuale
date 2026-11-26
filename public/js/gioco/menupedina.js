@@ -1,8 +1,9 @@
 // Menu della pedina (tasto destro sulla pedina, in 2D e in 3D): un elenco di categorie; cliccandone una
-// si apre accanto il suo sottomenu. Per ora c'è «Condizioni»; qui andranno le altre azioni rapide.
+// si apre accanto il suo sottomenu. Ci sono «Condizioni» e «Tiri contro la morte»; qui andranno le altre azioni rapide.
 // Lo apre il Master su qualsiasi pedina, il giocatore solo sulla propria.
 import { $, S, isGm, hooks } from './stato.js';
 import { renderCondEd, condList } from './condizioni.js';
+import { renderDsEd, dsCount } from './tirimorte.js';
 
 const menu = $('tokMenu'), sub = $('tokSub');
 let curId = null, curSub = '';
@@ -10,6 +11,7 @@ let curId = null, curSub = '';
 // categorie del menu: etichetta, conteggio (facoltativo) e contenuto del sottomenu
 const CATS = [
   { id: 'conds', label: '🩹 Condizioni', count: t => condList(t).length, fill: (box, t) => renderCondEd(box, t, f => hooks.changeTok(t.id, f)) },
+  { id: 'ds', label: '💀 Tiri contro la morte', count: dsCount, fill: (box, t) => renderDsEd(box, t, f => hooks.changeTok(t.id, f)) },
 ];
 
 export function openTokMenu(id, clientX, clientY) {

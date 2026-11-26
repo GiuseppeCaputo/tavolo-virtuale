@@ -31,7 +31,9 @@ public/                  le pagine pubblicate su Firebase Hosting
       presenza.js        chi è al tavolo e chi è in linea (pallino verde)
       note.js            note segrete del Master con salvataggio automatico
       condizioni.js      le 15 condizioni ufficiali: icone sulle pedine, riquadro per metterle e toglierle
-      menupedina.js      menu della pedina con il tasto destro (2D e 3D): per ora le condizioni
+      menupedina.js      menu della pedina con il tasto destro (2D e 3D): condizioni e tiri contro la morte
+      tirimorte.js       contatore manuale dei tiri salvezza contro la morte (pallini su pedina, 3D, combattimento)
+      righello.js        righello condiviso: distanza in metri/caselle, gli altri la vedono nel tuo colore
       combattimento.js   iniziativa, turni e round nella finestra fluttuante (Master e giocatori)
       barre.js           PF e barre extra con 👁/🙈, opzioni «Mostra / nascondi»
       dadi.js            formule, tiri, storico, riquadro del risultato
@@ -83,7 +85,8 @@ lo si importa in `main.js` e ci si iscrive agli avvisi necessari.
 | `tables/{id}/scenes/{sid}/pings/{id}` | ping (si cancellano da soli) | come sopra |
 | `tables/{id}/scenes/{sid}/combat/main` | combattimento visto dai giocatori: ordine, round, turno, iniziativa dei personaggi | Master; giocatori se la scena è in onda |
 | `tables/{id}/scenes/{sid}/combatGm/main` | combattimento completo: valori dei mostri, combattenti nascosti | solo il Master |
-| `tables/{id}/tokens/{id}` | pedine: ciò che vedono tutti (anche le condizioni, `conds`); `scene` = scena della pedina (`*` = tutte, posizione in `pos.{sid}`) | Master; giocatori solo pedine della scena in onda |
+| `tables/{id}/scenes/{sid}/rulers/{uid}` | righello in uso: caselle di partenza e arrivo (sparisce 2,5 s dopo il rilascio) | lo vedono quelli della scena, lo scrive solo chi misura |
+| `tables/{id}/tokens/{id}` | pedine: ciò che vedono tutti (anche le condizioni, `conds`, e i tiri contro la morte, `ds` = {s, f}); `scene` = scena della pedina (`*` = tutte, posizione in `pos.{sid}`) | Master; giocatori solo pedine della scena in onda |
 | Storage `tables/{id}/maps/…` | immagini delle mappe (massimo 15 MB) | membri; le carica il Master |
 | Storage `tables/{id}/tokens/…` | immagini delle pedine, JPEG 256×256 (campi `img` e `imgPath` della pedina) | membri; le carica solo il Master |
 | `tables/{id}/tokenPriv/{id}` | dati completi delle pedine: PF, barre anche 🙈, CA, creatura del bestiario (`mon`), condizioni segrete del Master (`scond`) | Master e proprietario |

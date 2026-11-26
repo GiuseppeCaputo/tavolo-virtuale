@@ -13,6 +13,7 @@ import { canMove, moveTo, isDown } from './pedine.js';
 import { view, barRows } from './barre.js';
 import { pointVisible, segVisible } from './nebbia.js';
 import { condList } from './condizioni.js';
+import { cleanDs } from './tirimorte.js';
 
 const HOLD_MS = 600;
 const MOVE_MAX_STEPS = 80;       // fin dove si calcola il percorso (in caselle)
@@ -316,6 +317,7 @@ function syncTokens() {
     s.down = isDown(t);
     standeeBars(s, t);
     standeeConds(s, t);
+    standeeDs(s, t);
     turnRing(s, t);
     if (s.card.material.color) s.card.material.color.setHex(s.down ? 0x777777 : 0xffffff);
   });
@@ -482,8 +484,33 @@ function standeeConds(s, t) {
   const w = W * px * 0.9, h = H * px * 0.9;
   const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
   m.position.set(-p.width / 2 + 12 * px + w / 2, p.height / 2 - 12 * px - h / 2, 0.004);
-  m.userData.tokId = t.id;
+  m.userData.tokId = t.id; m.renderOrder = 2;
   s.card.add(m); s.condMesh = m;
+}
+// tiri contro la morte: una fila di pallini (3 verdi, 3 rossi) in basso sulla sagoma
+function standeeDs(s, t) {
+  const d = cleanDs(t.ds), key = d ? d.s + '/' + d.f : '';
+  if (s.dsKey === key) return;
+  s.dsKey = key;
+  if (s.dsMesh) { s.card.remove(s.dsMesh); s.dsMesh.material.map.dispose(); s.dsMesh.material.dispose(); s.dsMesh.geometry.dispose(); s.dsMesh = null; }
+  if (!d) return;
+  const T = v3.T, R = 15, GAP = 6, W = 6 * (2 * R) + 5 * GAP + 18 + 16, H = 2 * R + 12;
+  const [c, x] = cnv(W, H);
+  x.fillStyle = 'rgba(15,12,8,.88)'; x.beginPath(); x.roundRect(1, 1, W - 2, H - 2, H / 2); x.fill();
+  if (d.f >= 3 || d.s >= 3) { x.lineWidth = 3; x.strokeStyle = d.f >= 3 ? '#f87171' : '#4ade80'; x.stroke(); }
+  for (let i = 0; i < 6; i++) {
+    const ok = i < 3, n = ok ? i : i - 3, on = n < (ok ? d.s : d.f), col = ok ? '#4ade80' : '#f87171';
+    const cx = 8 + R + i * (2 * R + GAP) + (ok ? 0 : 18), cy = H / 2;
+    x.beginPath(); x.arc(cx, cy, R - 2, 0, 7);
+    if (on) { x.fillStyle = col; x.fill(); }
+    x.lineWidth = 3.5; x.strokeStyle = col; x.stroke();
+  }
+  const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace;
+  const p = s.card.geometry.parameters, w = p.width * 0.8, h = w * H / W;
+  const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
+  m.position.set(0, -p.height / 2 + p.height * 0.19 + h / 2, 0.005);   // appena sopra la targhetta del nome
+  m.userData.tokId = t.id; m.renderOrder = 2;          // sopra la sagoma (anche lei trasparente)
+  s.card.add(m); s.dsMesh = m;
 }
 // anello dorato alla base della pedina di turno nel combattimento
 function turnRing(s, t) {

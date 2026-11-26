@@ -349,3 +349,24 @@ select.tb{width:auto;max-width:220px;padding:0 8px}
 .token.mine{z-index:3}
 .token.sel{z-index:4}
 .token.dragging{z-index:50}
+
+/* tiri salvezza contro la morte */
+.dsPips{display:inline-flex;align-items:center;gap:.18em;padding:.12em .3em;border-radius:1em;background:rgba(15,12,8,.85);line-height:1;vertical-align:middle}
+.dsPips i{display:inline-block;width:.62em;height:.62em;border-radius:50%;border:1.5px solid;box-sizing:border-box}
+.dsPips i.s{border-color:#4ade80}.dsPips i.s.on{background:#4ade80}
+.dsPips i.f{border-color:#f87171}.dsPips i.f.on{background:#f87171}
+.dsPips b{width:.15em}
+.dsPips.stable{box-shadow:0 0 0 1.5px #4ade80}.dsPips.dead{box-shadow:0 0 0 1.5px #f87171}
+.token .ds{position:absolute;top:calc(100% + 21px);left:50%;transform:translateX(-50%);pointer-events:none;z-index:2;white-space:nowrap;text-shadow:none}
+.token .ds:empty{display:none}
+.cbConds .dsPips{font-size:11px;margin-left:4px}
+.dsRow{display:flex;align-items:center;gap:8px;margin:6px 0}
+.dsLbl{width:78px;font-size:13px}
+.dsDot{width:22px;height:22px;border-radius:50%;border:2px solid;background:transparent;cursor:pointer;padding:0}
+.dsDot.s{border-color:#4ade80}.dsDot.s.on{background:#4ade80}
+.dsDot.f{border-color:#f87171}.dsDot.f.on{background:#f87171}
+.dsDot:hover{transform:scale(1.12)}
+.dsState{min-height:1.3em;margin:4px 0;font-weight:700;font-size:13px}
+.dsReset{width:100%}
+.dsHint{font-size:11px;opacity:.65;margin-top:6px;max-width:210px}
+#tokens.nonames .token .ds{top:calc(100% + 3px)}
