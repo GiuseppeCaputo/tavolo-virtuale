@@ -80,8 +80,19 @@ service cloud.firestore {
         allow create, delete: if signedIn() && isGm(tid);
         allow update: if signedIn() && (isGm(tid) ||
           (resource.data.owner == me()
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hp', 'hpHide', 'bars'])
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hp', 'maxHp', 'hpHide', 'bars'])
             && request.resource.data.bars is list && request.resource.data.bars.size() <= 6));
+      }
+      // Scheda del personaggio (una per pedina): la leggono e la scrivono il Master e il proprietario della pedina
+      match /sheets/{k} {
+        allow read: if signedIn() && (isGm(tid)
+          || (resource != null && resource.data.owner == me())
+          || (resource == null && exists(/databases/$(database)/documents/tables/$(tid)/tokenPriv/$(k))
+              && get(/databases/$(database)/documents/tables/$(tid)/tokenPriv/$(k)).data.owner == me()));
+        allow create: if signedIn() && (isGm(tid) || (request.resource.data.owner == me()
+          && get(/databases/$(database)/documents/tables/$(tid)/tokenPriv/$(k)).data.owner == me()));
+        allow update: if signedIn() && (isGm(tid) || (resource.data.owner == me() && request.resource.data.owner == me()));
+        allow delete: if signedIn() && isGm(tid);
       }
       match /gmTokens/{k} {
         allow read, write: if signedIn() && isGm(tid);

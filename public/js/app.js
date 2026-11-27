@@ -295,7 +295,7 @@ function openTable(tid) {
     try {
       // via anche pedine, tiri, segreti del Master, scene (con mappa, muri, oggetti, disegni, nebbia) e immagini di mappe e pedine
       const get = (...p) => getDocs(collection(db, 'tables', tid, ...p)).catch(() => ({ docs: [] }));
-      const lists = await Promise.all(['tokens', 'tokenPriv', 'gmTokens', 'rolls', 'gmRolls', 'board', 'walls', 'secretWalls', 'props', 'draws', 'pings', 'gm', 'presence', 'scenes'].map(c => get(c)));
+      const lists = await Promise.all(['tokens', 'tokenPriv', 'gmTokens', 'sheets', 'rolls', 'gmRolls', 'board', 'walls', 'secretWalls', 'props', 'draws', 'pings', 'gm', 'presence', 'scenes'].map(c => get(c)));
       const scenes = lists[lists.length - 1].docs;
       for (const sc of scenes) for (const c of ['board', 'fog', 'walls', 'secretWalls', 'props', 'draws', 'pings', 'combat', 'combatGm', 'combatReq', 'rulers']) lists.push(await get('scenes', sc.id, c));
       const refs = lists.flatMap(q => q.docs);

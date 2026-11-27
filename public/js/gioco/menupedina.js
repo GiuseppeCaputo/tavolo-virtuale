@@ -1,5 +1,5 @@
 // Menu della pedina (tasto destro sulla pedina, in 2D e in 3D): un elenco di categorie; cliccandone una
-// si apre accanto il suo sottomenu. Ci sono «Condizioni» e «Tiri contro la morte»; qui andranno le altre azioni rapide.
+// si apre accanto il suo sottomenu. Ci sono «Scheda del personaggio», «Condizioni» e «Tiri contro la morte»; qui andranno le altre azioni rapide.
 // Lo apre il Master su qualsiasi pedina, il giocatore solo sulla propria.
 import { $, S, isGm, hooks } from './stato.js';
 import { renderCondEd, condList } from './condizioni.js';
@@ -8,8 +8,10 @@ import { renderDsEd, dsCount } from './tirimorte.js';
 const menu = $('tokMenu'), sub = $('tokSub');
 let curId = null, curSub = '';
 
-// categorie del menu: etichetta, conteggio (facoltativo) e contenuto del sottomenu
+// categorie del menu: etichetta, conteggio (facoltativo) e contenuto del sottomenu;
+// oppure una voce «azione» (act) che fa subito qualcosa e chiude il menu; show = quando compare
 const CATS = [
+  { id: 'sheet', label: '📜 Scheda del personaggio', show: t => !t.mon, act: t => hooks.openCharSheet && hooks.openCharSheet(t.id) },
   { id: 'conds', label: '🩹 Condizioni', count: t => condList(t).length, fill: (box, t) => renderCondEd(box, t, f => hooks.changeTok(t.id, f)) },
   { id: 'ds', label: '💀 Tiri contro la morte', count: dsCount, fill: (box, t) => renderDsEd(box, t, f => hooks.changeTok(t.id, f)) },
 ];
@@ -31,12 +33,14 @@ hooks.tokMenu = openTokMenu;
 function renderMenu() {
   const t = S.tokens.find(x => x.id === curId);
   if (!t) return closeTokMenu();
-  menu.innerHTML = '<div class="tmHead"></div>' + CATS.map(c => {
+  menu.innerHTML = '<div class="tmHead"></div>' + CATS.filter(c => !c.show || c.show(t)).map(c => {
     const n = c.count ? c.count(t) : 0;
-    return '<div class="tmItem' + (curSub === c.id ? ' on' : '') + '" data-cat="' + c.id + '">' + c.label + (n ? ' <span class="tmCount">' + n + '</span>' : '') + '<span class="tmArrow">▸</span></div>';
+    return '<div class="tmItem' + (curSub === c.id ? ' on' : '') + '" data-cat="' + c.id + '">' + c.label + (n ? ' <span class="tmCount">' + n + '</span>' : '') + (c.act ? '' : '<span class="tmArrow">▸</span>') + '</div>';
   }).join('');
   menu.querySelector('.tmHead').textContent = t.name;
   menu.querySelectorAll('.tmItem').forEach(it => it.onclick = () => {
+    const c = CATS.find(x => x.id === it.dataset.cat);
+    if (c && c.act) { const tt = S.tokens.find(x => x.id === curId); closeTokMenu(); if (tt) c.act(tt); return; }
     curSub = curSub === it.dataset.cat ? '' : it.dataset.cat;
     renderMenu(); renderSub();
   });

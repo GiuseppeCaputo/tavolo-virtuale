@@ -1,0 +1,128 @@
+// Regole D&D 2024 (SRD 5.2) per la scheda del personaggio: solo calcoli, niente interfaccia.
+// Tutte le funzioni ricevono la scheda (oggetto salvato in tables/{tid}/sheets/{pedina}).
+
+export const ABIL = [['for', 'Forza', 'For'], ['des', 'Destrezza', 'Des'], ['cos', 'Costituzione', 'Cos'],
+  ['int', 'Intelligenza', 'Int'], ['sag', 'Saggezza', 'Sag'], ['car', 'Carisma', 'Car']];
+export const ABIL_SHORT = Object.fromEntries(ABIL.map(a => [a[0], a[2]]));
+export const ABIL_NAME = Object.fromEntries(ABIL.map(a => [a[0], a[1]]));
+// le 18 abilità e la caratteristica di ognuna
+export const SKILLS = [['acrobazia', 'Acrobazia', 'des'], ['addestrare', 'Addestrare Animali', 'sag'], ['arcano', 'Arcano', 'int'],
+  ['atletica', 'Atletica', 'for'], ['furtivita', 'Furtività', 'des'], ['indagare', 'Indagare', 'int'], ['inganno', 'Inganno', 'car'],
+  ['intimidire', 'Intimidire', 'car'], ['intrattenere', 'Intrattenere', 'car'], ['intuizione', 'Intuizione', 'sag'],
+  ['medicina', 'Medicina', 'sag'], ['natura', 'Natura', 'int'], ['percezione', 'Percezione', 'sag'], ['persuasione', 'Persuasione', 'car'],
+  ['rapidita', 'Rapidità di Mano', 'des'], ['religione', 'Religione', 'int'], ['sopravvivenza', 'Sopravvivenza', 'sag'], ['storia', 'Storia', 'int']];
+// le classi dell'SRD 5.2: dado vita, tiri salvezza del 1° livello, incantatore (full / half / pact) e caratteristica
+export const CLASSES = {
+  Barbaro: { hd: 12, sv: ['for', 'cos'] },
+  Bardo: { hd: 8, sv: ['des', 'car'], cast: 'full', ab: 'car' },
+  Chierico: { hd: 8, sv: ['sag', 'car'], cast: 'full', ab: 'sag' },
+  Druido: { hd: 8, sv: ['int', 'sag'], cast: 'full', ab: 'sag' },
+  Guerriero: { hd: 10, sv: ['for', 'cos'] },
+  Ladro: { hd: 8, sv: ['des', 'int'] },
+  Mago: { hd: 6, sv: ['int', 'sag'], cast: 'full', ab: 'int' },
+  Monaco: { hd: 8, sv: ['for', 'des'] },
+  Paladino: { hd: 10, sv: ['sag', 'car'], cast: 'half', ab: 'car' },
+  Ranger: { hd: 10, sv: ['for', 'des'], cast: 'half', ab: 'sag' },
+  Stregone: { hd: 6, sv: ['cos', 'car'], cast: 'full', ab: 'car' },
+  Warlock: { hd: 8, sv: ['sag', 'car'], cast: 'pact', ab: 'car' },
+};
+// sottoclassi che lanciano incantesimi «a un terzo»
+const THIRD = /cavaliere mistico|mistificatore arcano|eldritch knight|arcane trickster/i;
+export const classInfo = n => CLASSES[Object.keys(CLASSES).find(k => k.toLowerCase() === String(n || '').trim().toLowerCase())] || null;
+
+const num = v => { const n = Math.round(Number(v)); return Number.isFinite(n) ? n : 0; };
+export const fmt = n => (n >= 0 ? '+' : '−') + Math.abs(n);           // +3 / −1
+export const score = (s, a) => Math.max(1, Math.min(30, num((s.ab || {})[a] ?? 10) || 10));
+export const mod = (s, a) => a ? Math.floor((score(s, a) - 10) / 2) : 0;
+
+// livello totale (somma delle classi, 1–20) e bonus di competenza
+export const classes = s => (Array.isArray(s.classes) ? s.classes : []).filter(c => c && num(c.lv) > 0);
+export const level = s => Math.max(1, Math.min(20, classes(s).reduce((t, c) => t + num(c.lv), 0) || 1));
+export const prof = s => 2 + Math.floor((level(s) - 1) / 4);
+
+// tiri salvezza: modificatore + competenza + altri bonus
+export const saveBonus = (s, a) => mod(s, a) + ((s.sv || {})[a] ? prof(s) : 0) + num((s.svx || {})[a]);
+// abilità: 1 = competenza, 2 = maestria (doppia); Factotum (bardo) = metà competenza per difetto
+// alle prove di abilità senza competenza
+export function skillBonus(s, k) {
+  const sk = SKILLS.find(x => x[0] === k); if (!sk) return 0;
+  const p = num((s.sk || {})[k]), pb = prof(s);
+  return mod(s, sk[2]) + (p === 2 ? 2 * pb : p === 1 ? pb : s.jack ? Math.floor(pb / 2) : 0) + num((s.skx || {})[k]);
+}
+// iniziativa (prova di Destrezza): Destrezza + competenza con il talento Allerta + altri bonus
+export const initBonus = s => mod(s, 'des') + ((s.ini || {}).alert ? prof(s) : 0) + num((s.ini || {}).x);
+export const initAdv = s => !!(s.ini || {}).adv;
+// percezione passiva: 10 + Percezione (+5 con vantaggio, −5 con svantaggio: nel campo «altri bonus»)
+export const passive = s => 10 + skillBonus(s, 'percezione') + num(s.passX);
+
+// Classe Armatura
+export const AC_MODES = [['manual', 'Valore a mano'], ['none', 'Senza armatura (10 + Des)'], ['light', 'Armatura leggera (base + Des)'],
+  ['medium', 'Armatura media (base + Des, max +2)'], ['heavy', 'Armatura pesante (solo base)'],
+  ['barb', 'Difesa senza armatura, barbaro (10 + Des + Cos)'], ['monk', 'Difesa senza armatura, monaco (10 + Des + Sag)']];
+export function acValue(s) {
+  const a = s.ac || {}, m = a.mode || 'manual', d = mod(s, 'des');
+  if (m === 'manual') return num(a.manual) || 10;
+  let v = m === 'none' ? 10 + d : m === 'light' ? num(a.base) + d : m === 'medium' ? num(a.base) + Math.min(d, a.maxDex === undefined || a.maxDex === '' ? 2 : num(a.maxDex))
+    : m === 'heavy' ? num(a.base) : m === 'barb' ? 10 + d + mod(s, 'cos') : 10 + d + mod(s, 'sag');
+  if (a.shield && m !== 'monk') v += 2;          // il monaco perde la Difesa senza armatura con lo scudo
+  return v + num(a.x);
+}
+
+// Punti ferita massimi (media fissa): 1° livello della prima classe = massimo del dado; poi metà + 1;
+// a ogni livello si aggiunge il modificatore di Costituzione (almeno 1 PF per livello) e i PF extra
+// per livello (Robustezza nanica +1, talento Robusto +2…)
+export function hpMax(s) {
+  const h = s.hp || {};
+  if (h.auto === false) return Math.max(1, num(h.manual) || 1);
+  const c = mod(s, 'cos'), ex = num(h.extra);
+  let tot = 0, first = true, n = 0;
+  for (const cl of classes(s)) {
+    const hd = num(cl.hd) || 8;
+    for (let i = 0; i < num(cl.lv) && n < 20; i++, n++) {
+      tot += Math.max(1, (first ? hd : hd / 2 + 1) + c) + ex;
+      first = false;
+    }
+  }
+  return Math.max(1, tot || 1);
+}
+
+// attacchi: «acc» = Accurata (la migliore fra Forza e Destrezza)
+export const atkMod = (s, w) => w.ab === 'acc' ? Math.max(mod(s, 'for'), mod(s, 'des')) : (w.ab ? mod(s, w.ab) : 0);
+export const atkBonus = (s, w) => atkMod(s, w) + (w.prof !== false ? prof(s) : 0) + num(w.mag);
+export function dmgFormula(s, w, crit) {
+  let d = String(w.dmg || '').replace(/\s+/g, '').toLowerCase();
+  if (crit) d = d.replace(/(\d*)d(\d+)/g, (m, n, f) => (2 * (Number(n) || 1)) + 'd' + f);   // critico: dadi raddoppiati
+  let extra = (w.addMod !== false ? atkMod(s, w) : 0) + num(w.mag);
+  return joinFormula(d, extra);
+}
+export const joinFormula = (f, n) => { f = String(f || ''); if (!n) return f || '0'; if (!f) return String(n); return f + (n > 0 ? '+' + n : '-' + Math.abs(n)); };
+
+// incantesimi
+export const spellDC = s => 8 + mod(s, (s.spell || {}).ab) + prof(s) + num((s.spell || {}).x);
+export const spellAtk = s => mod(s, (s.spell || {}).ab) + prof(s) + num((s.spell || {}).x);
+// slot (tabella dell'incantatore multiclasse; mezzi incantatori arrotondati per eccesso)
+const SLOTS = [[], [2], [3], [4, 2], [4, 3], [4, 3, 2], [4, 3, 3], [4, 3, 3, 1], [4, 3, 3, 2], [4, 3, 3, 3, 1], [4, 3, 3, 3, 2],
+  [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1, 1], [4, 3, 3, 3, 2, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1],
+  [4, 3, 3, 3, 2, 1, 1, 1, 1], [4, 3, 3, 3, 3, 1, 1, 1, 1], [4, 3, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 3, 2, 2, 1, 1]];
+export function casterLevel(s) {
+  const cs = classes(s).map(c => ({ lv: num(c.lv), cast: THIRD.test(c.sub || '') ? 'third' : (classInfo(c.n) || {}).cast })).filter(c => c.cast && c.cast !== 'pact');
+  const multi = cs.length > 1;
+  return cs.reduce((t, c) => t + (c.cast === 'full' ? c.lv : c.cast === 'half' ? Math.ceil(c.lv / 2)
+    : multi ? Math.floor(c.lv / 3) : (c.lv >= 3 ? Math.ceil(c.lv / 3) : 0)), 0);
+}
+export function autoSlots(s) { const l = Math.min(20, casterLevel(s)); const r = SLOTS[l] || []; return Array.from({ length: 9 }, (_, i) => r[i] || 0); }
+// Magia del patto (warlock): numero di slot e loro livello
+export function pactSlots(s) {
+  const w = classes(s).filter(c => (classInfo(c.n) || {}).cast === 'pact').reduce((t, c) => t + num(c.lv), 0);
+  if (!w) return { n: 0, lv: 0 };
+  return { n: w === 1 ? 1 : w <= 10 ? 2 : w <= 16 ? 3 : 4, lv: w <= 2 ? 1 : w <= 4 ? 2 : w <= 6 ? 3 : w <= 8 ? 4 : 5 };
+}
+export const slotMax = (s, i) => (s.spell || {}).slotAuto === false ? num(((s.spell || {}).slots || [])[i] && s.spell.slots[i].m) : autoSlots(s)[i];
+export const pactMax = s => (s.spell || {}).slotAuto === false ? { n: num(((s.spell || {}).pact || {}).m), lv: num(((s.spell || {}).pact || {}).lv) } : pactSlots(s);
+
+// tiro di d20 con vantaggio/svantaggio e Indebolimento (−2 per livello ai tiri di d20)
+export function d20(bonus, adv, exh) {
+  const die = adv > 0 ? '2d20kh1' : adv < 0 ? '2d20kl1' : '1d20';
+  return joinFormula(die, bonus - 2 * (exh || 0));
+}
+export const EXH_SPEED = 1.5;   // −1,5 m di velocità per livello di Indebolimento

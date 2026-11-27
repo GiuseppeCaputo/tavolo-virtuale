@@ -33,7 +33,9 @@ public/                  le pagine pubblicate su Firebase Hosting
       condizioni.js      le 15 condizioni ufficiali: icone sulle pedine, riquadro per metterle e toglierle
       menupedina.js      menu della pedina con il tasto destro (2D e 3D): condizioni e tiri contro la morte
       tirimorte.js       contatore manuale dei tiri salvezza contro la morte (pallini su pedina, 3D, combattimento)
-      righello.js        righello condiviso: distanza in metri/caselle, gli altri la vedono nel tuo colore
+      righello.js        righello condiviso: distanza in metri, gli altri la vedono nel tuo colore
+      scheda.js          scheda del personaggio (finestra a 4 pagine, Modifica/Gioca, tiri, riposi)
+      regole.js          calcoli delle regole 2024 per la scheda (competenza, TS, abilità, CA, PF, slot…)
       combattimento.js   iniziativa, turni e round nella finestra fluttuante (Master e giocatori)
       barre.js           PF e barre extra con 👁/🙈, opzioni «Mostra / nascondi»
       dadi.js            formule, tiri, storico, riquadro del risultato
@@ -85,6 +87,7 @@ lo si importa in `main.js` e ci si iscrive agli avvisi necessari.
 | `tables/{id}/scenes/{sid}/pings/{id}` | ping (si cancellano da soli) | come sopra |
 | `tables/{id}/scenes/{sid}/combat/main` | combattimento visto dai giocatori: ordine, round, turno, iniziativa dei personaggi | Master; giocatori se la scena è in onda |
 | `tables/{id}/scenes/{sid}/combatGm/main` | combattimento completo: valori dei mostri, combattenti nascosti | solo il Master |
+| `tables/{id}/sheets/{pedina}` | scheda del personaggio: classi, caratteristiche, competenze, CA, attacchi, incantesimi e slot, risorse, inventario, note (PF attuali, tiri contro la morte e Indebolimento restano sulla pedina) | Master e proprietario della pedina |
 | `tables/{id}/scenes/{sid}/combatReq/{uid}` | richiesta «Termina turno» del giocatore di turno (pedina e round); la pagina del Master la controlla, passa al turno successivo e la cancella | la scrive solo il giocatore, la legge e cancella il Master |
 | `tables/{id}/scenes/{sid}/rulers/{uid}` | righello in uso: caselle di partenza e arrivo (sparisce 2,5 s dopo il rilascio) | lo vedono quelli della scena, lo scrive solo chi misura |
 | `tables/{id}/tokens/{id}` | pedine: ciò che vedono tutti (anche le condizioni, `conds`, e i tiri contro la morte, `ds` = {s, f}; per mostri e PNG il nome è vuoto finché il Master non spunta «Nome visibile ai giocatori», `nv`: il nome vero sta in `tokenPriv`); `scene` = scena della pedina (`*` = tutte, posizione in `pos.{sid}`) | Master; giocatori solo pedine della scena in onda |

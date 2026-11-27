@@ -20,6 +20,7 @@ import { startPresence } from './presenza.js';
 import { startNotes } from './note.js';
 import './combattimento.js';
 import './righello.js';
+import './scheda.js';
 
 if (!tid) location.replace('index.html');
 onAuthStateChanged(auth, async u => {

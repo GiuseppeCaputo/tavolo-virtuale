@@ -18,7 +18,8 @@ export async function roll(formula, label, secret) {
     wait.remove();
     // il risultato si mostra appena risponde il server, senza aspettare che arrivi dal database
     if (r && r.id && r.total !== undefined && !shown.has(r.id)) { shown.add(r.id); rollPopup(r); }
-  } catch (er) { wait.remove(); toast(er.message, true); }
+    return r;
+  } catch (er) { wait.remove(); toast(er.message, true); return null; }
   finally { busy--; }
 }
 function pendingPopup(formula, label) {

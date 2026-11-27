@@ -378,3 +378,81 @@ select.tb{width:auto;max-width:220px;padding:0 8px}
 /* «Termina turno» del giocatore */
 .cbEndTurn{width:100%}
 .cbPill .cbEndTurn{width:auto;padding:3px 10px;font-size:12px;margin-left:8px;flex:none}
+
+/* ---------- scheda del personaggio ---------- */
+#shWin{position:fixed;z-index:65;width:780px;height:640px;min-width:420px;min-height:260px;max-width:calc(100vw - 8px);max-height:calc(100vh - 8px);background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 34px rgba(0,0,0,.6);display:flex;flex-direction:column;resize:both;overflow:hidden;font-size:13px}
+#shWin .shHead{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--line);cursor:move;flex-wrap:wrap}
+#shWin .shTitle{font-family:Cinzel,serif;color:var(--gold);font-size:15px}
+.shGrow{flex:1}
+.shAdv,.shMode{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.shAdv button,.shMode button,.shTabs button{background:none;border:none;padding:4px 9px;cursor:pointer;color:var(--muted);font-size:12px}
+.shAdv button.on,.shMode button.on{background:var(--panel2);color:var(--gold)}
+.shTabs{display:flex;gap:2px;padding:0 8px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.shTabs button{padding:7px 10px;border-bottom:2px solid transparent}
+.shTabs button.on{color:var(--gold);border-bottom-color:var(--gold)}
+.shBody{flex:1;overflow:auto;padding:10px 12px}
+.shBody input,.shBody select,.shBody textarea{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:4px 6px;min-width:0}
+.shBody textarea{width:100%;resize:vertical;font:inherit;color:inherit}
+.shF{display:flex;flex-direction:column;gap:2px;flex:1;min-width:120px}
+.shF.sm{flex:0 0 auto;min-width:0}
+.shF.sm input{width:70px}
+.shF>span,.lbl{font-size:11px;color:var(--muted)}
+.shGrid{display:grid;gap:8px;margin-bottom:8px}.shGrid.g4{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}.shGrid.g2{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+.shRowF{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin:4px 0}
+.shChk{display:flex;align-items:center;gap:5px;font-size:12px;white-space:nowrap;padding-bottom:5px}
+.shSub{font-weight:600;color:var(--gold);margin:8px 0 4px;font-size:12.5px}
+.shBox{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:10px}
+.shCols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:10px}
+@media (max-width:760px){.shCols{grid-template-columns:1fr}}
+#shWin.narrow .shCols{grid-template-columns:1fr}
+#shWin.narrow .shAbil{grid-template-columns:repeat(3,minmax(0,1fr))}
+.shTop{display:flex;align-items:flex-start;gap:10px;margin-bottom:8px}
+.shName{font-family:Cinzel,serif;font-size:18px;color:var(--text)}
+.shInsp{display:flex;gap:6px;align-items:center;margin-left:auto;font-size:12px;white-space:nowrap}
+.shAbil{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin:8px 0}
+.shAb{background:var(--panel2);border:1px solid var(--line);border-radius:10px;text-align:center;padding:6px 4px;display:flex;flex-direction:column;align-items:center;gap:3px}
+.shAbBtn{background:none;border:none;cursor:pointer;width:100%;display:flex;flex-direction:column;align-items:center;gap:1px;padding:0}
+.shAbBtn:hover .shMod{color:var(--gold)}
+.shMod{font-size:20px;font-weight:600}
+.shAb .abIn{width:58px;text-align:center}
+.shStats{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:6px;margin-bottom:8px}
+.shStat{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:6px 8px;text-align:center}
+.shStatV{font-size:17px;font-weight:600;margin-top:2px}
+.shWarn{background:rgba(212,162,76,.12);border:1px solid rgba(212,162,76,.4);border-radius:8px;padding:5px 8px;margin-bottom:8px;font-size:12px}
+.warn{color:var(--gold)}
+.shLine{display:flex;align-items:center;gap:5px;padding:2px 0}
+.shSkills{columns:1}
+.shRoll{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:3px 8px;cursor:pointer;font-size:12px;white-space:nowrap}
+.shRoll:hover{border-color:var(--gold);color:var(--gold)}
+.shRoll.line{display:flex;width:100%;align-items:center;gap:5px;background:none;border-color:transparent;padding:2px 4px;font-size:13px;text-align:left}
+.shRoll.line:hover{background:var(--bg);border-color:var(--line)}
+.shRoll.big{font-size:17px;font-weight:600;padding:2px 12px}
+.shProf{background:none;border:none;cursor:pointer;color:var(--gold);font-size:14px;padding:0 2px}
+.xIn{width:46px;text-align:center}
+.shHp{display:flex;align-items:center;gap:6px}
+.shHpIn{width:64px;text-align:center}
+.shHd{display:flex;align-items:center;gap:6px;margin:2px 0}
+.shCard{border:1px solid var(--line);border-radius:8px;padding:6px 8px;margin-bottom:6px}
+.shAtk,.shRes{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:4px 0;border-bottom:1px solid var(--line)}
+.shResN{min-width:52px;text-align:center}
+.shSlots{display:flex;flex-wrap:wrap;gap:10px;margin:4px 0}
+.shSlot{display:flex;flex-direction:column;align-items:center;gap:3px}
+.shSlot.pact{flex-direction:row;gap:8px;margin:6px 0}
+.shSlot input{width:50px;text-align:center}
+.shPip{width:16px;height:16px;border-radius:4px;border:2px solid var(--gold);background:var(--gold);cursor:pointer;margin:0 1px;padding:0}
+.shPip.used{background:transparent;opacity:.55}
+.shSpell{border-bottom:1px solid var(--line)}
+.shSpell .shAtk{border-bottom:none}
+.shDesc{white-space:pre-wrap;color:var(--muted);padding:0 0 6px}
+.shPre{white-space:pre-wrap}
+.shCoins{display:flex;gap:8px;flex-wrap:wrap}
+.shDel{padding:3px 8px}
+#shWin .shBody input[type=number]{width:70px}
+#shWin .shBody .xIn{width:46px;padding:3px 4px;flex:none}
+#shWin .shBody .shHpIn{width:64px}
+#shWin .shBody .abIn{width:58px}
+#shWin .shBody .shF input,#shWin .shBody .shF select{width:100%}
+#shWin .shBody .shF.sm input{width:70px}
+#shWin .shBody input[type=checkbox]{width:15px;height:15px;accent-color:var(--gold);flex:none}
+#shWin .shLine [data-c]{min-width:28px;text-align:right;font-weight:600}
+#shWin .shChk.wrap{white-space:normal}

@@ -375,7 +375,7 @@ function renderEditor() {
       if (!confirmInline(e.currentTarget)) return;
       try {
         const b = writeBatch(db);
-        ['tokens', 'tokenPriv', 'gmTokens'].forEach(c => b.delete(ref(c, t.id)));
+        ['tokens', 'tokenPriv', 'gmTokens', 'sheets'].forEach(c => b.delete(ref(c, t.id)));   // anche la scheda del personaggio
         await b.commit(); select(null);
         dropImage(t.imgPath, t.id);
       } catch (er) { toast(errMsg(er), true); }
