@@ -555,11 +555,9 @@ html[data-theme=light] #cbBtn.live{color:#6b4a0e}
 html[data-theme=light] .cchip.sec.on{background:#ebe5f6}
 html[data-theme=light] .cbHp,html[data-theme=light] .barRow .track{background:#0002}
 html[data-theme=light] .roll.max .tot,html[data-theme=light] .rpop.max .rt{color:#1f7a3a}
-.shPager{display:flex;justify-content:center;align-items:center;gap:6px;padding:10px 0 2px;border-top:1px solid var(--line)}
-.shPager.top{justify-content:flex-start;border-top:0;padding:0}
+.shPager{display:flex;justify-content:center;align-items:center;gap:6px;padding:6px 10px;border-top:1px solid var(--line);background:var(--panel);flex:none}
 .shPager button{background:none;border:1px solid transparent;border-radius:999px;padding:5px 12px;cursor:pointer;color:var(--muted);font-weight:600;font-size:12.5px;display:inline-flex;align-items:center;gap:7px}
 .shPager button i{width:9px;height:9px;border-radius:50%;border:2px solid var(--muted);display:inline-block}
 .shPager button.on{color:var(--text);border-color:var(--line);background:var(--panel)}
 .shPager button.on i{background:var(--gold);border-color:var(--gold)}
 .shPager button:hover{color:var(--gold)}
-.shPager.top button{padding:2px 0;border:0}

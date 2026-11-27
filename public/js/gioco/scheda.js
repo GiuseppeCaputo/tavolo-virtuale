@@ -197,11 +197,11 @@ function render() {
     '<span class="shMode"><button data-mode="edit" class="' + (E() ? 'on' : '') + '">✏️ Modifica</button><button data-mode="play" class="' + (E() ? '' : 'on') + '">🎲 Gioca</button></span>' +
     '<button class="cbIcon" id="shTheme" title="Tema della scheda: ' + THEME_LABEL[shTheme()] + '">' + THEME_ICON[shTheme()] + '</button>' +
     '<button class="cbIcon" id="shX" title="Chiudi">✕</button></div>' +
-    '<div class="shBody' + (E() ? ' editing' : '') + '">' + (W.tab === 'spells' && spellsTab ? pager(true, true) + spellPage() + pager(true) :
+    '<div class="shBody' + (E() ? ' editing' : '') + '">' + (W.tab === 'spells' && spellsTab ? spellPage() :
       hero(t) + (E() ? setup() : '') + vitals(t) + band() +
       '<div class="shCols"><section class="shPanel">' + abilities() + '</section><div class="shStack">' + attacks() + '</div></div>' +
-      '<div class="shCols"><section class="shPanel">' + feats() + '</section><section class="shPanel">' + restInv() + '</section></div>' + (spellsTab ? pager(false) : '')) +
-    '</div>' +
+      '<div class="shCols"><section class="shPanel">' + feats() + '</section><section class="shPanel">' + restInv() + '</section></div>') +
+    '</div>' + (spellsTab ? pager(W.tab === 'spells') : '') +
     '<datalist id="shClassList">' + Object.keys(R.CLASSES).map(k => '<option value="' + k + '">').join('') + '</datalist>' +
     '<datalist id="shMastList">' + Object.keys(R.MASTERIES).map(k => '<option value="' + k + '">').join('') + '</datalist>';
   updateComputed();
@@ -223,9 +223,8 @@ const THEMES = ['site', 'light', 'dark'], THEME_LABEL = { site: 'come il sito', 
 const shTheme = () => { let v = 'site'; try { v = localStorage.getItem('tv_shtheme') || 'site'; } catch (e) {} return THEMES.includes(v) ? v : 'site'; };
 function applyShTheme() { const v = shTheme(); if (v === 'site') delete win.dataset.theme; else win.dataset.theme = v; }
 applyShTheme();
-// pagine da sfogliare, come il PDF ufficiale: 1 = personaggio, 2 = incantesimi
-const pager = (on2, top) => top ? '<div class="shPager top"><button data-tab="main">← Pagina 1 · Personaggio</button></div>'
-  : '<nav class="shPager"><button data-tab="main" class="' + (on2 ? '' : 'on') + '"><i></i>Pagina 1 · Personaggio</button><button data-tab="spells" class="' + (on2 ? 'on' : '') + '"><i></i>Pagina 2 · Incantesimi</button>' +
+// pagine da sfogliare, come il PDF ufficiale: 1 = personaggio, 2 = incantesimi (barra sempre visibile in fondo alla finestra)
+const pager = on2 => '<nav class="shPager">' + (on2 ? '<button data-tab="main" class="next">←</button>' : '') + '<button data-tab="main" class="' + (on2 ? '' : 'on') + '"><i></i>Pagina 1 · Personaggio</button><button data-tab="spells" class="' + (on2 ? 'on' : '') + '"><i></i>Pagina 2 · Incantesimi</button>' +
     (on2 ? '' : '<button data-tab="spells" class="next">→</button>') + '</nav>';
 const panelHead = (title, right = '') => '<div class="shPHead"><h3>' + title + '</h3>' + right + '</div>';
 
