@@ -494,3 +494,72 @@ details.shFeat p{margin:5px 0 0;white-space:pre-wrap;color:var(--text)}
 #shWin .shRow [data-c]{min-width:28px;text-align:right;font-weight:700}
 #shWin .shBody .btn{width:auto;align-self:flex-start}
 #shWin .shBody .shWeapB .btn,#shWin .shBody .shHp .btn,#shWin .shBody .shRowF .btn{align-self:auto}
+/* scheda: pagina incantesimi, colori dei rombi, concentrazione */
+.shTabs{display:flex;gap:2px;padding:0 10px;border-bottom:1px solid var(--line);background:var(--panel)}
+.shTabs button{background:none;border:none;border-bottom:2px solid transparent;padding:7px 12px;cursor:pointer;color:var(--muted);font-weight:600;font-size:12.5px}
+.shTabs button.on{color:var(--gold);border-bottom-color:var(--gold)}
+.shCharge{border-color:var(--c,var(--rage));background:var(--c,var(--rage))}
+.shCharge.used{background:transparent}
+.shSw{display:inline-flex;gap:3px;align-items:center;padding-bottom:6px}
+.shSwB{width:16px;height:16px;border-radius:3px;transform:rotate(45deg);border:2px solid var(--c);background:var(--c);cursor:pointer;padding:0;margin:0 2px;opacity:.55}
+.shSwB.on{opacity:1;box-shadow:0 0 0 2px var(--bg),0 0 0 3.5px var(--text)}
+.shBandRow{flex-basis:100%;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;border-top:1px dashed var(--line);padding-top:8px}
+.shPip{border-radius:50%;width:16px;height:16px}
+.shPip.pact{border-radius:3px}
+.shConcChip{display:inline-flex;align-items:center;gap:6px;background:rgba(212,162,76,.14);border:1px solid var(--gold);border-radius:999px;padding:2px 4px 2px 10px}
+.shSpStats{align-items:stretch}
+.shSpStats .shStat{min-width:110px}
+.shConc{flex:1;min-width:220px}
+.shConc.on{border-color:var(--gold);background:rgba(212,162,76,.12)}
+.shSlotsRow{display:flex;flex-wrap:wrap;gap:8px 18px}
+.shSpTools input.shSpQ{flex:1;min-width:160px;padding:5px 8px}
+details.shLvGroup{border-top:1px solid var(--line);padding:6px 0}
+details.shLvGroup:first-of-type{border-top:0}
+details.shLvGroup>summary{cursor:pointer;display:flex;gap:10px;align-items:baseline;font-family:Cinzel,serif;font-size:14px;padding:2px 0}
+.shSpGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px;margin-top:6px}
+.shSp{border:1px solid var(--line);border-radius:6px;padding:8px 10px;background:var(--bg);display:flex;flex-direction:column;gap:6px}
+.shSp.conc{border-color:var(--gold);background:rgba(212,162,76,.10)}
+.shSp select.shLvSel{padding:4px 6px;font-size:12px}
+.shSpD summary{cursor:pointer;font-size:12px;color:var(--muted)}
+.shSpD p{margin:4px 0 0;white-space:pre-wrap;font-size:12.5px}
+.shTag.dim{background:var(--panel2);color:var(--muted)}
+#themeBtn{font-size:15px}
+
+/* ---------- tema chiaro (tutto il sito, oppure solo la scheda) ---------- */
+html[data-theme=light],#shWin[data-theme=light]{
+  --bg:#f3efe6; --panel:#fbf8f2; --panel2:#ebe5d8; --line:#d3c9b5;
+  --text:#272118; --muted:#6c624f; --gold:#9a6a12; --red:#c0392b; --ok:#2f7a4b;
+  color-scheme:light;
+}
+#shWin[data-theme=dark]{
+  --bg:#15130f; --panel:#1f1c17; --panel2:#29251e; --line:#3a342a;
+  --text:#ece4d3; --muted:#a39882; --gold:#d4a24c; --red:#ff7b72; --ok:#3fb950;
+  color-scheme:dark;
+}
+html[data-theme=light] #shWin:not([data-theme=dark]),#shWin[data-theme=light]{--rage:#c0303b;--good:#2f8a52;--steel:#3f6a85}
+#shWin[data-theme=light],#shWin[data-theme=dark]{color:var(--text)}
+html[data-theme=light] #viewport{background:radial-gradient(circle at 50% 40%,#e6dfd0 0,#cfc6b3 70%)}
+html[data-theme=light] .tb:not(.on):not(.live),html[data-theme=light] .menu,html[data-theme=light] #propPanel,html[data-theme=light] #propSel,
+html[data-theme=light] #wallPop,html[data-theme=light] .rpop,html[data-theme=light] #hud3d{background:rgba(251,248,242,.96);color:var(--text)}
+html[data-theme=light] .tb.on,html[data-theme=light] .mi.on,html[data-theme=light] .btn.pri,html[data-theme=light] #hud3d .btn.pri,
+html[data-theme=light] .mi.tog.on .chk,html[data-theme=light] #propPal button.on span,#shWin[data-theme=light] .btn.pri{color:#fff}
+html[data-theme=light] .mi.danger{color:#b03a2e}
+html[data-theme=light] #editor{background:var(--panel2)}
+html[data-theme=light] #toast{background:var(--panel);color:var(--text)}
+html[data-theme=light] #toast.err{color:#b03a2e}
+html[data-theme=light] .cbTurn{background:#f4e6c7;color:#6b4a0e}
+html[data-theme=light] .cbTurn.me,html[data-theme=light] .cbPill.me{background:#f0d899;color:#4f3500}
+html[data-theme=light] .cbRow{border-bottom-color:var(--line)}
+html[data-theme=light] .cbRow.cur,html[data-theme=light] .cchip.on,html[data-theme=light] #cbBtn.live{background:#f4e6c7}
+html[data-theme=light] #cbBtn.live{color:#6b4a0e}
+html[data-theme=light] .cchip.sec.on{background:#ebe5f6}
+html[data-theme=light] .cbHp,html[data-theme=light] .barRow .track{background:#0002}
+html[data-theme=light] .roll.max .tot,html[data-theme=light] .rpop.max .rt{color:#1f7a3a}
+.shPager{display:flex;justify-content:center;align-items:center;gap:6px;padding:10px 0 2px;border-top:1px solid var(--line)}
+.shPager.top{justify-content:flex-start;border-top:0;padding:0}
+.shPager button{background:none;border:1px solid transparent;border-radius:999px;padding:5px 12px;cursor:pointer;color:var(--muted);font-weight:600;font-size:12.5px;display:inline-flex;align-items:center;gap:7px}
+.shPager button i{width:9px;height:9px;border-radius:50%;border:2px solid var(--muted);display:inline-block}
+.shPager button.on{color:var(--text);border-color:var(--line);background:var(--panel)}
+.shPager button.on i{background:var(--gold);border-color:var(--gold)}
+.shPager button:hover{color:var(--gold)}
+.shPager.top button{padding:2px 0;border:0}

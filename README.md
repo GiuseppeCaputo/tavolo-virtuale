@@ -18,6 +18,7 @@ public/                  le pagine pubblicate su Firebase Hosting
     firebase.js          collegamento a Firebase (configurazione pubblica)
     versione.js          numero di versione e avviso «È disponibile un aggiornamento»
     app.js               account, "I miei tavoli", inviti
+    tema.js              tema scuro / chiaro / automatico di tutto il sito (scelta salvata nel browser)
     gioco/               il tavolo da gioco, un file per argomento
       main.js            avvio: accesso, ruolo, ascolto dei dati su Firestore
       stato.js           dati condivisi, avvisi tra moduli (on/emit), utilità
@@ -34,7 +35,7 @@ public/                  le pagine pubblicate su Firebase Hosting
       menupedina.js      menu della pedina con il tasto destro (2D e 3D): condizioni e tiri contro la morte
       tirimorte.js       contatore manuale dei tiri salvezza contro la morte (pallini su pedina, 3D, combattimento)
       righello.js        righello condiviso: distanza in metri, gli altri la vedono nel tuo colore
-      scheda.js          scheda del personaggio (pagina unica come la scheda ufficiale, Modifica/Gioca, cariche, tiri, riposi; anche in 3D)
+      scheda.js          scheda del personaggio (pagina 1 come la scheda ufficiale + pagina 2 Incantesimi da sfogliare; Modifica/Gioca, cariche colorate, slot, concentrazione, tiri, riposi, tema; anche in 3D)
       regole.js          calcoli delle regole 2024 per la scheda (competenza, TS, abilità, CA, PF, slot, cariche delle classi, maestrie)
       combattimento.js   iniziativa, turni e round nella finestra fluttuante (Master e giocatori)
       barre.js           PF e barre extra con 👁/🙈, opzioni «Mostra / nascondi»

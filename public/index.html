@@ -7,10 +7,12 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
+<script>try{var p=localStorage.getItem('tv_theme')||'dark';document.documentElement.dataset.theme=p==='auto'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):p}catch(e){}</script>
 </head>
 <body>
 <header id="top">
   <div class="brand">⚔ Tavolo virtuale</div>
+  <button class="btn small" id="themeBtn" style="margin-left:auto;margin-right:10px">🌙</button>
   <div id="userBox" hidden>
     <span id="userName"></span>
     <button class="btn small" id="editNameBtn" title="Cambia il nome che vedono gli altri">✎</button>

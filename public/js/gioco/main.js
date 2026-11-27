@@ -21,6 +21,8 @@ import { startNotes } from './note.js';
 import './combattimento.js';
 import './righello.js';
 import './scheda.js';
+import { bindThemeButton } from '../tema.js';
+bindThemeButton(document.getElementById('themeBtn'));
 
 if (!tid) location.replace('index.html');
 onAuthStateChanged(auth, async u => {

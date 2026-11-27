@@ -5,8 +5,10 @@ import {
   doc, collection, getDoc, setDoc, updateDoc, onSnapshot, writeBatch, serverTimestamp, getDocs,
   storage, storageRef, deleteObject,
 } from './firebase.js';
+import { bindThemeButton } from './tema.js';
 
 const $ = id => document.getElementById(id);
+bindThemeButton($('themeBtn'));
 let user = null, profile = null;
 let unsubs = [];                       // ascoltatori attivi della vista corrente
 const stopAll = () => { unsubs.forEach(u => u()); unsubs = []; };

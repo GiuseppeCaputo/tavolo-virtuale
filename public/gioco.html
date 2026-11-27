@@ -7,6 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/gioco.css">
+<script>try{var p=localStorage.getItem('tv_theme')||'dark';document.documentElement.dataset.theme=p==='auto'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):p}catch(e){}</script>
 </head>
 <body>
 <div id="app">
@@ -120,6 +121,7 @@
 
   <aside id="side">
     <div id="head">
+      <button class="cbIcon" id="themeBtn" style="float:right">🌙</button>
       <h1 id="tableName">⚔ …</h1>
       <div id="who" class="muted small"></div>
       <div id="people" title="Al tavolo: pallino verde = in linea"></div>
