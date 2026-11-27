@@ -89,8 +89,10 @@ export function hpMax(s) {
 // attacchi: «acc» = Accurata (la migliore fra Forza e Destrezza)
 export const atkMod = (s, w) => w.ab === 'acc' ? Math.max(mod(s, 'for'), mod(s, 'des')) : (w.ab ? mod(s, w.ab) : 0);
 export const atkBonus = (s, w) => atkMod(s, w) + (w.prof !== false ? prof(s) : 0) + num(w.mag);
+// arma versatile: senza scudo si usano i danni a due mani
+export const twoHanded = (s, w) => !!(w.dmg2 && !(s.ac || {}).shield);
 export function dmgFormula(s, w, crit) {
-  let d = String(w.dmg || '').replace(/\s+/g, '').toLowerCase();
+  let d = String((twoHanded(s, w) ? w.dmg2 : w.dmg) || '').replace(/\s+/g, '').toLowerCase();
   if (crit) d = d.replace(/(\d*)d(\d+)/g, (m, n, f) => (2 * (Number(n) || 1)) + 'd' + f);   // critico: dadi raddoppiati
   let extra = (w.addMod !== false ? atkMod(s, w) : 0) + num(w.mag);
   return joinFormula(d, extra);
@@ -126,3 +128,50 @@ export function d20(bonus, adv, exh) {
   return joinFormula(die, bonus - 2 * (exh || 0));
 }
 export const EXH_SPEED = 1.5;   // −1,5 m di velocità per livello di Indebolimento
+
+// Risorse con le cariche (Ira, Incanalare Divinità…): per le classi dell'SRD il massimo e il recupero si
+// calcolano dal livello della classe. rest: 'short' = tutte con il riposo breve (e lungo);
+// 'short1' = una con il riposo breve, tutte con il lungo; 'long' = tutte con il riposo lungo.
+export const classLevel = (s, n) => classes(s).filter(c => String(c.n || '').trim().toLowerCase() === n.toLowerCase()).reduce((t, c) => t + num(c.lv), 0);
+export const RES_PRESETS = [
+  { k: 'ira', cls: 'Barbaro', n: 'Ira', from: 1, rest: 'short1', max: l => l >= 17 ? 6 : l >= 12 ? 5 : l >= 6 ? 4 : l >= 3 ? 3 : 2 },
+  { k: 'ispbard', cls: 'Bardo', n: 'Ispirazione bardica', from: 1, rest: l => l >= 5 ? 'short' : 'long', max: (l, s) => Math.max(1, mod(s, 'car')) },
+  { k: 'incdivc', cls: 'Chierico', n: 'Incanalare Divinità', from: 2, rest: 'short1', max: l => l >= 18 ? 4 : l >= 6 ? 3 : 2 },
+  { k: 'formasel', cls: 'Druido', n: 'Forma selvatica', from: 2, rest: 'short1', max: l => l >= 17 ? 4 : l >= 6 ? 3 : 2 },
+  { k: 'recen', cls: 'Guerriero', n: 'Recuperare energie', from: 1, rest: 'short1', max: l => l >= 10 ? 4 : l >= 4 ? 3 : 2 },
+  { k: 'azimp', cls: 'Guerriero', n: 'Azione impetuosa', from: 2, rest: 'short', max: l => l >= 17 ? 2 : 1 },
+  { k: 'indom', cls: 'Guerriero', n: 'Indomito', from: 9, rest: 'long', max: l => l >= 17 ? 3 : l >= 13 ? 2 : 1 },
+  { k: 'focus', cls: 'Monaco', n: 'Punti focus', from: 2, rest: 'short', max: l => l },
+  { k: 'imposiz', cls: 'Paladino', n: 'Imposizione delle mani (PF)', from: 1, rest: 'long', max: l => 5 * l },
+  { k: 'incdivp', cls: 'Paladino', n: 'Incanalare Divinità', from: 3, rest: 'short1', max: l => l >= 11 ? 3 : 2 },
+  { k: 'nemico', cls: 'Ranger', n: 'Nemico prescelto', from: 1, rest: 'long', max: l => l >= 17 ? 6 : l >= 13 ? 5 : l >= 9 ? 4 : l >= 5 ? 3 : 2 },
+  { k: 'stregInn', cls: 'Stregone', n: 'Stregoneria innata', from: 1, rest: 'long', max: () => 2 },
+  { k: 'puntistr', cls: 'Stregone', n: 'Punti stregoneria', from: 2, rest: 'long', max: l => l },
+  { k: 'recarc', cls: 'Mago', n: 'Recupero arcano', from: 1, rest: 'long', max: () => 1 },
+  { k: 'astmag', cls: 'Warlock', n: 'Astuzia magica', from: 2, rest: 'long', max: () => 1 },
+  { k: 'pietra', sp: 'Nano', n: 'Conoscenza della pietra', rest: 'long', max: (l, s) => prof(s) },
+];
+const preset = r => r && r.auto ? RES_PRESETS.find(p => p.k === r.auto) : null;
+const presetLevel = (s, p) => p.cls ? classLevel(s, p.cls) : level(s);
+export function resMax(s, r) { const p = preset(r); return p ? p.max(presetLevel(s, p), s) : Math.max(0, num(r.m)); }
+export function resRest(s, r) { const p = preset(r); return p ? (typeof p.rest === 'function' ? p.rest(presetLevel(s, p)) : p.rest) : (r.rest || ''); }
+export const resLeft = (s, r) => Math.max(0, resMax(s, r) - num(r.u));
+// risorse della classe (e della specie) che il personaggio ha a questo livello
+export function presetsFor(s) {
+  const sp = String(s.specie || '').trim().toLowerCase();
+  return RES_PRESETS.filter(p => p.cls ? classLevel(s, p.cls) >= p.from : sp === p.sp.toLowerCase());
+}
+export const REST_LABEL = { short: 'tutte al riposo breve', short1: '1 al riposo breve, tutte al lungo', long: 'al riposo lungo', '': 'a mano' };
+
+// maestrie delle armi (regole 2024)
+export const MASTERIES = {
+  Ribaltare: 'il bersaglio colpito fa un TS su Costituzione (CD {CD}) o cade prono.',
+  Fiaccare: 'il bersaglio colpito ha svantaggio al suo prossimo tiro per colpire prima del tuo turno successivo.',
+  Spingere: 'spingi il bersaglio colpito (Grande o più piccolo) di 3 m lontano da te.',
+  Rallentare: 'la velocità del bersaglio colpito cala di 3 m fino all\'inizio del tuo prossimo turno.',
+  Irritare: 'hai vantaggio al prossimo tiro per colpire contro quel bersaglio, entro la fine del tuo prossimo turno.',
+  Sfiorare: 'se manchi, il bersaglio subisce comunque danni pari al tuo modificatore di caratteristica.',
+  Fendente: 'se colpisci, fai un secondo attacco contro un\'altra creatura entro 1,5 m dal primo bersaglio, senza modificatore ai danni. Una volta per turno.',
+  'Doppio colpo': 'l\'attacco extra della lotta con due armi rientra nell\'azione Attacco.',
+};
+export const masteryText = (s, w) => { const m = MASTERIES[String(w.mast || '').trim()]; return m ? m.replace('{CD}', 8 + atkMod(s, w) + prof(s)) : ''; };

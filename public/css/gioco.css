@@ -182,7 +182,7 @@ input[type=color]{width:42px;height:32px;padding:0;border:1px solid var(--line);
 #c3d{position:absolute;left:0;top:0;display:none !important;cursor:grab;touch-action:none;pointer-events:auto}
 #viewport.mode3d #c3d{display:block !important}   /* !important: la libreria 3D imposta da sola display:block */
 #viewport.mode3d #world,#viewport.mode3d #emptyMap,#viewport.mode3d #propPanel{display:none !important}
-#viewport.mode3d #toolbar > *:not(#view3dBtn):not(#backLink){display:none !important}
+#viewport.mode3d #toolbar > *:not(#view3dBtn):not(#backLink):not(#shBtn){display:none !important}
 #hud3d{display:none;position:absolute;left:12px;top:54px;z-index:6;background:rgba(31,28,23,.9);border:1px solid var(--line);border-radius:8px;padding:8px;max-width:340px}
 #viewport.mode3d #hud3d{display:block}
 #hud3d select{margin-bottom:6px;width:auto}
@@ -379,80 +379,118 @@ select.tb{width:auto;max-width:220px;padding:0 8px}
 .cbEndTurn{width:100%}
 .cbPill .cbEndTurn{width:auto;padding:3px 10px;font-size:12px;margin-left:8px;flex:none}
 
-/* ---------- scheda del personaggio ---------- */
-#shWin{position:fixed;z-index:65;width:780px;height:640px;min-width:420px;min-height:260px;max-width:calc(100vw - 8px);max-height:calc(100vh - 8px);background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 34px rgba(0,0,0,.6);display:flex;flex-direction:column;resize:both;overflow:hidden;font-size:13px}
-#shWin .shHead{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--line);cursor:move;flex-wrap:wrap}
+/* ---------- scheda del personaggio (impostazione della scheda ufficiale) ---------- */
+#shWin{position:fixed;z-index:65;width:900px;height:680px;min-width:420px;min-height:260px;max-width:calc(100vw - 8px);max-height:calc(100vh - 8px);background:var(--bg);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 34px rgba(0,0,0,.6);display:flex;flex-direction:column;resize:both;overflow:hidden;font-size:13.5px;--rage:#e0525c;--good:#5cbf7d;--steel:#8fb3c9}
+#shWin .shHead{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--line);cursor:move;flex-wrap:wrap;background:var(--panel)}
 #shWin .shTitle{font-family:Cinzel,serif;color:var(--gold);font-size:15px}
 .shGrow{flex:1}
 .shAdv,.shMode{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
-.shAdv button,.shMode button,.shTabs button{background:none;border:none;padding:4px 9px;cursor:pointer;color:var(--muted);font-size:12px}
-.shAdv button.on,.shMode button.on{background:var(--panel2);color:var(--gold)}
-.shTabs{display:flex;gap:2px;padding:0 8px;border-bottom:1px solid var(--line);flex-wrap:wrap}
-.shTabs button{padding:7px 10px;border-bottom:2px solid transparent}
-.shTabs button.on{color:var(--gold);border-bottom-color:var(--gold)}
-.shBody{flex:1;overflow:auto;padding:10px 12px}
-.shBody input,.shBody select,.shBody textarea{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:4px 6px;min-width:0}
+.shAdv button,.shMode button{background:none;border:none;padding:4px 10px;cursor:pointer;color:var(--muted);font-size:12px;font-weight:600}
+.shAdv button+button,.shMode button+button{border-left:1px solid var(--line)}
+.shAdv button.on,.shMode button.on{background:var(--text);color:var(--bg)}
+.shBody{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:12px}
+.shBody input,.shBody select,.shBody textarea{background:var(--bg);border:1px solid var(--line);border-radius:5px;padding:4px 6px;min-width:0}
 .shBody textarea{width:100%;resize:vertical;font:inherit;color:inherit}
+.lbl{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.shHero{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:10px 20px;border-bottom:2px solid var(--text);padding-bottom:10px}
+.shHeroId{display:flex;flex-direction:column;gap:1px}
+.shName{font-family:Cinzel,serif;font-weight:700;font-size:28px;line-height:1.05;color:var(--text)}
+.shHeroSub{color:var(--muted)}
+.shLvl{display:flex;align-items:center;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:4px 8px}
+.shLvl b{font-family:Cinzel,serif;font-size:22px;min-width:1.6ch;text-align:center}
+.shStep{width:28px;height:28px;border-radius:4px;border:1px solid var(--line);background:var(--panel2);cursor:pointer}
+.shVitals{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px}
+.shStat{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 10px;display:flex;flex-direction:column;gap:2px}
+.shStat .big{font-family:Cinzel,serif;font-size:26px;font-weight:700;line-height:1.1}
+.shStat small{color:var(--muted);font-size:11.5px}
+.shStat.hp{grid-column:span 2}
+.shHpTop{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.shHpTop .big{font-size:32px}
+.shBar{height:7px;border-radius:4px;background:var(--panel2);overflow:hidden;margin:5px 0}
+.shBar i{display:block;height:100%;background:var(--good);transition:width .25s}
+.shBar i.low{background:var(--gold)}.shBar i.crit{background:var(--rage)}
+.shHp{display:flex;align-items:center;gap:6px}
+.shStatRoll{background:none;border:none;padding:0;text-align:left;cursor:pointer;display:flex;flex-direction:column;gap:2px;color:inherit}
+.shStatRoll:hover .big{color:var(--gold)}
+.shDeath{margin-top:6px}
+.shDs{display:flex;gap:14px;flex-wrap:wrap;margin-top:3px}
+.shDsRow{display:inline-flex;align-items:center;gap:4px}
+.shPipR{width:16px;height:16px;border-radius:50%;border:2px solid var(--muted);background:transparent;padding:0;cursor:pointer}
+.shPipR.s.on{background:var(--good);border-color:var(--good)}.shPipR.f.on{background:var(--rage);border-color:var(--rage)}
+.shWarn{background:rgba(212,162,76,.12);border:1px solid rgba(212,162,76,.4);border-radius:6px;padding:5px 9px;font-size:12px}
+.warn{color:var(--gold)}
+.shBand{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;border:1px solid var(--line);border-radius:6px;padding:10px 12px;background:var(--panel)}
+.shBand.edit{display:block}
+.shCharges{display:flex;align-items:center;gap:7px}
+.shCharge{width:18px;height:18px;transform:rotate(45deg);border:2px solid var(--rage);background:var(--rage);border-radius:3px;padding:0;cursor:pointer;margin:0 2px}
+.shCharge.used{background:transparent}
+.shChN{font-variant-numeric:tabular-nums;color:var(--muted)}
+.shToggle{border:1px solid var(--line);border-radius:999px;padding:4px 12px;background:var(--panel2);font-weight:600;font-size:12.5px;cursor:pointer;margin-left:auto}
+.shToggle.on{background:var(--steel);border-color:var(--steel);color:var(--bg)}
+.shResEd{border-bottom:1px dashed var(--line);padding-bottom:4px}
+.shCols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:12px;align-items:start}
+#shWin.narrow .shCols{grid-template-columns:1fr}
+#shWin.narrow .shStat.hp{grid-column:1/-1}
+.shStack{display:flex;flex-direction:column;gap:12px}
+.shPanel{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.shPHead{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.shPHead h3{font-family:Cinzel,serif;font-size:15px;margin:0;letter-spacing:.03em}
+.shAbils{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px}
+.shAbil{border:1px solid var(--line);border-radius:6px;padding:6px 9px;background:var(--bg);display:flex;flex-direction:column;gap:3px}
+.shAbilTop{display:flex;align-items:center;gap:8px}
+.shAbilN{font-family:Cinzel,serif;font-weight:700;flex:1}
+.shMod{font-family:Cinzel,serif;font-size:19px;font-weight:700;min-width:2.4ch;text-align:right;background:none;border:0;padding:0;color:var(--text)}
+button.shMod{cursor:pointer}button.shMod:hover{color:var(--gold)}
+.shRows{display:flex;flex-direction:column}
+.shRow{display:flex;align-items:center;gap:6px;min-height:27px;border-top:1px dashed var(--line)}
+.shRow:first-child{border-top:0}
+.shDot{width:13px;height:13px;border-radius:50%;border:2px solid var(--muted);background:transparent;padding:0;flex:none;display:inline-block}
+button.shDot{cursor:pointer}
+.shDot.on{background:var(--text);border-color:var(--text)}
+.shDot.exp{background:var(--gold);border-color:var(--gold);box-shadow:0 0 0 2px var(--bg),0 0 0 3.5px var(--gold)}
+.shRollRow{flex:1;display:flex;justify-content:space-between;gap:6px;background:none;border:0;padding:3px 2px;text-align:left;border-radius:3px;cursor:pointer;color:inherit}
+.shRollRow:hover{background:var(--panel2)}
+.shRowN{flex:1}
+.shTag{font-size:9.5px;font-weight:700;letter-spacing:.06em;padding:1px 4px;border-radius:3px;background:rgba(212,162,76,.18);color:var(--gold);margin-left:4px}
+.shWeap{border:1px solid var(--line);border-radius:6px;padding:8px 10px;background:var(--bg);display:flex;flex-direction:column;gap:6px}
+.shWeap.form{border-color:var(--steel)}
+.shWeapH{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:baseline}
+.shWeapH h4{font-family:Cinzel,serif;font-size:14px;margin:0}
+.shWeapH span{color:var(--muted);font-size:12px}
+.shWeapB{display:flex;gap:6px;flex-wrap:wrap}
+.shWeapB .btn b{font-variant-numeric:tabular-nums}
+.shWeap p{margin:0;font-size:12px;color:var(--muted)}
+.btn.ghost{background:transparent}
+details.shFeat{border-top:1px solid var(--line);padding:5px 0}
+details.shFeat:first-of-type{border-top:0}
+details.shFeat summary{cursor:pointer;font-weight:700;display:flex;justify-content:space-between;align-items:center;gap:8px}
+details.shFeat summary span{color:var(--muted);font-weight:500;font-size:12px;display:flex;align-items:center;gap:6px}
+details.shFeat p{margin:5px 0 0;white-space:pre-wrap;color:var(--text)}
 .shF{display:flex;flex-direction:column;gap:2px;flex:1;min-width:120px}
 .shF.sm{flex:0 0 auto;min-width:0}
-.shF.sm input{width:70px}
-.shF>span,.lbl{font-size:11px;color:var(--muted)}
-.shGrid{display:grid;gap:8px;margin-bottom:8px}.shGrid.g4{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}.shGrid.g2{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
-.shRowF{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin:4px 0}
+.shF>span{font-size:11px;color:var(--muted)}
+.shGrid{display:grid;gap:8px}.shGrid.g4{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}.shGrid.g2{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.shRowF{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}
 .shChk{display:flex;align-items:center;gap:5px;font-size:12px;white-space:nowrap;padding-bottom:5px}
-.shSub{font-weight:600;color:var(--gold);margin:8px 0 4px;font-size:12.5px}
-.shBox{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:10px}
-.shCols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:10px}
-@media (max-width:760px){.shCols{grid-template-columns:1fr}}
-#shWin.narrow .shCols{grid-template-columns:1fr}
-#shWin.narrow .shAbil{grid-template-columns:repeat(3,minmax(0,1fr))}
-.shTop{display:flex;align-items:flex-start;gap:10px;margin-bottom:8px}
-.shName{font-family:Cinzel,serif;font-size:18px;color:var(--text)}
-.shInsp{display:flex;gap:6px;align-items:center;margin-left:auto;font-size:12px;white-space:nowrap}
-.shAbil{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin:8px 0}
-.shAb{background:var(--panel2);border:1px solid var(--line);border-radius:10px;text-align:center;padding:6px 4px;display:flex;flex-direction:column;align-items:center;gap:3px}
-.shAbBtn{background:none;border:none;cursor:pointer;width:100%;display:flex;flex-direction:column;align-items:center;gap:1px;padding:0}
-.shAbBtn:hover .shMod{color:var(--gold)}
-.shMod{font-size:20px;font-weight:600}
-.shAb .abIn{width:58px;text-align:center}
-.shStats{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:6px;margin-bottom:8px}
-.shStat{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:6px 8px;text-align:center}
-.shStatV{font-size:17px;font-weight:600;margin-top:2px}
-.shWarn{background:rgba(212,162,76,.12);border:1px solid rgba(212,162,76,.4);border-radius:8px;padding:5px 8px;margin-bottom:8px;font-size:12px}
-.warn{color:var(--gold)}
-.shLine{display:flex;align-items:center;gap:5px;padding:2px 0}
-.shSkills{columns:1}
-.shRoll{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:3px 8px;cursor:pointer;font-size:12px;white-space:nowrap}
-.shRoll:hover{border-color:var(--gold);color:var(--gold)}
-.shRoll.line{display:flex;width:100%;align-items:center;gap:5px;background:none;border-color:transparent;padding:2px 4px;font-size:13px;text-align:left}
-.shRoll.line:hover{background:var(--bg);border-color:var(--line)}
-.shRoll.big{font-size:17px;font-weight:600;padding:2px 12px}
-.shProf{background:none;border:none;cursor:pointer;color:var(--gold);font-size:14px;padding:0 2px}
-.xIn{width:46px;text-align:center}
-.shHp{display:flex;align-items:center;gap:6px}
-.shHpIn{width:64px;text-align:center}
-.shHd{display:flex;align-items:center;gap:6px;margin:2px 0}
-.shCard{border:1px solid var(--line);border-radius:8px;padding:6px 8px;margin-bottom:6px}
-.shAtk,.shRes{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:4px 0;border-bottom:1px solid var(--line)}
-.shResN{min-width:52px;text-align:center}
-.shSlots{display:flex;flex-wrap:wrap;gap:10px;margin:4px 0}
+.shChk.wrap{white-space:normal}
+.shSub{font-weight:700;color:var(--gold);margin:6px 0 0;font-size:12.5px}
+.shSetup{border-color:var(--steel)}
+.shSlots{display:flex;flex-wrap:wrap;gap:10px}
 .shSlot{display:flex;flex-direction:column;align-items:center;gap:3px}
-.shSlot.pact{flex-direction:row;gap:8px;margin:6px 0}
 .shSlot input{width:50px;text-align:center}
-.shPip{width:16px;height:16px;border-radius:4px;border:2px solid var(--gold);background:var(--gold);cursor:pointer;margin:0 1px;padding:0}
-.shPip.used{background:transparent;opacity:.55}
-.shSpell{border-bottom:1px solid var(--line)}
-.shSpell .shAtk{border-bottom:none}
-.shDesc{white-space:pre-wrap;color:var(--muted);padding:0 0 6px}
-.shPre{white-space:pre-wrap}
-.shCoins{display:flex;gap:8px;flex-wrap:wrap}
+.shPip{width:15px;height:15px;border-radius:4px;border:2px solid var(--steel);background:var(--steel);cursor:pointer;margin:0 1px;padding:0}
+.shPip.used{background:transparent}
+.shHd{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.shCoins{display:flex;gap:6px;flex-wrap:wrap}
+.shItem{display:flex;gap:8px;align-items:baseline;border-bottom:1px dashed var(--line);padding:2px 0}
 .shDel{padding:3px 8px}
 #shWin .shBody input[type=number]{width:70px}
-#shWin .shBody .xIn{width:46px;padding:3px 4px;flex:none}
-#shWin .shBody .shHpIn{width:64px}
-#shWin .shBody .abIn{width:58px}
+#shWin .shBody .xIn{width:44px;padding:2px 4px;flex:none;text-align:center}
+#shWin .shBody .shHpIn{width:64px;text-align:center}
+#shWin .shBody .abIn{width:52px;text-align:center}
 #shWin .shBody .shF input,#shWin .shBody .shF select{width:100%}
 #shWin .shBody .shF.sm input{width:70px}
 #shWin .shBody input[type=checkbox]{width:15px;height:15px;accent-color:var(--gold);flex:none}
-#shWin .shLine [data-c]{min-width:28px;text-align:right;font-weight:600}
-#shWin .shChk.wrap{white-space:normal}
+#shWin .shRow [data-c]{min-width:28px;text-align:right;font-weight:700}
+#shWin .shBody .btn{width:auto;align-self:flex-start}
+#shWin .shBody .shWeapB .btn,#shWin .shBody .shHp .btn,#shWin .shBody .shRowF .btn{align-self:auto}
