@@ -5,7 +5,7 @@
 // Dati: tables/{tid}/sheets/{pedina} (li leggono il Master e il proprietario). I PF attuali, i tiri contro
 // la morte e l'Indebolimento sono quelli della pedina; i PF massimi calcolati si copiano sulla pedina.
 import { db, doc, setDoc, onSnapshot } from '../firebase.js';
-import { $, S, tid, isGm, hooks, on, toast, errMsg, esc, confirmInline } from './stato.js';
+import { $, S, tid, isGm, hooks, on, toast, errMsg, esc, confirmInline, phone } from './stato.js';
 import { roll as rollDice, detText } from './dadi.js';
 import * as R from './regole.js';
 import { cleanDs } from './tirimorte.js';
@@ -109,7 +109,9 @@ function syncTok(s, id) {
 
 /* ---------- finestra ---------- */
 const POS = () => 'tv_shpos_' + tid, SIZE = () => 'tv_shsize_' + tid;
+// sul telefono la scheda è centrata e occupa lo schermo (la mette il CSS): niente posizione salvata né trascinamento
 function place() {
+  if (phone()) return;
   try { const z = JSON.parse(localStorage.getItem(SIZE()) || 'null'); if (z) { win.style.width = z.w + 'px'; win.style.height = z.h + 'px'; } } catch (e) {}
   let p = null; try { p = JSON.parse(localStorage.getItem(POS()) || 'null'); } catch (e) {}
   const r = win.getBoundingClientRect();
@@ -121,11 +123,12 @@ window.addEventListener('resize', () => { if (!win.hidden) place(); });
 new ResizeObserver(() => {
   if (win.hidden || !win.offsetWidth) return;
   win.classList.toggle('narrow', win.offsetWidth < 640);
+  if (phone()) return;                       // la misura del telefono non diventa quella salvata
   try { localStorage.setItem(SIZE(), JSON.stringify({ w: win.offsetWidth, h: win.offsetHeight })); } catch (e) {}
 }).observe(win);
 function dragHead(h) {
   h.onpointerdown = e => {
-    if (e.target.closest('button,input,select,label')) return;
+    if (phone() || e.target.closest('button,input,select,label')) return;
     e.preventDefault();
     const r = win.getBoundingClientRect(), ox = e.clientX - r.left, oy = e.clientY - r.top;
     const mv = ev => { win.style.left = Math.max(0, Math.min(ev.clientX - ox, window.innerWidth - 120)) + 'px'; win.style.top = Math.max(0, Math.min(ev.clientY - oy, window.innerHeight - 40)) + 'px'; };

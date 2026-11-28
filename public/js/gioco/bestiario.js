@@ -8,7 +8,7 @@
 //   Storage users/{uid}/creatures/{file}     i file di quelle immagini
 // Sulla pedina la creatura è il campo «mon», nei dati riservati: i giocatori non sanno che mostro è.
 import { db, doc, collection, getDocs, setDoc, deleteDoc } from '../firebase.js';
-import { $, vp, S, tid, isGm, grid, on, toast, errMsg, esc, confirmInline, hooks } from './stato.js';
+import { $, vp, S, tid, isGm, grid, on, toast, errMsg, esc, confirmInline, hooks, phone } from './stato.js';
 import { toWorld } from './camera.js';
 import { roll } from './dadi.js';
 import { nameHidden } from './pedine.js';
@@ -217,7 +217,9 @@ on('selezione', () => {
   if (t && t.mon) openSheet(t);
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !mbWin.hidden && $('modal').hidden && !mbWin.contains(document.activeElement)) closeSheet(); });
+// sul telefono la scheda è centrata e occupa lo schermo (la mette il CSS): niente posizione salvata né trascinamento
 function mbPlace() {
+  if (phone()) return;
   const z = lsGet(MB_SIZE);
   if (z) { mbWin.style.width = z.w + 'px'; mbWin.style.height = z.h + 'px'; }
   const p = lsGet(MB_POS), r = mbWin.getBoundingClientRect();
@@ -226,10 +228,10 @@ function mbPlace() {
   mbWin.style.top = Math.max(0, Math.min(y, window.innerHeight - 60)) + 'px';
 }
 window.addEventListener('resize', () => { if (!mbWin.hidden) mbPlace(); });
-new ResizeObserver(() => { if (!mbWin.hidden && mbWin.offsetWidth) lsSet(MB_SIZE, { w: mbWin.offsetWidth, h: mbWin.offsetHeight }); }).observe(mbWin);
+new ResizeObserver(() => { if (!mbWin.hidden && mbWin.offsetWidth && !phone()) lsSet(MB_SIZE, { w: mbWin.offsetWidth, h: mbWin.offsetHeight }); }).observe(mbWin);
 function mbDrag(h) {
   h.onpointerdown = e => {
-    if (e.target.closest('button,input,label')) return;
+    if (phone() || e.target.closest('button,input,label')) return;
     e.preventDefault();
     const r = mbWin.getBoundingClientRect(), ox = e.clientX - r.left, oy = e.clientY - r.top;
     const mv = ev => { mbWin.style.left = Math.max(0, Math.min(ev.clientX - ox, window.innerWidth - 120)) + 'px'; mbWin.style.top = Math.max(0, Math.min(ev.clientY - oy, window.innerHeight - 40)) + 'px'; };

@@ -27,6 +27,8 @@ export const isGm = () => S.role === 'gm';
 // percorso dei dati della scena che si sta guardando: tables/{tavolo}/scenes/{scena}/...
 export const sp = (...p) => ['tables', tid, 'scenes', S.scene, ...p];
 export const grid = () => S.board.grid || DEFAULT_BOARD.grid;
+// telefono (schermo stretto): stessa soglia delle regole @media (max-width:800px) del CSS
+export const phone = () => window.matchMedia('(max-width:800px)').matches;
 
 /* ---------- avvisi tra moduli ---------- */
 // Eventi: 'tavolo', 'membri', 'mappa', 'pedine', 'tiri', 'selezione', 'muri', 'oggetti', 'disegni', 'strumento', 'camera', 'scena', 'scene', 'nebbia'
