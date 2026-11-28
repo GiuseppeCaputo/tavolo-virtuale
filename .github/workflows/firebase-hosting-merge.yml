@@ -72,9 +72,23 @@ jobs:
       - name: Pubblica le regole di Firestore
         if: steps.cambi.outputs.regole
         run: npx --yes firebase-tools@latest deploy --only firestore:rules --project tavolo-virtuale --non-interactive
+      # Storage: la riga di comando di Firebase cerca il «bucket predefinito» con un'API che a questo
+      # progetto risponde «non configurato»; si pubblicano le regole direttamente con l'API delle regole
+      # (permesso Firebase Rules Admin), come fa la riga di comando dietro le quinte.
       - name: Pubblica le regole di Storage
         if: ${{ !cancelled() && steps.cambi.outputs.regole }}
-        run: npx --yes firebase-tools@latest deploy --only storage --project tavolo-virtuale --non-interactive
+        run: |
+          TOKEN=$(gcloud auth print-access-token)
+          API=https://firebaserules.googleapis.com/v1/projects/tavolo-virtuale
+          REL=$(curl -sf -H "Authorization: Bearer $TOKEN" "$API/releases?pageSize=100" | python3 -c "import json,sys; r=[x['name'] for x in json.load(sys.stdin).get('releases',[]) if '/releases/firebase.storage/' in x['name']]; print(r[0] if r else '')")
+          if [ -z "$REL" ]; then echo "Nessuna release delle regole di Storage trovata"; exit 1; fi
+          echo "Release: $REL"
+          BODY=$(python3 -c "import json; print(json.dumps({'source':{'files':[{'name':'storage.rules','content':open('storage.rules').read()}]}}))")
+          RS=$(curl -sf -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d "$BODY" "$API/rulesets" | python3 -c "import json,sys; print(json.load(sys.stdin)['name'])")
+          echo "Nuove regole: $RS"
+          curl -sf -X PATCH -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+            -d "{\"release\":{\"name\":\"$REL\",\"rulesetName\":\"$RS\"}}" "https://firebaserules.googleapis.com/v1/$REL" > /dev/null
+          echo "Regole di Storage pubblicate"
       - name: Pubblica le funzioni
         if: ${{ !cancelled() && steps.cambi.outputs.funzioni }}
         run: |
