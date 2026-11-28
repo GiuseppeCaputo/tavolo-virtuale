@@ -35,13 +35,13 @@ with sync_playwright() as p:
     A.click('[data-pane=pTok]'); B.click('[data-pane=pTok]')
     # immagine di prova: un PNG 400x300 rosso con un cerchio blu
     png=A.evaluate("(()=>{const c=document.createElement('canvas');c.width=400;c.height=300;const x=c.getContext('2d');x.fillStyle='#c00';x.fillRect(0,0,400,300);x.fillStyle='#00f';x.beginPath();x.arc(200,150,80,0,7);x.fill();return c.toDataURL('image/png').split(',')[1]})()")
-    import base64; open(QUI+'/prova.png','wb').write(base64.b64decode(png))
+    import base64; open(OUT+'prova.png','wb').write(base64.b64decode(png))
     def st(pg): return pg.evaluate("Object.keys(JSON.parse(localStorage.fakeSt||'{}')).filter(k=>/\\/tokens\\//.test(k))")
     def faces(pg): return pg.evaluate("[...document.querySelectorAll('#tokens .token')].map(e=>[e.querySelector('.nm').textContent, !e.querySelector('.face').hidden && !!e.querySelector('.face').getAttribute('src'), e.classList.contains('hasImg'), getComputedStyle(e.querySelector('.ini')).display])")
     A.click('#addTok'); A.wait_for_timeout(600)
     A.fill('#eName','Orco'); A.press('#eName','Tab'); A.wait_for_timeout(600)
     print('riga immagine (Master):',A.is_visible('#eImg') or A.locator('#eImg').count()==1,'| ✕ visibile:',A.is_visible('#eImgDel'))
-    A.set_input_files('#eImg',QUI+'/prova.png'); A.wait_for_timeout(500)
+    A.set_input_files('#eImg',OUT+'prova.png'); A.wait_for_timeout(500)
     print('finestra di ritaglio aperta:',A.is_visible('#cropBox'))
     # trascina e zoom
     bb=A.locator('#cropCv').bounding_box(); A.mouse.move(bb['x']+150,bb['y']+150); A.mouse.down(); A.mouse.move(bb['x']+100,bb['y']+150,steps=5); A.mouse.up()
@@ -55,11 +55,11 @@ with sync_playwright() as p:
     A.uncheck('#eHid'); A.wait_for_timeout(900)
     print('giocatore dopo:',faces(B),'| tokens pubblico img:',[bool(t.get('img')) for t in col(A,'tokens')])
     # annulla: nessun nuovo file
-    A.set_input_files('#eImg',QUI+'/prova.png'); A.wait_for_timeout(400); A.click('#cropCancel'); A.wait_for_timeout(500)
+    A.set_input_files('#eImg',OUT+'prova.png'); A.wait_for_timeout(400); A.click('#cropCancel'); A.wait_for_timeout(500)
     print('annulla: file',len(st(A)),'| finestra chiusa',not A.is_visible('#cropBox'))
     # sostituisci: il vecchio file si elimina
     old=st(A)
-    A.set_input_files('#eImg',QUI+'/prova.png'); A.wait_for_timeout(400); A.click('#cropOk'); A.wait_for_timeout(1500)
+    A.set_input_files('#eImg',OUT+'prova.png'); A.wait_for_timeout(400); A.click('#cropOk'); A.wait_for_timeout(1500)
     new=st(A); print('sostituita: file',len(new),'| vecchio eliminato',old[0] not in new)
     # il giocatore non ha la riga dell'immagine nella scheda della sua pedina
     A.click('#addTok'); A.wait_for_timeout(600); A.fill('#eName','Marco il Nano'); A.press('#eName','Tab'); A.wait_for_timeout(400)
@@ -76,7 +76,7 @@ with sync_playwright() as p:
     A.click('#tokens .token:has-text("Orco")'); A.wait_for_timeout(400); A.click('#eImgDel'); A.wait_for_timeout(1200)
     print('tolta: Master',faces(A)[:1],'| giocatore',[f for f in faces(B) if f[0]=='Orco'],'| file',len(st(A)))
     # elimina pedina con immagine: file eliminato
-    A.set_input_files('#eImg',QUI+'/prova.png'); A.wait_for_timeout(400); A.click('#cropOk'); A.wait_for_timeout(1500)
+    A.set_input_files('#eImg',OUT+'prova.png'); A.wait_for_timeout(400); A.click('#cropOk'); A.wait_for_timeout(1500)
     n1=len(st(A)); A.click('#eDel'); A.click('#eDel'); A.wait_for_timeout(1000)
     print('elimina pedina: file prima',n1,'dopo',len(st(A)))
     print('errori',errs); b.close()
