@@ -195,6 +195,7 @@ export function render() {
     '<div class="shHead"><b class="shTitle"></b>' + (gmOther ? '<span class="small muted">(Master)</span>' : '') + '<span class="shGrow"></span>' +
     (E() ? '' : '<span class="shAdv" title="Vale per il prossimo tiro">' + [[0, 'Normale'], [1, 'Vantaggio'], [-1, 'Svantaggio']].map(([v, l]) => '<button data-adv="' + v + '" class="' + (W.adv === v ? 'on' : '') + '">' + l + '</button>').join('') + '</span>') +
     '<span class="shMode"><button data-mode="edit" class="' + (E() ? 'on' : '') + '">✏️ Modifica</button><button data-mode="play" class="' + (E() ? '' : 'on') + '">🎲 Gioca</button></span>' +
+    (E() ? '' : '<button class="cbIcon shSecBtn' + (secretOn() ? ' on' : '') + '" id="shSec" title="' + (secretOn() ? 'Tiri segreti: attivi (' + (isGm() ? 'li vedi solo tu' : 'li vedete tu e il Master') + ')' : 'Tiri segreti: no (li vedono tutti)') + '">' + (secretOn() ? '🔒' : '🔓') + '</button>') +
     '<button class="cbIcon" id="shTheme" title="Tema della scheda: ' + THEME_LABEL[shTheme()] + '">' + THEME_ICON[shTheme()] + '</button>' +
     '<button class="cbIcon" id="shX" title="Chiudi">✕</button></div>' +
     '<div class="shBody' + (E() ? ' editing' : '') + '">' + (W.tab === 'spells' && spellsTab ? spellPage() :
@@ -211,6 +212,8 @@ export function render() {
   win.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { W.mode = b.dataset.mode; render(); });
   win.querySelectorAll('[data-adv]').forEach(b => b.onclick = () => { W.adv = Number(b.dataset.adv); render(); });
   win.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { W.tab = b.dataset.tab; render(); win.querySelector('.shBody').scrollTop = 0; });
+  const sb = win.querySelector('#shSec');
+  if (sb) sb.onclick = () => { const c = document.getElementById('secret'); c.checked = !c.checked; render(); };
   win.querySelector('#shTheme').onclick = () => { const k = THEMES[(THEMES.indexOf(shTheme()) + 1) % THEMES.length]; try { localStorage.setItem('tv_shtheme', k); } catch (e) {} applyShTheme(); render(); };
   win.querySelectorAll('.shLvGroup').forEach(d => d.ontoggle = () => { W.spOpen[d.dataset.lv] = d.open; });
   const q = win.querySelector('.shSpQ');
@@ -220,6 +223,9 @@ export function render() {
 }
 // tema solo della scheda: come il sito, chiaro o scuro
 const THEMES = ['site', 'light', 'dark'], THEME_LABEL = { site: 'come il sito', light: 'chiaro', dark: 'scuro' }, THEME_ICON = { site: '🌗', light: '☀️', dark: '🌙' };
+// tiri segreti: la scheda usa la stessa casella 🔒 del pannello dei dadi (cambiarla da una parte la cambia anche dall'altra)
+const secretOn = () => { const c = document.getElementById('secret'); return !!(c && c.checked); };
+document.getElementById('secret').addEventListener('change', () => { if (win && !win.hidden && W.s) render(); });
 const shTheme = () => { let v = 'site'; try { v = localStorage.getItem('tv_shtheme') || 'site'; } catch (e) {} return THEMES.includes(v) ? v : 'site'; };
 function applyShTheme() { const v = shTheme(); if (v === 'site') delete win.dataset.theme; else win.dataset.theme = v; }
 applyShTheme();
@@ -505,14 +511,15 @@ async function doRoll(key, btn) {
     default: return;
   }
   if (W.adv) { W.adv = 0; render(); }             // vantaggio e svantaggio valgono per un solo tiro
-  await roll(f, lab(label), false);
+  // l'iniziativa porta con sé la pedina: il combattimento la mette da solo nell'ordine dei turni
+  await roll(f, lab(label), undefined, k === 'ini' && t ? { ini: t.id } : undefined);
 }
 async function spendHd(i, btn) {
   const s = W.s, cl = s.classes[i], t = tok();
   if (!cl || num(cl.lv) - num(cl.used) <= 0) return;
   btn.disabled = true;
   const cm = R.mod(s, 'cos');
-  const r = await roll('1d' + (num(cl.hd) || 8) + (cm ? (cm > 0 ? '+' : '') + cm : ''), 'Dado vita', false);
+  const r = await roll('1d' + (num(cl.hd) || 8) + (cm ? (cm > 0 ? '+' : '') + cm : ''), 'Dado vita');
   if (!r || r.total === undefined) { btn.disabled = false; return; }
   cl.used = num(cl.used) + 1; touch(); render();
   const mx = R.hpMax(s);

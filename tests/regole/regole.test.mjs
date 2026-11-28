@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc, updateDoc, deleteDoc, collection, addDoc } from 'firebase/firestore';
+import { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, collection, addDoc, query, where } from 'firebase/firestore';
 import { ref, uploadBytes, getBytes } from 'firebase/storage';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -44,6 +44,7 @@ beforeEach(async () => {
     await put(T + '/gm/notes', { text: 'il drago è nella cripta' });
     await put(T + '/rolls/r1', { by: 'p1', total: 12 });
     await put(T + '/gmRolls/r2', { by: 'gm', total: 20 });
+    await put(T + '/gmRolls/r3', { by: 'p1', total: 7, secret: true });
     await put(T + '/scenes/S1/combatGm/main', { entries: [] });
     await put('invites/BUONO', { tableId: 'T', tableName: 'Cripta', createdBy: 'gm', active: true });
     await put('invites/SCADUTO', { tableId: 'T', tableName: 'Cripta', createdBy: 'gm', active: false });
@@ -95,6 +96,16 @@ test('tiri di dado: li scrive solo il server', async () => {
   await assertFails(addDoc(collection(db('p1'), T + '/rolls'), { by: 'p1', total: 20 }));
   await assertFails(addDoc(collection(db('gm'), T + '/rolls'), { by: 'gm', total: 20 }));
   await assertSucceeds(deleteDoc(doc(db('gm'), T + '/rolls/r1')));
+});
+
+test('tiri segreti dei giocatori: li vedono lui e il Master', async () => {
+  await assertSucceeds(getDoc(doc(db('p1'), T + '/gmRolls/r3')));
+  await assertSucceeds(getDoc(doc(db('gm'), T + '/gmRolls/r3')));
+  await assertFails(getDoc(doc(db('p2'), T + '/gmRolls/r3')));
+  await assertSucceeds(getDocs(query(collection(db('p1'), T + '/gmRolls'), where('by', '==', 'p1'))));
+  await assertFails(getDocs(collection(db('p1'), T + '/gmRolls')));
+  await assertFails(addDoc(collection(db('p1'), T + '/gmRolls'), { by: 'p1', total: 20 }));
+  await assertFails(deleteDoc(doc(db('p1'), T + '/gmRolls/r3')));
 });
 
 test('scheda del personaggio: Master e proprietario', async () => {

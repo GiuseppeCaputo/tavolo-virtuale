@@ -7,7 +7,8 @@
 //                                il turno; niente mostri nascosti né valori dei mostri
 // Il Master tiene la versione completa e ne ricava ogni volta quella pubblica (publish).
 // I mostri del bestiario tirano da soli (d20 + bonus della scheda, nel browser del Master, in segreto);
-// le iniziative degli altri le scrive il Master. I turni li fa avanzare il Master; il giocatore di turno
+// i personaggi che tirano l'iniziativa dalla scheda entrano da soli nell'ordine (il tiro porta l'id della pedina:
+// vale l'ultimo tiro, tranne se il Master ha scritto il valore a mano); le altre le scrive il Master. I turni li fa avanzare il Master; il giocatore di turno
 // può premere «Termina turno»: lascia una richiesta in scenes/{sid}/combatReq/{uid} e la pagina del Master,
 // dopo aver controllato che sia davvero il suo turno, passa al successivo.
 import { db, doc, collection, setDoc, deleteDoc, onSnapshot } from '../firebase.js';
@@ -40,7 +41,7 @@ on('scena', () => {
   if (isGm()) C.unsub.push(onSnapshot(gmRef(), s => {
     C.gm = s.exists() ? s.data() : null;
     C.gmLoaded = true;
-    if (C.gm) { C.mode = ''; publish(); }
+    if (C.gm) { C.mode = ''; publish(); applyIniRolls(); }   // anche i tiri d'iniziativa arrivati prima dello stato
     turnTokens(); render(); checkReqs();
   }, () => {}));
   if (isGm()) C.unsub.push(onSnapshot(collection(db, ...sp('combatReq')), s => { C.reqs = s.docs.map(d => [d.id, d.data()]); checkReqs(); }, () => {}));
@@ -48,6 +49,7 @@ on('scena', () => {
 });
 on('pedine', () => { if (isGm() && C.gm) publish(); turnTokens(); render(); });
 on('membri', () => render());
+on('tiri', () => { if (isGm() && C.gm && C.gmLoaded) applyIniRolls(); });
 
 /* ---------- Master: stato completo e versione pubblica ---------- */
 const alive = e => e.toks.some(id => tok(id));
@@ -124,13 +126,56 @@ async function makeEntries(ids, group) {
   return out;
 }
 
+/* ---------- iniziativa tirata dalla scheda ---------- */
+const INI_WINDOW = 15 * 60 * 1000;          // un tiro fatto poco prima dell'inizio del combattimento vale ancora
+const iniRolls = () => S.rolls.filter(r => r.ini && !r.hid && typeof r.total === 'number');
+// bonus = la parte fissa della formula (serve solo a decidere i pareggi)
+const rollBonus = r => (r.parts || []).reduce((a, p) => p.value !== undefined ? a + (p.sign < 0 ? -p.value : p.value) : a, 0);
+const lastIniFor = (ids, since) => iniRolls().filter(r => ids.includes(r.ini) && r.ts >= since).sort((a, b) => b.ts - a.ts)[0];
+const useRoll = (e, r) => { e.ini = r.total; e.bonus = rollBonus(r); e.roll = r.id; e.rollTs = r.ts; };
+// durante il combattimento: i tiri nuovi aggiornano (o aggiungono) i personaggi
+let iniBusy = false;
+async function applyIniRolls() {
+  if (iniBusy) return;
+  const g = clone(), since = g.startedAt || 0, names = [];
+  let changed = false;
+  for (const r of iniRolls().filter(x => x.ts >= since).sort((a, b) => a.ts - b.ts)) {
+    const i = g.entries.findIndex(e => e.toks.includes(r.ini));
+    if (i >= 0) {
+      const e = g.entries[i];
+      if (!e.pc || e.manual || e.roll === r.id || (e.rollTs || 0) >= r.ts) continue;
+      g.entries.splice(i, 1); useRoll(e, r); place(g.entries, e);
+      changed = true; names.push((tok(r.ini) || {}).name + ' ' + r.total);
+    } else {
+      const t = tok(r.ini);                            // non partecipa ancora: entra, se è un personaggio di questa scena
+      if (!t || !isPlayerTok(t)) continue;
+      iniBusy = true;
+      const [e] = await makeEntries([t.id], false);
+      iniBusy = false;
+      if (!e || g.entries.some(x => x.toks.includes(t.id))) continue;
+      useRoll(e, r); place(g.entries, e);
+      changed = true; names.push(t.name + ' ' + r.total + ' (entra)');
+    }
+  }
+  if (!changed) return;
+  toast('Iniziativa: ' + names.join(', '));
+  save(g);
+}
+
 /* ---------- Master: comandi ---------- */
 async function begin(ids, group, hideOthers) {
   if (!ids.length) return toast('Scegli almeno un partecipante', true);
-  const list = [];
-  (await makeEntries(ids, group)).forEach(e => place(list, e));
-  await save({ round: 1, turn: null, group: !!group, hideOthers: !!hideOthers, entries: list, startedAt: Date.now() });
-  toast('Combattimento iniziato: i mostri hanno tirato, scrivi le altre iniziative');
+  const list = [], now = Date.now();
+  let fromSheet = 0;
+  (await makeEntries(ids, group)).forEach(e => {
+    const r = e.pc && lastIniFor(e.toks, now - INI_WINDOW);   // iniziativa già tirata dalla scheda
+    if (r) { useRoll(e, r); fromSheet++; }
+    place(list, e);
+  });
+  await save({ round: 1, turn: null, group: !!group, hideOthers: !!hideOthers, entries: list, startedAt: now });
+  const missing = list.filter(e => e.ini == null).length;
+  toast('Combattimento iniziato: i mostri hanno tirato' + (fromSheet ? ', ' + fromSheet + ' iniziative prese dalle schede' : '') +
+    (missing ? '. Mancano ' + missing + ' iniziative: i giocatori possono tirarle dalla scheda, o scrivile tu' : ''));
 }
 async function addMore(ids) {
   if (!ids.length) return;
@@ -143,6 +188,7 @@ function setIni(id, v) {
   if (i < 0) return;
   const e = g.entries.splice(i, 1)[0];
   e.ini = v === '' || v == null || isNaN(v) ? null : Math.max(-20, Math.min(60, Math.round(Number(v))));
+  e.manual = e.ini != null;            // scritto dal Master: i tiri successivi dalla scheda non lo cambiano più
   place(g.entries, e);
   save(g);
 }
@@ -302,7 +348,7 @@ function gmHTML(g) {
       avatar(e.toks[0]) +
       '<span class="cbName" title="Centra sulla mappa"><span class="nmT">' + (dd ? '💀 ' : '') + (hidden ? '👁‍🗨 ' : '') + esc(entryName(e)) + (e.bonus != null ? ' <span class="muted small">(' + (e.bonus >= 0 ? '+' : '') + e.bonus + ')</span>' : '') +
       '</span><span class="cbConds">' + condsOf(e.toks) + '</span></span>' +
-      '<input class="cbIni" type="number" value="' + (e.ini ?? '') + '" placeholder="…" title="Iniziativa">' +
+      '<input class="cbIni' + (e.roll && !e.manual ? ' fromSheet' : '') + '" type="number" value="' + (e.ini ?? '') + '" placeholder="…" title="' + (e.roll && !e.manual ? 'Iniziativa tirata dalla scheda (scrivendo un valore lo fissi tu)' : 'Iniziativa') + '">' +
       hpBar(e.toks, true) +
       '<span class="cbAct">' +
       '<button class="cbIcon" data-act="jump" title="Vai a questo turno">▶</button><button class="cbIcon" data-act="del" title="Togli dal combattimento">✕</button></span></div>';

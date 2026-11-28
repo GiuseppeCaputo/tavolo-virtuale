@@ -34,6 +34,7 @@ onAuthStateChanged(auth, async u => {
     S.role = me.data().role;
   } catch (e) { $('loading').textContent = 'Non puoi aprire questo tavolo.'; return; }
   document.querySelectorAll('.gmOnly').forEach(el => el.hidden = !isGm());
+  $('secretWho').textContent = isGm() ? '(lo vedi solo tu)' : '(lo vedete tu e il Master)';   // casella 🔒 dei tiri
   $('viewport').classList.toggle('gmv', isGm());
   $('who').textContent = (isGm() ? '👑 Master' : '🎲 Giocatore') + ' · ' + (u.displayName || u.email);
   listen();
@@ -78,9 +79,11 @@ function listen() {
     onSnapshot(collection(db, ...T('tokenPriv')), s => setPrivTokens(docs(s)), fail);
     onSnapshot(collection(db, ...T('gmTokens')), s => setHidTokens(docs(s)), fail);
   } else onSnapshot(query(collection(db, ...T('tokenPriv')), where('owner', '==', S.user.uid)), s => setPrivTokens(docs(s)), fail);
-  // tiri: quelli di tutti, più quelli segreti del Master (solo per lui)
+  // tiri: quelli di tutti, più quelli segreti (il Master li vede tutti, il giocatore solo i suoi;
+  // per lui niente ordinamento nella richiesta, così non serve un indice apposta: li ordina dadi.js)
   onSnapshot(query(collection(db, ...T('rolls')), orderBy('ts', 'desc'), limit(40)), s => setRolls(docs(s)), fail);
   if (isGm()) onSnapshot(query(collection(db, ...T('gmRolls')), orderBy('ts', 'desc'), limit(40)), s => setGmRolls(docs(s)), fail);
+  else onSnapshot(query(collection(db, ...T('gmRolls')), where('by', '==', S.user.uid)), s => setGmRolls(docs(s)), fail);
 }
 
 /* ---------- cambio di scena: ci si stacca dalla vecchia e ci si collega alla nuova ---------- */

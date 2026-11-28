@@ -15,20 +15,36 @@ async function membro(db, tid, uid) {
   return m.data();
 }
 
-/* Tiro di dado: {tid, formula, label, secret} → il risultato viene scritto in rolls (o gmRolls se segreto, solo Master) */
+/* Tiro di dado: {tid, formula, label, secret, ini} → il risultato viene scritto in rolls, o in gmRolls se segreto.
+   Segreto del Master: lo vede solo il Master. Segreto di un giocatore: lo vedono lui e il Master; in rolls resta
+   solo un segnaposto senza risultato né motivo («Marco ha fatto un tiro segreto»), collegato al tiro vero (stub).
+   ini: id della pedina di cui è il tiro d'iniziativa (solo il proprietario o il Master) → il combattimento lo usa. */
 export async function tira(db, uid, data, rnd) {
   // «riscaldamento»: il browser chiama la funzione a vuoto all'apertura del tavolo, così il primo tiro
   // vero non aspetta l'avvio del server (che dopo un po' di inattività si spegne)
   if (data && data.warm) return { ok: true };
   const d = data || {}, me = await membro(db, d.tid, uid);
   const formula = String(d.formula || '').slice(0, 80), label = String(d.label || '').trim().slice(0, 40);
-  const secret = !!d.secret && me.role === 'gm';
+  const secret = !!d.secret, gm = me.role === 'gm';
+  let ini = '';
+  if (d.ini !== undefined && d.ini !== null && d.ini !== '') {
+    if (!idOk(d.ini)) throw new Errore('invalid-argument', 'Pedina non valida');
+    const t = await db.doc('tables/' + d.tid + '/tokens/' + d.ini).get();
+    if (!t.exists) throw new Errore('not-found', 'Pedina non trovata');
+    if (!gm && t.data().owner !== uid) throw new Errore('permission-denied', 'Non è la tua pedina');
+    ini = d.ini;
+  }
   let r;
   try { r = rollFormula(formula, rnd); } catch (e) { throw new Errore('invalid-argument', e.message); }
-  const doc = { by: uid, name: String(me.name || '?').slice(0, 40), formula, label, total: r.total, parts: r.parts, crit: r.crit, ts: Date.now() };
+  const name = String(me.name || '?').slice(0, 40), ts = Date.now();
+  const doc = { by: uid, name, formula, label, total: r.total, parts: r.parts, crit: r.crit, ts };
+  if (ini) doc.ini = ini;
   if (secret) doc.secret = true;
   const ref = db.collection('tables/' + d.tid + '/' + (secret ? 'gmRolls' : 'rolls')).doc();
-  await ref.set(doc);
+  let stub = null;
+  if (secret && !gm) { stub = db.collection('tables/' + d.tid + '/rolls').doc(); doc.stub = stub.id; }
+  await ref.set(doc);                    // prima il tiro vero, poi il segnaposto: chi vede tutti e due nasconde il segnaposto
+  if (stub) await stub.set({ by: uid, name, formula: '', label: '', total: null, parts: [], crit: '', ts, secret: true, hid: true });
   return Object.assign({ id: ref.id }, doc);       // il risultato completo: il browser lo mostra subito
 }
 

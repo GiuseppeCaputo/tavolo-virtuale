@@ -208,9 +208,11 @@ service cloud.firestore {
         }
       }
       // Tiri di dado: li scrive solo il server (funzione «tira»), quindi nessuno può inventarsi un risultato.
-      // Quelli segreti del Master stanno in gmRolls e li vede solo lui. Il Master può svuotare lo storico.
+      // Quelli segreti stanno in gmRolls: li vede il Master, e ogni giocatore vede i propri (by).
+      // Il Master può svuotare lo storico.
       match /gmRolls/{r} {
-        allow read, delete: if signedIn() && isGm(tid);
+        allow read: if signedIn() && (isGm(tid) || (isMember(tid) && resource.data.by == me()));
+        allow delete: if signedIn() && isGm(tid);
       }
       match /rolls/{r} {
         allow read: if signedIn() && isMember(tid);

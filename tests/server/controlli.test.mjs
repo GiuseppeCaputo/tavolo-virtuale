@@ -35,14 +35,24 @@ test('tiri di dado', async () => {
   const { db, D } = nuovoDb();
   const r = await tira(db, 'p1', { tid: 'T', formula: '1d20+5', label: 'Attacco' }, rnd);
   assert.equal(r.total, 25); assert.equal(r.name, 'Marco'); assert.equal(r.crit, 'max');
-  const s = await tira(db, 'p1', { tid: 'T', formula: '2d6', secret: true }, rnd);
-  assert.equal(s.secret, undefined, 'il tiro segreto di un giocatore non deve essere segreto (per ora)');
+  const s = await tira(db, 'p1', { tid: 'T', formula: '2d6', label: 'Furtività', secret: true }, rnd);
+  assert.equal(s.secret, true); assert.equal(s.total, 12); assert.ok(s.stub, 'segnaposto pubblico');
+  const ph = D['tables/T/rolls/' + s.stub];
+  assert.equal(ph.total, null); assert.equal(ph.label, ''); assert.equal(ph.hid, true, 'il segnaposto non dice né il risultato né il motivo');
+  assert.equal(D['tables/T/gmRolls/' + s.id].by, 'p1');
   const g = await tira(db, 'gm', { tid: 'T', formula: '4d6kh3', secret: true }, rnd);
   assert.equal(g.total, 18); assert.equal(g.secret, true);
   const vant = await tira(db, 'p1', { tid: 'T', formula: '2d20kh1+3' }, rnd);
   assert.equal(vant.total, 23);
-  assert.equal(Object.keys(D).filter(k => k.includes('/rolls/')).length, 3);
-  assert.equal(Object.keys(D).filter(k => k.includes('/gmRolls/')).length, 1);
+  assert.equal(Object.keys(D).filter(k => k.includes('/rolls/')).length, 3);      // 2 pubblici + 1 segnaposto
+  assert.equal(Object.keys(D).filter(k => k.includes('/gmRolls/')).length, 2);
+  // iniziativa: solo per la propria pedina (il Master per tutte)
+  const i1 = await tira(db, 'p1', { tid: 'T', formula: '1d20+2', label: 'Iniziativa', ini: 'marco' }, rnd);
+  assert.equal(i1.ini, 'marco');
+  await errore(() => tira(db, 'p1', { tid: 'T', formula: '1d20', ini: 'orco' }, rnd), 'permission-denied');
+  await errore(() => tira(db, 'p1', { tid: 'T', formula: '1d20', ini: 'nessuna' }, rnd), 'not-found');
+  await errore(() => tira(db, 'p1', { tid: 'T', formula: '1d20', ini: '../x' }, rnd), 'invalid-argument');
+  assert.equal((await tira(db, 'gm', { tid: 'T', formula: '1d20', ini: 'orco' }, rnd)).ini, 'orco');
   await errore(() => tira(db, 'p1', { tid: 'T', formula: 'ciao' }, rnd), 'invalid-argument');
   await errore(() => tira(db, 'p1', { tid: 'T', formula: '100d6+100d6+100d6' }, rnd), 'invalid-argument');
   await errore(() => tira(db, 'x', { tid: 'T', formula: '1d20' }, rnd), 'permission-denied');

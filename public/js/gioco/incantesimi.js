@@ -122,7 +122,7 @@ export async function castSpell(i) {
   if (sp.kind === 'atk' && s.spell.ab) {
     const t = tok(), gm = isGm() && t && t.owner !== S.user.uid;
     const adv = W.adv; if (W.adv) { W.adv = 0; render(); }
-    await roll(R.d20(R.spellAtk(s), adv, exh()), ((gm ? (s.nome || '').split(' ')[0] + ': ' : '') + (sp.n || 'Incantesimo') + ': attacco').slice(0, 40), false);
+    await roll(R.d20(R.spellAtk(s), adv, exh()), ((gm ? (s.nome || '').split(' ')[0] + ': ' : '') + (sp.n || 'Incantesimo') + ': attacco').slice(0, 40));
   } else if (sp.kind === 'save' && s.spell.ab) toast((sp.n || 'Incantesimo') + (lv > l ? ' (' + lv + '°)' : '') + ': TS su ' + (R.ABIL_NAME[sp.sab] || '?') + ', CD ' + R.spellDC(s));
   else toast((sp.n || 'Incantesimo') + ' lanciato' + (l ? ' (slot di ' + lv + '°)' : ''));
 }

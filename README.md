@@ -38,7 +38,7 @@ public/                  le pagine pubblicate su Firebase Hosting
       incantesimi.js     scheda del personaggio, pagina 2: incantesimi (slot, concentrazione, lancio, danni ai livelli superiori)
       scheda.js          scheda del personaggio (pagina 1 come la scheda ufficiale + pagina 2 Incantesimi da sfogliare; Modifica/Gioca, cariche colorate, slot, concentrazione, tiri, riposi, tema; anche in 3D)
       regole.js          calcoli delle regole 2024 per la scheda (competenza, TS, abilità, CA, PF, slot, cariche delle classi, maestrie)
-      combattimento.js   iniziativa, turni e round nella finestra fluttuante (Master e giocatori)
+      combattimento.js   iniziativa (anche presa dai tiri della scheda), turni e round nella finestra fluttuante
       barre.js           PF e barre extra con 👁/🙈, opzioni «Mostra / nascondi»
       dadi.js            formule, tiri, storico, riquadro del risultato
       menu.js            menu degli strumenti (Sposta, Muri e porte…)
@@ -97,8 +97,8 @@ lo si importa in `main.js` e ci si iscrive agli avvisi necessari.
 | Storage `tables/{id}/tokens/…` | immagini delle pedine, JPEG 256×256 (campi `img` e `imgPath` della pedina) | membri; le carica solo il Master |
 | `tables/{id}/tokenPriv/{id}` | dati completi delle pedine: PF, barre anche 🙈, CA, creatura del bestiario (`mon`), condizioni segrete del Master (`scond`) | Master e proprietario |
 | `tables/{id}/gmTokens/{id}` | pedine nascoste ai giocatori (anche quelle coperte dalla nebbia) | solo il Master |
-| `tables/{id}/rolls/{id}` | tiri di dado | membri |
-| `tables/{id}/gmRolls/{id}` | tiri segreti del Master | solo il Master |
+| `tables/{id}/rolls/{id}` | tiri di dado (`ini` = pedina, se è un tiro d'iniziativa dalla scheda) | membri |
+| `tables/{id}/gmRolls/{id}` | tiri segreti: del Master e dei giocatori (per gli altri, in `rolls` resta un segnaposto senza risultato) | il Master tutti; ogni giocatore i propri |
 | `tables/{id}/gm/notes` | note segrete del Master | solo il Master |
 | `tables/{id}/presence/{uid}` | ora dell'ultimo segnale di ciascuno (in linea = negli ultimi 3 minuti) | membri; ognuno scrive solo il suo |
 
