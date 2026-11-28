@@ -1,7 +1,7 @@
 # Pubblicazione automatica a ogni modifica su main:
 #  1. controlli: analizzatore del codice (si ferma se trova errori veri, per esempio variabili non definite)
 #  2. sito: le pagine su Firebase Hosting
-#  3. regole e funzioni: solo se sono cambiati firestore.rules, storage.rules, functions/ o questo file
+#  3. regole e funzioni: solo se sono cambiati firestore.rules, storage.rules, firebase.json, functions/ o questo file
 # Si può anche lanciare a mano da GitHub (Actions → «Pubblica su Firebase» → Run workflow),
 # scegliendo di ripubblicare tutto: utile da un altro PC senza la cartella del progetto.
 name: Pubblica su Firebase
@@ -57,7 +57,7 @@ jobs:
           if ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then BEFORE="HEAD~1"; fi
           CAMBIATI=$(git diff --name-only "$BEFORE" HEAD)
           echo "$CAMBIATI"
-          if echo "$CAMBIATI" | grep -qE '^(firestore\.rules|storage\.rules|firestore\.indexes\.json|\.github/workflows/firebase-hosting-merge\.yml)$'; then echo "regole=1" >> $GITHUB_OUTPUT; fi
+          if echo "$CAMBIATI" | grep -qE '^(firestore\.rules|storage\.rules|firestore\.indexes\.json|firebase\.json|\.github/workflows/firebase-hosting-merge\.yml)$'; then echo "regole=1" >> $GITHUB_OUTPUT; fi
           if echo "$CAMBIATI" | grep -qE '^(functions/|\.github/workflows/firebase-hosting-merge\.yml$)'; then echo "funzioni=1" >> $GITHUB_OUTPUT; fi
       - uses: actions/setup-node@v4
         if: steps.cambi.outputs.regole || steps.cambi.outputs.funzioni
