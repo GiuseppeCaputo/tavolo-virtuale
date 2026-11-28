@@ -177,10 +177,11 @@ async function begin(ids, group, hideOthers) {
   toast('Combattimento iniziato: i mostri hanno tirato' + (fromSheet ? ', ' + fromSheet + ' iniziative prese dalle schede' : '') +
     (missing ? '. Mancano ' + missing + ' iniziative: i giocatori possono tirarle dalla scheda, o scrivile tu' : ''));
 }
-async function addMore(ids) {
+// group: raggruppare le creature uguali tra quelle aggiunte (si sceglie ogni volta; di partenza come all'avvio)
+async function addMore(ids, group) {
   if (!ids.length) return;
   const g = clone();
-  (await makeEntries(ids, g.group)).forEach(e => place(g.entries, e));
+  (await makeEntries(ids, group)).forEach(e => place(g.entries, e));
   save(g);
 }
 function setIni(id, v) {
@@ -286,13 +287,6 @@ function avatar(id, color) {
   if (t && t.img) return '<span class="cbAv" style="background:center/cover url(&quot;' + esc(t.img) + '&quot;)"></span>';
   return '<span class="cbAv" style="background:' + esc((t && t.color) || color || '#555') + '">' + esc(t && t.name ? initials(t.name) : '?') + '</span>';
 }
-function hpBar(ids, gm) {
-  const ts = ids.map(tok).filter(t => t && t.maxHp > 0 && t.hp !== undefined);
-  if (!ts.length) return gm ? '<span></span>' : '<span class="muted small">PF nascosti</span>';
-  const pct = Math.max(0, Math.min(1, ts.reduce((a, t) => a + Math.max(0, t.hp) / t.maxHp, 0) / ts.length));
-  const c = pct > .5 ? '#3fb950' : pct > .25 ? '#d29922' : '#e5534b';
-  return '<span class="cbHp" title="' + ts.map(t => t.hp + '/' + t.maxHp).join(', ') + ' PF"><i style="width:' + Math.round(pct * 100) + '%;background:' + c + '"></i></span>';
-}
 const condsOf = ids => { const t = tok(ids[0]); return t ? condIconsHTML(t, 4) + dsHTML(t) : ''; };
 
 function render() {
@@ -349,7 +343,6 @@ function gmHTML(g) {
       '<span class="cbName" title="Centra sulla mappa"><span class="nmT">' + (dd ? '💀 ' : '') + (hidden ? '👁‍🗨 ' : '') + esc(entryName(e)) + (e.bonus != null ? ' <span class="muted small">(' + (e.bonus >= 0 ? '+' : '') + e.bonus + ')</span>' : '') +
       '</span><span class="cbConds">' + condsOf(e.toks) + '</span></span>' +
       '<input class="cbIni' + (e.roll && !e.manual ? ' fromSheet' : '') + '" type="number" value="' + (e.ini ?? '') + '" placeholder="…" title="' + (e.roll && !e.manual ? 'Iniziativa tirata dalla scheda (scrivendo un valore lo fissi tu)' : 'Iniziativa') + '">' +
-      hpBar(e.toks, true) +
       '<span class="cbAct">' +
       '<button class="cbIcon" data-act="jump" title="Vai a questo turno">▶</button><button class="cbIcon" data-act="del" title="Togli dal combattimento">✕</button></span></div>';
   });
@@ -366,8 +359,7 @@ function playerHTML(p, mine) {
     const me = mine && e.id === mine.id;
     h += '<div class="cbRow' + (p.turn === e.id ? ' cur' : '') + (e.dead ? ' dead' : '') + (me ? ' mine' : '') + '" data-id="' + e.id + '">' + avatar(e.toks[0]) +
       '<span class="cbName"><span class="nmT">' + (e.dead ? '💀 ' : '') + esc(e.name) + (me ? ' (tu)' : '') + '</span><span class="cbConds">' + condsOf(e.toks) + '</span></span>' +
-      '<span class="cbIniV">' + (e.pc ? (e.ini ?? '…') : (e.set ? '—' : '…')) + '</span>' +
-      (e.pc ? hpBar(e.toks, false) : '<span></span>') + '</div>';
+      '<span class="cbIniV">' + (e.pc ? (e.ini ?? '…') : (e.set ? '—' : '…')) + '</span></div>';
   });
   h += '</div>' + (waiting.length ? '<div class="cbWait">In attesa di iniziativa: ' + esc(waiting.join(', ')) + '</div>' : '');
   if (myTurn(p, mine)) h += '<div class="cbFoot">' + endBtn(p) + '</div>';
@@ -397,8 +389,8 @@ function setupHTML() {
       '<span class="cbName">' + (t.hidden ? '👁‍🗨 ' : '') + esc(t.name) + (isPlayerTok(t) ? ' <span class="muted small">· PG</span>' : t.mon ? ' <span class="muted small">· bestiario</span>' : '') + '</span></label>';
   });
   h += '</div>';
-  if (!adding) h += '<label class="cbOpt"><input type="checkbox" id="cbGroup" checked> Raggruppa le creature uguali (un solo tiro)</label>' +
-    '<label class="cbOpt"><input type="checkbox" id="cbHideNew"> Nascondi il combattimento a chi non partecipa</label>';
+  h += '<label class="cbOpt"><input type="checkbox" id="cbGroup"' + (!adding || C.gm.group ? ' checked' : '') + '> Raggruppa le creature uguali (un solo tiro)</label>';
+  if (!adding) h += '<label class="cbOpt"><input type="checkbox" id="cbHideNew"> Nascondi il combattimento a chi non partecipa</label>';
   h += '<div class="cbFoot"><button class="btn" id="cbCancel">Annulla</button><button class="btn pri" id="cbGo">' + (adding ? 'Aggiungi' : '⚔ Inizia il combattimento') + '</button></div>';
   return h;
 }
@@ -415,7 +407,7 @@ function wire(gm) {
   if (C.mode) {
     const picked = () => [...win.querySelectorAll('.cbPick input:checked')].map(i => i.value);
     q('#cbCancel').onclick = () => { C.mode = ''; render(); };
-    q('#cbGo').onclick = () => C.mode === 'add' ? addMore(picked()) : begin(picked(), q('#cbGroup').checked, q('#cbHideNew').checked);
+    q('#cbGo').onclick = () => C.mode === 'add' ? addMore(picked(), q('#cbGroup').checked) : begin(picked(), q('#cbGroup').checked, q('#cbHideNew').checked);
     return;
   }
   win.querySelectorAll('.cbIni').forEach(inp => {

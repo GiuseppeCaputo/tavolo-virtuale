@@ -38,6 +38,7 @@ public/                  le pagine pubblicate su Firebase Hosting
       incantesimi.js     scheda del personaggio, pagina 2: incantesimi (slot, concentrazione, lancio, danni ai livelli superiori)
       scheda.js          scheda del personaggio (pagina 1 come la scheda ufficiale + pagina 2 Incantesimi da sfogliare; Modifica/Gioca, cariche colorate, slot, concentrazione, tiri, riposi, tema; anche in 3D)
       regole.js          calcoli delle regole 2024 per la scheda (competenza, TS, abilità, CA, PF, slot, cariche delle classi, maestrie)
+      pannello.js        pannello a destra allargabile (bordo sinistro)
       combattimento.js   iniziativa (anche presa dai tiri della scheda), turni e round nella finestra fluttuante
       barre.js           PF e barre extra con 👁/🙈, opzioni «Mostra / nascondi»
       dadi.js            formule, tiri, storico, riquadro del risultato

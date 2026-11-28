@@ -100,7 +100,8 @@ function init3D(T) {
     const dx = e.clientX - dragL.x, dy = e.clientY - dragL.y;
     if (Math.hypot(e.clientX - dragL.sx, e.clientY - dragL.sy) > 6) cancelHold3D();
     if (Math.abs(dx) + Math.abs(dy) > 3) dragL.moved = true;
-    v3.yaw -= dx * 0.005; v3.pitch = Math.max(-1.3, Math.min(1.3, v3.pitch - dy * 0.005));
+    // «afferri» la scena: trascinando a destra la visuale gira a sinistra, in alto guarda in basso (e viceversa)
+    v3.yaw += dx * 0.005; v3.pitch = Math.max(-1.3, Math.min(1.3, v3.pitch + dy * 0.005));
     dragL.x = e.clientX; dragL.y = e.clientY;
   });
   cv.addEventListener('pointerup', e => {
