@@ -71,7 +71,7 @@ jobs:
       # tre passaggi separati: se uno si ferma, gli altri vanno avanti lo stesso
       - name: Pubblica le regole di Firestore
         if: steps.cambi.outputs.regole
-        run: npx --yes firebase-tools@latest deploy --only firestore:rules,firestore:indexes --project tavolo-virtuale --non-interactive
+        run: npx --yes firebase-tools@latest deploy --only firestore:rules --project tavolo-virtuale --non-interactive
       - name: Pubblica le regole di Storage
         if: ${{ !cancelled() && steps.cambi.outputs.regole }}
         run: npx --yes firebase-tools@latest deploy --only storage --project tavolo-virtuale --non-interactive
