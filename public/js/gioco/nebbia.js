@@ -15,16 +15,20 @@ const active = () => S.fog.on || (!isGm() && !S.fogLoaded);
 // la casella (colonna, riga) è visibile ai giocatori?
 export const cellVisible = (c, r) => !active() || revealed().has(c + ',' + r);
 // una pedina (o un'area di lato sz) è visibile se almeno una sua casella è rivelata
+// caselle toccate da una pedina di lato sz in x,y (le minuscole, da ½, stanno anche su mezze caselle)
+export function cellsOf(x, y, sz) {
+  const out = [], s = sz || 1;
+  for (let c = Math.floor(x); c < Math.ceil(x + s); c++) for (let r = Math.floor(y); r < Math.ceil(y + s); r++) out.push(c + ',' + r);
+  return out;
+}
 export function areaVisible(x, y, sz) {
   if (!active()) return true;
-  for (let i = 0; i < (sz || 1); i++) for (let j = 0; j < (sz || 1); j++) if (revealed().has((x + i) + ',' + (y + j))) return true;
-  return false;
+  return cellsOf(x, y, sz).some(k => revealed().has(k));
 }
 // tutte le caselle dell'area sono rivelate? (dove un giocatore può lasciare la sua pedina)
 export function areaClear(x, y, sz) {
   if (!active()) return true;
-  for (let i = 0; i < (sz || 1); i++) for (let j = 0; j < (sz || 1); j++) if (!revealed().has((x + i) + ',' + (y + j))) return false;
-  return true;
+  return cellsOf(x, y, sz).every(k => revealed().has(k));
 }
 // un punto della mappa (pixel) è in una casella rivelata?
 export function pointVisible(px, py) {

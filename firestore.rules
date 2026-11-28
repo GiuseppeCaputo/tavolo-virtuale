@@ -63,7 +63,7 @@ service cloud.firestore {
         allow read: if signedIn() && (isGm(tid) || (isMember(tid)
           && (resource.data.scene == '*' || resource.data.scene == activeScene(tid))));
         allow create: if signedIn() && isGm(tid) && okTokName(request.resource.data.name)
-          && request.resource.data.x is int && request.resource.data.y is int;
+          && request.resource.data.x is number && request.resource.data.y is number;
         allow delete: if signedIn() && isGm(tid);
         // il proprietario aggiorna ciò che gli altri vedono dei suoi PF, delle sue barre e delle sue condizioni;
         // la posizione invece la cambia solo il server (funzione «muovi»), che controlla gli ostacoli

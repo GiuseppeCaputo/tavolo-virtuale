@@ -54,7 +54,12 @@ export function propCells(props, g) {
   });
   return out;
 }
+// caselle toccate da una pedina di lato sz in x,y (anche la pedina minuscola da ½ casella su mezze caselle)
+export function cellsOf(x, y, sz) {
+  const out = [], s = sz || 1;
+  for (let c = Math.floor(x); c < Math.ceil(x + s); c++) for (let r = Math.floor(y); r < Math.ceil(y + s); r++) out.push(c + ',' + r);
+  return out;
+}
 export function onPropCells(cells, x, y, sz) {
-  for (let i = 0; i < (sz || 1); i++) for (let j = 0; j < (sz || 1); j++) if (cells.has((x + i) + ',' + (y + j))) return true;
-  return false;
+  return cellsOf(x, y, sz).some(k => cells.has(k));
 }

@@ -1,5 +1,5 @@
 // Menu della pedina (tasto destro sulla pedina, in 2D e in 3D): un elenco di categorie; cliccandone una
-// si apre accanto il suo sottomenu. Ci sono «Scheda del personaggio», «Condizioni», «Tiri contro la morte» e «In spalla» (Master);
+// si apre accanto il suo sottomenu. Ci sono «Scheda del personaggio», «Condizioni», «Tiri contro la morte» e «Gruppo» (Master);
 // qui andranno le altre azioni rapide.
 // Lo apre il Master su qualsiasi pedina, il giocatore solo sulla propria.
 import { $, S, isGm, hooks } from './stato.js';
@@ -15,8 +15,8 @@ const CATS = [
   { id: 'sheet', label: '📜 Scheda del personaggio', show: t => !t.mon, act: t => hooks.openCharSheet && hooks.openCharSheet(t.id) },
   { id: 'conds', label: '🩹 Condizioni', count: t => condList(t).length, fill: (box, t) => renderCondEd(box, t, f => hooks.changeTok(t.id, f)) },
   { id: 'ds', label: '💀 Tiri contro la morte', count: dsCount, fill: (box, t) => renderDsEd(box, t, f => hooks.changeTok(t.id, f)) },
-  // in spalla: solo il Master sceglie chi porta chi (pedina portata = più piccola sopra il portatore)
-  { id: 'carry', label: '🎒 In spalla', show: () => isGm(), count: t => (t.carriedBy ? 1 : 0) + S.tokens.filter(x => x.carriedBy === t.id).length, fill: (box, t) => hooks.carryEd(box, t) },
+  // gruppo: il Master unisce pedine che si muovono insieme (anche una minuscola sopra una grande, «in spalla»)
+  { id: 'grp', label: '🔗 Gruppo', show: () => isGm(), count: t => t.grp ? S.tokens.filter(x => x.grp === t.grp).length : 0, fill: (box, t) => hooks.groupEd(box, t) },
 ];
 
 export function openTokMenu(id, clientX, clientY) {

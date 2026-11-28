@@ -59,9 +59,6 @@ button,input,select{font:inherit;color:inherit}
 .token.mine{cursor:grab}
 .token.dragging{transition:none;z-index:50;box-shadow:0 8px 18px rgba(0,0,0,.7)}
 .token.sel{outline:3px solid var(--gold);outline-offset:3px}
-/* in spalla: più piccola sopra chi la porta; il nome sotto lascerebbe confusione, si vede nel titolo */
-.token.carried{box-shadow:0 0 0 2px #000,0 3px 8px rgba(0,0,0,.7)}
-.token.carried .nm,.token.carried .bars,.token.carried .ds{display:none}
 .token .nm{position:absolute;top:100%;margin-top:3px;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:11px;font-weight:600;background:rgba(0,0,0,.7);padding:1px 6px;border-radius:8px}
 .token .hp{position:absolute;bottom:-2px;left:8%;width:84%;height:5px;background:#000a;border-radius:3px;overflow:hidden}
 .token .hp i{display:block;height:100%}
@@ -155,6 +152,9 @@ input[type=color]{width:42px;height:32px;padding:0;border:1px solid var(--line);
 /* pedine nascoste, etichetta con PF e barre */
 .token.hiddenTok{opacity:.45;border-style:dashed}
 .token .eye{position:absolute;top:-6px;right:-6px;font-size:13px}
+.token .grpMark{position:absolute;top:-6px;left:-6px;font-size:11px;filter:drop-shadow(0 1px 1px #000)}
+.token .grpMark[hidden]{display:none}
+.token.tiny .nm{font-size:9px}
 #tokens.nonames .token .nm{display:none}
 .token .bars{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);margin-bottom:.4em;display:flex;flex-direction:column;gap:.15em;
   padding:.15em;background:rgba(12,10,8,.55);border-radius:.4em;pointer-events:none;font-weight:600;text-shadow:0 1px 1px #000;z-index:2}
@@ -349,9 +349,9 @@ select.tb{width:auto;max-width:220px;padding:0 8px}
 .tmArrow{margin-left:auto;color:var(--muted)}
 .tmCount{background:#7f1d1d;color:#fff;border-radius:8px;padding:0 6px;font-size:11px}
 .tmSubBody{padding:6px 10px 4px}
-.carryList{display:flex;flex-direction:column;gap:3px;max-height:260px;overflow:auto;margin-bottom:6px}
-.carryRow{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 8px;border-radius:6px;background:var(--panel2);border:1px solid var(--line);color:var(--text);font:inherit;text-align:left;cursor:pointer;margin-bottom:3px}
-button.carryRow:hover{border-color:var(--gold)}
+.grpList{display:flex;flex-direction:column;gap:2px;max-height:260px;overflow:auto;margin-bottom:6px}
+.grpRow{display:flex;align-items:center;gap:8px;padding:4px 6px;border-radius:6px;cursor:pointer;min-width:0;margin:0;color:var(--text)}
+.grpRow:hover{background:var(--panel2)}
 .tmSubBody .condHead b{display:none}
 .tmSubBody .condHead{justify-content:flex-end;margin-bottom:4px}
 
@@ -364,7 +364,7 @@ button.carryRow:hover{border-color:var(--gold)}
 .token.down{z-index:1}
 .token.mine{z-index:3}
 .token.sel{z-index:4}
-.token.carried{z-index:5}
+.token.tiny{z-index:5}
 .token.dragging{z-index:50}
 
 /* tiri salvezza contro la morte */

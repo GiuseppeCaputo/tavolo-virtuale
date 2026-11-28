@@ -5,8 +5,9 @@
 //                   PF solo per le pedine dei giocatori e solo se non sono 🙈
 //   tokenPriv/{id}  i dati completi (PF, barre anche 🙈, CA): li leggono il Master e il proprietario
 //   gmTokens/{id}   le pedine nascoste ai giocatori, per intero: solo il Master
-// «In spalla»: carry = id della pedina che la porta. Sta sopra di lei (più piccola) e si muove con lei;
-// la posizione salvata resta quella del portatore (la aggiorna chi lo sposta: il Master o il server).
+// Gruppo: grp = id del gruppo (lo crea il Master dal tasto destro). Spostando una pedina si spostano tutte quelle
+// del gruppo; lo muove il Master e ogni giocatore che ci ha una pedina sua. Taglia ½ = minuscola (¼ di casella):
+// sta anche sulle mezze caselle, per esempio sull'angolo di una pedina più grande («in spalla», con un gruppo).
 import { db, doc, collection, setDoc, updateDoc, writeBatch, chiama } from '../firebase.js';
 import { $, vp, S, tid, isGm, grid, on, emit, select, toast, errMsg, esc, confirmInline, memberName, initials, svgEl, hooks } from './stato.js';
 import { toWorld, centerOn } from './camera.js';
@@ -18,8 +19,9 @@ import { cleanConds, condIconsHTML } from './condizioni.js';
 import { cleanDs, dsHTML } from './tirimorte.js';
 import { openTokMenu, refreshTokMenu } from './menupedina.js';
 
-// una pedina portata in spalla (carriedBy) la muove chi la porta: il giocatore non la sposta da sola
-export const canMove = t => isGm() || (t.owner === S.user.uid && !t.hidden && !t.carriedBy);
+export const groupOf = t => t && t.grp ? S.tokens.filter(o => o.grp === t.grp) : (t ? [t] : []);
+export const canMove = t => isGm() || (!t.hidden && (t.owner === S.user.uid || (!!t.grp && groupOf(t).some(o => o.owner === S.user.uid && !o.hidden))));
+const STEP = t => (t.size || 1) < 1 ? 0.5 : 1;            // le minuscole si fermano anche a metà casella
 // a terra: PF a 0 (chi conosce i PF) oppure segnato nei dati pubblici
 export const isDown = t => (t.maxHp > 0 && t.hp !== undefined && t.hp <= 0) || (!!t.down && !(t.maxHp > 0 && t.hp > 0));
 const ref = (col, id) => doc(db, 'tables', tid, col, id);
@@ -37,24 +39,18 @@ const loaded = { pub: false, priv: false, hid: false };
 const at = p => p.scene === '*' && p.pos && p.pos[S.scene] ? p.pos[S.scene] : { x: p.x, y: p.y };
 const inScene = p => !p.scene || p.scene === S.scene || p.scene === '*';
 function merge() {
-  let list = [];
+  const list = [];
   Object.values(pub).filter(inScene).forEach(p => {
     const pp = at(p), mv = moving[p.id];
     // la pedina resta dove l'ho lasciata finché il database non la mostra lì (niente salti indietro)
     if (mv && ((pp.x === mv.x && pp.y === mv.y) || Date.now() - mv.t > 15000)) delete moving[p.id];
     const t = Object.assign({}, p, pp, priv[p.id] || {}, local[p.id] || {}, moving[p.id] ? { x: moving[p.id].x, y: moving[p.id].y } : {});
     t.id = p.id; t.owner = p.owner || '';
+    // giocatori: le pedine altrui nella nebbia non si mostrano (il Master le nasconde anche nei dati, vedi fogSync)
+    if (!isGm() && t.owner !== S.user.uid && !areaVisible(t.x, t.y, t.size || 1)) return;
     list.push(t);
   });
   Object.values(hid).filter(inScene).forEach(h => list.push(Object.assign({}, h, at(h), { hidden: true }, local[h.id] || {}, { id: h.id })));
-  // in spalla: la pedina sta dove sta chi la porta (anche mentre il suo spostamento aspetta il server)
-  const by = Object.fromEntries(list.map(t => [t.id, t]));
-  list.forEach(t => {
-    const c = t.carry && t.carry !== t.id && by[t.carry];
-    if (c && !c.carry) { t.x = c.x; t.y = c.y; t.carriedBy = c.id; }
-  });
-  // giocatori: le pedine altrui nella nebbia non si mostrano (il Master le nasconde anche nei dati, vedi fogSync)
-  if (!isGm()) list = list.filter(t => t.hidden || t.owner === S.user.uid || areaVisible(t.x, t.y, t.size || 1));
   S.tokens = list;
   emit('pedine');
   if (isGm() && loaded.pub && loaded.priv && loaded.hid && S.members.length && !merge.migrated) { merge.migrated = true; migrate(); }
@@ -74,11 +70,11 @@ function migrate() {
 // come appare la pedina a tutti, e i suoi dati completi
 function pubForm(t) {
   const hideName = nameHidden(t);
-  // il giocatore salva la posizione com'è nel database (la cambia solo il server): conta per le pedine in spalla
+  // il giocatore salva la posizione com'è nel database (la cambia solo il server, anche quella del suo gruppo)
   const raw = !isGm() && pub[t.id] ? at(pub[t.id]) : t;
   const o = { name: hideName ? '' : t.name, color: t.color || '#7f1d1d', x: raw.x, y: raw.y, size: t.size || 1, owner: t.owner || '', scene: t.scene || S.scene };
   if (o.scene === '*') o.pos = Object.assign({}, t.pos, { [S.scene]: { x: raw.x, y: raw.y } });   // posizione in questa scena
-  if (t.carry) o.carry = t.carry;                              // in spalla a un'altra pedina
+  if (t.grp) o.grp = t.grp;                                    // gruppo: si muove insieme
   if (t.createdAt) o.createdAt = t.createdAt;
   if (!hideName && !isPlayer(t.owner)) o.nv = true;            // nome della creatura mostrato ai giocatori
   if (t.img) { o.img = t.img; o.imgPath = t.imgPath || ''; }   // immagine: la cambia solo il Master
@@ -129,40 +125,34 @@ async function createTokens(list) {
 }
 hooks.createTokens = createTokens;
 
-/* ---------- in spalla (solo Master, dal menu del tasto destro) ---------- */
-// casella libera accanto a chi la portava, dove far scendere la pedina
-function dropCell(c, t) {
-  const g = grid(), sz = t.size || 1, cs = c.size || 1;
-  const cols = Math.max(1, Math.floor(((S.board.w || 1500) - g.ox) / g.size)), rows = Math.max(1, Math.floor(((S.board.h || 1000) - g.oy) / g.size));
-  const busy = (x, y) => onProp(x, y, sz) || S.tokens.some(o => o.id !== t.id && !o.carriedBy && x < o.x + (o.size || 1) && o.x < x + sz && y < o.y + (o.size || 1) && o.y < y + sz);
-  const tries = [[cs, 0], [0, cs], [-sz, 0], [0, -sz], [cs, cs], [-sz, cs], [cs, -sz], [-sz, -sz]];
-  const ok = ([dx, dy]) => { const x = c.x + dx, y = c.y + dy; return x >= 0 && y >= 0 && x + sz <= cols && y + sz <= rows; };
-  const free = tries.filter(ok).find(([dx, dy]) => !busy(c.x + dx, c.y + dy)) || tries.find(ok) || [0, 0];
-  return { x: c.x + free[0], y: c.y + free[1] };
+/* ---------- gruppi (solo Master, dal menu del tasto destro) ---------- */
+// sottomenu «🔗 Gruppo»: le pedine della scena da spuntare; spuntarne una la unisce al gruppo di questa
+function renderGroupEd(box, t) {
+  const mine = groupOf(t), ids = new Set(mine.map(o => o.id));
+  const others = S.tokens.filter(o => o.id !== t.id).sort((a, b) => (ids.has(b.id) - ids.has(a.id)) || (isPlayer(b.owner) - isPlayer(a.owner)) || shownName(a).localeCompare(shownName(b)));
+  box.innerHTML = '<p class="small muted">Le pedine del gruppo si muovono insieme. Lo muovi tu e ogni giocatore che ci ha una sua pedina. ' +
+    'Alt mentre trascini: muovi solo quella pedina (per sistemarle).</p>' +
+    (others.length ? '<div class="grpList">' + others.map(o => '<label class="grpRow"><input type="checkbox" value="' + o.id + '"' + (ids.has(o.id) ? ' checked' : '') + '><span>' +
+      esc(shownName(o)) + (o.owner ? ' <span class="muted small">· ' + esc(memberName(o.owner)) + '</span>' : '') + (o.grp && !ids.has(o.id) ? ' <span class="muted small">· in un altro gruppo</span>' : '') + '</span></label>').join('') + '</div>'
+      : '<p class="small muted">Nessun\'altra pedina in questa scena.</p>') +
+    (mine.length > 1 ? '<button class="btn wide danger" id="grpOff">Sciogli il gruppo</button>' : '');
+  box.querySelectorAll('.grpRow input').forEach(c => c.onchange = () => {
+    const o = S.tokens.find(x => x.id === c.value); if (!o) return;
+    if (c.checked) {
+      const gid = t.grp || doc(collection(db, 'tables', tid, 'tokens')).id;
+      if (!t.grp) change(t.id, { grp: gid });
+      const old = groupOf(o).filter(x => x.id !== o.id);
+      change(o.id, { grp: gid });
+      if (o.grp && o.grp !== gid && old.length === 1) change(old[0].id, { grp: '' });   // il suo vecchio gruppo resta da solo
+    } else {
+      change(o.id, { grp: '' });
+      if (groupOf(t).filter(x => x.id !== o.id).length <= 1) change(t.id, { grp: '' });
+    }
+  });
+  const off = box.querySelector('#grpOff');
+  if (off) off.onclick = () => groupOf(t).forEach(o => change(o.id, { grp: '' }));
 }
-export function carry(t, c) { change(t.id, { carry: c.id, x: c.x, y: c.y }); }
-export function uncarry(t) {
-  const c = S.tokens.find(x => x.id === t.carriedBy);
-  change(t.id, Object.assign({ carry: '' }, c ? dropCell(c, t) : {}));
-}
-// sottomenu «🎒 In spalla»: chi la porta (o chi porta lei), con i pulsanti per salire e scendere
-function renderCarryEd(box, t) {
-  const name = x => esc(shownName(x)) + (x.owner ? ' <span class="muted small">· ' + esc(memberName(x.owner)) + '</span>' : '');
-  const on = S.tokens.find(x => x.id === t.carriedBy), mine = carriedBy(t.id);
-  let h = '';
-  if (on) h = '<p class="small">In spalla a <b>' + esc(shownName(on)) + '</b>: si muove con lei.</p><button class="btn wide" data-off="' + t.id + '">⬇ Fai scendere</button>';
-  else if (mine.length) h = '<p class="small">Porta in spalla:</p>' + mine.map(m => '<div class="carryRow"><span>' + name(m) + '</span><button class="btn small" data-off="' + m.id + '">⬇ Scendi</button></div>').join('');
-  else {
-    const cand = S.tokens.filter(x => x.id !== t.id && !x.carriedBy).sort((a, b) => (isPlayer(b.owner) - isPlayer(a.owner)) || shownName(a).localeCompare(shownName(b)));
-    h = '<p class="small muted">Chi la porta? La pedina sale sopra di lei e si muove con lei; il giocatore la sposta con la sua.</p>' +
-      (cand.length ? '<div class="carryList">' + cand.map(x => '<button class="carryRow" data-on="' + x.id + '"><span>' + name(x) + '</span><span>🎒</span></button>').join('') + '</div>'
-        : '<p class="small muted">Nessun\'altra pedina in questa scena.</p>');
-  }
-  box.innerHTML = h;
-  box.querySelectorAll('[data-on]').forEach(b => b.onclick = () => { const c = S.tokens.find(x => x.id === b.dataset.on); if (c) { carry(t, c); toast('«' + shownName(t) + '» in spalla a «' + shownName(c) + '»'); } });
-  box.querySelectorAll('[data-off]').forEach(b => b.onclick = () => { const m = S.tokens.find(x => x.id === b.dataset.off); if (m) uncarry(m); });
-}
-hooks.carryEd = renderCarryEd;
+hooks.groupEd = renderGroupEd;
 hooks.changeTok = (id, f) => change(id, f);
 // modifica: subito a schermo, salvataggio dopo 0,4 s (più clic di fila = un solo salvataggio)
 const timers = {};
@@ -190,23 +180,29 @@ function fogSync() {
   });
 }
 // Il Master sposta direttamente; il giocatore chiede al server (funzione «muovi»), che controlla
-// che la pedina sia sua e che nella casella non ci sia un oggetto.
-// Chi porta qualcuno in spalla se lo porta dietro; il Master che sposta la pedina portata la fa scendere.
-const posUp = (raw, x, y) => raw.scene === '*' ? { ['pos.' + S.scene]: { x, y } } : { x, y };
+// che la pedina sia sua (o del suo gruppo) e che nelle caselle non ci siano oggetti o nebbia.
+// Con un gruppo si spostano tutte le pedine della stessa distanza (a caselle intere se ce n'è una normale);
+// solo = il Master sposta solo quella pedina (Alt mentre trascina), per sistemare il gruppo.
 const rawOf = id => pub[id] || hid[id];
-export const carriedBy = id => S.tokens.filter(t => t.carriedBy === id);
-export async function moveTo(t, x, y) {
-  const raw = rawOf(t.id) || t;
+const stored = t => { const r = rawOf(t.id); return r ? at(r) : { x: t.x, y: t.y }; };
+export async function moveTo(t, x, y, solo) {
+  const list = solo ? [t] : groupOf(S.tokens.find(o => o.id === t.id) || t);
+  const from = stored(t);
+  let dx = x - from.x, dy = y - from.y;
+  if (list.length > 1 && list.some(m => (m.size || 1) >= 1)) { dx = Math.round(dx); dy = Math.round(dy); }
   if (isGm()) {
     const b = writeBatch(db);
-    b.update(ref(t.hidden ? 'gmTokens' : 'tokens', t.id), Object.assign(posUp(raw, x, y), t.carriedBy ? { carry: '' } : {}));
-    carriedBy(t.id).forEach(c => { const r = rawOf(c.id); if (r) b.update(ref(c.hidden ? 'gmTokens' : 'tokens', c.id), posUp(r, x, y)); });
+    list.forEach(m => {
+      const r = rawOf(m.id) || m, p = stored(m), nx = p.x + dx, ny = p.y + dy;
+      b.update(ref(m.hidden ? 'gmTokens' : 'tokens', m.id), r.scene === '*' ? { ['pos.' + S.scene]: { x: nx, y: ny } } : { x: nx, y: ny });
+    });
     return b.commit();
   }
-  const mv = moving[t.id] = { x, y, t: Date.now() };
+  const mv = {};
+  list.forEach(m => { const p = stored(m); mv[m.id] = moving[m.id] = { x: p.x + dx, y: p.y + dy, t: Date.now() }; });
   merge();
-  try { await chiama('muovi', { tid, id: t.id, x, y }); }
-  catch (er) { if (moving[t.id] === mv) { delete moving[t.id]; merge(); } throw er; }
+  try { await chiama('muovi', { tid, id: t.id, x: from.x + dx, y: from.y + dy }); }
+  catch (er) { Object.keys(mv).forEach(id => { if (moving[id] === mv[id]) delete moving[id]; }); merge(); throw er; }
 }
 
 export function renderTokens() {
@@ -216,20 +212,14 @@ export function renderTokens() {
     let el = layer.querySelector('[data-id="' + t.id + '"]');
     if (!el) {
       el = document.createElement('div'); el.className = 'token'; el.dataset.id = t.id;
-      el.innerHTML = '<img class="face" alt="" hidden draggable="false"><span class="ini"></span><span class="nm"></span><span class="eye" title="Nascosta ai giocatori">👁‍🗨</span><span class="bars"></span><span class="conds"></span><span class="ds"></span>';
+      el.innerHTML = '<img class="face" alt="" hidden draggable="false"><span class="ini"></span><span class="nm"></span><span class="eye" title="Nascosta ai giocatori">👁‍🗨</span><span class="grpMark">🔗</span><span class="bars"></span><span class="conds"></span><span class="ds"></span>';
       el.addEventListener('pointerdown', tokenDown);
       el.addEventListener('contextmenu', e => { e.preventDefault(); e.stopPropagation(); openTokMenu(el.dataset.id, e.clientX, e.clientY); });
       layer.appendChild(el);
     }
     if (el.classList.contains('dragging')) return;
-    let s = (t.size || 1) * g.size, lx = g.ox + t.x * g.size, ty = g.oy + t.y * g.size;
-    const car = t.carriedBy && S.tokens.find(x => x.id === t.carriedBy);
-    if (car) {                    // in spalla: più piccola, sull'angolo in alto a destra di chi la porta
-      const cs = (car.size || 1) * g.size;
-      s = cs * .62; lx = g.ox + car.x * g.size + cs - s * .8; ty = g.oy + car.y * g.size - s * .3;
-    }
-    el.classList.toggle('carried', !!car);
-    el.style.left = lx + 'px'; el.style.top = ty + 'px';
+    const s = (t.size || 1) * g.size;
+    el.style.left = (g.ox + t.x * g.size) + 'px'; el.style.top = (g.oy + t.y * g.size) + 'px';
     el.style.width = el.style.height = s + 'px';
     el.style.background = t.color || '#7f1d1d';
     el.style.fontSize = Math.max(10, s * .36) + 'px';
@@ -244,8 +234,9 @@ export function renderTokens() {
     const nm = el.querySelector('.nm'), nh = isGm() && nameHidden(t);
     nm.textContent = t.name; nm.hidden = !t.name;
     nm.classList.toggle('nh', nh);                                 // Master: nome che i giocatori non vedono
+    const gr = groupOf(t).filter(o => o.id !== t.id);
     el.title = shownName(t) + (nh ? ' · nome nascosto ai giocatori' : '') + (t.owner ? ' · ' + memberName(t.owner) : '') + (t.hidden ? ' · nascosta ai giocatori' : '') +
-      (car ? ' · in spalla a ' + shownName(car) : '');
+      (gr.length ? ' · in gruppo con ' + gr.map(shownName).join(', ') : '');
     // etichetta con PF e barre (nome e valori); «Barre sopra le pedine» la nasconde
     const rows = barRows(t), bEl = el.querySelector('.bars');
     const bk = view.bars && rows.length ? JSON.stringify([rows, g.size, s]) : '';
@@ -264,6 +255,9 @@ export function renderTokens() {
     el.classList.toggle('turn', !!(S.turnToks && S.turnToks.has(t.id)));
     el.classList.toggle('down', isDown(t));   // di turno nel combattimento
     el.querySelector('.eye').hidden = !t.hidden;
+    const gm = groupOf(t);
+    el.querySelector('.grpMark').hidden = gm.length < 2;
+    el.classList.toggle('tiny', (t.size || 1) < 1);
     el.classList.toggle('hiddenTok', !!t.hidden);
     el.classList.toggle('mine', canMove(t));
     el.classList.toggle('sel', S.selected === t.id);
@@ -282,8 +276,14 @@ function tokenDown(e) {
   if (!t) return;
   select(t.id);
   if (!canMove(t)) return;
-  const w = toWorld(e);
-  drag = { id: t.id, el, sx: w.x, sy: w.y, left: parseFloat(el.style.left), top: parseFloat(el.style.top), moved: false, fx: t.x, fy: t.y, size: t.size || 1, color: t.color };
+  const w = toWorld(e), solo = isGm() && e.altKey;
+  // il gruppo si trascina insieme (Alt per il Master: solo questa pedina)
+  const others = (solo ? [] : groupOf(t).filter(o => o.id !== t.id)).map(o => {
+    const oe = $('tokens').querySelector('[data-id="' + o.id + '"]');
+    return oe && { t: o, el: oe, left: parseFloat(oe.style.left), top: parseFloat(oe.style.top) };
+  }).filter(Boolean);
+  drag = { id: t.id, el, sx: w.x, sy: w.y, left: parseFloat(el.style.left), top: parseFloat(el.style.top), moved: false, fx: t.x, fy: t.y, size: t.size || 1, color: t.color, step: STEP(t), solo, others };
+  if (others.some(o => (o.t.size || 1) >= 1)) drag.step = 1;
   window.addEventListener('pointermove', dragMove);
   window.addEventListener('pointerup', dragEnd);
   window.addEventListener('pointercancel', dragEnd);
@@ -292,13 +292,22 @@ function dragMove(e) {
   if (!drag) return;
   if (e.pointerType === 'mouse' && (e.buttons & 1) === 0) return dragEnd();
   const p = toWorld(e), dx = p.x - drag.sx, dy = p.y - drag.sy;
-  if (!drag.moved) { if ((Math.abs(dx) + Math.abs(dy)) * S.cam.z < 5) return; drag.moved = true; drag.el.classList.add('dragging'); }
+  if (!drag.moved) { if ((Math.abs(dx) + Math.abs(dy)) * S.cam.z < 5) return; drag.moved = true; drag.el.classList.add('dragging'); drag.others.forEach(o => o.el.classList.add('dragging')); }
   drag.el.style.left = (drag.left + dx) + 'px'; drag.el.style.top = (drag.top + dy) + 'px';
-  const g = grid(), cx = Math.max(0, Math.round((drag.left + dx - g.ox) / g.size)), cy = Math.max(0, Math.round((drag.top + dy - g.oy) / g.size));
+  const g = grid(), [cx, cy] = snap(drag, dx, dy);
+  const ddx = cx - drag.fx, ddy = cy - drag.fy;
+  drag.others.forEach(o => { o.el.style.left = (o.left + ddx * g.size) + 'px'; o.el.style.top = (o.top + ddy * g.size) + 'px'; });
   // per i giocatori: casella con un oggetto o nella nebbia = pedina e freccia rosse (al rilascio la pedina torna indietro)
-  const blocked = !isGm() && (onProp(cx, cy, drag.size) || !areaClear(cx, cy, drag.size));
+  const bad = (x, y, sz) => onProp(x, y, sz) || !areaClear(x, y, sz);
+  const blocked = !isGm() && (bad(cx, cy, drag.size) || drag.others.some(o => bad(o.t.x + ddx, o.t.y + ddy, o.t.size || 1)));
   drag.el.classList.toggle('blocked', blocked);
   drawArrow(drag.fx, drag.fy, cx, cy, drag.size, blocked ? '#e5534b' : drag.color);
+}
+// casella (o mezza casella per le minuscole) dove cade la pedina trascinata di dx, dy pixel
+function snap(d, dx, dy) {
+  const g = grid(), q = v => Math.max(0, Math.round(v / d.step) * d.step);
+  if (d.step === 1 && d.size < 1) return [d.fx + Math.round(dx / g.size), d.fy + Math.round(dy / g.size)].map(v => Math.max(0, v));   // minuscola in un gruppo: a caselle intere
+  return [q((d.left + dx - g.ox) / g.size), q((d.top + dy - g.oy) / g.size)];
 }
 async function dragEnd() {
   window.removeEventListener('pointermove', dragMove); window.removeEventListener('pointerup', dragEnd); window.removeEventListener('pointercancel', dragEnd);
@@ -306,17 +315,20 @@ async function dragEnd() {
   $('arrows').querySelectorAll('.live').forEach(x => x.remove());
   if (!d) return;
   d.el.classList.remove('dragging', 'blocked');
+  d.others.forEach(o => o.el.classList.remove('dragging'));
   if (!d.moved) return renderTokens();
-  const g = grid();
-  const x = Math.max(0, Math.round((parseFloat(d.el.style.left) - g.ox) / g.size));
-  const y = Math.max(0, Math.round((parseFloat(d.el.style.top) - g.oy) / g.size));
+  const [x, y] = snap(d, parseFloat(d.el.style.left) - d.left, parseFloat(d.el.style.top) - d.top);
   const t = S.tokens.find(k => k.id === d.id);
-  if (t && !isGm() && onProp(x, y, t.size || 1)) { renderTokens(); return toast('In quella casella c\'è un oggetto', true); }
-  if (t && !isGm() && !areaClear(x, y, t.size || 1)) { renderTokens(); return toast('Lì c\'è la nebbia: non puoi andarci', true); }
+  if (t && !isGm()) {
+    const ddx = x - d.fx, ddy = y - d.fy, all = [{ x, y, sz: t.size || 1 }].concat(d.others.map(o => ({ x: o.t.x + ddx, y: o.t.y + ddy, sz: o.t.size || 1 })));
+    if (all.some(a => onProp(a.x, a.y, a.sz))) { renderTokens(); return toast('In quella casella c\'è un oggetto', true); }
+    if (all.some(a => !areaClear(a.x, a.y, a.sz))) { renderTokens(); return toast('Lì c\'è la nebbia: non puoi andarci', true); }
+  }
+  if (t && isGm()) { const ddx = x - d.fx, ddy = y - d.fy; d.others.forEach(o => { const ot = S.tokens.find(k => k.id === o.t.id); if (ot) { ot.x += ddx; ot.y += ddy; } }); }
   if (t) { t.x = x; t.y = y; }
   renderTokens();
   // Firestore mostra subito la modifica qui e la invia agli altri; se viene rifiutata, torna indietro da sola
-  try { await moveTo(t || { id: d.id }, x, y); }
+  try { await moveTo(t || { id: d.id }, x, y, d.solo); }
   catch (er) { toast(er.message || errMsg(er), true); }
 }
 // freccia di movimento (visibile solo a chi trascina). Regola 2024: ogni casella costa 1,5 m, anche in diagonale
@@ -347,8 +359,7 @@ function renderTokList() {
     d.innerHTML = '<span class="sw"></span><span class="n"></span><span class="meta"></span>';
     d.querySelector('.sw').style.background = t.img ? 'center/cover url("' + t.img.replace(/"/g, '%22') + '")' : (t.color || '#7f1d1d');
     d.querySelector('.n').textContent = shownName(t);
-    const cb = t.carriedBy && S.tokens.find(x => x.id === t.carriedBy);
-    d.querySelector('.meta').textContent = [cb ? '🎒 in spalla a ' + shownName(cb) : '', t.hidden ? (t.fogHidden ? 'nella nebbia' : 'nascosta') : '', t.scene === '*' ? 'tutte le scene' : '', t.maxHp > 0 && t.hp !== undefined ? t.hp + '/' + t.maxHp + ' PF' : '', isGm() ? (t.owner ? memberName(t.owner) : 'Master') : ''].filter(Boolean).join(' · ');
+    d.querySelector('.meta').textContent = [groupOf(t).length > 1 ? '🔗 gruppo' : '', t.hidden ? (t.fogHidden ? 'nella nebbia' : 'nascosta') : '', t.scene === '*' ? 'tutte le scene' : '', t.maxHp > 0 && t.hp !== undefined ? t.hp + '/' + t.maxHp + ' PF' : '', isGm() ? (t.owner ? memberName(t.owner) : 'Master') : ''].filter(Boolean).join(' · ');
     d.onclick = () => { select(t.id); centerOn(t); };
     box.appendChild(d);
   });
@@ -375,7 +386,7 @@ function renderEditor() {
       '<button class="btn danger" id="eImgDel" title="Togli l\'immagine">✕</button></div>' +
       (t.mon ? '<div class="row"><label style="min-width:0"><input type="checkbox" id="eImgAll" checked> Usa l\'immagine per tutte le creature di questo tipo</label></div>' +
         '<div class="row"><button class="btn wide" id="eSheet">📖 Scheda della creatura e tiri</button></div>' : '') +
-      '<div class="row"><label>Taglia</label><select id="eSize"><option value="1">Media/Piccola (1)</option><option value="2">Grande (2×2)</option><option value="3">Enorme (3×3)</option><option value="4">Mastodontica (4×4)</option></select></div>' +
+      '<div class="row"><label>Taglia</label><select id="eSize"><option value="0.5">Minuscola (¼ di casella)</option><option value="1">Media/Piccola (1)</option><option value="2">Grande (2×2)</option><option value="3">Enorme (3×3)</option><option value="4">Mastodontica (4×4)</option></select></div>' +
       '<div class="row"><label>Controllata da</label><select id="eOwner">' + opts + '</select></div>' +
       (isPlayer(t.owner) ? '' : '<div class="row"><label style="min-width:0"><input type="checkbox" id="eNv"> Nome visibile ai giocatori</label></div>') +
       '<div class="row"><label style="min-width:0"><input type="checkbox" id="eAll"> Presente in tutte le scene (PG, compagni)</label></div>' +
@@ -418,7 +429,8 @@ function renderEditor() {
     ed.querySelector('#eName').onchange = e => set({ name: e.target.value.trim().slice(0, 40) || 'Pedina' });
     ed.querySelector('#eColor').onchange = e => set({ color: e.target.value });
     ed.querySelector('#eCa').onchange = e => set({ ca: e.target.value === '' ? '' : Math.max(0, Math.min(50, Math.round(Number(e.target.value) || 0))) });
-    ed.querySelector('#eSize').onchange = e => set({ size: Number(e.target.value) });
+    // da minuscola a più grande: torna su una casella intera
+    ed.querySelector('#eSize').onchange = e => { const v = Number(e.target.value); set(v >= 1 ? { size: v, x: Math.floor(t.x), y: Math.floor(t.y) } : { size: v }); };
     ed.querySelector('#eOwner').onchange = e => set({ owner: e.target.value });
     ed.querySelector('#eHid').onchange = e => set({ hidden: e.target.checked, fogHidden: false });
     // Togliendo la spunta, la pedina di un giocatore resta nella scena IN ONDA (dove giocano i giocatori),
@@ -440,8 +452,9 @@ function renderEditor() {
       try {
         const b = writeBatch(db);
         ['tokens', 'tokenPriv', 'gmTokens', 'sheets'].forEach(c => b.delete(ref(c, t.id)));   // anche la scheda del personaggio
+        const rest = groupOf(t).filter(o => o.id !== t.id);
         await b.commit(); select(null);
-        carriedBy(t.id).forEach(c => change(c.id, { carry: '' }));          // chi portava in spalla resta lì, libero
+        if (rest.length === 1) change(rest[0].id, { grp: '' });             // gruppo rimasto con una sola pedina: si scioglie
         dropImage(t.imgPath, t.id);
       } catch (er) { toast(errMsg(er), true); }
     };

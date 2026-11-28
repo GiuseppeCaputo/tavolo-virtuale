@@ -1,6 +1,6 @@
 // Cosa fanno le funzioni del server, con tutti i controlli. Ricevono il database (Firestore di firebase-admin,
 // o quello finto delle prove), l'utente che chiama e i dati inviati dal browser.
-import { rollFormula, propCells, onPropCells } from './logica.js';
+import { rollFormula, propCells, onPropCells, cellsOf } from './logica.js';
 
 export class Errore extends Error { constructor(code, msg) { super(msg); this.code = code; } }
 const DEFAULT_GRID = { size: 50, ox: 0, oy: 0 };
@@ -51,46 +51,52 @@ export async function tira(db, uid, data, rnd) {
 /* Spostamento di una pedina da parte di un giocatore: {tid, id, x, y}
    Controlla che la pedina sia sua, visibile e nella scena in onda, che la casella sia dentro la mappa
    e che non ci sia un oggetto. Le pedine «presenti in tutte le scene» hanno una posizione per scena (pos.{scena}). */
+// Spostamento: {tid, id, x, y}. Le pedine minuscole (taglia ½) vanno anche sulle mezze caselle.
+// Gruppo (grp): spostando una pedina si spostano tutte quelle del gruppo nella scena, della stessa distanza;
+// il giocatore muove un gruppo se ci ha almeno una pedina sua, e ogni pedina deve finire in un posto libero.
 export async function muovi(db, uid, data) {
   if (data && data.warm) return { ok: true };
   const d = data || {}, me = await membro(db, d.tid, uid);
   if (!idOk(d.id)) throw new Errore('invalid-argument', 'Pedina non valida');
-  const x = d.x, y = d.y;
-  if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x > 2000 || y > 2000) throw new Errore('invalid-argument', 'Posizione non valida');
+  const x = d.x, y = d.y, half = v => Number.isInteger(v * 2);
+  if (typeof x !== 'number' || typeof y !== 'number' || !half(x) || !half(y) || x < 0 || y < 0 || x > 2000 || y > 2000) throw new Errore('invalid-argument', 'Posizione non valida');
   const base = 'tables/' + d.tid;
   const tav = await db.doc(base).get(), active = tav.exists ? tav.data().active : '';
   if (!active) throw new Errore('failed-precondition', 'Il Master non ha ancora aperto il tavolo');
   const t = await db.doc(base + '/tokens/' + d.id).get();
   if (!t.exists) throw new Errore('not-found', 'Pedina non trovata');
-  const tok = t.data(), sz = tok.size || 1, scena = tok.scene || active;
-  if (me.role !== 'gm') {
-    if (tok.owner !== uid) throw new Errore('permission-denied', 'Non puoi muovere questa pedina');
-    if (tok.carry && (await db.doc(base + '/tokens/' + tok.carry).get()).exists) throw new Errore('failed-precondition', 'La porta in spalla un\'altra pedina');
+  const tok = t.data(), scena = tok.scene || active, gm = me.role === 'gm';
+  const posOf = p => p.scene === '*' && p.pos && p.pos[active] ? p.pos[active] : { x: p.x, y: p.y };
+  const here = p => p.scene === '*' || (p.scene || active) === active;
+  // chi si muove: la pedina, oppure tutto il suo gruppo in questa scena (anche le pedine nascoste ai giocatori)
+  let list = [{ col: 'tokens', id: d.id, p: tok }];
+  if (tok.grp) {
+    list = [];
+    for (const col of ['tokens', 'gmTokens'])
+      (await db.collection(base + '/' + col).get()).docs.forEach(s2 => { const p = s2.data(); if (p.grp === tok.grp && (s2.id === d.id || here(p))) list.push({ col, id: s2.id, p }); });
+  }
+  const from = posOf(tok), dx = x - from.x, dy = y - from.y;
+  if (list.some(m => (m.p.size || 1) >= 1) && (!Number.isInteger(dx) || !Number.isInteger(dy))) throw new Errore('invalid-argument', 'Posizione non valida');
+  if (!gm) {
+    if (!list.some(m => m.col === 'tokens' && m.p.owner === uid)) throw new Errore('permission-denied', 'Non puoi muovere questa pedina');
     if (scena !== active && scena !== '*') throw new Errore('failed-precondition', 'Questa pedina non è nella scena in onda');
     const b = await db.doc(base + '/scenes/' + active + '/board/main').get();
     const board = b.exists ? b.data() : {}, g = Object.assign({}, DEFAULT_GRID, board.grid || {});
     const cols = Math.ceil(((board.w || 1500) - g.ox) / g.size), rows = Math.ceil(((board.h || 1000) - g.oy) / g.size);
-    if (x + sz > cols || y + sz > rows) throw new Errore('out-of-range', 'Fuori dalla mappa');
-    const props = (await db.collection(base + '/scenes/' + active + '/props').get()).docs.map(p => p.data());
-    if (onPropCells(propCells(props, g), x, y, sz)) throw new Errore('failed-precondition', 'In quella casella c\'è un oggetto');
-    // nebbia di guerra: il giocatore non può lasciare la pedina su caselle coperte (tutte devono essere rivelate)
+    const pc = propCells((await db.collection(base + '/scenes/' + active + '/props').get()).docs.map(p => p.data()), g);
+    // nebbia di guerra: il giocatore non può lasciare le pedine su caselle coperte (tutte devono essere rivelate)
     const f = await db.doc(base + '/scenes/' + active + '/fog/main').get(), fog = f.exists ? f.data() : {};
-    if (fog.on) {
-      const rev = new Set(Array.isArray(fog.cells) ? fog.cells : []);
-      for (let i = 0; i < sz; i++) for (let j = 0; j < sz; j++)
-        if (!rev.has((x + i) + ',' + (y + j))) throw new Errore('failed-precondition', 'Lì c\'è la nebbia: non puoi andarci');
+    const rev = new Set(Array.isArray(fog.cells) ? fog.cells : []);
+    for (const m of list) {
+      const p0 = posOf(m.p), nx = p0.x + dx, ny = p0.y + dy, sz = m.p.size || 1;
+      if (nx < 0 || ny < 0 || nx + sz > cols || ny + sz > rows) throw new Errore('out-of-range', 'Fuori dalla mappa');
+      if (onPropCells(pc, nx, ny, sz)) throw new Errore('failed-precondition', 'In quella casella c\'è un oggetto');
+      if (fog.on && cellsOf(nx, ny, sz).some(k => !rev.has(k))) throw new Errore('failed-precondition', 'Lì c\'è la nebbia: non puoi andarci');
     }
   }
-  const pos = sc => sc === '*' ? { ['pos.' + active]: { x, y } } : { x, y };
-  await db.doc(base + '/tokens/' + d.id).update(pos(scena));
-  // chi è in spalla a questa pedina (anche se nascosto ai giocatori) la segue, se è in questa scena
-  for (const col of ['tokens', 'gmTokens']) {
-    const ps = (await db.collection(base + '/' + col).get()).docs;
-    for (const p of ps) {
-      const c = p.data();
-      if (c.carry === d.id && p.id !== d.id && (c.scene === '*' || (c.scene || active) === active))
-        await db.doc(base + '/' + col + '/' + p.id).update(pos(c.scene));
-    }
+  for (const m of list) {
+    const p0 = posOf(m.p), nx = p0.x + dx, ny = p0.y + dy;
+    await db.doc(base + '/' + m.col + '/' + m.id).update(m.p.scene === '*' ? { ['pos.' + active]: { x: nx, y: ny } } : { x: nx, y: ny });
   }
   return { x, y };
 }

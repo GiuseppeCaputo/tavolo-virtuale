@@ -316,14 +316,6 @@ function syncTokens() {
     }
     const half = (t.size || 1) / 2;
     s.target = [(g.ox + (t.x + half) * g.size) * k, (g.oy + (t.y + half) * g.size) * k];
-    // in spalla: più piccola, sollevata sulla spalla di chi la porta e un po' di lato (senza base)
-    const car = t.carriedBy && S.tokens.find(x => x.id === t.carriedBy);
-    if (car) {
-      const cs = car.size || 1, ch = cs * 1.5 * 0.85 * 1.31;
-      s.target = [(g.ox + (car.x + cs / 2) * g.size) * k + cs * 1.5 * 0.28, (g.oy + (car.y + cs / 2) * g.size) * k];
-      s.lift = ch * 0.62; s.scale = Math.min(1, cs * 0.55 / (t.size || 1));
-    } else { s.lift = 0; s.scale = 1; }
-    s.grp.children[0].visible = !car;
     if (!s.pos) s.pos = s.target.slice();
     s.down = isDown(t);
     standeeBars(s, t);
@@ -415,8 +407,7 @@ function loop3D(now) {
   Object.values(v3.standees).forEach(s => {
     s.pos[0] += (s.target[0] - s.pos[0]) * Math.min(1, dt * 5);
     s.pos[1] += (s.target[1] - s.pos[1]) * Math.min(1, dt * 5);
-    s.grp.position.set(s.pos[0], s.lift || 0, s.pos[1]);
-    s.grp.scale.setScalar(s.scale || 1);
+    s.grp.position.set(s.pos[0], 0, s.pos[1]);
     // in piedi si gira verso chi guarda; a terra cade all'indietro e resta sdraiata sopra la base.
     // Il perno scivola verso il bordo anteriore della base e la sagoma si rimpicciolisce mentre cade,
     // così da sdraiata è centrata sulla base e non esce dal suo cerchio.

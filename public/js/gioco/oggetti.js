@@ -5,7 +5,7 @@ import { db, doc, collection, setDoc, updateDoc, deleteDoc, writeBatch } from '.
 import { $, vp, S, sp, isGm, grid, on, emit, tools, toast, errMsg, confirmInline, svgEl, SVGNS } from './stato.js';
 import { toWorld } from './camera.js';
 import { setTool, closeMenu } from './menu.js';
-import { pointVisible } from './nebbia.js';
+import { pointVisible, cellsOf } from './nebbia.js';
 
 // ingombro visto dall'alto in metri [larghezza x, profondità z], forma ('c' = rotonda) e se ha un lato frontale
 export const PROP_FOOT = {
@@ -64,8 +64,7 @@ export function propCells() {
 // una pedina di lato sz messa in x,y finirebbe su un oggetto?
 export function onProp(x, y, sz) {
   const busy = propCells();
-  for (let i = 0; i < (sz || 1); i++) for (let j = 0; j < (sz || 1); j++) if (busy.has((x + i) + ',' + (y + j))) return true;
-  return false;
+  return cellsOf(x, y, sz).some(k => busy.has(k));
 }
 // l'oggetto sotto il punto (forma e rotazione comprese); vince quello disegnato sopra
 function propAt(p) {

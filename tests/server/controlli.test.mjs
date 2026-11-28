@@ -25,9 +25,12 @@ function nuovoDb() {
   D['tables/T/tokens/altra'] = { name: 'Altra', x: 1, y: 1, size: 1, owner: 'p1', scene: 'S2' };
   D['tables/T/tokens/grosso'] = { name: 'Grosso', x: 8, y: 8, size: 2, owner: 'p1', scene: 'S1' };
   D['tables/T/tokens/orco'] = { name: 'Orco', x: 5, y: 5, size: 1, owner: '', scene: 'S1' };
-  D['tables/T/tokens/gatto'] = { name: 'Gatto', x: 2, y: 2, size: 1, owner: 'p1', scene: 'S1', carry: 'marco' };
-  D['tables/T/gmTokens/folletto'] = { name: 'Folletto', x: 1, y: 1, size: 1, owner: '', scene: '*', carry: 'eroe', hidden: true };
-  D['tables/T/tokens/sasso'] = { name: 'Sasso', x: 0, y: 0, size: 1, owner: '', scene: 'S2', carry: 'eroe' };
+  // gruppo «g1»: il nano di Marco con un gatto minuscolo sulla spalla e un folletto nascosto ai giocatori
+  D['tables/T/tokens/nano'] = { name: 'Nano', x: 10, y: 4, size: 1, owner: 'p1', scene: 'S1', grp: 'g1' };
+  D['tables/T/tokens/gatto'] = { name: 'Gatto', x: 10.5, y: 4, size: 0.5, owner: '', scene: 'S1', grp: 'g1' };
+  D['tables/T/gmTokens/folletto'] = { name: 'Folletto', x: 11, y: 4, size: 1, owner: '', scene: '*', pos: { S1: { x: 11, y: 5 } }, grp: 'g1', hidden: true };
+  D['tables/T/tokens/sasso'] = { name: 'Sasso', x: 0, y: 0, size: 1, owner: '', scene: 'S2', grp: 'g1' };
+  D['tables/T/tokens/topo'] = { name: 'Topo', x: 12, y: 8, size: 0.5, owner: 'p1', scene: 'S1' };
   D['tables/T/scenes/S1/props/cassa'] = { k: 'cassa', x: 175, y: 125, rot: 0, s: 1 };     // casella (3,2)
   return { db, D };
 }
@@ -75,16 +78,27 @@ test('spostamenti dei giocatori', async () => {
   assert.deepEqual(D['tables/T/tokens/eroe'].pos.S1, { x: 4, y: 4 }, 'pedina in tutte le scene: posizione per scena');
 });
 
-test('in spalla: chi è portato segue chi lo porta', async () => {
+test('gruppi e pedine minuscole', async () => {
   const { db, D } = nuovoDb();
-  await muovi(db, 'p1', { tid: 'T', id: 'marco', x: 4, y: 3 });
-  assert.equal(D['tables/T/tokens/gatto'].x, 4); assert.equal(D['tables/T/tokens/gatto'].y, 3);
-  await errore(() => muovi(db, 'p1', { tid: 'T', id: 'gatto', x: 6, y: 6 }), 'failed-precondition');     // lo porta Marco
-  await muovi(db, 'p1', { tid: 'T', id: 'eroe', x: 5, y: 5 });
-  assert.deepEqual(D['tables/T/gmTokens/folletto'].pos.S1, { x: 5, y: 5 }, 'anche le pedine nascoste in spalla');
-  assert.equal(D['tables/T/tokens/sasso'].x, 0, 'una pedina di un\'altra scena non si muove');
-  delete D['tables/T/tokens/marco'];
-  assert.deepEqual(await muovi(db, 'p1', { tid: 'T', id: 'gatto', x: 6, y: 6 }), { x: 6, y: 6 });         // portatore sparito: torna libera
+  // il giocatore muove il gatto (non suo) perché nel gruppo c'è il suo nano: si muovono tutti di +1,+1
+  assert.deepEqual(await muovi(db, 'p1', { tid: 'T', id: 'gatto', x: 11.5, y: 5 }), { x: 11.5, y: 5 });
+  assert.deepEqual([D['tables/T/tokens/nano'].x, D['tables/T/tokens/nano'].y], [11, 5]);
+  assert.deepEqual(D['tables/T/gmTokens/folletto'].pos.S1, { x: 12, y: 6 }, 'anche le pedine nascoste del gruppo');
+  assert.equal(D['tables/T/tokens/sasso'].x, 0, 'una pedina del gruppo in un\'altra scena resta ferma');
+  // un gruppo con pedine normali si sposta solo di caselle intere
+  await errore(() => muovi(db, 'p1', { tid: 'T', id: 'gatto', x: 12, y: 5 }), 'invalid-argument');
+  // il gruppo non entra se una delle pedine finirebbe sulla cassa (3,2)
+  await errore(() => muovi(db, 'p1', { tid: 'T', id: 'nano', x: 2, y: 1 }), 'failed-precondition');   // il folletto finirebbe su (3,2)
+  // pedina minuscola da sola: mezze caselle sì, ma non mezza dentro la cassa
+  assert.deepEqual(await muovi(db, 'p1', { tid: 'T', id: 'topo', x: 6.5, y: 7.5 }), { x: 6.5, y: 7.5 });
+  await errore(() => muovi(db, 'p1', { tid: 'T', id: 'topo', x: 3.5, y: 2.5 }), 'failed-precondition');
+  await errore(() => muovi(db, 'p1', { tid: 'T', id: 'marco', x: 2.5, y: 2 }), 'invalid-argument');       // taglia 1: caselle intere
+  await errore(() => muovi(db, 'p1', { tid: 'T', id: 'topo', x: 6.3, y: 7 }), 'invalid-argument');
+  // nebbia: la pedina minuscola deve stare in caselle rivelate
+  D['tables/T/scenes/S1/fog/main'] = { on: true, cells: ['6,7'] };
+  assert.deepEqual(await muovi(db, 'p1', { tid: 'T', id: 'topo', x: 6, y: 7.5 }), { x: 6, y: 7.5 });
+  assert.deepEqual(await muovi(db, 'p1', { tid: 'T', id: 'topo', x: 6.5, y: 7.5 }), { x: 6.5, y: 7.5 });     // sempre dentro (6,7)
+  await errore(() => muovi(db, 'p1', { tid: 'T', id: 'topo', x: 7, y: 7.5 }), 'failed-precondition');      // (7,7) coperta
 });
 
 test('nebbia: niente pedine dei giocatori sulle caselle coperte', async () => {
