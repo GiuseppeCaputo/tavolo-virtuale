@@ -104,20 +104,29 @@ lo si importa in `main.js` e ci si iscrive agli avvisi necessari.
 I vecchi `tables/{id}/board`, `walls`, `props`… (prima delle scene) vengono spostati in «Scena 1»
 la prima volta che il Master apre il tavolo, poi cancellati.
 
-## Pubblicare (dal proprio PC, Windows)
+## Pubblicare
 
-1. Installare **Node.js LTS** da https://nodejs.org (avanti, avanti, fine).
-2. Aprire **PowerShell** e installare gli strumenti di Firebase (una volta sola):
-   ```
-   npm install -g firebase-tools
-   firebase login
-   ```
-3. Entrare nella cartella del progetto e pubblicare:
-   ```
-   cd "C:\percorso\della\cartella\tavolo-virtuale"
-   firebase deploy --only firestore:rules,hosting
-   ```
-4. L'indirizzo dell'app è **https://tavolo-virtuale.web.app**
+**Da qualsiasi PC, senza installare niente:** ogni modifica su `main` pubblica tutto da sola
+(`.github/workflows/firebase-hosting-merge.yml`):
+
+1. **controlli**: analizzatore del codice (ESLint, `.eslintrc.json`); se trova errori veri si ferma tutto
+   e il sito resta com'era;
+2. **sito**: le pagine su Firebase Hosting;
+3. **regole e funzioni**, solo se sono cambiati `firestore.rules`, `storage.rules`, `firebase.json`,
+   `functions/` o il workflow: regole di Firestore, regole di Storage (direttamente con l'API delle regole)
+   e funzioni, in tre passaggi separati.
+
+Per ripubblicare tutto a mano: GitHub → **Actions** → «Pubblica su Firebase» → **Run workflow**.
+L'esito si vede nella stessa pagina (✓ verde o ✗ rossa, con il dettaglio di ogni passaggio).
+
+L'account di servizio usato da GitHub (`github-action-…@tavolo-virtuale.iam.gserviceaccount.com`, chiave
+custodita nei segreti di GitHub) ha questi ruoli: API Keys Viewer, Artifact Registry Administrator,
+Cloud Functions Admin, Cloud Run Admin, Firebase Authentication Admin, Firebase Hosting Admin,
+Firebase Rules Admin, Service Account User, Service Usage Consumer, Cloud Storage for Firebase Viewer.
+
+**Dal proprio PC (facoltativo, Windows):** Node.js LTS, poi `npm install -g firebase-tools`,
+`firebase login` e nella cartella del progetto `firebase deploy`. Prima di modificare file in locale fare
+sempre `git pull`, perché le modifiche arrivano anche da GitHub.
 
 > Se PowerShell dice che l'esecuzione degli script è disabilitata:
 > `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` e poi rispondere `S`.
@@ -140,14 +149,7 @@ Per provare in locale con i dati veri: http://localhost:5000/?prod
 ## Funzioni del server
 
 Tiri di dado e spostamenti delle pedine dei giocatori li fa il server, così nessuno può barare dal proprio browser.
-Le funzioni NON si pubblicano con GitHub: dopo ogni modifica alla cartella `functions`:
-
-```
-cd functions
-npm install
-cd ..
-firebase deploy --only functions
-```
+Si pubblicano da sole con GitHub quando cambia la cartella `functions` (vedi «Pubblicare»).
 
 ## Versione
 
