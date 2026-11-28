@@ -28,6 +28,19 @@ with sync_playwright() as p:
     A.click('#playLink'); A.wait_for_timeout(1200); B.click('#playLink'); B.wait_for_timeout(1200)
     A.click('[data-pane=pTok]'); A.click('#addTok'); A.wait_for_timeout(600); A.fill('#eName','Marco il Nano'); A.press('#eName','Tab'); A.select_option('#eOwner',label='Marco'); A.wait_for_timeout(300); A.uncheck('#eHid'); A.wait_for_timeout(700)
     A.click('#addTok'); A.wait_for_timeout(600); A.fill('#eName','Guardia'); A.press('#eName','Tab'); A.uncheck('#eHid'); A.wait_for_timeout(700)
+    cdp=ctx.new_cdp_session(A)
+    def touch(kind, pts): cdp.send('Input.dispatchTouchEvent',{'type':kind,'touchPoints':[{'x':x,'y':y,'id':i} for i,(x,y) in enumerate(pts)]})
+    # menu degli strumenti: sta dentro la mappa e si scorre col dito
+    A.tap('#toolBtn'); A.wait_for_timeout(300)
+    A.locator('#toolMenu .mhead').first.tap(); A.wait_for_timeout(200)
+    m=A.evaluate("(()=>{const m=document.getElementById('toolMenu'),r=m.getBoundingClientRect(),v=document.getElementById('viewport').getBoundingClientRect();return [Math.round(r.bottom),Math.round(v.bottom),m.scrollHeight,m.clientHeight]})()"); print('menu strumenti [fondo, fondo mappa, altezza contenuto, visibile]:',m)
+    assert m[0]<=m[1]
+    if m[2]>m[3]:
+        b2=A.locator('#toolMenu').bounding_box(); x,y=b2['x']+b2['width']/2,b2['y']+b2['height']-20
+        touch('touchStart',[(x,y)])
+        for i in range(1,10): touch('touchMove',[(x,y-i*25)]); A.wait_for_timeout(30)
+        touch('touchEnd',[]); A.wait_for_timeout(500); sc=A.evaluate("document.getElementById('toolMenu').scrollTop"); print('scorrimento col dito:',sc); assert sc>20
+    A.screenshot(path=OUT+'cbtel_menu.png'); A.tap('#toolBtn'); A.wait_for_timeout(200)
     A.click('#cbBtn'); A.wait_for_timeout(500)
     # riduci durante la preparazione (combattimento non ancora iniziato): era qui che si rompeva
     A.tap('#cbMin'); A.wait_for_timeout(600); pre=A.evaluate("(()=>{const w=document.getElementById('cbWin');return [w.classList.contains('min'),!!w.querySelector('.cbPill'),w.querySelector('.cbPill')?.innerText,w.querySelectorAll('.cbPick').length]})()")
@@ -42,6 +55,15 @@ with sync_playwright() as p:
         o=st(pg); assert o['win'][0]==6 and o['win'][2]==388 and o['win'][1]>200, 'in fondo alla mappa, larga quanto lo schermo'
         pg.tap('#cbMin'); pg.wait_for_timeout(800); o=st(pg); print(nm,'dopo riduci:',o); pg.screenshot(path=OUT+'cbtel_'+nm+'2.png'); assert o['min'] and o['pill'] and o['win'][3]<60
         pg.tap('#cbMax'); pg.wait_for_timeout(600); o=st(pg); print(nm,'riaperta:',o); assert not o['min'] and o['rows']==2
+    # la barretta si sposta col dito e resta lì
+    A.tap('#cbMin'); A.wait_for_timeout(500); r=A.locator('#cbWin .cbPill span').first.bounding_box(); x,y=r['x']+20,r['y']+r['height']/2
+    touch('touchStart',[(x,y)])
+    for i in range(1,9): touch('touchMove',[(x,y-i*30)]); A.wait_for_timeout(20)
+    touch('touchEnd',[]); A.wait_for_timeout(400); o=st(A); print('barretta spostata col dito:',o); assert o['win'][1] < 300
+    A.tap('#cbMax'); A.wait_for_timeout(500); o2=st(A); print('riaperta resta spostata:',o2); assert abs(o2['win'][1]-o['win'][1])<5
+    A.tap('#cbMin'); A.wait_for_timeout(300)
+    A.reload(); A.wait_for_timeout(2000); o3=st(A); print('dopo ricarica:',o3); assert abs(o3['win'][1]-o['win'][1])<5
+    if o3['pill']: A.tap('#cbMax'); A.wait_for_timeout(400)
     # riduci anche in «Aggiungi»
     A.tap('#cbAdd'); A.wait_for_timeout(400); A.tap('#cbMin'); A.wait_for_timeout(500); print('aggiunta ridotta:',A.inner_text('#cbWin .cbPill')); A.tap('#cbMax'); A.wait_for_timeout(400); A.tap('#cbCancel'); A.wait_for_timeout(400)
     # 3D (Master): riduci e riapri

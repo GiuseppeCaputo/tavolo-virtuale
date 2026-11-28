@@ -68,7 +68,8 @@ button,input,select{font:inherit;color:inherit}
 .tbwrap{position:relative;display:flex}
 .tb.on{background:var(--gold);color:#1a1611;border-color:var(--gold);font-weight:600}
 .menu{display:none;position:absolute;left:0;top:calc(100% + 6px);min-width:260px;background:rgba(31,28,23,.98);border:1px solid var(--line);border-radius:10px;padding:6px;
-  box-shadow:0 10px 30px rgba(0,0,0,.5);z-index:20;max-height:calc(100vh - 70px);overflow-y:auto}
+  box-shadow:0 10px 30px rgba(0,0,0,.5);z-index:20;max-height:calc(100vh - 70px);overflow-y:auto;
+  touch-action:pan-y;overscroll-behavior:contain}   /* la mappa blocca i gesti del browser: qui il dito deve poter scorrere */
 .menu.show{display:block}
 .mi{padding:5px 10px;border-radius:6px;cursor:pointer;display:flex;align-items:center;gap:8px;white-space:nowrap}
 .mi:hover{background:var(--panel2)}
@@ -596,8 +597,7 @@ html[data-theme=light] .roll.max .tot,html[data-theme=light] .rpop.max .rt{color
   #viewport.mode3d.hudOpen #hud3d{display:block}
   #hud3dHint{display:none}
   /* combattimento: in fondo alla mappa, larga quanto lo schermo, così non copre i pulsanti in alto; ridotta resta lì */
-  #cbWin{left:6px !important;right:6px !important;top:auto !important;bottom:calc(46vh + 6px) !important;width:auto !important;height:auto !important;
-    max-height:calc(54vh - 70px);min-width:0;resize:none}
-  #cbWin.min{right:auto !important;max-width:calc(100vw - 12px)}
-  #cbWin .cbHead,#cbWin .cbPill{cursor:default}
+  #cbWin{width:calc(100vw - 12px) !important;height:auto !important;max-height:calc(54vh - 70px);min-width:0;resize:none}
+  #cbWin.min{width:auto !important;max-width:calc(100vw - 12px)}
+  #cbWin:not(.moved){left:6px !important;top:auto !important;bottom:calc(46vh + 6px) !important}   /* finché non la sposti tu */
 }

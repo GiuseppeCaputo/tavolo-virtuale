@@ -24,7 +24,17 @@ $('toolBtn').onclick = e => {
   const m = $('toolMenu');
   if (!m.classList.contains('show')) openGroup(lastItem && lastItem.closest('.mgrp') ? lastItem.closest('.mgrp').dataset.g : '');
   m.classList.toggle('show');
+  fitMenu();
 };
+// il menu non esce dalla mappa (sul telefono la mappa è bassa): quello che non ci sta si scorre col dito
+function fitMenu() {
+  const m = $('toolMenu');
+  if (!m.classList.contains('show')) return;
+  m.style.maxHeight = '';
+  const vr = document.getElementById('viewport').getBoundingClientRect(), top = m.getBoundingClientRect().top;
+  m.style.maxHeight = Math.max(160, vr.bottom - top - 8) + 'px';
+}
+window.addEventListener('resize', fitMenu);
 document.querySelectorAll('#toolMenu .mhead').forEach(h => h.onclick = e => {
   e.stopPropagation();
   const g = h.parentNode; openGroup(g.classList.contains('open') ? '' : g.dataset.g);

@@ -431,9 +431,20 @@ function wire(gm) {
 function loadPos() { try { return JSON.parse(localStorage.getItem(POS_KEY)); } catch (e) { return null; } }
 function saveMin() { try { localStorage.setItem(MIN_KEY, C.min ? '1' : ''); } catch (e) { /* niente */ } }
 // la finestra resta sempre dentro la pagina, anche quando la si rimpicciolisce
-// telefono: la finestra sta in fondo alla mappa, larga quanto lo schermo (la mette il CSS); niente posizioni salvate
+// telefono: la finestra parte in fondo alla mappa, larga quanto lo schermo (la mette il CSS); se la sposti col dito
+// resta lì (posizione salvata a parte, così quella del PC non cambia)
+const TEL_KEY = () => POS_KEY + '_tel';
 function placeWin() {
-  if (phone()) { floatWin.style.left = floatWin.style.top = ''; return; }
+  if (phone()) {
+    let p = null; try { p = JSON.parse(ls(TEL_KEY())); } catch (e) { p = null; }
+    floatWin.classList.toggle('moved', !!p);
+    if (!p) { floatWin.style.left = floatWin.style.top = ''; return; }
+    const h = floatWin.offsetHeight || 40;
+    floatWin.style.left = Math.max(0, Math.min(p.x, window.innerWidth - 80)) + 'px';
+    floatWin.style.top = Math.max(0, Math.min(p.y, window.innerHeight - Math.min(h, 60))) + 'px';
+    return;
+  }
+  floatWin.classList.remove('moved');
   const p = loadPos(), vw = window.innerWidth, vh = window.innerHeight, w = floatWin.offsetWidth || 370, h = floatWin.offsetHeight || 60;
   const x = p ? p.x : vw - 380 - 360, y = p ? p.y : 64;
   floatWin.style.left = Math.max(4, Math.min(x, vw - Math.min(w, vw) - 4)) + 'px';
@@ -461,16 +472,17 @@ floatWin.addEventListener('pointerdown', e => {
 function dragWin(handle) {
   if (!handle) return;
   handle.onpointerdown = e => {
-    if (phone() || e.target.closest('button')) return;
+    if (e.target.closest('button')) return;
     e.preventDefault();
-    const r = floatWin.getBoundingClientRect(), ox = e.clientX - r.left, oy = e.clientY - r.top;
+    const r = floatWin.getBoundingClientRect(), ox = e.clientX - r.left, oy = e.clientY - r.top, tel = phone();
+    if (tel) { floatWin.style.left = r.left + 'px'; floatWin.style.top = r.top + 'px'; floatWin.classList.add('moved'); }
     const mv = ev => {
       floatWin.style.left = Math.max(0, Math.min(ev.clientX - ox, window.innerWidth - 60)) + 'px';
       floatWin.style.top = Math.max(0, Math.min(ev.clientY - oy, window.innerHeight - 40)) + 'px';
     };
     const up = () => {
       window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up);
-      ls(POS_KEY, JSON.stringify({ x: parseFloat(floatWin.style.left), y: parseFloat(floatWin.style.top) }));
+      ls(tel ? TEL_KEY() : POS_KEY, JSON.stringify({ x: parseFloat(floatWin.style.left), y: parseFloat(floatWin.style.top) }));
     };
     window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up);
   };
