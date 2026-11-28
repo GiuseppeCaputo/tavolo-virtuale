@@ -265,7 +265,6 @@ select.tb{width:auto;max-width:220px;padding:0 8px}
 .ci.more{font-size:.7em;font-weight:700;color:#fff;min-width:1.9em;height:1.9em}
 .token.turn{box-shadow:0 0 0 3px #f2c14e,0 0 14px 5px rgba(242,193,78,.75);animation:turnPulse 1.6s ease-in-out infinite}
 @keyframes turnPulse{50%{box-shadow:0 0 0 3px #f2c14e,0 0 22px 9px rgba(242,193,78,.45)}}
-#condEd{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
 .condHead{display:flex;align-items:center;gap:8px;margin-bottom:6px}
 .condGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
 .cchip{display:flex;align-items:center;gap:4px;background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:4px 5px;font-size:11.5px;color:var(--text);cursor:pointer;text-align:left;min-width:0;overflow:hidden;white-space:nowrap}
@@ -296,8 +295,6 @@ select.tb{width:auto;max-width:220px;padding:0 8px}
 .cbList{max-height:46vh;overflow:auto}
 .cbRow{display:grid;grid-template-columns:26px minmax(0,1fr) 34px 64px;gap:6px;align-items:center;padding:5px 8px;border-bottom:1px solid #2f2a22}
 .cbRow.gm{grid-template-columns:26px minmax(0,1fr) 46px 56px auto}
-.cbMove{display:flex;flex-direction:column;line-height:1}
-.cbMove .cbIcon{font-size:9px;padding:1px 3px}
 .cbIcon:disabled{opacity:.25;cursor:default;background:none}
 #cbWin .cbRow.cbPick{grid-template-columns:auto 26px minmax(0,1fr);cursor:pointer;margin:0;color:var(--text);font-size:13px}
 .cbRow.cur{background:#3b2f1a;box-shadow:inset 3px 0 0 #f2c14e}
@@ -343,7 +340,8 @@ select.tb{width:auto;max-width:220px;padding:0 8px}
 .rpop.wait .rt{animation:diceSpin .7s linear infinite;display:inline-block}
 @keyframes diceSpin{to{transform:rotate(360deg)}}
 
-/* ordine delle pedine sovrapposte: a terra sotto, le proprie sopra, la selezionata in cima */
+/* ordine delle pedine sovrapposte: a terra sotto, le proprie sopra, la selezionata in cima
+   (blocco unico e in quest'ordine apposta: una pedina propria a terra resta sopra le altre) */
 .token{z-index:2}
 .token.down{z-index:1}
 .token.mine{z-index:3}
@@ -422,7 +420,7 @@ select.tb{width:auto;max-width:220px;padding:0 8px}
 .shBand{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;border:1px solid var(--line);border-radius:6px;padding:10px 12px;background:var(--panel)}
 .shBand.edit{display:block}
 .shCharges{display:flex;align-items:center;gap:7px}
-.shCharge{width:18px;height:18px;transform:rotate(45deg);border:2px solid var(--rage);background:var(--rage);border-radius:3px;padding:0;cursor:pointer;margin:0 2px}
+.shCharge{width:18px;height:18px;transform:rotate(45deg);border:2px solid var(--c,var(--rage));background:var(--c,var(--rage));border-radius:3px;padding:0;cursor:pointer;margin:0 2px}
 .shCharge.used{background:transparent}
 .shChN{font-variant-numeric:tabular-nums;color:var(--muted)}
 .shToggle{border:1px solid var(--line);border-radius:999px;padding:4px 12px;background:var(--panel2);font-weight:600;font-size:12.5px;cursor:pointer;margin-left:auto}
@@ -475,10 +473,7 @@ details.shFeat p{margin:5px 0 0;white-space:pre-wrap;color:var(--text)}
 .shChk.wrap{white-space:normal}
 .shSub{font-weight:700;color:var(--gold);margin:6px 0 0;font-size:12.5px}
 .shSetup{border-color:var(--steel)}
-.shSlots{display:flex;flex-wrap:wrap;gap:10px}
-.shSlot{display:flex;flex-direction:column;align-items:center;gap:3px}
-.shSlot input{width:50px;text-align:center}
-.shPip{width:15px;height:15px;border-radius:4px;border:2px solid var(--steel);background:var(--steel);cursor:pointer;margin:0 1px;padding:0}
+.shPip{width:16px;height:16px;border-radius:50%;border:2px solid var(--steel);background:var(--steel);cursor:pointer;margin:0 1px;padding:0}
 .shPip.used{background:transparent}
 .shHd{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .shCoins{display:flex;gap:6px;flex-wrap:wrap}
@@ -495,16 +490,10 @@ details.shFeat p{margin:5px 0 0;white-space:pre-wrap;color:var(--text)}
 #shWin .shBody .btn{width:auto;align-self:flex-start}
 #shWin .shBody .shWeapB .btn,#shWin .shBody .shHp .btn,#shWin .shBody .shRowF .btn{align-self:auto}
 /* scheda: pagina incantesimi, colori dei rombi, concentrazione */
-.shTabs{display:flex;gap:2px;padding:0 10px;border-bottom:1px solid var(--line);background:var(--panel)}
-.shTabs button{background:none;border:none;border-bottom:2px solid transparent;padding:7px 12px;cursor:pointer;color:var(--muted);font-weight:600;font-size:12.5px}
-.shTabs button.on{color:var(--gold);border-bottom-color:var(--gold)}
-.shCharge{border-color:var(--c,var(--rage));background:var(--c,var(--rage))}
-.shCharge.used{background:transparent}
 .shSw{display:inline-flex;gap:3px;align-items:center;padding-bottom:6px}
 .shSwB{width:16px;height:16px;border-radius:3px;transform:rotate(45deg);border:2px solid var(--c);background:var(--c);cursor:pointer;padding:0;margin:0 2px;opacity:.55}
 .shSwB.on{opacity:1;box-shadow:0 0 0 2px var(--bg),0 0 0 3.5px var(--text)}
 .shBandRow{flex-basis:100%;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;border-top:1px dashed var(--line);padding-top:8px}
-.shPip{border-radius:50%;width:16px;height:16px}
 .shPip.pact{border-radius:3px}
 .shConcChip{display:inline-flex;align-items:center;gap:6px;background:rgba(212,162,76,.14);border:1px solid var(--gold);border-radius:999px;padding:2px 4px 2px 10px}
 .shSpStats{align-items:stretch}

@@ -2,7 +2,7 @@
 // Tutti li vedono dall'alto; per i giocatori le caselle occupate da un oggetto sono ostacoli.
 // La stessa forma e la stessa rotazione verranno usate dalla vista 3D.
 import { db, doc, collection, setDoc, updateDoc, deleteDoc, writeBatch } from '../firebase.js';
-import { $, vp, S, tid, sp, isGm, grid, on, emit, tools, toast, errMsg, confirmInline, svgEl, SVGNS } from './stato.js';
+import { $, vp, S, sp, isGm, grid, on, emit, tools, toast, errMsg, confirmInline, svgEl, SVGNS } from './stato.js';
 import { toWorld } from './camera.js';
 import { setTool, closeMenu } from './menu.js';
 import { pointVisible } from './nebbia.js';

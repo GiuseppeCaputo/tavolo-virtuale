@@ -349,7 +349,7 @@ export function buildProp(o) {
       box(.035, .02, .03, m.metal, 0, y0 + H - .08, D / 2 + .025);                // occhiello
       const lockY = y0 + H - .17;
       rbox(.1, .11, .045, .015, m.gold, 0, lockY, D / 2 + .045);                  // corpo del lucchetto
-      const shackle = put(new T.Mesh(new T.TorusGeometry(.032, .009, 6, 16, Math.PI), m.metal), 0, lockY + .055, D / 2 + .045);
+      put(new T.Mesh(new T.TorusGeometry(.032, .009, 6, 16, Math.PI), m.metal), 0, lockY + .055, D / 2 + .045);
       sph(.012, m.coal, 0, lockY - .015, D / 2 + .069, 8, 6);                     // foro della chiave
       // maniglie ad anello sui fianchi, con piastrina
       [-1, 1].forEach(s => {
@@ -423,7 +423,7 @@ export function buildProp(o) {
       const robe = lathe([[.36, 0], [.37, .08], [.3, .45], [.25, .85], [.24, .95]], sm, 0, .56, 0, 28); robe.scale.z = .85;
       const torso = lathe([[.24, 0], [.27, .1], [.31, .3], [.29, .42], [.17, .52], [.08, .56]], sm, 0, 1.5, 0, 28); torso.scale.z = .72;
       const belt = put(new T.Mesh(new T.TorusGeometry(.245, .03, 8, 28), sm), 0, 1.5, 0); belt.rotation.x = Math.PI / 2;
-      const cloak = put(new T.Mesh(new T.CylinderGeometry(.3, .42, 1.42, 20, 1, true, Math.PI * .55, Math.PI * .9), new T.MeshStandardMaterial({ map: sm.map, normalMap: sm.normalMap, roughness: .9, side: T.DoubleSide })), 0, 1.3, -.02);
+      put(new T.Mesh(new T.CylinderGeometry(.3, .42, 1.42, 20, 1, true, Math.PI * .55, Math.PI * .9), new T.MeshStandardMaterial({ map: sm.map, normalMap: sm.normalMap, roughness: .9, side: T.DoubleSide })), 0, 1.3, -.02);
       [-1, 1].forEach(s => { const sp = put(new T.Mesh(new T.SphereGeometry(.13, 14, 10, 0, Math.PI * 2, 0, Math.PI * .6), sm), s * .29, 1.94, 0); sp.scale.set(1.15, 1, 1); });
       sph(.135, sm, 0, 2.2, .01, 18, 14).scale.set(.95, 1.12, 1);
       put(new T.Mesh(new T.SphereGeometry(.15, 18, 12, 0, Math.PI * 2, 0, Math.PI * .55), sm), 0, 2.21, 0);

@@ -1,0 +1,16 @@
+{
+  "name": "tavolo-virtuale-prove",
+  "private": true,
+  "description": "Prove automatiche del Tavolo virtuale (vedi tests/README.md)",
+  "type": "module",
+  "scripts": {
+    "server": "node --test server/*.test.mjs",
+    "regole": "firebase emulators:exec --only firestore,storage --project demo-tavolo --config ../firebase.json \"node --test regole/*.test.mjs\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^5.0.2",
+    "firebase": "^12.19.0",
+    "firebase-tools": "^15.37.0",
+    "three": "0.160.0"
+  }
+}

@@ -1,0 +1,158 @@
+// Prove delle regole di sicurezza (firestore.rules e storage.rules) con l'emulatore ufficiale di Firebase.
+// Uso (serve Java):  cd tests && npm install && npm run regole
+// Su GitHub girano da sole prima di ogni pubblicazione: se una regola fa entrare chi non deve,
+// o chiude fuori chi deve entrare, la pubblicazione si ferma.
+import { test, before, after, beforeEach } from 'node:test';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
+import { doc, getDoc, setDoc, updateDoc, deleteDoc, collection, addDoc } from 'firebase/firestore';
+import { ref, uploadBytes, getBytes } from 'firebase/storage';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+let env;
+const T = 'tables/T';
+
+before(async () => {
+  env = await initializeTestEnvironment({
+    projectId: 'demo-tavolo',
+    firestore: { rules: readFileSync(path.join(ROOT, 'firestore.rules'), 'utf8') },
+    storage: { rules: readFileSync(path.join(ROOT, 'storage.rules'), 'utf8') },
+  });
+});
+after(async () => { if (env) await env.cleanup(); });
+
+// tavolo T: gm = Master, p1 e p2 = giocatori, x = estraneo; scena in onda S1, scena preparata S2
+beforeEach(async () => {
+  await env.clearFirestore();
+  await env.withSecurityRulesDisabled(async c => {
+    const db = c.firestore();
+    const put = (p, d) => setDoc(doc(db, p), d);
+    await put(T, { name: 'Cripta', ownerUid: 'gm', active: 'S1' });
+    await put(T + '/members/gm', { role: 'gm', name: 'Giuseppe' });
+    await put(T + '/members/p1', { role: 'player', name: 'Marco' });
+    await put(T + '/members/p2', { role: 'player', name: 'Anna' });
+    await put(T + '/scenes/S1/board/main', { grid: 50 });
+    await put(T + '/scenes/S2/board/main', { grid: 50 });
+    await put(T + '/tokens/marco', { name: 'Marco', x: 1, y: 1, size: 1, owner: 'p1', scene: 'S1', hp: 10, maxHp: 10 });
+    await put(T + '/tokenPriv/marco', { owner: 'p1', hp: 10, maxHp: 10, hpHide: false, bars: [] });
+    await put(T + '/tokens/orco', { name: '', x: 4, y: 4, size: 1, owner: '', scene: 'S1' });
+    await put(T + '/tokenPriv/orco', { owner: '', name: 'Orco', hp: 15, maxHp: 15, hpHide: true, bars: [] });
+    await put(T + '/tokens/segreto', { name: 'Altro', x: 2, y: 2, size: 1, owner: '', scene: 'S2' });
+    await put(T + '/gmTokens/nascosto', { name: 'Imboscata', x: 3, y: 3 });
+    await put(T + '/gm/notes', { text: 'il drago è nella cripta' });
+    await put(T + '/rolls/r1', { by: 'p1', total: 12 });
+    await put(T + '/gmRolls/r2', { by: 'gm', total: 20 });
+    await put(T + '/scenes/S1/combatGm/main', { entries: [] });
+    await put('invites/BUONO', { tableId: 'T', tableName: 'Cripta', createdBy: 'gm', active: true });
+    await put('invites/SCADUTO', { tableId: 'T', tableName: 'Cripta', createdBy: 'gm', active: false });
+  });
+});
+const db = uid => (uid ? env.authenticatedContext(uid) : env.unauthenticatedContext()).firestore();
+
+test('il tavolo lo vedono solo i membri', async () => {
+  await assertSucceeds(getDoc(doc(db('p1'), T)));
+  await assertFails(getDoc(doc(db('x'), T)));
+  await assertFails(getDoc(doc(db(null), T)));
+});
+
+test('scene: i giocatori vedono solo quella in onda', async () => {
+  await assertSucceeds(getDoc(doc(db('p1'), T + '/scenes/S1/board/main')));
+  await assertFails(getDoc(doc(db('p1'), T + '/scenes/S2/board/main')));
+  await assertSucceeds(getDoc(doc(db('gm'), T + '/scenes/S2/board/main')));
+  await assertFails(getDoc(doc(db('p1'), T + '/tokens/segreto')));          // pedina della scena preparata
+  await assertSucceeds(getDoc(doc(db('gm'), T + '/tokens/segreto')));
+});
+
+test('segreti del Master', async () => {
+  for (const p of ['/gmTokens/nascosto', '/gm/notes', '/gmRolls/r2', '/scenes/S1/combatGm/main', '/tokenPriv/orco']) {
+    await assertFails(getDoc(doc(db('p1'), T + p)));
+    await assertSucceeds(getDoc(doc(db('gm'), T + p)));
+  }
+});
+
+test('pedine: il Master le crea, il giocatore cambia solo PF e simili della sua, non la posizione', async () => {
+  await assertFails(setDoc(doc(db('p1'), T + '/tokens/nuova'), { name: 'X', x: 0, y: 0 }));
+  await assertSucceeds(setDoc(doc(db('gm'), T + '/tokens/nuova'), { name: '', x: 0, y: 0 }));   // nome vuoto = nascosto
+  await assertSucceeds(updateDoc(doc(db('p1'), T + '/tokens/marco'), { hp: 4, ds: { s: 1, f: 0 }, conds: { prono: true } }));
+  await assertFails(updateDoc(doc(db('p1'), T + '/tokens/marco'), { x: 9 }));
+  await assertFails(updateDoc(doc(db('p1'), T + '/tokens/marco'), { ds: { s: 1, f: 0, x: 1 } }));
+  await assertFails(updateDoc(doc(db('p2'), T + '/tokens/marco'), { hp: 1 }));
+  await assertFails(updateDoc(doc(db('p1'), T + '/tokens/orco'), { hp: 1 }));
+  await assertFails(deleteDoc(doc(db('p1'), T + '/tokens/marco')));
+});
+
+test('dati riservati della pedina (tokenPriv)', async () => {
+  await assertSucceeds(getDoc(doc(db('p1'), T + '/tokenPriv/marco')));
+  await assertFails(getDoc(doc(db('p2'), T + '/tokenPriv/marco')));
+  await assertSucceeds(updateDoc(doc(db('p1'), T + '/tokenPriv/marco'), { hp: 3, maxHp: 82 }));
+  await assertFails(updateDoc(doc(db('p1'), T + '/tokenPriv/marco'), { owner: 'p2' }));
+});
+
+test('tiri di dado: li scrive solo il server', async () => {
+  await assertSucceeds(getDoc(doc(db('p2'), T + '/rolls/r1')));
+  await assertFails(addDoc(collection(db('p1'), T + '/rolls'), { by: 'p1', total: 20 }));
+  await assertFails(addDoc(collection(db('gm'), T + '/rolls'), { by: 'gm', total: 20 }));
+  await assertSucceeds(deleteDoc(doc(db('gm'), T + '/rolls/r1')));
+});
+
+test('scheda del personaggio: Master e proprietario', async () => {
+  const sheet = { owner: 'p1', nome: 'Brakkar', ab: { for: 18 } };
+  await assertSucceeds(getDoc(doc(db('p1'), T + '/sheets/marco')));                      // ancora non c'è: la può aprire
+  await assertFails(getDoc(doc(db('p2'), T + '/sheets/marco')));
+  await assertFails(setDoc(doc(db('p2'), T + '/sheets/marco'), { owner: 'p2' }));         // pedina non sua
+  await assertSucceeds(setDoc(doc(db('p1'), T + '/sheets/marco'), sheet));
+  await assertSucceeds(getDoc(doc(db('p1'), T + '/sheets/marco')));
+  await assertFails(getDoc(doc(db('p2'), T + '/sheets/marco')));
+  await assertSucceeds(getDoc(doc(db('gm'), T + '/sheets/marco')));
+  await assertSucceeds(updateDoc(doc(db('gm'), T + '/sheets/marco'), { nome: 'Brakkar il Nano' }));
+  await assertFails(updateDoc(doc(db('p1'), T + '/sheets/marco'), { owner: 'p2' }));
+  await assertFails(deleteDoc(doc(db('p1'), T + '/sheets/marco')));
+});
+
+test('righello e «Termina turno»: solo i propri, solo nella scena in onda', async () => {
+  const r = { a: [1, 1], b: [4, 2], ts: 1 };
+  await assertSucceeds(setDoc(doc(db('p1'), T + '/scenes/S1/rulers/p1'), r));
+  await assertFails(setDoc(doc(db('p1'), T + '/scenes/S1/rulers/p2'), r));
+  await assertFails(setDoc(doc(db('p1'), T + '/scenes/S2/rulers/p1'), r));
+  await assertFails(setDoc(doc(db('p1'), T + '/scenes/S1/rulers/p1'), { a: [1, 1], b: [4, 2], ts: 1, x: 1 }));
+  await assertSucceeds(getDoc(doc(db('p2'), T + '/scenes/S1/rulers/p1')));
+  const q = { entry: 'e1', round: 2, ts: 1 };
+  await assertSucceeds(setDoc(doc(db('p1'), T + '/scenes/S1/combatReq/p1'), q));
+  await assertFails(setDoc(doc(db('p1'), T + '/scenes/S1/combatReq/p2'), q));
+  await assertFails(getDoc(doc(db('p2'), T + '/scenes/S1/combatReq/p1')));
+  await assertSucceeds(deleteDoc(doc(db('gm'), T + '/scenes/S1/combatReq/p1')));
+});
+
+test('disegni e ping: ognuno i propri', async () => {
+  await assertSucceeds(addDoc(collection(db('p1'), T + '/scenes/S1/draws'), { by: 'p1', color: '#f00', kind: 'free', ts: 1, pts: [] }));
+  await assertFails(addDoc(collection(db('p1'), T + '/scenes/S1/draws'), { by: 'p2', color: '#f00', kind: 'free', ts: 1, pts: [] }));
+  await assertSucceeds(addDoc(collection(db('p1'), T + '/scenes/S1/pings'), { by: 'p1', x: 1, y: 1, ts: 1 }));
+  await assertFails(addDoc(collection(db('p1'), T + '/scenes/S2/pings'), { by: 'p1', x: 1, y: 1, ts: 1 }));
+});
+
+test('presenza: ognuno solo la sua ora', async () => {
+  await assertSucceeds(setDoc(doc(db('p1'), T + '/presence/p1'), { ts: 123 }));
+  await assertFails(setDoc(doc(db('p1'), T + '/presence/p2'), { ts: 123 }));
+  await assertFails(setDoc(doc(db('p1'), T + '/presence/p1'), { ts: 123, nome: 'x' }));
+});
+
+test('ingresso nel tavolo: solo con un invito valido, e niente promozioni a Master', async () => {
+  await assertSucceeds(setDoc(doc(db('nuovo'), T + '/members/nuovo'), { role: 'player', name: 'Luca', invite: 'BUONO' }));
+  await assertFails(setDoc(doc(db('altro'), T + '/members/altro'), { role: 'player', name: 'Eva', invite: 'SCADUTO' }));
+  await assertFails(setDoc(doc(db('altro'), T + '/members/altro'), { role: 'gm', name: 'Eva' }));
+  await assertFails(updateDoc(doc(db('p1'), T + '/members/p1'), { role: 'gm' }));
+  await assertSucceeds(updateDoc(doc(db('p1'), T + '/members/p1'), { name: 'Marco il Nano' }));
+  await assertFails(getDoc(doc(db('x'), T + '/members/p1')));
+});
+
+test('Storage: immagini delle mappe solo per i membri, le carica il Master', async () => {
+  const st = uid => env.authenticatedContext(uid).storage();
+  const img = new Uint8Array([137, 80, 78, 71]);
+  await assertSucceeds(uploadBytes(ref(st('gm'), 'tables/T/maps/m.png'), img, { contentType: 'image/png' }));
+  await assertFails(uploadBytes(ref(st('p1'), 'tables/T/maps/m2.png'), img, { contentType: 'image/png' }));
+  await assertFails(uploadBytes(ref(st('gm'), 'tables/T/maps/m3.txt'), img, { contentType: 'text/plain' }));
+  await assertSucceeds(getBytes(ref(st('p1'), 'tables/T/maps/m.png')));
+  await assertFails(getBytes(ref(st('x'), 'tables/T/maps/m.png')));
+});

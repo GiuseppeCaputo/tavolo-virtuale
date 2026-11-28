@@ -5,7 +5,7 @@
 //                   PF solo per le pedine dei giocatori e solo se non sono 🙈
 //   tokenPriv/{id}  i dati completi (PF, barre anche 🙈, CA): li leggono il Master e il proprietario
 //   gmTokens/{id}   le pedine nascoste ai giocatori, per intero: solo il Master
-import { db, doc, collection, setDoc, updateDoc, deleteDoc, writeBatch, chiama } from '../firebase.js';
+import { db, doc, collection, setDoc, updateDoc, writeBatch, chiama } from '../firebase.js';
 import { $, vp, S, tid, isGm, grid, on, emit, select, toast, errMsg, esc, confirmInline, memberName, initials, svgEl, hooks } from './stato.js';
 import { toWorld, centerOn } from './camera.js';
 import { onProp } from './oggetti.js';

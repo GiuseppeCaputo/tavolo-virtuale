@@ -5,7 +5,7 @@
 import { db, doc, setDoc } from '../firebase.js';
 import { $, vp, S, isGm, grid, on, emit, tools, toast, errMsg, confirmInline, sp } from './stato.js';
 import { toWorld } from './camera.js';
-import { setTool, closeMenu } from './menu.js';
+import { setTool } from './menu.js';
 
 let rev = new Set(), revKey = null;
 const revealed = () => { const k = S.fog.cells; if (k !== revKey) { rev = new Set(k); revKey = k; } return rev; };

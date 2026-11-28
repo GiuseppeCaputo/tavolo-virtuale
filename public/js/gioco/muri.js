@@ -2,8 +2,8 @@
 // Il Master li traccia a catena sugli angoli della griglia e li modifica; solo lui apre e chiude le porte.
 // I giocatori vedono sulla mappa solo i pulsanti delle porte (i muri sono già disegnati sull'immagine).
 // Le porte segrete, per i giocatori, sono muri qualsiasi finché il Master non le apre.
-import { db, doc, collection, setDoc, updateDoc, deleteDoc, writeBatch } from '../firebase.js';
-import { $, S, tid, sp, isGm, grid, on, emit, tools, toast, errMsg, confirmInline, svgEl, SVGNS } from './stato.js';
+import { db, doc, collection, writeBatch } from '../firebase.js';
+import { $, S, sp, isGm, grid, on, emit, tools, toast, errMsg, confirmInline, svgEl, SVGNS } from './stato.js';
 import { toWorld } from './camera.js';
 import { setTool, closeMenu } from './menu.js';
 import { segVisible } from './nebbia.js';

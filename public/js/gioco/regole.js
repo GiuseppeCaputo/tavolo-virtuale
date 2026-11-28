@@ -3,7 +3,6 @@
 
 export const ABIL = [['for', 'Forza', 'For'], ['des', 'Destrezza', 'Des'], ['cos', 'Costituzione', 'Cos'],
   ['int', 'Intelligenza', 'Int'], ['sag', 'Saggezza', 'Sag'], ['car', 'Carisma', 'Car']];
-export const ABIL_SHORT = Object.fromEntries(ABIL.map(a => [a[0], a[2]]));
 export const ABIL_NAME = Object.fromEntries(ABIL.map(a => [a[0], a[1]]));
 // le 18 abilità e la caratteristica di ognuna
 export const SKILLS = [['acrobazia', 'Acrobazia', 'des'], ['addestrare', 'Addestrare Animali', 'sag'], ['arcano', 'Arcano', 'int'],

@@ -7,7 +7,7 @@ import { $, vp, S, isGm, grid, on, select, toast, esc, initials, userColor, hook
 import { v3, k3, WALL_H, WALL_T, EYE, cnv, stoneSet, mats, buildProp } from './modelli3d.js';
 import { setTool } from './menu.js';
 import { toggleDoor } from './muri.js';
-import { onProp, propSize, PROP_FOOT } from './oggetti.js';
+import { onProp } from './oggetti.js';
 import { areaGeom, sendPing } from './disegni.js';
 import { canMove, moveTo, isDown } from './pedine.js';
 import { view, barRows } from './barre.js';
@@ -377,7 +377,7 @@ function update3D() {
 function loop3D(now) {
   if (!v3.on) return;
   const dt = Math.min(0.1, (now - v3.lastT) / 1000); v3.lastT = now;
-  const T = v3.T, cam = v3.camera, g = grid(), k = k3();
+  const cam = v3.camera, g = grid(), k = k3();
   const kk = v3.keys;
   if (v3.viewer) {
     const t = S.tokens.find(x => x.id === v3.viewer);
@@ -586,7 +586,7 @@ function buildEmanations() {
 // l'area segue la sagoma (anche mentre scivola) o, se è la mia pedina, la mia posizione
 function emaTick(now) {
   if (!v3.emaGrp) return;
-  const g = grid(), k = k3();
+  const k = k3();
   v3.emaGrp.children.forEach(grp => {
     const d = grp.userData.d, s = d.tok && v3.standees[d.tok];
     if (s && s.pos) grp.position.set(s.pos[0], 0, s.pos[1]);
@@ -806,7 +806,7 @@ function hover3D(e) {
   if (!t || !v3.T) return clearHover3D();
   const cell = floorCellAt(e, t);
   if (!cell || (cell[0] === t.x && cell[1] === t.y)) return clearHover3D();
-  const f = moveField(t), hl = hlMeshes(), T = v3.T, g = grid(), k = k3(), sz = t.size || 1;
+  const f = moveField(t), hl = hlMeshes(), g = grid(), k = k3(), sz = t.size || 1;
   const ck = cell[0] + ',' + cell[1];
   // occupata da una pedina viva (sopra le pedine a terra ci si può fermare, come in 2D)
   const occupied = S.tokens.some(o => o.id !== t.id && !o.hidden && !isDown(o) && o.x < cell[0] + sz && cell[0] < o.x + (o.size || 1) && o.y < cell[1] + sz && cell[1] < o.y + (o.size || 1));

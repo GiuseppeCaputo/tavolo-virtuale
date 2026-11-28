@@ -2,7 +2,7 @@
 // Ogni disegno ha il colore di chi l'ha fatto; ognuno cancella i propri, il Master anche quelli degli altri.
 // Ping: tieni premuto mezzo secondo su un punto della mappa (strumento Sposta): a tutti compaiono degli anelli del tuo colore (senza nome).
 import { db, doc, collection, setDoc, deleteDoc, writeBatch } from '../firebase.js';
-import { $, vp, S, tid, sp, isGm, grid, on, emit, tools, hooks, toast, errMsg, confirmInline, svgEl, SVGNS, memberName, userColor } from './stato.js';
+import { $, vp, S, sp, isGm, grid, on, emit, tools, hooks, toast, errMsg, confirmInline, svgEl, SVGNS, memberName, userColor } from './stato.js';
 import { toWorld } from './camera.js';
 import { setTool, closeMenu } from './menu.js';
 

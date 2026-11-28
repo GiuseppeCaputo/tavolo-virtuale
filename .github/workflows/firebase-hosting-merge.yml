@@ -1,5 +1,6 @@
 # Pubblicazione automatica a ogni modifica su main:
-#  1. controlli: analizzatore del codice (si ferma se trova errori veri, per esempio variabili non definite)
+#  1. controlli: analizzatore del codice, prove delle funzioni del server e delle regole di sicurezza
+#     (con l'emulatore ufficiale): se qualcosa non va si ferma tutto e il sito resta com'era
 #  2. sito: le pagine su Firebase Hosting
 #  3. regole e funzioni: solo se sono cambiati firestore.rules, storage.rules, firebase.json, functions/ o questo file
 # Si può anche lanciare a mano da GitHub (Actions → «Pubblica su Firebase» → Run workflow),
@@ -26,6 +27,19 @@ jobs:
           node-version: 22
       - name: Analizzatore del codice (ESLint)
         run: npx --yes eslint@8 --no-eslintrc -c .eslintrc.json public/js functions --ext .js
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Strumenti delle prove
+        working-directory: tests
+        run: npm ci
+      - name: Prove delle funzioni del server (dadi e movimento)
+        working-directory: tests
+        run: npm run server
+      - name: Prove delle regole di sicurezza (emulatore di Firestore e Storage)
+        working-directory: tests
+        run: npm run regole
 
   sito:
     needs: controlli

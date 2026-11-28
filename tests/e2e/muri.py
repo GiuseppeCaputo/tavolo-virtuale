@@ -1,0 +1,70 @@
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from percorsi import *
+from playwright.sync_api import sync_playwright
+import json
+F=FAKE
+def routes(pg):
+    def mk(f): return lambda route: route.fulfill(path=F+f, headers={'Content-Type':'application/javascript'})
+    for name,f in [('firebase-app.js','fake-app.js'),('firebase-auth.js','fake-auth.js'),('firebase-firestore.js','fake-firestore.js'),('firebase-storage.js','fake-storage.js'),('firebase-functions.js','fake-functions.js')]: pg.route('**/firebasejs/*/'+name, mk(f))
+    pg.route('**/functions/*.js', lambda route: route.fulfill(path=FUNC+route.request.url.split('/')[-1], headers={'Content-Type':'application/javascript','Access-Control-Allow-Origin':'*'}))
+    pg.route('**/three@0.160.0/build/three.module.min.js', lambda route: route.fulfill(path=THREE, headers={'Content-Type':'application/javascript','Access-Control-Allow-Origin':'*'}))
+    pg.route('**/fonts.googleapis.com/**', lambda route: route.fulfill(body='', headers={'Content-Type':'text/css'}))
+def reg(pg,name,email):
+    pg.click('[data-auth=register]');pg.fill('#aName',name);pg.fill('#aEmail',email);pg.fill('#aPass','segreta1');pg.fill('#aPass2','segreta1');pg.click('#authSubmit');pg.wait_for_timeout(900)
+def scr(pg,wx,wy):   # punto della mappa -> schermo
+    return pg.evaluate(f"(()=>{{const r=document.getElementById('viewport').getBoundingClientRect();const m=document.getElementById('world').style.transform.match(/translate\\(([-\\d.]+)px, ?([-\\d.]+)px\\) scale\\(([\\d.]+)\\)/);return [r.left+ +m[1]+{wx}*m[3], r.top+ +m[2]+{wy}*m[3]]}})()")
+def tool(pg,sel):
+    pg.click('#toolBtn'); pg.wait_for_timeout(100)
+    if not pg.is_visible(sel): pg.click('.mgrp[data-g=walls] .mhead')
+    pg.click(sel); pg.wait_for_timeout(100)
+def walls_db(pg): return pg.evaluate("Object.entries(JSON.parse(localStorage.fakeDb)).filter(([k])=>/\\/walls\\//.test(k)).map(([k,v])=>[k.split('/').pop(),v.t,v.open,v.locked])")
+def secrets_db(pg): return pg.evaluate("Object.keys(JSON.parse(localStorage.fakeDb)).filter(k=>/secretWalls/.test(k)).length")
+with sync_playwright() as p:
+    b=p.chromium.launch(**CHROME); ctx=b.new_context(viewport={'width':1300,'height':800}); errs=[]
+    A=ctx.new_page(); A.on('pageerror',lambda e:errs.append('A '+str(e))); routes(A); A.goto('http://localhost:8123/'); A.evaluate("localStorage.clear()"); A.reload(); A.wait_for_timeout(500)
+    reg(A,'Giuseppe','g@t.it'); A.fill('#newTableName','La Cripta');A.click('#newTableForm button');A.wait_for_timeout(700);A.click('#mkInv');A.wait_for_timeout(400)
+    url=A.inner_text('#invUrl')
+    B=ctx.new_page(); B.on('pageerror',lambda e:errs.append('B '+str(e))); routes(B); B.goto(url); B.wait_for_timeout(500); reg(B,'Marco','m@t.it'); B.click('#joinBtn'); B.wait_for_timeout(700)
+    A.click('#playLink'); A.wait_for_timeout(1200); B.click('#playLink'); B.wait_for_timeout(1200)
+    print('menu strumenti: Master',A.is_visible('#toolBtn'),'| giocatore',B.is_visible('#toolBtn'))
+    # griglia 50 px: muro a L da (100,100) a (400,100) a (400,300)
+    tool(A,'[data-tool=wall][data-wt=wall]'); print('etichetta strumento:',A.inner_text('#toolBtn'))
+    for wx,wy in [(102,98),(397,104),(401,296)]:
+        x,y=scr(A,wx,wy); A.mouse.click(x,y); A.wait_for_timeout(80)
+    x,y=scr(A,450,350); A.mouse.move(x,y); A.wait_for_timeout(100)
+    print('anteprima con misura:',A.evaluate("[...document.querySelectorAll('[data-k=wtmp] text')].map(t=>t.textContent)"))
+    A.mouse.click(x,y,button='right'); A.wait_for_timeout(500)
+    print('muri nel database:',walls_db(A))
+    # porta (400,300)->(500,300), chiusa con Esc
+    tool(A,'[data-tool=wall][data-wt=door]')
+    for wx,wy in [(400,300),(500,300)]: x,y=scr(A,wx,wy); A.mouse.click(x,y); A.wait_for_timeout(80)
+    A.keyboard.press('Escape'); A.wait_for_timeout(400)
+    # porta segreta (100,100)->(100,200), chiusa con doppio clic sull'ultimo punto
+    tool(A,'[data-tool=wall][data-wt=secret]')
+    x,y=scr(A,100,100); A.mouse.click(x,y); A.wait_for_timeout(80); x,y=scr(A,100,200); A.mouse.dblclick(x,y); A.wait_for_timeout(500)
+    print('dopo porta e porta segreta:',walls_db(A),'| segreti:',secrets_db(A))
+    print('il Master vede:',A.evaluate("[...document.querySelectorAll('#wallsLayer .wl')].length"),'segmenti,',A.evaluate("document.querySelectorAll('#wallsLayer .doorbtn').length"),'pulsanti porta')
+    print('il giocatore vede:',B.evaluate("[...document.querySelectorAll('#wallsLayer .wl')].length"),'segmenti,',B.evaluate("document.querySelectorAll('#wallsLayer .doorbtn').length"),'pulsanti porta')
+    # Esc torna a Sposta; il Master apre la porta
+    A.keyboard.press('Escape'); A.wait_for_timeout(100); print('dopo Esc:',A.inner_text('#toolBtn'))
+    x,y=scr(A,450,300); A.mouse.click(x,y); A.wait_for_timeout(500)
+    print('porta aperta? db:',[w for w in walls_db(A) if w[1]=='door'],'| titolo per il giocatore:',B.evaluate("document.querySelector('#wallsLayer .doorbtn title').textContent"))
+    # il giocatore prova ad aprirla
+    x,y=scr(B,450,300); B.mouse.click(x,y); B.wait_for_timeout(300); print('giocatore clicca la porta:',B.inner_text('#toast'))
+    # il Master apre la porta segreta (strumento Sposta, pulsante a metà)
+    x,y=scr(A,100,150); A.mouse.click(x,y); A.wait_for_timeout(500)
+    print('porta segreta aperta, db:',walls_db(A),'| il giocatore ora vede',B.evaluate("document.querySelectorAll('#wallsLayer .doorbtn').length"),'pulsanti')
+    A.screenshot(path=OUT+'m_gm.png'); B.screenshot(path=OUT+'m_pl.png')
+    # modifica: clic sul muro orizzontale, diventa finestra; poi elimina il verticale
+    tool(A,'[data-tool=walledit]'); x,y=scr(A,250,101); A.mouse.click(x,y); A.wait_for_timeout(200)
+    print('finestrella:',A.inner_text('#wallPop').replace('\n',' | '))
+    A.select_option('#wpT','window'); A.wait_for_timeout(400)
+    x,y=scr(A,399,200); A.mouse.click(x,y); A.wait_for_timeout(200); A.click('#wpDel'); A.wait_for_timeout(400)
+    print('dopo modifica ed eliminazione:',sorted(w[1] for w in walls_db(A)))
+    # porta segreta -> porta normale: il segreto sparisce
+    x,y=scr(A,100,170); A.mouse.click(x,y); A.wait_for_timeout(200); A.select_option('#wpT','door'); A.wait_for_timeout(400)
+    print('segreta diventata porta: segreti',secrets_db(A),'| tipi',sorted(w[1] for w in walls_db(A)))
+    # cancella tutto
+    A.click('#toolBtn'); A.wait_for_timeout(100); A.click('#wallsClear'); A.click('#wallsClear'); A.wait_for_timeout(600)
+    print('dopo "cancella tutti":',walls_db(A),secrets_db(A))
+    # il Master con lo strumento muro non trascina le pedine e non sposta la vista
+    print('errori',errs); b.close()

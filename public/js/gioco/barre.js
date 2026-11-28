@@ -2,7 +2,7 @@
 // 👁 = visibile sopra la pedina a tutti · 🙈 = invisibile sulla mappa per tutti i giocatori, proprietario compreso
 // (la vede e la modifica solo nella scheda). Il Master sceglie se vedere sulla mappa le barre 🙈.
 // Qui ci sono anche le opzioni «Mostra / nascondi» (nomi, barre), che valgono solo per chi le sceglie.
-import { $, S, isGm, esc, confirmInline, emit } from './stato.js';
+import { $, isGm, esc, confirmInline, emit } from './stato.js';
 
 export const BAR_PRESETS = [
   ['PF temporanei', '#5ab4ff', 10], ['Cariche d\'ira', '#e5534b', 3], ['Punti focus (ki)', '#b48cff', 5],

@@ -2,7 +2,7 @@
 // I giocatori vedono solo la scena «in onda» (tables/{id}.active); il Master può lavorare su un'altra
 // e poi mostrarla con «📢 Mostra ai giocatori». Qui c'è anche la conversione dei tavoli creati prima delle scene.
 import { deleteTokenImage } from './immagini.js';
-import { db, doc, collection, getDocs, setDoc, updateDoc, writeBatch, storage, storageRef, deleteObject } from '../firebase.js';
+import { db, doc, collection, getDocs, updateDoc, writeBatch, storage, storageRef, deleteObject } from '../firebase.js';
 import { $, S, tid, isGm, on, toast, errMsg, esc, confirmInline, hooks } from './stato.js';
 
 // raccolte che appartengono a una scena
