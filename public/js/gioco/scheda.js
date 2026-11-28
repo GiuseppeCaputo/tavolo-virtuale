@@ -6,7 +6,7 @@
 // la morte e l'Indebolimento sono quelli della pedina; i PF massimi calcolati si copiano sulla pedina.
 import { db, doc, setDoc, onSnapshot } from '../firebase.js';
 import { $, S, tid, isGm, hooks, on, toast, errMsg, esc, confirmInline } from './stato.js';
-import { roll } from './dadi.js';
+import { roll as rollDice, detText } from './dadi.js';
 import * as R from './regole.js';
 import { cleanDs } from './tirimorte.js';
 import { slotsHTML, hasSpells, spellPage, spellFormula, castSpell } from './incantesimi.js';
@@ -135,6 +135,32 @@ function dragHead(h) {
   };
 }
 
+/* ---------- risultati dei tiri fatti dalla scheda ---------- */
+// Ogni scheda tiene i suoi ultimi risultati in questo browser (sotto gli attacchi); «Svuota» li toglie solo da qui,
+// lo storico dei tiri del tavolo resta com'è.
+const LOG_MAX = 30;
+const logKey = () => 'tv_shlog_' + tid + '_' + W.id;
+function logGet() { try { const a = JSON.parse(localStorage.getItem(logKey()) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+function logSet(a) { try { localStorage.setItem(logKey(), JSON.stringify(a.slice(0, LOG_MAX))); } catch (e) { /* niente */ } }
+// tiro dalla scheda: come quello del pannello dei dadi, più la riga tra i risultati della scheda
+export async function roll(f, label, secret, opt) {
+  const id = W.id, r = await rollDice(f, label, secret, opt);
+  if (r && r.total !== undefined && id && W.id === id) {
+    logSet([{ l: r.label, f: r.formula, t: r.total, d: detText(r), c: r.crit || '', s: !!r.secret, ts: r.ts }].concat(logGet()));
+    const box = win.querySelector('.shLog'); if (box) { box.outerHTML = logHTML(); wireLog(); }
+  }
+  return r;
+}
+function logHTML() {
+  const a = logGet();
+  return '<section class="shPanel shLog">' + panelHead('Risultati dei tiri', a.length ? '<button class="btn small ghost" id="shLogClr">Svuota</button>' : '') +
+    (a.length ? '<div class="shLogL">' + a.map(x => '<div class="shLogR' + (x.c ? ' ' + x.c : '') + '"><b>' + esc(x.t) + '</b><span><span class="shLogN">' + esc(x.l || x.f) + (x.s ? ' 🔒' : '') +
+      (x.c === 'max' ? ' · 20 naturale!' : x.c === 'min' ? ' · 1 naturale' : '') + '</span><small>' + esc(x.f + ' → ' + x.d) + ' · ' +
+      new Date(x.ts).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) + '</small></span></div>').join('') + '</div>'
+      : '<p class="small muted">I tiri fatti da questa scheda compaiono qui.</p>') + '</section>';
+}
+function wireLog() { const b = win.querySelector('#shLogClr'); if (b) b.onclick = () => { logSet([]); const box = win.querySelector('.shLog'); if (box) { box.outerHTML = logHTML(); wireLog(); } }; }
+
 /* ---------- piccoli pezzi di HTML ---------- */
 export const E = () => W.mode === 'edit';
 const get = (path) => path.split('.').reduce((o, k) => (o == null ? o : o[k]), W.s);
@@ -200,7 +226,7 @@ export function render() {
     '<button class="cbIcon" id="shX" title="Chiudi">✕</button></div>' +
     '<div class="shBody' + (E() ? ' editing' : '') + '">' + (W.tab === 'spells' && spellsTab ? spellPage() :
       hero(t) + (E() ? setup() : '') + vitals(t) + band() +
-      '<div class="shCols"><section class="shPanel">' + abilities() + '</section><div class="shStack">' + attacks() + '</div></div>' +
+      '<div class="shCols"><section class="shPanel">' + abilities() + '</section><div class="shStack">' + attacks() + (E() ? '' : logHTML()) + '</div></div>' +
       '<div class="shCols"><section class="shPanel">' + feats() + '</section><section class="shPanel">' + restInv() + '</section></div>') +
     '</div>' + (spellsTab ? pager(W.tab === 'spells') : '') +
     '<datalist id="shClassList">' + Object.keys(R.CLASSES).map(k => '<option value="' + k + '">').join('') + '</datalist>' +
@@ -209,6 +235,7 @@ export function render() {
   win.querySelector('.shBody').scrollTop = sc;
   dragHead(win.querySelector('.shHead'));
   win.querySelector('#shX').onclick = close;
+  wireLog();
   win.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { W.mode = b.dataset.mode; render(); });
   win.querySelectorAll('[data-adv]').forEach(b => b.onclick = () => { W.adv = Number(b.dataset.adv); render(); });
   win.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { W.tab = b.dataset.tab; render(); win.querySelector('.shBody').scrollTop = 0; });
@@ -552,6 +579,13 @@ on('pedine', () => {
   if (!tok()) return close();
   if (win.contains(document.activeElement) && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { updateComputed(); return; }
   render();
+});
+
+// Master con la scheda aperta: scegliendo la pedina di un altro personaggio, la scheda passa a quello
+on('selezione', () => {
+  if (win.hidden || !isGm() || !S.selected || S.selected === W.id) return;
+  const t = S.tokens.find(x => x.id === S.selected);
+  if (t && !t.mon && t.owner) openSheet(t.id);
 });
 
 /* ---------- pulsante «📜 Scheda» per il giocatore ---------- */

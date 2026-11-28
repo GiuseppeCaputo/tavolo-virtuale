@@ -8,7 +8,7 @@
 //   Storage users/{uid}/creatures/{file}     i file di quelle immagini
 // Sulla pedina la creatura è il campo «mon», nei dati riservati: i giocatori non sanno che mostro è.
 import { db, doc, collection, getDocs, setDoc, deleteDoc } from '../firebase.js';
-import { $, vp, S, isGm, grid, toast, errMsg, esc, confirmInline, hooks } from './stato.js';
+import { $, vp, S, tid, isGm, grid, on, toast, errMsg, esc, confirmInline, hooks } from './stato.js';
 import { toWorld } from './camera.js';
 import { roll } from './dadi.js';
 import { nameHidden } from './pedine.js';
@@ -157,10 +157,11 @@ let sheetTok = null;                          // pedina della scheda aperta
 document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('.sb .rb');
   if (!b || !isGm()) return;
-  const secret = b.closest('#modal') ? sheetSecret : true;
+  const inSheet = !!b.closest('#mbWin');
+  const secret = inSheet ? sheetSecret : true;
   let label = b.dataset.l;
   // tiro visibile a tutti di una creatura con il nome nascosto: nell'etichetta niente nome
-  if (!secret && b.closest('#modal') && sheetTok && nameHidden(sheetTok) && sheetTok.name && label.startsWith(sheetTok.name)) label = 'Creatura' + label.slice(sheetTok.name.length);
+  if (!secret && inSheet && sheetTok && nameHidden(sheetTok) && sheetTok.name && label.startsWith(sheetTok.name)) label = 'Creatura' + label.slice(sheetTok.name.length);
   roll(b.dataset.f, label.slice(0, 40), secret);   // il risultato compare nel riquadro in basso
 });
 
@@ -171,18 +172,70 @@ $('modalClose').onclick = closeModal;
 $('modal').addEventListener('pointerdown', e => { if (e.target.id === 'modal') closeModal(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('modal').hidden) closeModal(); });
 
-// scheda della creatura dalla pedina (pulsante «📖 Scheda» nella scheda della pedina)
+/* ---------- scheda della creatura: finestra spostabile (si gioca sulla mappa con la scheda aperta) ---------- */
+// Segue la pedina scelta: selezionando un'altra creatura del bestiario la scheda cambia da sola.
+const mbWin = $('mbWin');
+const MB_POS = 'tv_mbpos_' + tid, MB_SIZE = 'tv_mbsize_' + tid;
+const lsGet = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* niente */ } };
 async function openSheet(t) {
   try { await loadBest(); } catch (er) { return; }
   const m = findMon(t.mon);
   if (!m) return toast('Creatura non trovata nel bestiario (forse una creatura personale eliminata)', true);
+  const first = mbWin.hidden;
   sheetTok = t;
-  openModal('<div class="row shHead"><b id="shName"></b><span class="small" id="shHp"></span>' +
-    '<label style="margin-left:auto;min-width:0"><input type="checkbox" id="shSecret"' + (sheetSecret ? ' checked' : '') + '> 🔒 Tiri segreti</label></div>' +
-    statblockHTML(m, t.name));
-  $('shName').textContent = t.name;
-  $('shHp').textContent = 'PF ' + (t.hp ?? '?') + '/' + (t.maxHp ?? '?') + (t.ca !== undefined && t.ca !== '' ? ' · CA ' + t.ca : '');
-  $('shSecret').onchange = e => { sheetSecret = e.target.checked; };
+  const sc = !first && mbWin.dataset.tok === t.id ? (mbWin.querySelector('.mbBody') || {}).scrollTop || 0 : 0;
+  mbWin.dataset.tok = t.id;
+  mbWin.innerHTML = '<div class="mbHead"><b class="mbName"></b><span class="small mbHp"></span><span class="shGrow"></span>' +
+    '<label class="small" style="min-width:0"><input type="checkbox" id="mbSecret"' + (sheetSecret ? ' checked' : '') + '> 🔒 Tiri segreti</label>' +
+    '<button class="cbIcon" id="mbX" title="Chiudi">✕</button></div><div class="mbBody">' + statblockHTML(m, t.name) + '</div>';
+  mbHead();
+  mbWin.hidden = false;
+  if (first) mbPlace();
+  mbWin.querySelector('.mbBody').scrollTop = sc;
+  mbWin.querySelector('#mbX').onclick = closeSheet;
+  mbWin.querySelector('#mbSecret').onchange = e => { sheetSecret = e.target.checked; };
+  mbDrag(mbWin.querySelector('.mbHead'));
+}
+// nome, PF e CA sempre aggiornati (la pedina cambia mentre la scheda è aperta)
+function mbHead() {
+  const t = sheetTok && S.tokens.find(x => x.id === sheetTok.id);
+  if (!t) return;
+  sheetTok = t;
+  mbWin.querySelector('.mbName').textContent = t.name;
+  mbWin.querySelector('.mbHp').textContent = 'PF ' + (t.hp ?? '?') + '/' + (t.maxHp ?? '?') + (t.ca !== undefined && t.ca !== '' ? ' · CA ' + t.ca : '');
+}
+export function closeSheet() { mbWin.hidden = true; mbWin.innerHTML = ''; delete mbWin.dataset.tok; sheetTok = null; }
+on('pedine', () => {
+  if (mbWin.hidden || !sheetTok) return;
+  if (!S.tokens.some(x => x.id === sheetTok.id)) return closeSheet();     // pedina eliminata (o cambio di scena)
+  mbHead();
+});
+on('selezione', () => {
+  if (mbWin.hidden || !S.selected || S.selected === mbWin.dataset.tok) return;
+  const t = S.tokens.find(x => x.id === S.selected);
+  if (t && t.mon) openSheet(t);
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !mbWin.hidden && $('modal').hidden && !mbWin.contains(document.activeElement)) closeSheet(); });
+function mbPlace() {
+  const z = lsGet(MB_SIZE);
+  if (z) { mbWin.style.width = z.w + 'px'; mbWin.style.height = z.h + 'px'; }
+  const p = lsGet(MB_POS), r = mbWin.getBoundingClientRect();
+  const x = p ? p.x : Math.max(10, window.innerWidth - r.width - 400), y = p ? p.y : 70;
+  mbWin.style.left = Math.max(0, Math.min(x, window.innerWidth - Math.min(r.width, 200))) + 'px';
+  mbWin.style.top = Math.max(0, Math.min(y, window.innerHeight - 60)) + 'px';
+}
+window.addEventListener('resize', () => { if (!mbWin.hidden) mbPlace(); });
+new ResizeObserver(() => { if (!mbWin.hidden && mbWin.offsetWidth) lsSet(MB_SIZE, { w: mbWin.offsetWidth, h: mbWin.offsetHeight }); }).observe(mbWin);
+function mbDrag(h) {
+  h.onpointerdown = e => {
+    if (e.target.closest('button,input,label')) return;
+    e.preventDefault();
+    const r = mbWin.getBoundingClientRect(), ox = e.clientX - r.left, oy = e.clientY - r.top;
+    const mv = ev => { mbWin.style.left = Math.max(0, Math.min(ev.clientX - ox, window.innerWidth - 120)) + 'px'; mbWin.style.top = Math.max(0, Math.min(ev.clientY - oy, window.innerHeight - 40)) + 'px'; };
+    const up = () => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); lsSet(MB_POS, { x: parseInt(mbWin.style.left), y: parseInt(mbWin.style.top) }); };
+    window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up);
+  };
 }
 hooks.openSheet = openSheet;
 

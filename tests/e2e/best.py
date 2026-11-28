@@ -58,10 +58,10 @@ with sync_playwright() as p:
     A.click('[data-pane=pTok]'); A.click('#tokens .token:has-text("Goblin Tirapiedi 4")'); A.wait_for_timeout(400)
     print('pulsante scheda:',A.is_visible('#eSheet'),'| casella tipo:',A.is_visible('#eImgAll'))
     A.click('#eSheet'); A.wait_for_timeout(600)
-    print('finestra:',A.is_visible('#modal'),A.inner_text('#shName'),A.inner_text('#shHp'))
-    A.uncheck('#shSecret'); A.click('#modal .rb >> nth=1'); A.wait_for_timeout(1200)
+    print('finestra:',A.is_visible('#mbWin'),A.inner_text('#mbWin .mbName'),A.inner_text('#mbWin .mbHp'))
+    A.uncheck('#mbSecret'); A.click('#mbWin .rb >> nth=1'); A.wait_for_timeout(1200)
     print('tiro pubblico dalla scheda: rolls',[ (r['label'],r['formula']) for r in col(A,'rolls')],'| giocatore lo vede:',B.locator('#rolls .roll').count() if B.locator('#rolls .roll').count() else B.inner_text('#rolls')[:60])
-    A.keyboard.press('Escape'); A.wait_for_timeout(200); print('chiusa con Esc:',not A.is_visible('#modal'))
+    A.keyboard.press('Escape'); A.wait_for_timeout(200); print('chiusa con Esc:',not A.is_visible('#mbWin'))
     # immagine per tipo
     A.set_input_files('#eImg',QUI+'/prova.png'); A.wait_for_timeout(400); A.click('#cropOk'); A.wait_for_timeout(2500)
     print('immagine per tipo: creatureImgs',[k for k in A.evaluate("Object.keys(JSON.parse(localStorage.fakeDb))") if 'creatureImgs' in k],'| file',[k for k in A.evaluate("Object.keys(JSON.parse(localStorage.fakeSt||'{}'))")])

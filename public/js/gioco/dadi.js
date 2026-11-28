@@ -65,7 +65,7 @@ $('clearRolls').onclick = async e => {
 };
 
 /* ---------- storico e riquadro ---------- */
-const detText = r => (r.parts || []).map((pt, i) => (i > 0 || pt.sign < 0 ? (pt.sign < 0 ? ' − ' : ' + ') : '') +
+export const detText = r => (r.parts || []).map((pt, i) => (i > 0 || pt.sign < 0 ? (pt.sign < 0 ? ' − ' : ' + ') : '') +
   (pt.dice ? '[' + pt.dice.map(x => x.k ? x.r : '(' + x.r + ')').join(', ') + ']' : pt.value)).join('');
 let seenRolls = null;
 function renderRolls() {

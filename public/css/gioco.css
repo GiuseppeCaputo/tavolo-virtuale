@@ -238,6 +238,12 @@ select.tb{width:auto;max-width:220px;padding:0 8px}
 .sb .rb{background:#7a1f12;color:#fff;border:none;border-radius:4px;padding:0 5px;cursor:pointer;font:inherit;font-weight:700;line-height:1.5}
 .sb .rb:hover{background:#a8342a}
 .sb .tag{font-size:11px;background:#7a1f12;color:#fff;padding:1px 6px;border-radius:8px;margin-left:6px;vertical-align:middle}
+/* scheda della creatura (finestra spostabile) */
+#mbWin{position:fixed;z-index:64;width:480px;height:600px;min-width:300px;min-height:200px;max-width:calc(100vw - 8px);max-height:calc(100vh - 8px);background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 34px rgba(0,0,0,.6);display:flex;flex-direction:column;resize:both;overflow:hidden}
+#mbWin[hidden]{display:none}
+#mbWin .mbHead{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--line);cursor:move;flex-wrap:wrap}
+#mbWin .mbName{font-family:Cinzel,serif;color:var(--gold)}
+#mbWin .mbBody{flex:1;overflow:auto;padding:10px}
 #modal{position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:flex-start;justify-content:center;z-index:80;overflow:auto;padding:30px 10px}
 #modal[hidden]{display:none}
 #modalCard{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:34px 16px 16px;width:min(620px,100%);position:relative}
@@ -434,6 +440,13 @@ select.tb{width:auto;max-width:220px;padding:0 8px}
 #shWin.narrow .shCols{grid-template-columns:1fr}
 #shWin.narrow .shStat.hp{grid-column:1/-1}
 .shStack{display:flex;flex-direction:column;gap:12px}
+.shLogL{display:flex;flex-direction:column;gap:4px;max-height:260px;overflow:auto}
+.shLogR{display:flex;gap:10px;align-items:center;padding:4px 8px;border-radius:6px;background:var(--panel2)}
+.shLogR>b{font-size:18px;min-width:34px;text-align:center}
+.shLogR>span{display:flex;flex-direction:column;min-width:0}
+.shLogR small{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.shLogR.max>b{color:var(--ok)}
+.shLogR.min>b{color:var(--red)}
 .shPanel{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px;display:flex;flex-direction:column;gap:8px}
 .shPHead{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
 .shPHead h3{font-family:Cinzel,serif;font-size:15px;margin:0;letter-spacing:.03em}

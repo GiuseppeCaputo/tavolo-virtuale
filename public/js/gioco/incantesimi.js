@@ -2,9 +2,8 @@
 // incantesimi per livello a scomparsa, ricerca, lancio con lo slot scelto, danni ai livelli superiori).
 // Usa lo stato e i pezzi di interfaccia della scheda (scheda.js).
 import { S, isGm, toast, esc } from './stato.js';
-import { roll } from './dadi.js';
 import * as R from './regole.js';
-import { W, num, SLV, inp, field, c, comp, E, panelHead, touch, render, tok, exh } from './scheda.js';
+import { W, num, SLV, inp, field, c, comp, E, panelHead, touch, render, tok, exh, roll } from './scheda.js';
 
 // slot incantesimo (anche nella banda della pagina principale)
 export function slotsHTML() {

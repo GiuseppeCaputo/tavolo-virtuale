@@ -84,10 +84,11 @@ export function renderBarsEd(box, t, change) {
   });
   // la barra a destra segue subito il numero (anche con le freccette del campo, mentre la scheda resta aperta)
   box.querySelectorAll('#hpRow, .barRow[data-i]').forEach(row => {
-    const v = row.querySelector('input.bv'), m = row.querySelector('input.bx'), tr = row.querySelector('.track i');
+    // il massimo è un campo (Master, barre extra) oppure solo un numero scritto (PF per il giocatore)
+    const v = row.querySelector('input.bv'), m = row.querySelector('input.bx'), mt = row.querySelector('b.bx'), tr = row.querySelector('.track i');
     if (!v || !tr) return;
     const live = () => {
-      const vv = Number(v.value) || 0, mm = m ? Number(m.value) || 0 : 0, pct = mm > 0 ? Math.max(0, Math.min(1, vv / mm)) : 0;
+      const vv = Number(v.value) || 0, mm = m ? Number(m.value) || 0 : mt ? Number(mt.textContent) || 0 : 0, pct = mm > 0 ? Math.max(0, Math.min(1, vv / mm)) : 0;
       tr.style.width = pct * 100 + '%';
       if (row.id === 'hpRow') { tr.style.background = hpColor(pct); const dot = row.querySelector('.hpDot'); if (dot) dot.style.background = hpColor(pct); }
     };
