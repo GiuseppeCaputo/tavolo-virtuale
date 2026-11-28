@@ -1,9 +1,10 @@
 // Versione del sito. A ogni pubblicazione si cambia il numero qui E in version.json (stesso valore).
 // La pagina mostra la versione caricata in basso a sinistra e, ogni minuto, chiede al sito quella pubblicata:
 // se è diversa compare l'avviso «È disponibile un aggiornamento» con il pulsante per ricaricare.
-export const VERSION = '2026-11-28.17';
+export const VERSION = '2026-11-29.01';
 
 const badge = document.createElement('div');
+badge.id = 'verBadge';
 badge.textContent = 'v ' + VERSION;
 badge.title = 'Versione del Tavolo virtuale caricata in questa pagina';
 badge.style.cssText = 'position:fixed;left:8px;bottom:6px;font:11px/1 Inter,system-ui,sans-serif;color:#a39882;opacity:.6;z-index:5;pointer-events:none';

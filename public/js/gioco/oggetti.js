@@ -149,6 +149,7 @@ function palUI() {
 $('propPal').onclick = e => { const b = e.target.closest('button'); if (!b) return; kind = b.dataset.k; select(null); palUI(); };
 function rotatePlacement(d) { rotP = ((rotP + d) % 360 + 360) % 360; palUI(); if (lastEv) ghost(lastEv); }
 $('ppRotL').onclick = () => rotatePlacement(-45);
+$('ppClose').onclick = () => setTool('move');       // chiude il pannello (sul telefono non c'è Esc)
 $('ppRotR').onclick = () => rotatePlacement(45);
 palUI();
 
@@ -159,11 +160,13 @@ function placeSel() {
   if (!o) { bar.hidden = true; return; }
   const r = vp.getBoundingClientRect(), [W, D] = propSize(o.k, o.s), cam = S.cam;
   const top = o.y - Math.max(W, D) / 2 - grid().size * .25;
-  bar.style.left = (r.left + cam.x + o.x * cam.z) + 'px';
-  bar.style.top = Math.max(r.top + 50, r.top + cam.y + top * cam.z) + 'px';
   const info = PROP_INFO[o.k] || ['', o.k];
   $('psName').textContent = info[0] + ' ' + info[1] + ' · ' + (o.rot || 0) + '°' + ((o.s || 1) !== 1 ? ' · ×' + o.s : '');
   bar.hidden = false;
+  // sopra l'oggetto, ma sempre tutta dentro lo schermo (sul telefono altrimenti il cestino finiva fuori)
+  const w = bar.offsetWidth, x = r.left + cam.x + o.x * cam.z;
+  bar.style.left = Math.max(6 + w / 2, Math.min(x, window.innerWidth - 6 - w / 2)) + 'px';
+  bar.style.top = Math.max(r.top + 50, Math.min(r.top + cam.y + top * cam.z, window.innerHeight - 10)) + 'px';
 }
 
 /* ---------- salvataggio ---------- */

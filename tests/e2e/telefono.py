@@ -1,0 +1,42 @@
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from percorsi import *
+from playwright.sync_api import sync_playwright
+import json
+F=FAKE
+def routes(pg):
+    def mk(f): return lambda route: route.fulfill(path=F+f, headers={'Content-Type':'application/javascript'})
+    for name,f in [('firebase-app.js','fake-app.js'),('firebase-auth.js','fake-auth.js'),('firebase-firestore.js','fake-firestore.js'),('firebase-storage.js','fake-storage.js'),('firebase-functions.js','fake-functions.js')]: pg.route('**/firebasejs/*/'+name, mk(f))
+    pg.route('**/functions/*.js', lambda route: route.fulfill(path=FUNC+route.request.url.split('/')[-1], headers={'Content-Type':'application/javascript','Access-Control-Allow-Origin':'*'}))
+    pg.route('**/three@0.160.0/build/three.module.min.js', lambda route: route.fulfill(path=THREE, headers={'Content-Type':'application/javascript','Access-Control-Allow-Origin':'*'}))
+    pg.route('**/fonts.googleapis.com/**', lambda route: route.fulfill(body='', headers={'Content-Type':'text/css'}))
+def reg(pg,name,email):
+    pg.click('[data-auth=register]');pg.fill('#aName',name);pg.fill('#aEmail',email);pg.fill('#aPass','segreta1');pg.fill('#aPass2','segreta1');pg.click('#authSubmit');pg.wait_for_timeout(900)
+def scr(pg,wx,wy):   # punto della mappa -> schermo
+    return pg.evaluate(f"(()=>{{const r=document.getElementById('viewport').getBoundingClientRect();const m=document.getElementById('world').style.transform.match(/translate\\(([-\\d.]+)px, ?([-\\d.]+)px\\) scale\\(([\\d.]+)\\)/);return [r.left+ +m[1]+{wx}*m[3], r.top+ +m[2]+{wy}*m[3]]}})()")
+def tool(pg,sel):
+    pg.click('#toolBtn'); pg.wait_for_timeout(100)
+    if not pg.is_visible(sel): pg.click('.mgrp[data-g=walls] .mhead')
+    pg.click(sel); pg.wait_for_timeout(100)
+def walls_db(pg): return pg.evaluate("Object.entries(JSON.parse(localStorage.fakeDb)).filter(([k])=>/\\/walls\\//.test(k)).map(([k,v])=>[k.split('/').pop(),v.t,v.open,v.locked])")
+# Telefono: oggetti di scena (pannello chiudibile, barra dell'oggetto dentro lo schermo, cestino), versione e tiri
+with sync_playwright() as p:
+    b=p.chromium.launch(**CHROME); errs=[]
+    ctx=b.new_context(viewport={'width':400,'height':820}, has_touch=True, is_mobile=True, device_scale_factor=2)
+    A=ctx.new_page(); A.on('pageerror',lambda e:errs.append('A '+str(e))); routes(A); A.goto('http://localhost:8123/'); A.evaluate("localStorage.clear()"); A.reload(); A.wait_for_timeout(500)
+    reg(A,'Giuseppe','g@t.it'); A.fill('#newTableName','La Cripta');A.click('#newTableForm button');A.wait_for_timeout(700)
+    A.click('#playLink'); A.wait_for_timeout(1500)
+    A.tap('#toolBtn'); A.wait_for_timeout(200); A.locator('#toolMenu .mgrp[data-g=props] .mhead').tap(); A.wait_for_timeout(200); A.locator('#toolMenu [data-tool=props]').tap(); A.wait_for_timeout(400)
+    vr=A.locator('#viewport').bounding_box(); pr=A.locator('#propPanel').bounding_box(); tb=A.locator('#toolBtn').bounding_box()
+    print('pannello oggetti in fondo alla mappa:',round(pr['y']+pr['height']),'≤',round(vr['y']+vr['height']),'| non copre il pulsante strumenti:',pr['y']>tb['y']+tb['height'])
+    assert pr['y']>tb['y']+tb['height'] and pr['y']+pr['height']<=vr['y']+vr['height']+1
+    A.locator('#propPal > *').first.tap(); A.wait_for_timeout(200)
+    x,y=vr['x']+vr['width']*0.9, vr['y']+vr['height']*0.3
+    A.mouse.click(x,y); A.wait_for_timeout(800); A.mouse.click(x,y); A.wait_for_timeout(500)
+    r=A.evaluate("(()=>{const r=document.getElementById('propSel').getBoundingClientRect();return [r.left,r.right,innerWidth,!document.getElementById('propSel').hidden]})()"); print('barra dell\'oggetto:',[round(v) if type(v)!=bool else v for v in r]); assert r[3] and r[0]>=0 and r[1]<=r[2]
+    A.screenshot(path=OUT+'tel_oggetti.png')
+    A.tap('#psD'); A.wait_for_timeout(800); n=A.evaluate("Object.keys(JSON.parse(localStorage.fakeDb)).filter(k=>k.includes('/props/')).length"); print('oggetti dopo il cestino:',n); assert n==0
+    A.tap('#ppClose'); A.wait_for_timeout(300); print('pannello chiuso con ✕:',not A.is_visible('#propPanel'),'| strumento',A.evaluate("(async()=>{const m=await import('/js/gioco/stato.js');return m.S.tool})()")); assert not A.is_visible('#propPanel')
+    # versione e riquadri dei tiri sopra il pannello, non sui comandi dei dadi
+    A.click('[data-d="20"]'); A.wait_for_timeout(1000)
+    side=A.locator('#side').bounding_box()['y']; vb=A.locator('#verBadge').bounding_box(); rp=A.locator('#rollPops').bounding_box()
+    print('versione e tiri sopra il pannello:',round(vb['y']+vb['height']),round(rp['y']+rp['height']),'≤',round(side)); assert vb['y']+vb['height']<=side+1 and rp['y']+rp['height']<=side+1
+    print('errori',errs); b.close()
