@@ -5,6 +5,8 @@
 //                   PF solo per le pedine dei giocatori e solo se non sono 🙈
 //   tokenPriv/{id}  i dati completi (PF, barre anche 🙈, CA): li leggono il Master e il proprietario
 //   gmTokens/{id}   le pedine nascoste ai giocatori, per intero: solo il Master
+// «In spalla»: carry = id della pedina che la porta. Sta sopra di lei (più piccola) e si muove con lei;
+// la posizione salvata resta quella del portatore (la aggiorna chi lo sposta: il Master o il server).
 import { db, doc, collection, setDoc, updateDoc, writeBatch, chiama } from '../firebase.js';
 import { $, vp, S, tid, isGm, grid, on, emit, select, toast, errMsg, esc, confirmInline, memberName, initials, svgEl, hooks } from './stato.js';
 import { toWorld, centerOn } from './camera.js';
@@ -16,7 +18,8 @@ import { cleanConds, condIconsHTML } from './condizioni.js';
 import { cleanDs, dsHTML } from './tirimorte.js';
 import { openTokMenu, refreshTokMenu } from './menupedina.js';
 
-export const canMove = t => isGm() || (t.owner === S.user.uid && !t.hidden);
+// una pedina portata in spalla (carriedBy) la muove chi la porta: il giocatore non la sposta da sola
+export const canMove = t => isGm() || (t.owner === S.user.uid && !t.hidden && !t.carriedBy);
 // a terra: PF a 0 (chi conosce i PF) oppure segnato nei dati pubblici
 export const isDown = t => (t.maxHp > 0 && t.hp !== undefined && t.hp <= 0) || (!!t.down && !(t.maxHp > 0 && t.hp > 0));
 const ref = (col, id) => doc(db, 'tables', tid, col, id);
@@ -34,18 +37,24 @@ const loaded = { pub: false, priv: false, hid: false };
 const at = p => p.scene === '*' && p.pos && p.pos[S.scene] ? p.pos[S.scene] : { x: p.x, y: p.y };
 const inScene = p => !p.scene || p.scene === S.scene || p.scene === '*';
 function merge() {
-  const list = [];
+  let list = [];
   Object.values(pub).filter(inScene).forEach(p => {
     const pp = at(p), mv = moving[p.id];
     // la pedina resta dove l'ho lasciata finché il database non la mostra lì (niente salti indietro)
     if (mv && ((pp.x === mv.x && pp.y === mv.y) || Date.now() - mv.t > 15000)) delete moving[p.id];
     const t = Object.assign({}, p, pp, priv[p.id] || {}, local[p.id] || {}, moving[p.id] ? { x: moving[p.id].x, y: moving[p.id].y } : {});
     t.id = p.id; t.owner = p.owner || '';
-    // giocatori: le pedine altrui nella nebbia non si mostrano (il Master le nasconde anche nei dati, vedi fogSync)
-    if (!isGm() && t.owner !== S.user.uid && !areaVisible(t.x, t.y, t.size || 1)) return;
     list.push(t);
   });
   Object.values(hid).filter(inScene).forEach(h => list.push(Object.assign({}, h, at(h), { hidden: true }, local[h.id] || {}, { id: h.id })));
+  // in spalla: la pedina sta dove sta chi la porta (anche mentre il suo spostamento aspetta il server)
+  const by = Object.fromEntries(list.map(t => [t.id, t]));
+  list.forEach(t => {
+    const c = t.carry && t.carry !== t.id && by[t.carry];
+    if (c && !c.carry) { t.x = c.x; t.y = c.y; t.carriedBy = c.id; }
+  });
+  // giocatori: le pedine altrui nella nebbia non si mostrano (il Master le nasconde anche nei dati, vedi fogSync)
+  if (!isGm()) list = list.filter(t => t.hidden || t.owner === S.user.uid || areaVisible(t.x, t.y, t.size || 1));
   S.tokens = list;
   emit('pedine');
   if (isGm() && loaded.pub && loaded.priv && loaded.hid && S.members.length && !merge.migrated) { merge.migrated = true; migrate(); }
@@ -65,8 +74,11 @@ function migrate() {
 // come appare la pedina a tutti, e i suoi dati completi
 function pubForm(t) {
   const hideName = nameHidden(t);
-  const o = { name: hideName ? '' : t.name, color: t.color || '#7f1d1d', x: t.x, y: t.y, size: t.size || 1, owner: t.owner || '', scene: t.scene || S.scene };
-  if (o.scene === '*') o.pos = Object.assign({}, t.pos, { [S.scene]: { x: t.x, y: t.y } });   // posizione in questa scena
+  // il giocatore salva la posizione com'è nel database (la cambia solo il server): conta per le pedine in spalla
+  const raw = !isGm() && pub[t.id] ? at(pub[t.id]) : t;
+  const o = { name: hideName ? '' : t.name, color: t.color || '#7f1d1d', x: raw.x, y: raw.y, size: t.size || 1, owner: t.owner || '', scene: t.scene || S.scene };
+  if (o.scene === '*') o.pos = Object.assign({}, t.pos, { [S.scene]: { x: raw.x, y: raw.y } });   // posizione in questa scena
+  if (t.carry) o.carry = t.carry;                              // in spalla a un'altra pedina
   if (t.createdAt) o.createdAt = t.createdAt;
   if (!hideName && !isPlayer(t.owner)) o.nv = true;            // nome della creatura mostrato ai giocatori
   if (t.img) { o.img = t.img; o.imgPath = t.imgPath || ''; }   // immagine: la cambia solo il Master
@@ -116,6 +128,41 @@ async function createTokens(list) {
   }
 }
 hooks.createTokens = createTokens;
+
+/* ---------- in spalla (solo Master, dal menu del tasto destro) ---------- */
+// casella libera accanto a chi la portava, dove far scendere la pedina
+function dropCell(c, t) {
+  const g = grid(), sz = t.size || 1, cs = c.size || 1;
+  const cols = Math.max(1, Math.floor(((S.board.w || 1500) - g.ox) / g.size)), rows = Math.max(1, Math.floor(((S.board.h || 1000) - g.oy) / g.size));
+  const busy = (x, y) => onProp(x, y, sz) || S.tokens.some(o => o.id !== t.id && !o.carriedBy && x < o.x + (o.size || 1) && o.x < x + sz && y < o.y + (o.size || 1) && o.y < y + sz);
+  const tries = [[cs, 0], [0, cs], [-sz, 0], [0, -sz], [cs, cs], [-sz, cs], [cs, -sz], [-sz, -sz]];
+  const ok = ([dx, dy]) => { const x = c.x + dx, y = c.y + dy; return x >= 0 && y >= 0 && x + sz <= cols && y + sz <= rows; };
+  const free = tries.filter(ok).find(([dx, dy]) => !busy(c.x + dx, c.y + dy)) || tries.find(ok) || [0, 0];
+  return { x: c.x + free[0], y: c.y + free[1] };
+}
+export function carry(t, c) { change(t.id, { carry: c.id, x: c.x, y: c.y }); }
+export function uncarry(t) {
+  const c = S.tokens.find(x => x.id === t.carriedBy);
+  change(t.id, Object.assign({ carry: '' }, c ? dropCell(c, t) : {}));
+}
+// sottomenu «🎒 In spalla»: chi la porta (o chi porta lei), con i pulsanti per salire e scendere
+function renderCarryEd(box, t) {
+  const name = x => esc(shownName(x)) + (x.owner ? ' <span class="muted small">· ' + esc(memberName(x.owner)) + '</span>' : '');
+  const on = S.tokens.find(x => x.id === t.carriedBy), mine = carriedBy(t.id);
+  let h = '';
+  if (on) h = '<p class="small">In spalla a <b>' + esc(shownName(on)) + '</b>: si muove con lei.</p><button class="btn wide" data-off="' + t.id + '">⬇ Fai scendere</button>';
+  else if (mine.length) h = '<p class="small">Porta in spalla:</p>' + mine.map(m => '<div class="carryRow"><span>' + name(m) + '</span><button class="btn small" data-off="' + m.id + '">⬇ Scendi</button></div>').join('');
+  else {
+    const cand = S.tokens.filter(x => x.id !== t.id && !x.carriedBy).sort((a, b) => (isPlayer(b.owner) - isPlayer(a.owner)) || shownName(a).localeCompare(shownName(b)));
+    h = '<p class="small muted">Chi la porta? La pedina sale sopra di lei e si muove con lei; il giocatore la sposta con la sua.</p>' +
+      (cand.length ? '<div class="carryList">' + cand.map(x => '<button class="carryRow" data-on="' + x.id + '"><span>' + name(x) + '</span><span>🎒</span></button>').join('') + '</div>'
+        : '<p class="small muted">Nessun\'altra pedina in questa scena.</p>');
+  }
+  box.innerHTML = h;
+  box.querySelectorAll('[data-on]').forEach(b => b.onclick = () => { const c = S.tokens.find(x => x.id === b.dataset.on); if (c) { carry(t, c); toast('«' + shownName(t) + '» in spalla a «' + shownName(c) + '»'); } });
+  box.querySelectorAll('[data-off]').forEach(b => b.onclick = () => { const m = S.tokens.find(x => x.id === b.dataset.off); if (m) uncarry(m); });
+}
+hooks.carryEd = renderCarryEd;
 hooks.changeTok = (id, f) => change(id, f);
 // modifica: subito a schermo, salvataggio dopo 0,4 s (più clic di fila = un solo salvataggio)
 const timers = {};
@@ -144,9 +191,18 @@ function fogSync() {
 }
 // Il Master sposta direttamente; il giocatore chiede al server (funzione «muovi»), che controlla
 // che la pedina sia sua e che nella casella non ci sia un oggetto.
+// Chi porta qualcuno in spalla se lo porta dietro; il Master che sposta la pedina portata la fa scendere.
+const posUp = (raw, x, y) => raw.scene === '*' ? { ['pos.' + S.scene]: { x, y } } : { x, y };
+const rawOf = id => pub[id] || hid[id];
+export const carriedBy = id => S.tokens.filter(t => t.carriedBy === id);
 export async function moveTo(t, x, y) {
-  const raw = pub[t.id] || hid[t.id] || t;
-  if (isGm()) return updateDoc(ref(t.hidden ? 'gmTokens' : 'tokens', t.id), raw.scene === '*' ? { ['pos.' + S.scene]: { x, y } } : { x, y });
+  const raw = rawOf(t.id) || t;
+  if (isGm()) {
+    const b = writeBatch(db);
+    b.update(ref(t.hidden ? 'gmTokens' : 'tokens', t.id), Object.assign(posUp(raw, x, y), t.carriedBy ? { carry: '' } : {}));
+    carriedBy(t.id).forEach(c => { const r = rawOf(c.id); if (r) b.update(ref(c.hidden ? 'gmTokens' : 'tokens', c.id), posUp(r, x, y)); });
+    return b.commit();
+  }
   const mv = moving[t.id] = { x, y, t: Date.now() };
   merge();
   try { await chiama('muovi', { tid, id: t.id, x, y }); }
@@ -166,8 +222,14 @@ export function renderTokens() {
       layer.appendChild(el);
     }
     if (el.classList.contains('dragging')) return;
-    const s = (t.size || 1) * g.size;
-    el.style.left = (g.ox + t.x * g.size) + 'px'; el.style.top = (g.oy + t.y * g.size) + 'px';
+    let s = (t.size || 1) * g.size, lx = g.ox + t.x * g.size, ty = g.oy + t.y * g.size;
+    const car = t.carriedBy && S.tokens.find(x => x.id === t.carriedBy);
+    if (car) {                    // in spalla: più piccola, sull'angolo in alto a destra di chi la porta
+      const cs = (car.size || 1) * g.size;
+      s = cs * .62; lx = g.ox + car.x * g.size + cs - s * .8; ty = g.oy + car.y * g.size - s * .3;
+    }
+    el.classList.toggle('carried', !!car);
+    el.style.left = lx + 'px'; el.style.top = ty + 'px';
     el.style.width = el.style.height = s + 'px';
     el.style.background = t.color || '#7f1d1d';
     el.style.fontSize = Math.max(10, s * .36) + 'px';
@@ -182,7 +244,8 @@ export function renderTokens() {
     const nm = el.querySelector('.nm'), nh = isGm() && nameHidden(t);
     nm.textContent = t.name; nm.hidden = !t.name;
     nm.classList.toggle('nh', nh);                                 // Master: nome che i giocatori non vedono
-    el.title = shownName(t) + (nh ? ' · nome nascosto ai giocatori' : '') + (t.owner ? ' · ' + memberName(t.owner) : '') + (t.hidden ? ' · nascosta ai giocatori' : '');
+    el.title = shownName(t) + (nh ? ' · nome nascosto ai giocatori' : '') + (t.owner ? ' · ' + memberName(t.owner) : '') + (t.hidden ? ' · nascosta ai giocatori' : '') +
+      (car ? ' · in spalla a ' + shownName(car) : '');
     // etichetta con PF e barre (nome e valori); «Barre sopra le pedine» la nasconde
     const rows = barRows(t), bEl = el.querySelector('.bars');
     const bk = view.bars && rows.length ? JSON.stringify([rows, g.size, s]) : '';
@@ -284,7 +347,8 @@ function renderTokList() {
     d.innerHTML = '<span class="sw"></span><span class="n"></span><span class="meta"></span>';
     d.querySelector('.sw').style.background = t.img ? 'center/cover url("' + t.img.replace(/"/g, '%22') + '")' : (t.color || '#7f1d1d');
     d.querySelector('.n').textContent = shownName(t);
-    d.querySelector('.meta').textContent = [t.hidden ? (t.fogHidden ? 'nella nebbia' : 'nascosta') : '', t.scene === '*' ? 'tutte le scene' : '', t.maxHp > 0 && t.hp !== undefined ? t.hp + '/' + t.maxHp + ' PF' : '', isGm() ? (t.owner ? memberName(t.owner) : 'Master') : ''].filter(Boolean).join(' · ');
+    const cb = t.carriedBy && S.tokens.find(x => x.id === t.carriedBy);
+    d.querySelector('.meta').textContent = [cb ? '🎒 in spalla a ' + shownName(cb) : '', t.hidden ? (t.fogHidden ? 'nella nebbia' : 'nascosta') : '', t.scene === '*' ? 'tutte le scene' : '', t.maxHp > 0 && t.hp !== undefined ? t.hp + '/' + t.maxHp + ' PF' : '', isGm() ? (t.owner ? memberName(t.owner) : 'Master') : ''].filter(Boolean).join(' · ');
     d.onclick = () => { select(t.id); centerOn(t); };
     box.appendChild(d);
   });
@@ -377,6 +441,7 @@ function renderEditor() {
         const b = writeBatch(db);
         ['tokens', 'tokenPriv', 'gmTokens', 'sheets'].forEach(c => b.delete(ref(c, t.id)));   // anche la scheda del personaggio
         await b.commit(); select(null);
+        carriedBy(t.id).forEach(c => change(c.id, { carry: '' }));          // chi portava in spalla resta lì, libero
         dropImage(t.imgPath, t.id);
       } catch (er) { toast(errMsg(er), true); }
     };

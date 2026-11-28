@@ -59,6 +59,9 @@ button,input,select{font:inherit;color:inherit}
 .token.mine{cursor:grab}
 .token.dragging{transition:none;z-index:50;box-shadow:0 8px 18px rgba(0,0,0,.7)}
 .token.sel{outline:3px solid var(--gold);outline-offset:3px}
+/* in spalla: più piccola sopra chi la porta; il nome sotto lascerebbe confusione, si vede nel titolo */
+.token.carried{box-shadow:0 0 0 2px #000,0 3px 8px rgba(0,0,0,.7)}
+.token.carried .nm,.token.carried .bars,.token.carried .ds{display:none}
 .token .nm{position:absolute;top:100%;margin-top:3px;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:11px;font-weight:600;background:rgba(0,0,0,.7);padding:1px 6px;border-radius:8px}
 .token .hp{position:absolute;bottom:-2px;left:8%;width:84%;height:5px;background:#000a;border-radius:3px;overflow:hidden}
 .token .hp i{display:block;height:100%}
@@ -346,6 +349,9 @@ select.tb{width:auto;max-width:220px;padding:0 8px}
 .tmArrow{margin-left:auto;color:var(--muted)}
 .tmCount{background:#7f1d1d;color:#fff;border-radius:8px;padding:0 6px;font-size:11px}
 .tmSubBody{padding:6px 10px 4px}
+.carryList{display:flex;flex-direction:column;gap:3px;max-height:260px;overflow:auto;margin-bottom:6px}
+.carryRow{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 8px;border-radius:6px;background:var(--panel2);border:1px solid var(--line);color:var(--text);font:inherit;text-align:left;cursor:pointer;margin-bottom:3px}
+button.carryRow:hover{border-color:var(--gold)}
 .tmSubBody .condHead b{display:none}
 .tmSubBody .condHead{justify-content:flex-end;margin-bottom:4px}
 
@@ -358,6 +364,7 @@ select.tb{width:auto;max-width:220px;padding:0 8px}
 .token.down{z-index:1}
 .token.mine{z-index:3}
 .token.sel{z-index:4}
+.token.carried{z-index:5}
 .token.dragging{z-index:50}
 
 /* tiri salvezza contro la morte */

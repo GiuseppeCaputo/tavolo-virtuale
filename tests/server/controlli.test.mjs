@@ -25,6 +25,9 @@ function nuovoDb() {
   D['tables/T/tokens/altra'] = { name: 'Altra', x: 1, y: 1, size: 1, owner: 'p1', scene: 'S2' };
   D['tables/T/tokens/grosso'] = { name: 'Grosso', x: 8, y: 8, size: 2, owner: 'p1', scene: 'S1' };
   D['tables/T/tokens/orco'] = { name: 'Orco', x: 5, y: 5, size: 1, owner: '', scene: 'S1' };
+  D['tables/T/tokens/gatto'] = { name: 'Gatto', x: 2, y: 2, size: 1, owner: 'p1', scene: 'S1', carry: 'marco' };
+  D['tables/T/gmTokens/folletto'] = { name: 'Folletto', x: 1, y: 1, size: 1, owner: '', scene: '*', carry: 'eroe', hidden: true };
+  D['tables/T/tokens/sasso'] = { name: 'Sasso', x: 0, y: 0, size: 1, owner: '', scene: 'S2', carry: 'eroe' };
   D['tables/T/scenes/S1/props/cassa'] = { k: 'cassa', x: 175, y: 125, rot: 0, s: 1 };     // casella (3,2)
   return { db, D };
 }
@@ -70,6 +73,18 @@ test('spostamenti dei giocatori', async () => {
   assert.deepEqual(await muovi(db, 'gm', { tid: 'T', id: 'orco', x: 3, y: 2 }), { x: 3, y: 2 });          // il Master può
   await muovi(db, 'p1', { tid: 'T', id: 'eroe', x: 4, y: 4 });
   assert.deepEqual(D['tables/T/tokens/eroe'].pos.S1, { x: 4, y: 4 }, 'pedina in tutte le scene: posizione per scena');
+});
+
+test('in spalla: chi è portato segue chi lo porta', async () => {
+  const { db, D } = nuovoDb();
+  await muovi(db, 'p1', { tid: 'T', id: 'marco', x: 4, y: 3 });
+  assert.equal(D['tables/T/tokens/gatto'].x, 4); assert.equal(D['tables/T/tokens/gatto'].y, 3);
+  await errore(() => muovi(db, 'p1', { tid: 'T', id: 'gatto', x: 6, y: 6 }), 'failed-precondition');     // lo porta Marco
+  await muovi(db, 'p1', { tid: 'T', id: 'eroe', x: 5, y: 5 });
+  assert.deepEqual(D['tables/T/gmTokens/folletto'].pos.S1, { x: 5, y: 5 }, 'anche le pedine nascoste in spalla');
+  assert.equal(D['tables/T/tokens/sasso'].x, 0, 'una pedina di un\'altra scena non si muove');
+  delete D['tables/T/tokens/marco'];
+  assert.deepEqual(await muovi(db, 'p1', { tid: 'T', id: 'gatto', x: 6, y: 6 }), { x: 6, y: 6 });         // portatore sparito: torna libera
 });
 
 test('nebbia: niente pedine dei giocatori sulle caselle coperte', async () => {

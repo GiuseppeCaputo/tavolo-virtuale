@@ -50,9 +50,9 @@ with sync_playwright() as p:
     rows=A.evaluate("[...document.querySelectorAll('#cbWin .cbRow .nmT')].map(e=>e.innerText)"); print('voci:',rows); assert len(rows)==4
     A.screenshot(path=OUT+'fix12_cb.png')
     A.click('#cbAdd'); A.wait_for_timeout(400); A.click('#cbCancel')
-    # 3D: trascinando a destra la visuale gira a sinistra (yaw cresce), in basso guarda in alto
+    # 3D: trascinando a destra la visuale gira a destra (yaw cala), in basso guarda in basso
     A.click('#view3dBtn'); A.wait_for_timeout(4000)
     get="(async()=>{const m=await import('/js/gioco/modelli3d.js');return [m.v3.yaw,m.v3.pitch]})()"
     y0,p0=A.evaluate(get); A.mouse.move(400,400); A.mouse.down(); A.mouse.move(500,460,steps=10); A.mouse.up(); A.wait_for_timeout(300)
-    y1,p1=A.evaluate(get); print('3D: yaw',round(y0,2),'→',round(y1,2),'| pitch',round(p0,2),'→',round(p1,2)); assert y1>y0 and p1>p0
+    y1,p1=A.evaluate(get); print('3D: yaw',round(y0,2),'→',round(y1,2),'| pitch',round(p0,2),'→',round(p1,2)); assert y1<y0 and p1<p0
     print('errori',errs); b.close()

@@ -65,6 +65,7 @@ export async function muovi(db, uid, data) {
   const tok = t.data(), sz = tok.size || 1, scena = tok.scene || active;
   if (me.role !== 'gm') {
     if (tok.owner !== uid) throw new Errore('permission-denied', 'Non puoi muovere questa pedina');
+    if (tok.carry && (await db.doc(base + '/tokens/' + tok.carry).get()).exists) throw new Errore('failed-precondition', 'La porta in spalla un\'altra pedina');
     if (scena !== active && scena !== '*') throw new Errore('failed-precondition', 'Questa pedina non è nella scena in onda');
     const b = await db.doc(base + '/scenes/' + active + '/board/main').get();
     const board = b.exists ? b.data() : {}, g = Object.assign({}, DEFAULT_GRID, board.grid || {});
@@ -80,6 +81,16 @@ export async function muovi(db, uid, data) {
         if (!rev.has((x + i) + ',' + (y + j))) throw new Errore('failed-precondition', 'Lì c\'è la nebbia: non puoi andarci');
     }
   }
-  await db.doc(base + '/tokens/' + d.id).update(scena === '*' ? { ['pos.' + active]: { x, y } } : { x, y });
+  const pos = sc => sc === '*' ? { ['pos.' + active]: { x, y } } : { x, y };
+  await db.doc(base + '/tokens/' + d.id).update(pos(scena));
+  // chi è in spalla a questa pedina (anche se nascosto ai giocatori) la segue, se è in questa scena
+  for (const col of ['tokens', 'gmTokens']) {
+    const ps = (await db.collection(base + '/' + col).get()).docs;
+    for (const p of ps) {
+      const c = p.data();
+      if (c.carry === d.id && p.id !== d.id && (c.scene === '*' || (c.scene || active) === active))
+        await db.doc(base + '/' + col + '/' + p.id).update(pos(c.scene));
+    }
+  }
   return { x, y };
 }
