@@ -269,8 +269,16 @@ export function renderTokens() {
 
 /* ---------- trascinamento ---------- */
 let drag = null;
+// il pizzico con due dita (camera.js) annulla il trascinamento: la pedina torna dov'era
+hooks.cancelTokDrag = () => {
+  if (!drag) return;
+  window.removeEventListener('pointermove', dragMove); window.removeEventListener('pointerup', dragEnd); window.removeEventListener('pointercancel', dragEnd);
+  $('arrows').querySelectorAll('.live').forEach(x => x.remove());
+  drag.el.classList.remove('dragging', 'blocked'); drag.others.forEach(o => o.el.classList.remove('dragging'));
+  drag = null; renderTokens();
+};
 function tokenDown(e) {
-  if (e.button !== 0 || S.tool !== 'move') return;      // con gli altri strumenti il clic passa alla mappa
+  if (e.button !== 0 || S.tool !== 'move' || S.pinching) return;      // con gli altri strumenti il clic passa alla mappa
   e.preventDefault(); e.stopPropagation();
   const el = e.currentTarget, t = S.tokens.find(x => x.id === el.dataset.id);
   if (!t) return;

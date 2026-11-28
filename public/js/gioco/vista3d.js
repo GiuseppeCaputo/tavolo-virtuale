@@ -91,6 +91,7 @@ function init3D(T) {
     if (id && hooks.tokMenu) hooks.tokMenu(id, e.clientX, e.clientY);
   });
   cv.addEventListener('pointerdown', e => {
+    if (S.pinching) return;
     dragL = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false };
     cv.setPointerCapture(e.pointerId);
     if (e.button === 0) startHold3D(e);
@@ -104,6 +105,7 @@ function init3D(T) {
     dragL.x = e.clientX; dragL.y = e.clientY;
   });
   cv.addEventListener('pointerup', e => {
+    if (S.pinching) { dragL = null; return; }
     const pinged = hold3 && hold3.fired; cancelHold3D();
     if (dragL && !dragL.moved && !pinged && e.button !== 2) click3D(e);   // dopo un ping il rilascio non conta come clic
     dragL = null; hover3D(e);
@@ -111,6 +113,9 @@ function init3D(T) {
   cv.addEventListener('pointercancel', () => { cancelHold3D(); dragL = null; });
   cv.addEventListener('pointerleave', () => { if (!dragL) clearHover3D(); });
   cv.addEventListener('wheel', e => { e.preventDefault(); v3.fov = Math.max(35, Math.min(95, v3.fov + (e.deltaY > 0 ? 4 : -4))); }, { passive: false });
+  // pizzico con due dita (camera.js): dita che si allontanano = zoom avanti (campo visivo più stretto)
+  hooks.zoom3d = f => { v3.fov = Math.max(35, Math.min(95, v3.fov / f)); };
+  hooks.cancel3dLook = () => { cancelHold3D(); dragL = null; };
   window.addEventListener('keydown', e => { if (v3.on && !e.target.closest('input,textarea,select')) v3.keys[e.key.toLowerCase()] = true; });
   window.addEventListener('keyup', e => { v3.keys[e.key.toLowerCase()] = false; });
   new ResizeObserver(() => { if (v3.on) resize3D(); }).observe(vp);

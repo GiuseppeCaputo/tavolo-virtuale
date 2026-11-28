@@ -1,5 +1,6 @@
 // Camera della vista 2D: trascinare lo sfondo, rotellina per lo zoom, W A S D o frecce per scorrere.
-import { $, vp, world, S, grid, select, tools, emit } from './stato.js';
+// Sul telefono/tablet: un dito sposta la vista, due dita (pizzico) zoomano e spostano, in 2D e in 3D.
+import { $, vp, world, S, grid, select, tools, emit, hooks } from './stato.js';
 
 const cam = S.cam;
 export function applyCam() { world.style.transform = `translate(${cam.x}px,${cam.y}px) scale(${cam.z})`; emit('camera'); }
@@ -23,8 +24,48 @@ vp.addEventListener('wheel', e => {
   cam.x = mx - (mx - cam.x) * nz / cam.z; cam.y = my - (my - cam.y) * nz / cam.z; cam.z = nz; applyCam();
 }, { passive: false });
 
+/* ---------- pizzico con due dita ---------- */
+// Si ascolta prima di tutto il resto (fase di cattura): il secondo dito annulla quello che stava facendo
+// il primo (trascinare una pedina, spostare la vista, guardarsi intorno in 3D) e da lì in poi si zooma.
+const touches = new Map();
+let pinch = null;
+const two = () => [...touches.values()].slice(0, 2);
+const dist = ([a, b]) => Math.hypot(a.x - b.x, a.y - b.y) || 1;
+const mid = ([a, b]) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+vp.addEventListener('pointerdown', e => {
+  if (e.pointerType !== 'touch' || e.target.closest('#toolbar, #propPanel, #hud3d')) return;
+  touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (touches.size === 2) {
+    pan = null; vp.classList.remove('panning');
+    if (hooks.cancelTokDrag) hooks.cancelTokDrag();
+    if (hooks.cancel3dLook) hooks.cancel3dLook();
+    const r = vp.getBoundingClientRect(), p = two(), m = mid(p);
+    pinch = { d: dist(p), mx: m.x - r.left, my: m.y - r.top, z: cam.z, cx: cam.x, cy: cam.y, fov: 1 };
+    S.pinching = true;
+    e.stopPropagation(); e.preventDefault();
+  }
+}, true);
+window.addEventListener('pointermove', e => {
+  if (!touches.has(e.pointerId)) return;
+  touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (!pinch || touches.size < 2) return;
+  e.stopPropagation();
+  const r = vp.getBoundingClientRect(), p = two(), m = mid(p), k = dist(p) / pinch.d;
+  if (S.mode3d) { if (hooks.zoom3d) hooks.zoom3d(k / pinch.fov); pinch.fov = k; return; }
+  const nz = Math.max(.1, Math.min(4, pinch.z * k)), mx = m.x - r.left, my = m.y - r.top;
+  // il punto della mappa che stava sotto le dita resta sotto le dita
+  cam.x = mx - (pinch.mx - pinch.cx) * nz / pinch.z; cam.y = my - (pinch.my - pinch.cy) * nz / pinch.z; cam.z = nz; applyCam();
+}, true);
+const lift = e => {
+  if (!touches.delete(e.pointerId)) return;
+  if (touches.size < 2 && pinch) { pinch = null; setTimeout(() => { if (!pinch) S.pinching = false; }, 0); }
+};
+window.addEventListener('pointerup', lift, true);
+window.addEventListener('pointercancel', lift, true);
+
 let pan = null;
 vp.addEventListener('pointerdown', e => {
+  if (S.pinching) return;
   if (S.mode3d || e.target.closest('#toolbar, #propPanel, #hud3d')) return;     // pannelli sopra la mappa; in 3D comanda vista3d.js
   const tl = tools[S.tool];
   if (tl && e.button !== 1) { e.preventDefault(); tl.down(e); return; }   // strumento attivo (il tasto centrale sposta sempre la vista)
@@ -33,6 +74,7 @@ vp.addEventListener('pointerdown', e => {
   vp.classList.add('panning'); vp.setPointerCapture(e.pointerId);
 });
 vp.addEventListener('pointermove', e => {
+  if (S.pinching) return;
   const tl = tools[S.tool];
   if (tl && tl.move) tl.move(e);
   if (!pan) return;
