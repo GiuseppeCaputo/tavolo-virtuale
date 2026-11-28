@@ -79,7 +79,7 @@ with sync_playwright() as p:
     A.screenshot(path=OUT+'d_gm.png')
     # ping del giocatore: tieni premuto
     x,y=scr(B,900,300); B.mouse.move(x,y); B.mouse.down(); B.wait_for_timeout(300)
-    print('anello di attesa:',B.evaluate("!!document.querySelector('#arrows .hold')")); B.wait_for_timeout(500); B.mouse.up(); B.wait_for_timeout(500)
+    print('niente anello di attesa:',not B.evaluate("!!document.querySelector('#arrows .hold')")); B.wait_for_timeout(500); B.mouse.up(); B.wait_for_timeout(500)
     print('ping visto dal Master:',A.evaluate("[...document.querySelectorAll('#arrows .ping text')].map(t=>t.textContent)"),'| nel db:',A.evaluate("Object.keys(JSON.parse(localStorage.fakeDb)).filter(k=>k.includes('/pings/')).length"))
     A.screenshot(path=OUT+'d_ping.png')
     # clic veloce: niente ping

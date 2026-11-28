@@ -147,16 +147,6 @@ input[type=color]{width:42px;height:32px;padding:0;border:1px solid var(--line);
 @keyframes rpin{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 #toast{position:fixed;left:calc(50% - 175px);top:60px;transform:translateX(-50%);background:#2b261e;border:1px solid var(--line);padding:8px 14px;border-radius:8px;opacity:0;transition:opacity .3s;pointer-events:none;z-index:130}
 #toast.show{opacity:1}#toast.err{border-color:var(--red);color:#ffb3ab}
-/* telefono: intestazione del pannello su una riga sola (nome del tavolo, chi è in linea che scorre, tema) */
-@media (max-width:800px){
-  #head{display:flex;align-items:center;gap:8px;padding:6px 10px}
-  #head h1{font-size:14px;margin:0;flex:none;max-width:38%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  #who{display:none}
-  #people{order:2;flex:1;min-width:0;margin:0;flex-wrap:nowrap;overflow-x:auto;font-size:11px;gap:8px;scrollbar-width:none}
-  #people::-webkit-scrollbar{display:none}
-  #people .pp{flex:none}
-  #themeBtn{order:3;float:none !important;flex:none}
-}
 @media (max-width:800px){ #app{flex-direction:column} #side{width:100% !important;min-width:0;height:46vh;border-left:none;border-top:1px solid var(--line)} #sideGrip{display:none} #rollPops,#toast{left:50%} }
 
 /* pedine nascoste, etichetta con PF e barre */
@@ -207,11 +197,6 @@ input[type=color]{width:42px;height:32px;padding:0;border:1px solid var(--line);
 #viewport.mode3d #hud3d{display:block}
 #hud3d select{margin-bottom:6px;width:auto}
 #hud3d .btn.pri{background:var(--gold);color:#1a1611;border-color:var(--gold)}
-.hold3{position:fixed;z-index:40;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;pointer-events:none;
-  background:conic-gradient(var(--c) calc(var(--p,0) * 1%), rgba(255,255,255,.25) 0);
-  -webkit-mask:radial-gradient(circle, transparent 15px, #000 16px);mask:radial-gradient(circle, transparent 15px, #000 16px)}
-@property --p{syntax:'<number>';inherits:false;initial-value:0}
-.hold3.go{--p:100;transition:--p .45s linear}
 
 /* scene */
 .scn{display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:6px;background:var(--panel2);margin-bottom:4px;cursor:pointer}
@@ -587,3 +572,15 @@ html[data-theme=light] .roll.max .tot,html[data-theme=light] .rpop.max .rt{color
 .shPager button.on{color:var(--text);border-color:var(--line);background:var(--panel)}
 .shPager button.on i{background:var(--gold);border-color:var(--gold)}
 .shPager button:hover{color:var(--gold)}
+
+/* telefono: intestazione del pannello su una riga sola (nome del tavolo, chi è in linea che scorre, tema).
+   In fondo al file apposta: deve vincere sulle regole generali di #people e #head scritte prima. */
+@media (max-width:800px){
+  #head{display:flex;align-items:center;gap:8px;padding:6px 10px}
+  #head h1{font-size:14px;margin:0;flex:none;max-width:38%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #who{display:none}
+  #people{order:2;flex:1;min-width:0;margin:0;flex-wrap:nowrap;overflow-x:auto;font-size:11px;gap:8px;scrollbar-width:none}
+  #people::-webkit-scrollbar{display:none}
+  #people .pp{flex:none}
+  #themeBtn{order:3;float:none !important;flex:none}
+}

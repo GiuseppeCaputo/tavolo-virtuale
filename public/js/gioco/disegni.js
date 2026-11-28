@@ -184,23 +184,13 @@ hooks.cancelHold = () => cancelHold();
 function startHold(e) {
   cancelHold();
   const w = toWorld(e);
-  hold = { sx: e.clientX, sy: e.clientY, x: Math.round(w.x), y: Math.round(w.y), ring: null };
-  hold.t1 = setTimeout(() => {          // dopo un attimo compare l'anello che si riempie
-    if (!hold) return;
-    const g = grid(), r = Math.max(14, g.size * .45), C = 2 * Math.PI * r;
-    const grp = svgEl($('arrows'), 'g', { class: 'hold' });
-    svgEl(grp, 'circle', { cx: hold.x, cy: hold.y, r, fill: 'rgba(0,0,0,.35)', stroke: 'rgba(255,255,255,.35)', 'stroke-width': 3 });
-    const arc = svgEl(grp, 'circle', { cx: hold.x, cy: hold.y, r, fill: 'none', stroke: myColor(), 'stroke-width': 5,
-      'stroke-dasharray': C, 'stroke-dashoffset': C, transform: 'rotate(-90 ' + hold.x + ' ' + hold.y + ')' });
-    arc.animate([{ strokeDashoffset: C }, { strokeDashoffset: 0 }], { duration: HOLD_MS - 150, fill: 'forwards' });
-    hold.ring = grp;
-  }, 150);
+  // niente anello di caricamento: dopo HOLD_MS fermi il ping parte e basta
+  hold = { sx: e.clientX, sy: e.clientY, x: Math.round(w.x), y: Math.round(w.y) };
   hold.t2 = setTimeout(() => { if (!hold) return; const h = hold; cancelHold(); sendPing(h.x, h.y); }, HOLD_MS);
 }
 function cancelHold() {
   if (!hold) return;
-  clearTimeout(hold.t1); clearTimeout(hold.t2);
-  if (hold.ring) hold.ring.remove();
+  clearTimeout(hold.t2);
   hold = null;
 }
 export async function sendPing(x, y) {

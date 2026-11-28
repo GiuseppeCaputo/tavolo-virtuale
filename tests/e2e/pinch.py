@@ -54,7 +54,13 @@ with sync_playwright() as p:
     pinch_slow(cx,cy,80,160)
     pings=A.evaluate("Object.keys(JSON.parse(localStorage.fakeDb)).filter(k=>k.includes('/pings/')).length"); rings=A.locator('#arrows .hold').count()
     print('ping dopo un pizzico lento:',pings,'| anelli',rings); assert pings==0 and rings==0
-    hh=A.evaluate("document.getElementById('head').offsetHeight"); print('intestazione del pannello alta',hh,'px'); assert hh<50
+    # tanti giocatori: restano su una riga (scorrono di lato)
+    A.evaluate("(()=>{const b=document.getElementById('people');for(const n of ['Emanuele Mesiani','Defteros','giuseppecaputo1994','Nicola De Sanctis'])b.insertAdjacentHTML('beforeend','<span class=\"pp\"><i></i><b>'+n+'</b></span>')})()")
+    hh=A.evaluate("document.getElementById('head').offsetHeight"); print('intestazione del pannello alta',hh,'px con 5 giocatori'); assert hh<50
+    # tieni premuto un dito: il ping parte, senza anello di caricamento
+    touch('touchStart',[(cx+60,cy+60)]); A.wait_for_timeout(350); ring=A.locator('#arrows .hold, .hold3').count(); A.wait_for_timeout(500); touch('touchEnd',[]); A.wait_for_timeout(600)
+    pings=A.evaluate("Object.keys(JSON.parse(localStorage.fakeDb)).filter(k=>k.includes('/pings/')).length"); print('tieni premuto: ping',pings,'| anello',ring); assert pings==1 and ring==0
+    A.wait_for_timeout(8500)
     A.screenshot(path=OUT+'pinch_2d.png')
     # 3D
     A.click('#view3dBtn'); A.wait_for_timeout(4000)

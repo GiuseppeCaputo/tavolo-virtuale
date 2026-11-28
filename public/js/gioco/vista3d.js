@@ -3,7 +3,7 @@
 // gira intorno a muri, porte chiuse e (per i giocatori) oggetti. Master: telecamera libera (W A S D, Q/E),
 // clic su una pedina per selezionarla, clic su una porta per aprirla o chiuderla. Tieni premuto: ping.
 // La libreria three.js si scarica dal web solo quando si apre la vista 3D.
-import { $, vp, S, isGm, grid, on, select, toast, esc, initials, userColor, hooks } from './stato.js';
+import { $, vp, S, isGm, grid, on, select, toast, esc, initials, hooks } from './stato.js';
 import { v3, k3, WALL_H, WALL_T, EYE, cnv, stoneSet, mats, buildProp } from './modelli3d.js';
 import { setTool } from './menu.js';
 import { toggleDoor } from './muri.js';
@@ -642,22 +642,16 @@ function startHold3D(e) {
   cancelHold3D();
   const pt = mapPointAt(e);
   if (!pt) return;
-  const ring = document.createElement('div');
-  ring.className = 'hold3';
-  ring.style.left = e.clientX + 'px'; ring.style.top = e.clientY + 'px';
-  ring.style.setProperty('--c', userColor(S.user.uid));
-  hold3 = { pt, ring, fired: false };
-  hold3.t1 = setTimeout(() => { if (hold3) { document.body.appendChild(ring); ring.offsetWidth; ring.classList.add('go'); } }, 150);
+  hold3 = { pt, fired: false };                  // niente anello di caricamento: il ping parte e basta
   hold3.t2 = setTimeout(() => {
     if (!hold3) return;
-    hold3.fired = true; ring.remove();
+    hold3.fired = true;
     sendPing(hold3.pt.x, hold3.pt.y);
   }, HOLD_MS);
 }
 function cancelHold3D() {
   if (!hold3) return;
-  clearTimeout(hold3.t1); clearTimeout(hold3.t2);
-  hold3.ring.remove();
+  clearTimeout(hold3.t2);
   if (!hold3.fired) hold3 = null;
   else setTimeout(() => { hold3 = null; }, 0);
 }
