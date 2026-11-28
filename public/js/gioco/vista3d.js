@@ -56,6 +56,7 @@ function exit3D() {
   clearHover3D(); cancelHold3D();
   vp.classList.remove('mode3d');
   $('view3dBtn').textContent = '🧊 Vista 3D';
+  vp.classList.remove('hudOpen');
 }
 
 function init3D(T) {
@@ -91,6 +92,7 @@ function init3D(T) {
     if (id && hooks.tokMenu) hooks.tokMenu(id, e.clientX, e.clientY);
   });
   cv.addEventListener('pointerdown', e => {
+    vp.classList.remove('hudOpen');             // telefono: toccando la scena il riquadro della telecamera si chiude
     if (S.pinching) return;
     dragL = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false };
     cv.setPointerCapture(e.pointerId);
@@ -119,7 +121,7 @@ function init3D(T) {
   window.addEventListener('keydown', e => { if (v3.on && !e.target.closest('input,textarea,select')) v3.keys[e.key.toLowerCase()] = true; });
   window.addEventListener('keyup', e => { v3.keys[e.key.toLowerCase()] = false; });
   new ResizeObserver(() => { if (v3.on) resize3D(); }).observe(vp);
-  $('viewSel').onchange = e => { v3.viewer = e.target.value; resetViewer(false); };
+  $('viewSel').onchange = e => { v3.viewer = e.target.value; resetViewer(false); vp.classList.remove('hudOpen'); };
 }
 function resize3D() {
   const w = vp.clientWidth, h = vp.clientHeight;
@@ -465,6 +467,8 @@ function click3D(e) {
   toggleDoor(w);           // solo il Master: per i giocatori mostra l'avviso
 }
 $('view3dBtn').onclick = toggle3D;
+// telefono: 🎥 Visuale apre e chiude il riquadro della telecamera (sul PC il pulsante non c'è e il riquadro resta aperto)
+$('hud3dBtn').onclick = () => vp.classList.toggle('hudOpen');
 
 
 // etichetta con PF e barre sopra la sagoma (stesse righe della vista 2D, barre.js)

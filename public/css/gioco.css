@@ -192,7 +192,8 @@ input[type=color]{width:42px;height:32px;padding:0;border:1px solid var(--line);
 #c3d{position:absolute;left:0;top:0;display:none !important;cursor:grab;touch-action:none;pointer-events:auto}
 #viewport.mode3d #c3d{display:block !important}   /* !important: la libreria 3D imposta da sola display:block */
 #viewport.mode3d #world,#viewport.mode3d #emptyMap,#viewport.mode3d #propPanel{display:none !important}
-#viewport.mode3d #toolbar > *:not(#view3dBtn):not(#backLink):not(#shBtn){display:none !important}
+#viewport.mode3d #toolbar > *:not(#view3dBtn):not(#backLink):not(#shBtn):not(#hud3dBtn){display:none !important}
+#hud3dBtn{display:none !important}   /* solo telefono, in 3D (vedi in fondo) */
 #hud3d{display:none;position:absolute;left:12px;top:54px;z-index:6;background:rgba(31,28,23,.9);border:1px solid var(--line);border-radius:8px;padding:8px;max-width:340px}
 #viewport.mode3d #hud3d{display:block}
 #hud3d select{margin-bottom:6px;width:auto}
@@ -587,4 +588,11 @@ html[data-theme=light] .roll.max .tot,html[data-theme=light] .rpop.max .rt{color
   #shWin,#mbWin{left:6px !important;right:6px !important;top:max(6px, env(safe-area-inset-top)) !important;bottom:max(6px, env(safe-area-inset-bottom)) !important;
     width:auto !important;height:auto !important;min-width:0;min-height:0;max-width:none;max-height:none;resize:none}
   #shWin .shHead,#mbWin .mbHead{cursor:default}
+  /* vista 3D: il riquadro «da quale pedina guardare» si apre con il pulsante 🎥 Visuale; i suggerimenti per mouse e
+     tastiera non servono */
+  #viewport.mode3d #hud3dBtn{display:inline-flex !important}
+  #viewport.mode3d.hudOpen #hud3dBtn{background:var(--gold);color:#1a1611;border-color:var(--gold)}
+  #viewport.mode3d #hud3d{display:none;left:12px;right:12px;max-width:none}
+  #viewport.mode3d.hudOpen #hud3d{display:block}
+  #hud3dHint{display:none}
 }

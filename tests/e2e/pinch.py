@@ -64,6 +64,10 @@ with sync_playwright() as p:
     A.screenshot(path=OUT+'pinch_2d.png')
     # 3D
     A.click('#view3dBtn'); A.wait_for_timeout(4000)
+    print('3D telefono: riquadro telecamera chiuso',not A.is_visible('#hud3d'),'| pulsante',A.is_visible('#hud3dBtn')); assert not A.is_visible('#hud3d') and A.is_visible('#hud3dBtn')
+    A.click('#hud3dBtn'); A.wait_for_timeout(200); print('aperto:',A.is_visible('#viewSel'),'| suggerimenti nascosti',not A.is_visible('#hud3dHint')); assert A.is_visible('#viewSel') and not A.is_visible('#hud3dHint')
+    A.screenshot(path=OUT+'pinch_hud.png')
+    A.click('#hud3dBtn'); A.wait_for_timeout(200); assert not A.is_visible('#hud3d')
     fov="(async()=>{const m=await import('/js/gioco/modelli3d.js');return [m.v3.fov,m.v3.yaw]})()"
     f0=A.evaluate(fov); pinch(cx,cy,60,240); f1=A.evaluate(fov); print('3D: campo visivo',f0[0],'→',round(f1[0],1),'| rotazione invariata',round(f0[1],3)==round(f1[1],3)); assert f1[0]<f0[0]
     pinch_slow(cx,cy,80,160)
