@@ -322,9 +322,10 @@ function turnLine(list, turn, round, started, mine, gm, next) {
   return 'Round ' + round + ' · turno di <b>' + esc(cur.name) + '</b>' + (nx ? (mine && nx.id === mine.id ? ' · poi tocca a te' : ' · poi ' + esc(nx.name)) : '');
 }
 function renderPill(gm, g, p, mine) {
-  const list = gm ? g.entries.map(e => ({ id: e.id, name: entryName(e), dead: dead(e) })) : p.entries;
-  const started = gm ? !!g.turn : p.started, turn = gm ? g.turn : p.turn, round = gm ? g.round : p.round;
-  const txt = gm && C.mode ? 'Preparazione' : turnLine(list, turn, round, started, mine, gm, gm ? '' : p.next).replace(/<[^>]+>/g, '');
+  // in preparazione (Master, combattimento non ancora iniziato) non c'è ancora nessun elenco: g è vuoto
+  const list = gm ? (g ? g.entries.map(e => ({ id: e.id, name: entryName(e), dead: dead(e) })) : []) : p.entries;
+  const started = gm ? !!(g && g.turn) : p.started, turn = gm ? g && g.turn : p.turn, round = gm ? g && g.round : p.round;
+  const txt = gm && (C.mode || !g) ? (C.mode === 'add' ? 'Aggiunta di partecipanti' : 'Preparazione') : turnLine(list, turn, round, started, mine, gm, gm ? '' : p.next).replace(/<[^>]+>/g, '');
   const me = mine && turn === mine.id;
   win.innerHTML = '<div class="cbPill' + (me ? ' me' : '') + '" id="cbHead"><span>⚔ ' + esc(txt) + (!gm && !mine ? ' · non partecipi' : '') + '</span>' +
     (!gm && myTurn(p, mine) ? endBtn(p) : '') + '<button class="cbIcon" id="cbMax" title="Apri">▴</button></div>';

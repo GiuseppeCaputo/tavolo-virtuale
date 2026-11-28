@@ -28,7 +28,11 @@ with sync_playwright() as p:
     A.click('#playLink'); A.wait_for_timeout(1200); B.click('#playLink'); B.wait_for_timeout(1200)
     A.click('[data-pane=pTok]'); A.click('#addTok'); A.wait_for_timeout(600); A.fill('#eName','Marco il Nano'); A.press('#eName','Tab'); A.select_option('#eOwner',label='Marco'); A.wait_for_timeout(300); A.uncheck('#eHid'); A.wait_for_timeout(700)
     A.click('#addTok'); A.wait_for_timeout(600); A.fill('#eName','Guardia'); A.press('#eName','Tab'); A.uncheck('#eHid'); A.wait_for_timeout(700)
-    A.click('#cbBtn'); A.wait_for_timeout(500); A.click('#cbGo'); A.wait_for_timeout(1200)
+    A.click('#cbBtn'); A.wait_for_timeout(500)
+    # riduci durante la preparazione (combattimento non ancora iniziato): era qui che si rompeva
+    A.tap('#cbMin'); A.wait_for_timeout(600); pre=A.evaluate("(()=>{const w=document.getElementById('cbWin');return [w.classList.contains('min'),!!w.querySelector('.cbPill'),w.querySelector('.cbPill')?.innerText,w.querySelectorAll('.cbPick').length]})()")
+    print('preparazione ridotta:',pre); assert pre[0] and pre[1] and pre[3]==0; A.screenshot(path=OUT+'cbtel_prep.png')
+    A.tap('#cbMax'); A.wait_for_timeout(500); A.click('#cbGo'); A.wait_for_timeout(1200)
     for inp in A.locator('#cbWin .cbIni').all():
         if not inp.input_value(): inp.fill('12'); inp.dispatch_event('change'); A.wait_for_timeout(400)
     A.tap('#cbNext'); A.wait_for_timeout(1200)
@@ -38,6 +42,8 @@ with sync_playwright() as p:
         o=st(pg); assert o['win'][0]==6 and o['win'][2]==388 and o['win'][1]>200, 'in fondo alla mappa, larga quanto lo schermo'
         pg.tap('#cbMin'); pg.wait_for_timeout(800); o=st(pg); print(nm,'dopo riduci:',o); pg.screenshot(path=OUT+'cbtel_'+nm+'2.png'); assert o['min'] and o['pill'] and o['win'][3]<60
         pg.tap('#cbMax'); pg.wait_for_timeout(600); o=st(pg); print(nm,'riaperta:',o); assert not o['min'] and o['rows']==2
+    # riduci anche in «Aggiungi»
+    A.tap('#cbAdd'); A.wait_for_timeout(400); A.tap('#cbMin'); A.wait_for_timeout(500); print('aggiunta ridotta:',A.inner_text('#cbWin .cbPill')); A.tap('#cbMax'); A.wait_for_timeout(400); A.tap('#cbCancel'); A.wait_for_timeout(400)
     # 3D (Master): riduci e riapri
     A.evaluate("document.getElementById('view3dBtn').click()"); A.wait_for_timeout(4000)
     A.tap('#cbMin'); A.wait_for_timeout(800); o=st(A); print('3D dopo riduci:',o); assert o['pill']; A.screenshot(path=OUT+'cbtel_3d.png')
