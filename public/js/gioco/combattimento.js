@@ -12,7 +12,7 @@
 // può premere «Termina turno»: lascia una richiesta in scenes/{sid}/combatReq/{uid} e la pagina del Master,
 // dopo aver controllato che sia davvero il suo turno, passa al successivo.
 import { db, doc, collection, setDoc, deleteDoc, onSnapshot } from '../firebase.js';
-import { $, S, tid, sp, isGm, on, emit, toast, errMsg, esc, confirmInline, initials } from './stato.js';
+import { $, S, tid, sp, isGm, on, emit, toast, errMsg, esc, confirmInline, initials, phone } from './stato.js';
 import { centerOn } from './camera.js';
 import { loadBest, findMon } from './bestiario.js';
 import { condIconsHTML } from './condizioni.js';
@@ -430,7 +430,9 @@ function wire(gm) {
 function loadPos() { try { return JSON.parse(localStorage.getItem(POS_KEY)); } catch (e) { return null; } }
 function saveMin() { try { localStorage.setItem(MIN_KEY, C.min ? '1' : ''); } catch (e) { /* niente */ } }
 // la finestra resta sempre dentro la pagina, anche quando la si rimpicciolisce
+// telefono: la finestra sta in fondo alla mappa, larga quanto lo schermo (la mette il CSS); niente posizioni salvate
 function placeWin() {
+  if (phone()) { floatWin.style.left = floatWin.style.top = ''; return; }
   const p = loadPos(), vw = window.innerWidth, vh = window.innerHeight, w = floatWin.offsetWidth || 370, h = floatWin.offsetHeight || 60;
   const x = p ? p.x : vw - 380 - 360, y = p ? p.y : 64;
   floatWin.style.left = Math.max(4, Math.min(x, vw - Math.min(w, vw) - 4)) + 'px';
@@ -439,14 +441,14 @@ function placeWin() {
 window.addEventListener('resize', () => { if (!floatWin.hidden) placeWin(); });
 // dimensioni scelte trascinando l'angolo in basso a destra (ognuno le sue, su questo dispositivo)
 function applySize() {
-  if (C.min) { floatWin.style.width = ''; floatWin.style.height = ''; return; }
+  if (C.min || phone()) { floatWin.style.width = ''; floatWin.style.height = ''; return; }
   let sz = null; try { sz = JSON.parse(ls(SIZE_KEY)); } catch (e) { sz = null; }
   floatWin.style.width = sz && sz.w ? Math.min(sz.w, window.innerWidth - 8) + 'px' : '';
   floatWin.style.height = sz && sz.h ? Math.min(sz.h, window.innerHeight - 8) + 'px' : '';
 }
 let sizeT = 0;
 new ResizeObserver(() => {
-  if (floatWin.hidden || C.min || !floatWin.style.width && !floatWin.dataset.user) return;
+  if (floatWin.hidden || C.min || phone() || !floatWin.style.width && !floatWin.dataset.user) return;
   clearTimeout(sizeT);
   sizeT = setTimeout(() => ls(SIZE_KEY, JSON.stringify({ w: floatWin.offsetWidth, h: floatWin.offsetHeight })), 300);
 }).observe(floatWin);
@@ -458,7 +460,7 @@ floatWin.addEventListener('pointerdown', e => {
 function dragWin(handle) {
   if (!handle) return;
   handle.onpointerdown = e => {
-    if (e.target.closest('button')) return;
+    if (phone() || e.target.closest('button')) return;
     e.preventDefault();
     const r = floatWin.getBoundingClientRect(), ox = e.clientX - r.left, oy = e.clientY - r.top;
     const mv = ev => {

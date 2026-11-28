@@ -595,4 +595,9 @@ html[data-theme=light] .roll.max .tot,html[data-theme=light] .rpop.max .rt{color
   #viewport.mode3d #hud3d{display:none;left:12px;right:12px;max-width:none}
   #viewport.mode3d.hudOpen #hud3d{display:block}
   #hud3dHint{display:none}
+  /* combattimento: in fondo alla mappa, larga quanto lo schermo, così non copre i pulsanti in alto; ridotta resta lì */
+  #cbWin{left:6px !important;right:6px !important;top:auto !important;bottom:calc(46vh + 6px) !important;width:auto !important;height:auto !important;
+    max-height:calc(54vh - 70px);min-width:0;resize:none}
+  #cbWin.min{right:auto !important;max-width:calc(100vw - 12px)}
+  #cbWin .cbHead,#cbWin .cbPill{cursor:default}
 }
