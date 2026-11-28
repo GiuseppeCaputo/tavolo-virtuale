@@ -53,7 +53,7 @@ function line(gEl, r, color) {
   svgEl(gEl, 'line', { x1, y1, x2, y2, stroke: color, 'stroke-width': w, 'stroke-linecap': 'round', 'stroke-dasharray': (w * 2.5) + ' ' + (w * 1.5) });
   svgEl(gEl, 'circle', { cx: x1, cy: y1, r: dot, fill: color, stroke: '#000', 'stroke-width': 1.5 });
   svgEl(gEl, 'circle', { cx: x2, cy: y2, r: dot, fill: color, stroke: '#000', 'stroke-width': 1.5 });
-  const label = (cells * 1.5).toLocaleString('it-IT', { maximumFractionDigits: 1 }) + ' m · ' + cells + (cells === 1 ? ' casella' : ' caselle');
+  const label = (cells * 1.5).toLocaleString('it-IT', { maximumFractionDigits: 1 }) + ' m';
   const fs = Math.max(g.size * .3, 14 / z), tw = label.length * fs * .56 + fs, lx = x2, ly = y2 - dot - fs * 1.1;
   svgEl(gEl, 'rect', { x: lx - tw / 2, y: ly - fs * .85, width: tw, height: fs * 1.45, rx: fs * .5, fill: 'rgba(15,12,8,.9)', stroke: color, 'stroke-width': 2 });
   svgEl(gEl, 'text', { x: lx, y: ly + fs * .1, 'text-anchor': 'middle', 'dominant-baseline': 'middle', fill: '#fff', 'font-size': fs, 'font-weight': 700, 'font-family': 'Inter, sans-serif' }).textContent = label;
