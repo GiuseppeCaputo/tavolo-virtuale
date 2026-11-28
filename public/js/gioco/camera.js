@@ -38,11 +38,12 @@ vp.addEventListener('pointerdown', e => {
   if (touches.size === 2) {
     pan = null; vp.classList.remove('panning');
     if (hooks.cancelTokDrag) hooks.cancelTokDrag();
+    if (hooks.cancelHold) hooks.cancelHold();
     if (hooks.cancel3dLook) hooks.cancel3dLook();
     const r = vp.getBoundingClientRect(), p = two(), m = mid(p);
     pinch = { d: dist(p), mx: m.x - r.left, my: m.y - r.top, z: cam.z, cx: cam.x, cy: cam.y, fov: 1 };
     S.pinching = true;
-    e.stopPropagation(); e.preventDefault();
+    e.stopImmediatePropagation(); e.preventDefault();
   }
 }, true);
 window.addEventListener('pointermove', e => {

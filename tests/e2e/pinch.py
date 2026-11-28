@@ -46,10 +46,21 @@ with sync_playwright() as p:
     # un dito: sposta la vista
     c1=A.evaluate(cam); touch('touchStart',[(cx,cy)]); [ (touch('touchMove',[(cx+i*10,cy+i*5)]),A.wait_for_timeout(20)) for i in range(1,8)]; touch('touchEnd',[]); A.wait_for_timeout(300)
     c2=A.evaluate(cam); print('un dito sposta la vista: x',round(c1[1]),'→',round(c2[1])); assert c2[1]>c1[1]+40 and abs(c2[0]-c1[0])<1e-6
+    # pizzico lento (più del «tieni premuto»): niente ping
+    def pinch_slow(cx,cy,d0,d1):
+        touch('touchStart',[(cx-d0/2,cy)]); A.wait_for_timeout(30); touch('touchStart',[(cx-d0/2,cy),(cx+d0/2,cy)])
+        for i in range(1,16): d=d0+(d1-d0)*i/15; touch('touchMove',[(cx-d/2,cy),(cx+d/2,cy)]); A.wait_for_timeout(120)
+        A.wait_for_timeout(800); touch('touchEnd',[]); A.wait_for_timeout(1200)
+    pinch_slow(cx,cy,80,160)
+    pings=A.evaluate("Object.keys(JSON.parse(localStorage.fakeDb)).filter(k=>k.includes('/pings/')).length"); rings=A.locator('#arrows .hold').count()
+    print('ping dopo un pizzico lento:',pings,'| anelli',rings); assert pings==0 and rings==0
+    hh=A.evaluate("document.getElementById('head').offsetHeight"); print('intestazione del pannello alta',hh,'px'); assert hh<50
     A.screenshot(path=OUT+'pinch_2d.png')
     # 3D
     A.click('#view3dBtn'); A.wait_for_timeout(4000)
     fov="(async()=>{const m=await import('/js/gioco/modelli3d.js');return [m.v3.fov,m.v3.yaw]})()"
     f0=A.evaluate(fov); pinch(cx,cy,60,240); f1=A.evaluate(fov); print('3D: campo visivo',f0[0],'→',round(f1[0],1),'| rotazione invariata',round(f0[1],3)==round(f1[1],3)); assert f1[0]<f0[0]
+    pinch_slow(cx,cy,80,160)
+    pings=A.evaluate("Object.keys(JSON.parse(localStorage.fakeDb)).filter(k=>k.includes('/pings/')).length"); print('3D: ping dopo un pizzico lento:',pings); assert pings==0
     A.screenshot(path=OUT+'pinch_3d.png')
     print('errori',errs); b.close()

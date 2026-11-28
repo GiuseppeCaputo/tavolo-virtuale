@@ -179,6 +179,8 @@ $('eraseAll').onclick = e => { if (confirmInline(e.currentTarget)) { closeMenu()
 /* ---------- ping ---------- */
 const HOLD_MS = 600, PING_LIFE = 8000;
 let hold = null, seenPings = null;
+// il pizzico con due dita (camera.js) non è un «tieni premuto»: niente ping
+hooks.cancelHold = () => cancelHold();
 function startHold(e) {
   cancelHold();
   const w = toWorld(e);
@@ -230,7 +232,7 @@ export function setPingsData(list, reset) {
 }
 // il ping parte con lo strumento Sposta, sulla mappa o su una pedina (fase di cattura: prima delle pedine)
 vp.addEventListener('pointerdown', e => {
-  if (S.mode3d || S.tool !== 'move' || e.button !== 0 || e.target.closest('#toolbar, #propPanel')) return;   // in 3D il ping lo gestisce vista3d.js
+  if (S.mode3d || S.pinching || S.tool !== 'move' || e.button !== 0 || e.target.closest('#toolbar, #propPanel')) return;   // in 3D il ping lo gestisce vista3d.js
   startHold(e);
 }, true);
 window.addEventListener('pointermove', e => { if (hold && Math.hypot(e.clientX - hold.sx, e.clientY - hold.sy) > 6) cancelHold(); });

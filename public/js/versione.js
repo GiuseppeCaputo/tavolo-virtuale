@@ -1,7 +1,7 @@
 // Versione del sito. A ogni pubblicazione si cambia il numero qui E in version.json (stesso valore).
 // La pagina mostra la versione caricata in basso a sinistra e, ogni minuto, chiede al sito quella pubblicata:
 // se è diversa compare l'avviso «È disponibile un aggiornamento» con il pulsante per ricaricare.
-export const VERSION = '2026-11-28.10';
+export const VERSION = '2026-11-28.11';
 
 const badge = document.createElement('div');
 badge.textContent = 'v ' + VERSION;

@@ -147,6 +147,16 @@ input[type=color]{width:42px;height:32px;padding:0;border:1px solid var(--line);
 @keyframes rpin{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 #toast{position:fixed;left:calc(50% - 175px);top:60px;transform:translateX(-50%);background:#2b261e;border:1px solid var(--line);padding:8px 14px;border-radius:8px;opacity:0;transition:opacity .3s;pointer-events:none;z-index:130}
 #toast.show{opacity:1}#toast.err{border-color:var(--red);color:#ffb3ab}
+/* telefono: intestazione del pannello su una riga sola (nome del tavolo, chi è in linea che scorre, tema) */
+@media (max-width:800px){
+  #head{display:flex;align-items:center;gap:8px;padding:6px 10px}
+  #head h1{font-size:14px;margin:0;flex:none;max-width:38%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #who{display:none}
+  #people{order:2;flex:1;min-width:0;margin:0;flex-wrap:nowrap;overflow-x:auto;font-size:11px;gap:8px;scrollbar-width:none}
+  #people::-webkit-scrollbar{display:none}
+  #people .pp{flex:none}
+  #themeBtn{order:3;float:none !important;flex:none}
+}
 @media (max-width:800px){ #app{flex-direction:column} #side{width:100% !important;min-width:0;height:46vh;border-left:none;border-top:1px solid var(--line)} #sideGrip{display:none} #rollPops,#toast{left:50%} }
 
 /* pedine nascoste, etichetta con PF e barre */
