@@ -35,6 +35,7 @@ public/                  le pagine pubblicate su Firebase Hosting
       menupedina.js      menu della pedina con il tasto destro (2D e 3D): condizioni e tiri contro la morte
       tirimorte.js       contatore manuale dei tiri salvezza contro la morte (pallini su pedina, 3D, combattimento)
       righello.js        righello condiviso: distanza in metri, gli altri la vedono nel tuo colore
+      incantesimi.js     scheda del personaggio, pagina 2: incantesimi (slot, concentrazione, lancio, danni ai livelli superiori)
       scheda.js          scheda del personaggio (pagina 1 come la scheda ufficiale + pagina 2 Incantesimi da sfogliare; Modifica/Gioca, cariche colorate, slot, concentrazione, tiri, riposi, tema; anche in 3D)
       regole.js          calcoli delle regole 2024 per la scheda (competenza, TS, abilità, CA, PF, slot, cariche delle classi, maestrie)
       combattimento.js   iniziativa, turni e round nella finestra fluttuante (Master e giocatori)
@@ -131,13 +132,27 @@ sempre `git pull`, perché le modifiche arrivano anche da GitHub.
 > Se PowerShell dice che l'esecuzione degli script è disabilitata:
 > `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` e poi rispondere `S`.
 
-## Prove in locale (facoltative, senza toccare i dati veri)
+## Prove automatiche (cartella `tests/`)
 
+| Cosa | Dove | Quando girano su GitHub |
+|---|---|---|
+| Analizzatore del codice (ESLint) | `.eslintrc.json` | prima di ogni pubblicazione: se fallisce non si pubblica |
+| Funzioni del server (dadi, movimento, nebbia) | `tests/server/` | prima di ogni pubblicazione |
+| Regole di sicurezza Firestore e Storage, con l'emulatore ufficiale | `tests/regole/` | prima di ogni pubblicazione |
+| Prove nel browser: Master e giocatore in due finestre, con finti moduli di Firebase | `tests/e2e/`, `tests/fake/` | a ogni modifica, anche sugli altri rami (workflow «Prove nel browser»; non bloccano) |
+
+Per lanciarle sul proprio PC (facoltativo): Node.js, Python con `pip install playwright pillow` e
+`python -m playwright install chromium`, Java per l'emulatore; poi
 ```
-firebase emulators:start
+cd tests
+npm install
+npm run server        # funzioni del server
+npm run regole        # regole di sicurezza (serve Java)
+cd ..
+python tests/esegui.py          # tutte le prove nel browser (oppure: python tests/esegui.py sch spl)
 ```
-e aprire http://localhost:5000 — in locale la pagina usa gli emulatori (serve Java installato).
-Per provare in locale con i dati veri: http://localhost:5000/?prod
+Una prova nel browser passa se finisce senza errori di Python e senza errori JavaScript nella pagina.
+Le schermate finiscono in `tests/e2e/screenshots/` (non vanno su GitHub).
 
 ## Sicurezza
 
