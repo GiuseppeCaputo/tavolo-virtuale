@@ -38,6 +38,36 @@ export function initSidePanel() {
   window.addEventListener('resize', () => { if (!document.body.classList.contains('sideDrag')) apply(load()); });
 }
 
+/* ---------- telefono: pannello a tutto schermo e tastiera ---------- */
+// ⤢ in alto nel pannello lo allarga a tutto lo schermo (sopra la mappa), ⤡ lo riporta sotto.
+// Scrivendo in un campo del pannello (chat, note…) si allarga da solo finché c'è la tastiera, e l'altezza segue la parte
+// di schermo che la tastiera lascia libera: così il campo resta sempre visibile sopra la tastiera.
+export function initSideFull() {
+  const btn = document.getElementById('sideFullBtn'), body = document.body, KF = 'tv_sidefull';
+  const ui = () => { const on = body.classList.contains('sideFull'); btn.textContent = on ? '⤡' : '⤢'; btn.title = on ? 'Riporta il pannello sotto la mappa' : 'Pannello a tutto schermo'; };
+  btn.hidden = false;
+  try { if (localStorage.getItem(KF) === '1') body.classList.add('sideFull'); } catch (e) { /* niente */ }
+  ui();
+  btn.onclick = () => {
+    body.classList.toggle('sideFull'); ui();
+    try { localStorage.setItem(KF, body.classList.contains('sideFull') ? '1' : '0'); } catch (e) { /* niente */ }
+    window.dispatchEvent(new Event('resize'));
+  };
+  const isText = el => el && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !/^(checkbox|radio|button|submit|color|range|file)$/.test(el.type)));
+  side.addEventListener('focusin', e => { if (narrow() && isText(e.target)) body.classList.add('kbFull'); });
+  // si chiude un po' dopo: toccando «Invia» il campo perde il fuoco prima del clic, e il pulsante non deve spostarsi
+  side.addEventListener('focusout', () => setTimeout(() => { if (!isText(document.activeElement) || !side.contains(document.activeElement)) body.classList.remove('kbFull'); }, 400));
+  const vv = window.visualViewport;
+  if (vv) {
+    const fit = () => {
+      if (!narrow()) { document.documentElement.style.removeProperty('--vvh'); return; }
+      document.documentElement.style.setProperty('--vvh', Math.round(vv.height) + 'px');
+      if (body.classList.contains('kbFull')) window.scrollTo(0, 0);     // iPhone: la pagina non deve scivolare via
+    };
+    vv.addEventListener('resize', fit); fit();
+  }
+}
+
 /* ---------- telefono: pulsanti della mappa in una colonna di sole icone ---------- */
 // Il CSS (solo schermi stretti) mostra di ogni pulsante solo data-ic, cioè la sua icona: il primo pezzo del testo
 // («✋ Sposta ▾» → ✋). Il testo cambia (strumento scelto, 2D/3D, scena in onda): l'icona lo segue da sola.

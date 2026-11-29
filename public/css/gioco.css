@@ -612,6 +612,7 @@ details.shLvGroup>summary{cursor:pointer;display:flex;gap:10px;align-items:basel
 .shSpD p{margin:4px 0 0;white-space:pre-wrap;font-size:12.5px}
 .shTag.dim{background:var(--panel2);color:var(--muted)}
 #themeBtn{font-size:15px}
+#sideFullBtn{display:none}
 
 /* ---------- tema chiaro (tutto il sito, oppure solo la scheda) ---------- */
 html[data-theme=light],#shWin[data-theme=light]{
@@ -653,6 +654,12 @@ html[data-theme=light] .roll.max .tot,html[data-theme=light] .rpop.max .rt{color
 /* telefono: intestazione del pannello su una riga sola (nome del tavolo, chi è in linea che scorre, tema).
    In fondo al file apposta: deve vincere sulle regole generali di #people e #head scritte prima. */
 @media (max-width:800px){
+  #app{height:var(--vvh,100dvh)}
+  /* pannello a tutto schermo (⤢) e mentre si scrive: copre la mappa, alto quanto lo spazio sopra la tastiera */
+  body.sideFull #side,body.kbFull #side{position:fixed;left:0;right:0;top:0;height:var(--vvh,100dvh) !important;z-index:59;border-top:none}
+  /* campi di testo a 16px: sotto quella misura l'iPhone ingrandisce la pagina quando si tocca il campo */
+  #side input[type=text],#side input[type=number],#side input[type=search],#side textarea,#side select{font-size:16px}
+  #sideFullBtn{display:inline-block;order:3;flex:none;font-size:19px;line-height:1}
   #head{display:flex;align-items:center;gap:8px;padding:6px 10px}
   #head h1{font-size:14px;margin:0;flex:none;max-width:38%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #who{display:none}

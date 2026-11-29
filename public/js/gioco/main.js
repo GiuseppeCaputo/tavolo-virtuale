@@ -26,10 +26,11 @@ import './selezione.js';
 import { startChat } from './chat.js';
 import { startHandouts } from './dispense.js';
 import { bindThemeButton } from '../tema.js';
-import { initSidePanel, initRail } from './pannello.js';
+import { initSidePanel, initRail, initSideFull } from './pannello.js';
 
 initSidePanel();
 initRail();
+initSideFull();
 bindThemeButton(document.getElementById('themeBtn'));
 
 if (!tid) location.replace('index.html');
