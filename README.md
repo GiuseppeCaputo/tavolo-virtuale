@@ -51,7 +51,8 @@ public/                  le pagine pubblicate su Firebase Hosting
       oggetti.js         oggetti di scena divisi in categorie (piazzare, spostare, ruotare; ostacoli per i giocatori)
       disegni.js         disegni a mano libera, aree degli incantesimi, gomma, ping
       vista3d.js         vista 3D: scena, telecamera, movimento a caselle, porte, ping
-      modelli3d.js       modelli 3D degli oggetti e materiali (legno, pietra, ferro…)
+      modelli3d.js       caricamento dei modelli 3D dei pacchetti, oggetti fatti a mano (colonna, statua…), materiali
+      catalogo3d.js      catalogo dei modelli 3D (GENERATO da strumenti/modelli3d)
 functions/                funzioni del server (Cloud Functions), regione europe-west1
   index.js               le due funzioni: «tira» (dadi) e «muovi» (spostamenti dei giocatori)
   controlli.js           cosa fanno, con tutti i controlli (membro del tavolo, pedina propria, oggetti)
@@ -189,3 +190,9 @@ Si imposta una sola volta da Google Cloud Shell (console.cloud.google.com, proge
 gcloud storage buckets update gs://tavolo-virtuale.firebasestorage.app --cors-file=cors.json
 ```
 (prima si crea cors.json in Cloud Shell con lo stesso contenuto del file del progetto)
+
+## Modelli 3D
+
+Gli oggetti di scena sono modelli dei pacchetti Quaternius (CC0) in `public/modelli/`, con le icone viste dall'alto
+in `public/modelli/icone/`. Per aggiungerne o cambiarne: `strumenti/modelli3d/LEGGIMI.md`.
+

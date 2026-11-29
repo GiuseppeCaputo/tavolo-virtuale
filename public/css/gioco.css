@@ -22,16 +22,17 @@ button,input,select{font:inherit;color:inherit}
 #viewport.tooling{cursor:crosshair}
 #propsLayer{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
 .token.blocked{box-shadow:0 0 0 4px #e5534b,0 8px 18px rgba(0,0,0,.7);opacity:.8}
-#propPanel{position:absolute;left:12px;top:54px;z-index:6;width:236px;background:rgba(31,28,23,.94);border:1px solid var(--line);border-radius:10px;padding:8px;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+#propPanel{position:absolute;left:12px;top:54px;z-index:6;width:262px;background:rgba(31,28,23,.94);border:1px solid var(--line);border-radius:10px;padding:8px;box-shadow:0 8px 24px rgba(0,0,0,.45)}
 .ppT{font-weight:600;color:var(--gold);margin-bottom:6px;display:flex;align-items:center;justify-content:space-between}
 #propCats{display:flex;gap:3px;margin-bottom:4px}
 #propCats button{flex:1;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:3px 0;cursor:pointer;font-size:17px;line-height:1.2}
 #propCats button:hover{border-color:var(--gold)}
 #propCats button.on{background:rgba(212,175,55,.22);border-color:var(--gold)}
 #propCatName{margin:0 0 4px 2px;font-weight:600}
-#propPal{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+#propPal{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;max-height:min(330px,45vh);overflow-y:auto;padding-right:2px}
+#propPal button img{width:40px;height:40px;object-fit:contain;pointer-events:none}
 #propPal button{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:4px 0 3px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:1px;font-size:20px;line-height:1.1}
-#propPal button span{font-size:9.5px;color:var(--muted)}
+#propPal button span{font-size:9.5px;color:var(--muted);text-align:center;line-height:1.15;padding:0 2px}
 #propPal button:hover{border-color:var(--gold)}
 #propPal button.on{background:var(--gold);border-color:var(--gold)}
 #propPal button.on span{color:#1a1611;font-weight:600}
@@ -701,7 +702,10 @@ html[data-theme=light] .roll.max .tot,html[data-theme=light] .rpop.max .rt{color
   #cbWin:not(.moved){left:6px !important;top:auto !important;bottom:calc(46vh + 6px) !important}   /* finché non la sposti tu */
   /* oggetti di scena: pannello in fondo alla mappa (non copre i pulsanti in alto), con ✕ per chiuderlo */
   #propPanel{left:6px;right:6px;top:auto;bottom:6px;width:auto;max-height:62%;overflow-y:auto;touch-action:pan-y;padding:6px 8px;background:var(--panel)}
-  #propPal{grid-template-columns:repeat(7,1fr)}
+  #propPal{grid-template-columns:repeat(6,1fr);max-height:100px}   /* meno di due righe: si vede che si scorre */
+  #propCatName{display:none}
+  #propCats button{font-size:15px;padding:2px 0}
+  #propPal button img{width:30px;height:30px}
   #propPanel .ppHint{display:none}
   #propPanel .ppRot{margin:6px 0 2px}
   /* versione e tiri appena fatti: in fondo alla mappa, non sopra i comandi del pannello */

@@ -1,0 +1,264 @@
+{
+  "asset": {
+    "generator": "glTF-Transform v4.5.1",
+    "version": "2.0"
+  },
+  "accessors": [
+    {
+      "type": "SCALAR",
+      "componentType": 5123,
+      "count": 4578,
+      "normalized": false,
+      "byteOffset": 0,
+      "bufferView": 0
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5122,
+      "count": 1652,
+      "max": [
+        11485,
+        32767,
+        11577
+      ],
+      "min": [
+        -11485,
+        -32767,
+        -11577
+      ],
+      "normalized": true,
+      "byteOffset": 0,
+      "bufferView": 1
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5122,
+      "count": 1652,
+      "normalized": true,
+      "byteOffset": 0,
+      "bufferView": 2
+    },
+    {
+      "type": "VEC2",
+      "componentType": 5123,
+      "count": 1652,
+      "normalized": true,
+      "byteOffset": 0,
+      "bufferView": 3
+    }
+  ],
+  "bufferViews": [
+    {
+      "buffer": 1,
+      "byteOffset": 0,
+      "byteLength": 9156,
+      "target": 34963,
+      "extensions": {
+        "EXT_meshopt_compression": {
+          "buffer": 0,
+          "byteOffset": 0,
+          "byteLength": 1603,
+          "mode": "TRIANGLES",
+          "byteStride": 2,
+          "count": 4578
+        }
+      }
+    },
+    {
+      "buffer": 1,
+      "byteOffset": 9156,
+      "byteLength": 13216,
+      "target": 34962,
+      "byteStride": 8,
+      "extensions": {
+        "EXT_meshopt_compression": {
+          "buffer": 0,
+          "byteOffset": 1604,
+          "byteLength": 7037,
+          "mode": "ATTRIBUTES",
+          "byteStride": 8,
+          "count": 1652
+        }
+      }
+    },
+    {
+      "buffer": 1,
+      "byteOffset": 22372,
+      "byteLength": 13216,
+      "target": 34962,
+      "byteStride": 8,
+      "extensions": {
+        "EXT_meshopt_compression": {
+          "buffer": 0,
+          "byteOffset": 8644,
+          "byteLength": 6006,
+          "mode": "ATTRIBUTES",
+          "byteStride": 8,
+          "count": 1652
+        }
+      }
+    },
+    {
+      "buffer": 1,
+      "byteOffset": 35588,
+      "byteLength": 6608,
+      "target": 34962,
+      "byteStride": 4,
+      "extensions": {
+        "EXT_meshopt_compression": {
+          "buffer": 0,
+          "byteOffset": 14652,
+          "byteLength": 5500,
+          "mode": "ATTRIBUTES",
+          "byteStride": 4,
+          "count": 1652
+        }
+      }
+    }
+  ],
+  "samplers": [
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 10497,
+      "wrapT": 10497
+    }
+  ],
+  "textures": [
+    {
+      "sampler": 0,
+      "extensions": {
+        "EXT_texture_webp": {
+          "source": 1
+        }
+      }
+    },
+    {
+      "sampler": 0,
+      "extensions": {
+        "EXT_texture_webp": {
+          "source": 0
+        }
+      }
+    },
+    {
+      "sampler": 0,
+      "extensions": {
+        "EXT_texture_webp": {
+          "source": 2
+        }
+      }
+    }
+  ],
+  "images": [
+    {
+      "name": "T_Trim_Furniture_Normal",
+      "mimeType": "image/webp",
+      "uri": "tex/fp_T_Trim_Furniture_Normal.webp"
+    },
+    {
+      "name": "T_Trim_Furniture_BaseColor",
+      "mimeType": "image/webp",
+      "uri": "tex/fp_T_Trim_Furniture_BaseColor.webp"
+    },
+    {
+      "name": "T_Trim_Furniture_ORM",
+      "mimeType": "image/webp",
+      "uri": "tex/fp_T_Trim_Furniture_ORM.webp"
+    }
+  ],
+  "buffers": [
+    {
+      "uri": "leggio.bin",
+      "byteLength": 20152
+    },
+    {
+      "byteLength": 42196,
+      "extensions": {
+        "EXT_meshopt_compression": {
+          "fallback": true
+        }
+      }
+    }
+  ],
+  "materials": [
+    {
+      "name": "MI_Trim_Furniture",
+      "doubleSided": true,
+      "pbrMetallicRoughness": {
+        "baseColorTexture": {
+          "index": 0
+        },
+        "metallicRoughnessTexture": {
+          "index": 2
+        }
+      },
+      "normalTexture": {
+        "index": 1
+      }
+    }
+  ],
+  "meshes": [
+    {
+      "name": "Cube.169",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 1,
+            "NORMAL": 2,
+            "TEXCOORD_0": 3
+          },
+          "mode": 4,
+          "material": 0,
+          "indices": 0
+        }
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "name": "BookStand",
+      "translation": [
+        0.00007559359073638916,
+        0.7208965691970661,
+        0.00007618963718414307
+      ],
+      "scale": [
+        0.7233960953308269,
+        0.7233960953308269,
+        0.7233960953308269
+      ],
+      "mesh": 0
+    },
+    {
+      "name": "radice",
+      "translation": [
+        -0.00007559359073638916,
+        0.00249952613376081,
+        -0.00007618963718414307
+      ],
+      "children": [
+        0
+      ]
+    }
+  ],
+  "scenes": [
+    {
+      "name": "Scene",
+      "nodes": [
+        1
+      ]
+    }
+  ],
+  "scene": 0,
+  "extensionsUsed": [
+    "EXT_meshopt_compression",
+    "EXT_texture_webp",
+    "KHR_mesh_quantization"
+  ],
+  "extensionsRequired": [
+    "EXT_meshopt_compression",
+    "EXT_texture_webp",
+    "KHR_mesh_quantization"
+  ]
+}

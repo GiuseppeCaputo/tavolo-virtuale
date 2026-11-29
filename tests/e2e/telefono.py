@@ -39,7 +39,7 @@ with sync_playwright() as p:
     print('icona vista (assi):',A.evaluate("getComputedStyle(document.getElementById('view3dBtn'),'::before').maskImage.slice(0,30)"))
     A.tap('#toolBtn'); A.wait_for_timeout(200); A.locator('#toolMenu .mgrp[data-g=props] .mhead').tap(); A.wait_for_timeout(200); A.locator('#toolMenu [data-tool=props]').tap(); A.wait_for_timeout(400)
     vr=A.locator('#viewport').bounding_box(); pr=A.locator('#propPanel').bounding_box(); tb=A.locator('#toolBtn').bounding_box()
-    print('pannello oggetti in fondo alla mappa:',round(pr['y']+pr['height']),'≤',round(vr['y']+vr['height']),'| non copre il pulsante strumenti:',pr['y']>tb['y']+tb['height'])
+    print('pannello:',pr,tb,'| in fondo alla mappa:',round(pr['y']+pr['height']),'≤',round(vr['y']+vr['height']),'| non copre il pulsante strumenti:',pr['y']>tb['y']+tb['height'])
     assert pr['y']>tb['y']+tb['height'] and pr['y']+pr['height']<=vr['y']+vr['height']+1
     A.locator('#propPal > *').first.tap(); A.wait_for_timeout(200)
     x,y=vr['x']+vr['width']*0.9, vr['y']+vr['height']*0.3

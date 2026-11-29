@@ -1,0 +1,238 @@
+{
+  "asset": {
+    "generator": "glTF-Transform v4.5.1",
+    "version": "2.0"
+  },
+  "accessors": [
+    {
+      "type": "SCALAR",
+      "componentType": 5123,
+      "count": 10500,
+      "normalized": false,
+      "byteOffset": 0,
+      "bufferView": 0
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5122,
+      "count": 7084,
+      "max": [
+        32483,
+        1736,
+        32767
+      ],
+      "min": [
+        -32483,
+        -1736,
+        -32767
+      ],
+      "normalized": true,
+      "byteOffset": 0,
+      "bufferView": 1
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5122,
+      "count": 7084,
+      "normalized": true,
+      "byteOffset": 0,
+      "bufferView": 2
+    },
+    {
+      "type": "VEC2",
+      "componentType": 5123,
+      "count": 7084,
+      "normalized": true,
+      "byteOffset": 0,
+      "bufferView": 3
+    }
+  ],
+  "bufferViews": [
+    {
+      "buffer": 1,
+      "byteOffset": 0,
+      "byteLength": 21000,
+      "target": 34963,
+      "extensions": {
+        "EXT_meshopt_compression": {
+          "buffer": 0,
+          "byteOffset": 0,
+          "byteLength": 3519,
+          "mode": "TRIANGLES",
+          "byteStride": 2,
+          "count": 10500
+        }
+      }
+    },
+    {
+      "buffer": 1,
+      "byteOffset": 21000,
+      "byteLength": 56672,
+      "target": 34962,
+      "byteStride": 8,
+      "extensions": {
+        "EXT_meshopt_compression": {
+          "buffer": 0,
+          "byteOffset": 3520,
+          "byteLength": 35906,
+          "mode": "ATTRIBUTES",
+          "byteStride": 8,
+          "count": 7084
+        }
+      }
+    },
+    {
+      "buffer": 1,
+      "byteOffset": 77672,
+      "byteLength": 56672,
+      "target": 34962,
+      "byteStride": 8,
+      "extensions": {
+        "EXT_meshopt_compression": {
+          "buffer": 0,
+          "byteOffset": 39428,
+          "byteLength": 20941,
+          "mode": "ATTRIBUTES",
+          "byteStride": 8,
+          "count": 7084
+        }
+      }
+    },
+    {
+      "buffer": 1,
+      "byteOffset": 134344,
+      "byteLength": 28336,
+      "target": 34962,
+      "byteStride": 4,
+      "extensions": {
+        "EXT_meshopt_compression": {
+          "buffer": 0,
+          "byteOffset": 60372,
+          "byteLength": 25286,
+          "mode": "ATTRIBUTES",
+          "byteStride": 4,
+          "count": 7084
+        }
+      }
+    }
+  ],
+  "samplers": [
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 10497,
+      "wrapT": 10497
+    }
+  ],
+  "textures": [
+    {
+      "sampler": 0,
+      "extensions": {
+        "EXT_texture_webp": {
+          "source": 0
+        }
+      }
+    }
+  ],
+  "images": [
+    {
+      "name": "PathRocks_Diffuse",
+      "mimeType": "image/webp",
+      "uri": "tex/sn_PathRocks_Diffuse.webp"
+    }
+  ],
+  "buffers": [
+    {
+      "uri": "sentiero_di_pietre.bin",
+      "byteLength": 85660
+    },
+    {
+      "byteLength": 162680,
+      "extensions": {
+        "EXT_meshopt_compression": {
+          "fallback": true
+        }
+      }
+    }
+  ],
+  "materials": [
+    {
+      "name": "PathRocks",
+      "doubleSided": true,
+      "pbrMetallicRoughness": {
+        "metallicFactor": 0,
+        "baseColorTexture": {
+          "index": 0
+        }
+      }
+    }
+  ],
+  "meshes": [
+    {
+      "name": "Cube.017_Retopology.028",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 1,
+            "NORMAL": 2,
+            "TEXCOORD_0": 3
+          },
+          "mode": 4,
+          "material": 0,
+          "indices": 0
+        }
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "name": "RockPath_Round_Wide",
+      "translation": [
+        0.007331550121307373,
+        0.0475332997739315,
+        -0.061413466930389404
+      ],
+      "scale": [
+        1.0645182728767395,
+        1.0645182728767395,
+        1.0645182728767395
+      ],
+      "mesh": 0
+    },
+    {
+      "name": "radice",
+      "translation": [
+        -0.005165399910065442,
+        0.006258191298565543,
+        0.04326849183463979
+      ],
+      "scale": [
+        0.7045440356539961,
+        0.7045440356539961,
+        0.7045440356539961
+      ],
+      "children": [
+        0
+      ]
+    }
+  ],
+  "scenes": [
+    {
+      "name": "Scene",
+      "nodes": [
+        1
+      ]
+    }
+  ],
+  "scene": 0,
+  "extensionsUsed": [
+    "EXT_meshopt_compression",
+    "EXT_texture_webp",
+    "KHR_mesh_quantization"
+  ],
+  "extensionsRequired": [
+    "EXT_meshopt_compression",
+    "EXT_texture_webp",
+    "KHR_mesh_quantization"
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "name": "modelli3d",
+  "private": true,
+  "type": "module",
+  "description": "Prepara i modelli 3D per il sito (vedi costruisci.mjs)",
+  "dependencies": {
+    "@gltf-transform/core": "^4.0.0",
+    "@gltf-transform/extensions": "^4.0.0",
+    "@gltf-transform/functions": "^4.0.0",
+    "meshoptimizer": "^1.3.0",
+    "sharp": "^0.33.0"
+  }
+}

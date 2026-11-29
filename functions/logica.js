@@ -1,5 +1,6 @@
 // Logica pura (niente Firebase): formule dei dadi e caselle occupate dagli oggetti di scena.
 // La usano le funzioni del server; le prove la eseguono anche nel browser.
+import { FOOT3D } from './catalogo3d.js';
 
 // Formula: termini separati da + o −, ognuno "NdM" (anche con khN / klN) oppure un numero.
 // rnd(n) deve restituire un intero casuale da 1 a n.
@@ -32,18 +33,17 @@ export function rollFormula(f, rnd) {
 }
 
 // ingombro visto dall'alto in metri [larghezza, profondità, forma ('c' = rotonda)] — come nel gioco (oggetti.js)
+// i vecchi oggetti fatti a mano restano (scene non ancora aggiornate dal Master); i modelli 3D arrivano dal catalogo
 export const PROP_FOOT = {
-  colonna: [.95, .95, 'r'], tavolo: [2.4, 1.1, 'r'], sedia: [.5, .5, 'r'], forziere: [1.0, .62, 'r'],
-  cassa: [1.0, 1.0, 'r'], barile: [.84, .84, 'c'], libreria: [1.4, .4, 'r'], letto: [1.1, 2.1, 'r'],
-  altare: [1.8, 1.0, 'r'], statua: [1.05, 1.05, 'r'], braciere: [.75, .75, 'c'], roccia: [1.1, 1.1, 'c'],
-  albero: [1.4, 1.4, 'c'], sarcofago: [1.05, 2.2, 'r'],
-  pino: [1.3, 1.3, 'c'], cespuglio: [1.0, 1.0, 'c'], ceppo: [.8, .8, 'c'], masso: [2.6, 2.6, 'c'], sassi: [1.2, 1.2, 'c'],
+  colonna: [.95, .95, 'r'], altare: [1.8, 1.0, 'r'], statua: [1.05, 1.05, 'r'], braciere: [.75, .75, 'c'], sarcofago: [1.05, 2.2, 'r'], ceppo: [.8, .8, 'c'],
+  albero: [1.2, 1.2, 'c'], roccia: [1.6, 1.6, 'c'], sassi: [1.3, 1.3, 'c', 1],
 };
 // caselle occupate: il centro della casella cade dentro la sagoma ruotata dell'oggetto
 export function propCells(props, g) {
   const out = new Set();
   props.forEach(o => {
-    const f = PROP_FOOT[o.k] || [1, 1, 'r'], u = g.size / 1.5 * (o.s || 1);
+    const f = PROP_FOOT[o.k] || FOOT3D[o.k] || [1, 1, 'r'], u = g.size / 1.5 * (o.s || 1);
+    if (f[3]) return;                               // fiori, sentieri, oggetti piccoli: non bloccano
     const W = Math.max(f[0] * u, 10) / 2, D = Math.max(f[1] * u, 10) / 2, R = Math.hypot(W, D);
     const a = (o.rot || 0) * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a);
     for (let c = Math.floor((o.x - R - g.ox) / g.size); c <= Math.floor((o.x + R - g.ox) / g.size); c++)

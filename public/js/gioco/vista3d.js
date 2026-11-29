@@ -4,7 +4,7 @@
 // clic su una pedina per selezionarla, clic su una porta per aprirla o chiuderla. Tieni premuto: ping.
 // La libreria three.js si scarica dal web solo quando si apre la vista 3D.
 import { $, vp, S, isGm, grid, on, select, toast, esc, initials, hooks } from './stato.js';
-import { v3, k3, WALL_H, WALL_T, EYE, cnv, stoneSet, mats, buildProp } from './modelli3d.js';
+import { v3, k3, WALL_H, WALL_T, EYE, cnv, stoneSet, mats, buildProp, liftOf } from './modelli3d.js';
 import { setTool } from './menu.js';
 import { toggleDoor } from './muri.js';
 import { onProp } from './oggetti.js';
@@ -197,7 +197,7 @@ function buildProps() {
   if (!v3.propGrp) { v3.propGrp = new v3.T.Group(); v3.scene.add(v3.propGrp); }
   v3.propGrp.clear();
   v3.flames = [];
-  props.forEach(o => v3.propGrp.add(buildProp(o)));
+  props.forEach(o => v3.propGrp.add(buildProp(o, liftOf(o, props))));   // gli oggetti piccoli salgono sui mobili
 }
 
 /* ---------- muri, porte, finestre ---------- */

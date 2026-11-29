@@ -7,30 +7,27 @@ import { toWorld } from './camera.js';
 import { setTool, closeMenu } from './menu.js';
 import { pointVisible, cellsOf } from './nebbia.js';
 import { undoable } from './annulla.js';
+import { MODELLI, SOSTITUTI } from './catalogo3d.js';
 
-// ingombro visto dall'alto in metri [larghezza x, profondità z], forma ('c' = rotonda) e se ha un lato frontale
-export const PROP_FOOT = {
-  colonna: [.95, .95, 'r', 0], tavolo: [2.4, 1.1, 'r', 0], sedia: [.5, .5, 'r', 1], forziere: [1.0, .62, 'r', 1],
-  cassa: [1.0, 1.0, 'r', 0], barile: [.84, .84, 'c', 0], libreria: [1.4, .4, 'r', 1], letto: [1.1, 2.1, 'r', 1],
-  altare: [1.8, 1.0, 'r', 1], statua: [1.05, 1.05, 'r', 1], braciere: [.75, .75, 'c', 0], roccia: [1.1, 1.1, 'c', 0],
-  albero: [1.4, 1.4, 'c', 0], sarcofago: [1.05, 2.2, 'r', 1],
-  pino: [1.3, 1.3, 'c', 0], cespuglio: [1.0, 1.0, 'c', 0], ceppo: [.8, .8, 'c', 0], masso: [2.6, 2.6, 'c', 0], sassi: [1.2, 1.2, 'c', 0],
+// Oggetti fatti a mano (forme di three.js, vedi modelli3d.js) e modelli 3D dei pacchetti Quaternius (catalogo3d.js).
+// PROP_FOOT: ingombro visto dall'alto in metri [x, z], forma ('c' = rotonda), lato frontale, non blocca il passaggio
+const FATTI = {
+  colonna: [[.95, .95, 'r', 0, 0], '🏛️', 'Colonna'], altare: [[1.8, 1.0, 'r', 1, 0], '⛩️', 'Altare'], statua: [[1.05, 1.05, 'r', 1, 0], '🗿', 'Statua'],
+  braciere: [[.75, .75, 'c', 0, 0], '🔥', 'Braciere'], sarcofago: [[1.05, 2.2, 'r', 1, 0], '⚰️', 'Sarcofago'], ceppo: [[.8, .8, 'c', 0, 0], '🪵', 'Ceppo'],
 };
-export const PROP_INFO = {
-  colonna: ['🏛️', 'Colonna'], tavolo: ['🍽️', 'Tavolo'], sedia: ['🪑', 'Sedia'], forziere: ['💰', 'Forziere'],
-  cassa: ['📦', 'Cassa'], barile: ['🛢️', 'Barile'], libreria: ['📚', 'Libreria'], letto: ['🛏️', 'Letto'],
-  altare: ['⛩️', 'Altare'], statua: ['🗿', 'Statua'], braciere: ['🔥', 'Braciere'], roccia: ['🪨', 'Roccia'],
-  albero: ['🌳', 'Albero'], sarcofago: ['⚰️', 'Sarcofago'],
-  pino: ['🌲', 'Pino'], cespuglio: ['🌿', 'Cespuglio'], ceppo: ['🪵', 'Ceppo'], masso: ['⛰️', 'Masso'], sassi: ['🪨', 'Sassi'],
-};
-// categorie del pannello degli oggetti (i nuovi modelli 3D andranno nella categoria giusta)
+const MOD = Object.fromEntries(MODELLI.map(m => [m.id, m]));
+export const PROP_FOOT = Object.assign(Object.fromEntries(Object.entries(FATTI).map(([k, v]) => [k, v[0]])),
+  Object.fromEntries(MODELLI.map(m => [m.id, [m.foot[0], m.foot[1], m.tonda ? 'c' : 'r', m.fronte, m.pass]])));
+export const PROP_INFO = Object.assign(Object.fromEntries(Object.entries(FATTI).map(([k, v]) => [k, [v[1], v[2]]])),
+  Object.fromEntries(MODELLI.map(m => [m.id, ['', m.nome]])));
+const icon = k => 'modelli/icone/' + k + '.webp';            // vista dall'alto del modello (per il 2D e il pannello)
+// categorie del pannello degli oggetti
 export const PROP_CATS = [
-  ['piante', '🌳', 'Piante e alberi', ['albero', 'pino', 'cespuglio', 'ceppo']],
-  ['pietre', '🪨', 'Pietre e rocce', ['roccia', 'masso', 'sassi']],
-  ['mobili', '🪑', 'Mobili', ['tavolo', 'sedia', 'libreria', 'letto']],
-  ['contenitori', '📦', 'Contenitori', ['forziere', 'cassa', 'barile']],
-  ['statue', '🗿', 'Statue e monumenti', ['statua', 'colonna', 'altare', 'sarcofago', 'braciere']],
-];
+  ['piante', '🌳', 'Piante e alberi'], ['pietre', '🪨', 'Pietre e rocce'], ['mobili', '🪑', 'Mobili'], ['contenitori', '📦', 'Contenitori'],
+  ['statue', '🗿', 'Statue e monumenti'], ['luci', '🕯️', 'Luci'], ['oggetti', '💰', 'Tesori e oggetti'],
+].map(([id, ic, nome]) => [id, ic, nome, MODELLI.filter(m => m.cat === id).map(m => m.id)]);
+[['piante', 'ceppo'], ['statue', 'statua'], ['statue', 'altare'], ['statue', 'sarcofago'], ['statue', 'colonna'], ['luci', 'braciere']]
+  .forEach(([c, k]) => PROP_CATS.find(x => x[0] === c)[3].push(k));
 const MAX_OGGETTI = 300;
 export const propRef = id => doc(db, ...sp('props', id));
 const pname = o => (PROP_INFO[o && o.k] || ['', 'oggetto'])[1].toLowerCase();
@@ -61,7 +58,9 @@ export function propCells() {
   if (cellsCache.key === key) return cellsCache.set;
   const out = new Set();
   S.props.forEach(o => {
-    const f = PROP_FOOT[o.k] || [1, 1, 'r'], [W2, D2] = propSize(o.k, o.s), W = W2 / 2, D = D2 / 2, R = Math.hypot(W, D);
+    const f = PROP_FOOT[o.k] || [1, 1, 'r'];
+    if (f[4]) return;                                   // fiori, sentieri, oggetti piccoli e appesi: non bloccano
+    const [W2, D2] = propSize(o.k, o.s), W = W2 / 2, D = D2 / 2, R = Math.hypot(W, D);
     const a = (o.rot || 0) * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a);
     for (let c = Math.floor((o.x - R - g.ox) / g.size); c <= Math.floor((o.x + R - g.ox) / g.size); c++)
       for (let r = Math.floor((o.y - R - g.oy) / g.size); r <= Math.floor((o.y + R - g.oy) / g.size); r++) {
@@ -97,12 +96,21 @@ function knobPos(o) {
 
 /* ---------- disegno dall'alto ---------- */
 let selId = null, op = null, lastKey = '', lastEv = null;
-let kind = 'colonna', rotP = 0;           // oggetto e rotazione per il prossimo piazzamento
+let kind = 'quercia', rotP = 0;           // oggetto e rotazione per il prossimo piazzamento
 const editing = () => S.tool === 'props' && isGm();
 function propShape(parent, k, x, y, rot, s, ghost) {
   const g = grid(), u = g.size / 1.5 * s, f = PROP_FOOT[k] || [1, 1, 'r', 0];
   const W = Math.max(f[0] * u, 10), D = Math.max(f[1] * u, 10);
   const grp = svgEl(parent, 'g', { transform: 'translate(' + x + ' ' + y + ') rotate(' + rot + ')', opacity: ghost ? .6 : 1 });
+  const md = MOD[k];
+  if (md) {             // modello: la sua immagine vista dall'alto, grande quanto è davvero (almeno un po', per vederlo)
+    const vw = Math.max(md.vis[0] * u, 8), vd = Math.max(md.vis[1] * u, 8);
+    if (ghost) svgEl(grp, md.tonda ? 'ellipse' : 'rect', md.tonda ? { cx: 0, cy: 0, rx: W / 2, ry: D / 2, fill: 'rgba(212,162,76,.18)', stroke: '#d4a24c', 'stroke-dasharray': '4 3' }
+      : { x: -W / 2, y: -D / 2, width: W, height: D, fill: 'rgba(212,162,76,.18)', stroke: '#d4a24c', 'stroke-dasharray': '4 3' });
+    const im = svgEl(grp, 'image', { x: -vw / 2, y: -vd / 2, width: vw, height: vd, preserveAspectRatio: 'none' });
+    im.setAttribute('href', icon(k));
+    return grp;
+  }
   const st = { fill: ghost ? 'rgba(212,162,76,.25)' : 'rgba(20,16,10,.72)', stroke: '#d4a24c', 'stroke-width': 1.5, 'stroke-dasharray': ghost ? '4 3' : 'none' };
   if (f[2] === 'c') svgEl(grp, 'ellipse', Object.assign({ cx: 0, cy: 0, rx: W / 2, ry: D / 2 }, st));
   else svgEl(grp, 'rect', Object.assign({ x: -W / 2, y: -D / 2, width: W, height: D, rx: Math.min(W, D) * .08 }, st));
@@ -167,7 +175,7 @@ function palUI() {
   const c = PROP_CATS.find(x => x[0] === cat);
   $('propCats').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.c === cat));
   $('propCatName').textContent = c[2];
-  $('propPal').innerHTML = c[3].map(k => '<button data-k="' + k + '" title="' + PROP_INFO[k][1] + '"' + (k === kind ? ' class="on"' : '') + '>' + PROP_INFO[k][0] + '<span>' + PROP_INFO[k][1] + '</span></button>').join('');
+  $('propPal').innerHTML = c[3].map(k => '<button data-k="' + k + '" title="' + PROP_INFO[k][1] + '"' + (k === kind ? ' class="on"' : '') + '>' + (PROP_INFO[k][0] || '<img src="' + icon(k) + '" alt="" loading="lazy">') + '<span>' + PROP_INFO[k][1] + '</span></button>').join('');
   $('propRotLbl').textContent = rotP + '°';
 }
 $('propCats').onclick = e => {
@@ -192,7 +200,7 @@ function placeSel() {
   const r = vp.getBoundingClientRect(), [W, D] = propSize(o.k, o.s), cam = S.cam;
   const top = o.y - Math.max(W, D) / 2 - grid().size * .25;
   const info = PROP_INFO[o.k] || ['', o.k];
-  $('psName').textContent = info[0] + ' ' + info[1] + ' · ' + (o.rot || 0) + '°' + ((o.s || 1) !== 1 ? ' · ×' + o.s : '');
+  $('psName').textContent = (info[0] ? info[0] + ' ' : '') + info[1] + ' · ' + (o.rot || 0) + '°' + ((o.s || 1) !== 1 ? ' · ×' + o.s : '');
   bar.hidden = false;
   // sopra l'oggetto, ma sempre tutta dentro lo schermo (sul telefono altrimenti il cestino finiva fuori)
   const w = bar.offsetWidth, x = r.left + cam.x + o.x * cam.z;
@@ -306,17 +314,26 @@ $('propsClear').onclick = async e => {
   } catch (er) { toast(errMsg(er), true); }
 };
 
-export function setPropsData(list) { S.props = list; renderProps(); emit('oggetti'); fixOldTrees(); }
-// gli alberi ora stanno in una casella sola: quelli messi prima sull'incrocio delle linee vengono spostati al centro della casella
-let treesFixed = '';
-function fixOldTrees() {
-  if (!isGm() || treesFixed === S.scene) return;
-  const bad = S.props.filter(o => o.k === 'albero' && (o.s || 1) === 1 && !(o.rot % 90)).map(o => [o, snapProp(o.k, o.rot || 0, 1, o.x, o.y)]).filter(([o, [x, y]]) => x !== o.x || y !== o.y);
-  if (!S.props.length) return;
-  treesFixed = S.scene;
-  if (!bad.length) return;
+export function setPropsData(list) {
+  S.rawProps = list;
+  S.props = list.map(o => SOSTITUTI[o.k] ? Object.assign({}, o, { k: SOSTITUTI[o.k] }) : o);
+  renderProps(); emit('oggetti'); migrateOld();
+}
+// vecchi oggetti fatti a mano → modelli dei pacchetti: il Master li aggiorna una volta (tipo e aggancio alla griglia),
+// intanto tutti li vedono già come modello
+const migrating = new Set();             // oggetti già in aggiornamento (non riscriverli a ogni novità)
+function migrateOld() {
+  if (!isGm()) return;
+  // nomi cambiati, oppure stesso nome ma ingombro nuovo (il vecchio aggancio alla griglia non va più bene)
+  const OLD = ['tavolo', 'sedia', 'libreria', 'letto', 'forziere', 'cassa', 'barile', 'pino', 'cespuglio', 'masso'];
+  const upd = (S.rawProps || []).filter(o => SOSTITUTI[o.k] || OLD.includes(o.k)).map(o => {
+    const k = SOSTITUTI[o.k] || o.k, [x, y] = snapProp(k, o.rot || 0, o.s || 1, o.x, o.y);
+    return (k !== o.k || x !== o.x || y !== o.y) && !migrating.has(o.id) && [o.id, { k, x, y }];
+  }).filter(Boolean);
+  if (!upd.length) return;
+  upd.forEach(([id]) => migrating.add(id));
   const b = writeBatch(db);
-  bad.forEach(([o, [x, y]]) => b.update(propRef(o.id), { x, y }));
+  upd.forEach(([id, f]) => b.update(propRef(id), f));
   b.commit().catch(() => {});
 }
 export const refreshProps = () => renderProps();

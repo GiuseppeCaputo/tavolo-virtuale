@@ -36,7 +36,7 @@ with sync_playwright() as p:
     print('pannello oggetti:',A.is_visible('#propPanel'),'| etichetta:',A.inner_text('#toolBtn'))
     # categorie: ogni categoria mostra i suoi oggetti
     cats=A.locator('#propCats button').count(); A.click('#propCats [data-c=piante]'); pl=A.inner_text('#propCatName'),A.locator('#propPal button').count()
-    print('categorie:',cats,pl); assert cats==5 and pl[0]=='Piante e alberi' and pl[1]==4
+    print('categorie:',cats,pl); assert cats==7 and pl[0]=='Piante e alberi' and pl[1]==29
     A.click('#propCats [data-c=mobili]'); A.click('#propPal [data-k=tavolo]')
     x,y=scr(A,760,240); A.mouse.move(x,y); A.wait_for_timeout(100)
     print('anteprima che segue il mouse:',A.evaluate("!!document.querySelector('[data-k=pghost]')"))
@@ -55,8 +55,8 @@ with sync_playwright() as p:
     print('oggetti:',props_db(A))
     # albero: una casella sola, al centro della casella
     nc=A.evaluate("import('/js/gioco/oggetti.js').then(m=>m.propCells().size)")
-    A.click('#propCats [data-c=piante]'); A.click('#propPal [data-k=albero]'); x,y=scr(A,905,305); A.mouse.click(x,y); A.wait_for_timeout(500)
-    tr=[p for p in props_db(A) if p[0]=='albero']; nc2=A.evaluate("import('/js/gioco/oggetti.js').then(m=>m.propCells().size)")
+    A.click('#propCats [data-c=piante]'); A.click('#propPal [data-k=quercia]'); x,y=scr(A,905,305); A.mouse.click(x,y); A.wait_for_timeout(500)
+    tr=[p for p in props_db(A) if p[0]=='quercia']; nc2=A.evaluate("import('/js/gioco/oggetti.js').then(m=>m.propCells().size)")
     print('albero:',tr,'caselle occupate in più:',nc2-nc); assert nc2-nc==1 and tr[0][1]%50==25 and tr[0][2]%50==25
     A.keyboard.press('Escape'); A.keyboard.press('Escape'); A.wait_for_timeout(200); print('strumento dopo 2×Esc:',A.inner_text('#toolBtn'),'| pannello:',A.is_visible('#propPanel'))
     # il giocatore prova a mettere la pedina sulla cassa (casella 4,2)

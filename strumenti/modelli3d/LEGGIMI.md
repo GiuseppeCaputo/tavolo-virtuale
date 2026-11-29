@@ -1,0 +1,29 @@
+# Modelli 3D del tavolo
+
+I modelli arrivano dai pacchetti gratuiti di **Quaternius** (licenza CC0, uso libero anche commerciale):
+- Fantasy Props MegaKit (Standard)
+- Stylized Nature MegaKit (Standard)
+
+I file originali (glTF) stanno nel deposito privato `modelli-3d`, cartelle `fantasy-props` e `stylized-nature`.
+Qui c'è solo quello che serve per prepararli per il sito.
+
+## Aggiungere o cambiare un modello
+
+1. In `scelta.mjs` aggiungi (o modifica) una riga: file sorgente, pacchetto, categoria, nome italiano, opzioni
+   (altezza voluta, se blocca il passaggio, ingombro, ecc. — spiegate in cima al file).
+2. Prepara i modelli e il catalogo:
+   ```
+   cd strumenti/modelli3d
+   npm install
+   node costruisci.mjs /percorso/del/deposito/modelli-3d
+   ```
+   Scrive `public/modelli/*.gltf|.bin`, le texture in `public/modelli/tex/`,
+   `public/js/gioco/catalogo3d.js` (per il gioco) e `functions/catalogo3d.js` (per il server).
+3. Le icone viste dall'alto per la mappa 2D (serve Python con Playwright, come per le prove):
+   ```
+   python3 icone.py
+   ```
+4. Prova, poi pubblica come sempre. Il server va ripubblicato anche lui (cambia `functions/catalogo3d.js`).
+
+Il nome italiano diventa l'identificativo dell'oggetto (`Rastrelliera d'armi` → `rastrelliera_d_armi`):
+se cambi un nome già usato nelle scene, aggiungi il vecchio identificativo in `SOSTITUTI`.
