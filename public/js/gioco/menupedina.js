@@ -31,8 +31,7 @@ async function deathRoll(t) {
 const CATS = [
   { id: 'sheet', label: '📜 Scheda del personaggio', show: t => !t.mon, act: t => hooks.openCharSheet && hooks.openCharSheet(t.id) },
   { id: 'conds', label: '🩹 Condizioni', count: t => condList(t).length, fill: (box, t) => renderCondEd(box, t, f => hooks.changeTok(t.id, f)) },
-  { id: 'dsRoll', label: '🎲 Tiro contro la morte', show: t => !t.mon, act: t => deathRoll(t) },
-  { id: 'ds', label: '💀 Tiri contro la morte', count: dsCount, fill: (box, t) => renderDsEd(box, t, f => hooks.changeTok(t.id, f)) },
+  { id: 'ds', label: '💀 Tiri contro la morte', count: dsCount, fill: (box, t) => renderDsEd(box, t, f => hooks.changeTok(t.id, f), () => deathRoll(t)) },
   // Duplica / Elimina: se la pedina fa parte di una selezione di più pedine, valgono per tutta la selezione
   { id: 'dup', label: t => '⧉ Duplica' + selLabel(t), show: () => isGm(), act: t => hooks.dupTok && hooks.dupTok(t.id) },
   { id: 'del', label: t => '🗑 Elimina' + selLabel(t), show: () => isGm(), act: t => hooks.delTok && hooks.delTok(t.id) },

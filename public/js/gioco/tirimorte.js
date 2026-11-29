@@ -1,7 +1,7 @@
 // Tiri salvezza contro la morte: contatore manuale (3 successi, 3 fallimenti) per pedina.
 // Si segna dal menu del tasto destro sulla pedina (il Master su tutte, il giocatore sulla sua).
 // Dato pubblico della pedina: ds = { s: 0-3, f: 0-3 }; se è tutto a zero il campo non c'è.
-// «🎲 Tiro contro la morte» nel menu tira un d20 e segna da solo il risultato (regole 2024):
+// «🎲 Tira» nel sottomenu dei pallini tira un d20 e segna da solo il risultato (regole 2024):
 // 10 o più = successo, meno di 10 = fallimento, 1 = due fallimenti, 20 = si riprende con 1 PF (contatore azzerato).
 import { esc } from './stato.js';
 
@@ -41,21 +41,23 @@ export function deathRollResult(t, nat) {
   const f = Math.min(3, d.f + 1);
   return [{ ds: { s: d.s, f } }, nat + ': fallimento' + (f >= 3 ? ' — morto' : '')];
 }
-export function renderDsEd(box, t, change) {
+export function renderDsEd(box, t, change, onRoll) {
   const d = cleanDs(t.ds) || { s: 0, f: 0 }, st = dsState(t);
   const row = (k, label) => {
     let h = '<div class="dsRow"><span class="dsLbl">' + label + '</span>';
     for (let i = 1; i <= 3; i++) h += '<button class="dsDot ' + k + (i <= d[k] ? ' on' : '') + '" data-k="' + k + '" data-n="' + i + '" title="' + i + '"></button>';
     return h + '</div>';
   };
-  box.innerHTML = row('s', 'Successi') + row('f', 'Fallimenti') +
+  box.innerHTML = (onRoll ? '<button class="btn primary dsRoll">🎲 Tira contro la morte</button>' : '') + row('s', 'Successi') + row('f', 'Fallimenti') +
     '<div class="dsState">' + (st === 'dead' ? '💀 Morto' : st === 'stable' ? '💚 Stabile' : '&nbsp;') + '</div>' +
     '<button class="btn dsReset"' + (d.s || d.f ? '' : ' disabled') + '>Azzera</button>' +
-    '<div class="dsHint">Clicca un pallino per segnarlo; cliccando l\'ultimo segnato lo togli.</div>';
+    '<div class="dsHint">«Tira» segna da solo il risultato (1 = due fallimenti, 20 = 1 PF). Oppure clicca un pallino per segnarlo; cliccando l\'ultimo segnato lo togli.</div>';
   box.querySelectorAll('.dsDot').forEach(b => b.onclick = () => {
     const k = b.dataset.k, n = Number(b.dataset.n), nd = Object.assign({}, d);
     nd[k] = d[k] === n ? n - 1 : n;
     change({ ds: nd });
   });
   box.querySelector('.dsReset').onclick = () => change({ ds: { s: 0, f: 0 } });
+  const rb = box.querySelector('.dsRoll');
+  if (rb) rb.onclick = async () => { rb.disabled = true; try { await onRoll(); } finally { rb.disabled = false; } };
 }

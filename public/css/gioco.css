@@ -466,6 +466,7 @@ select.tb{width:auto;max-width:220px;padding:0 8px}
 .dsDot:hover{transform:scale(1.12)}
 .dsState{min-height:1.3em;margin:4px 0;font-weight:700;font-size:13px}
 .dsReset{width:100%}
+.dsRoll{width:100%;margin-bottom:6px}
 .dsHint{font-size:11px;opacity:.65;margin-top:6px;max-width:210px}
 #tokens.nonames .token .ds{top:calc(100% + 3px)}
 

@@ -52,6 +52,8 @@ export function propCells(props, g) {
         const lx = dx * ca + dy * sa, ly = -dx * sa + dy * ca;
         if (f[2] === 'c' ? (lx * lx) / (W * W) + (ly * ly) / (D * D) <= 1 : Math.abs(lx) <= W && Math.abs(ly) <= D) out.add(c + ',' + r);
       }
+    // la casella dove sta il centro è sempre occupata (mobili sottili contro il muro: libreria, credenza…)
+    out.add(Math.floor((o.x - g.ox) / g.size) + ',' + Math.floor((o.y - g.oy) / g.size));
   });
   return out;
 }

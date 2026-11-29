@@ -230,12 +230,14 @@ service cloud.firestore {
             && request.resource.data.x is int && request.resource.data.y is int
             && request.resource.data.rot is int && request.resource.data.s is number;
         }
-        // Disegni e aree: tutti li vedono; ognuno crea i propri, li cancella lui o il Master. Non si modificano.
+        // Disegni e aree: tutti li vedono; ognuno crea i propri, li cancella lui o il Master. Si modificano solo i temporanei.
         match /draws/{d} {
           allow read: if signedIn() && canSee(tid, sid);
           allow delete: if signedIn() && (resource.data.by == me() || isGm(tid));
-          allow create: if signedIn() && canSee(tid, sid)
-            && request.resource.data.keys().hasOnly(['by', 'color', 'kind', 'ts', 'pts', 'shape', 'x', 'y', 'ang', 'size', 'w', 'tok', 'r0', 'from', 'exp'])
+          // update: solo i temporanei, che si aggiornano mentre chi li fa li sta disegnando
+          allow create, update: if signedIn() && canSee(tid, sid)
+            && (request.method == 'create' || (resource.data.by == me() && 'exp' in request.resource.data))
+            && request.resource.data.keys().hasOnly(['by', 'color', 'kind', 'ts', 'pts', 'shape', 'x', 'y', 'ang', 'size', 'w', 'tok', 'r0', 'exp'])
             && request.resource.data.by == me() && request.resource.data.kind in ['free', 'area']
             && request.resource.data.color is string && request.resource.data.color.size() <= 40
             && request.resource.data.ts is int

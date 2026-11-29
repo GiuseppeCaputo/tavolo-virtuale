@@ -42,21 +42,25 @@ export function propSize(k, s) {
   return [Math.max(f[0] * u, 10), Math.max(f[1] * u, 10)];
 }
 // aggancio alla griglia: un lato che occupa un numero pari di caselle si centra su una linea, dispari al centro della casella.
-// Oggetti piccoli (calice, candela, libro…): un quarto di casella. Oggetti appesi (lanterna, torcia, mensola, stendardo):
-// il retro sul bordo della casella cliccata, dalla parte opposta al davanti (contro il muro).
+// Oggetti piccoli (calice, candela, libro…): un quarto di casella. Oggetti appesi (lanterna, torcia, mensola, stendardo) e
+// mobili da muro (libreria, credenza, comodino, letto…): il retro sul bordo della casella cliccata, contro il muro.
 function snapProp(k, rot, s, px, py) {
   const g = grid(), f = PROP_FOOT[k] || [1, 1], r = ((rot % 180) + 180) % 180, md = MOD[k];
   if (md && md.sopra) {
     const q = g.size / 2, at = (p, o) => Math.round(o + (Math.floor((p - o) / q) + .5) * q);
     return [at(px, g.ox), at(py, g.oy)];
   }
-  if (md && md.y > 0 && md.fronte && rot % 90 === 0) {
+  if (md && md.muro && rot % 90 === 0) {
     const a = rot * Math.PI / 180, bx = Math.round(Math.sin(a)), by = Math.round(-Math.cos(a));   // verso del retro
     const hd = f[1] * (s || 1) * g.size / 1.5 / 2;
-    const cell = (p, o) => o + (Math.floor((p - o) / g.size) + .5) * g.size;
     const edge = (p, o, b) => o + (Math.floor((p - o) / g.size) + (b > 0 ? 1 : 0)) * g.size - b * hd;
-    return [Math.round(bx ? edge(px, g.ox, bx) : cell(px, g.ox)), Math.round(by ? edge(py, g.oy, by) : cell(py, g.oy))];
+    const [nx, ny] = snapGrid(f, r, s, px, py);        // l'altro lato si aggancia come al solito
+    return [Math.round(bx ? edge(px, g.ox, bx) : nx), Math.round(by ? edge(py, g.oy, by) : ny)];
   }
+  return snapGrid(f, r, s, px, py);
+}
+function snapGrid(f, r, s, px, py) {
+  const g = grid();
   let w = f[0] * (s || 1), d = f[1] * (s || 1);
   if (r === 90) [w, d] = [d, w];
   const straight = r % 90 === 0;
@@ -81,6 +85,8 @@ export function propCells() {
         const lx = dx * ca + dy * sa, ly = -dx * sa + dy * ca;
         if (f[2] === 'c' ? (lx * lx) / (W * W) + (ly * ly) / (D * D) <= 1 : Math.abs(lx) <= W && Math.abs(ly) <= D) out.add(c + ',' + r);
       }
+    // la casella dove sta il centro è sempre occupata (mobili sottili contro il muro: libreria, credenza…)
+    out.add(Math.floor((o.x - g.ox) / g.size) + ',' + Math.floor((o.y - g.oy) / g.size));
   });
   cellsCache = { key, set: out };
   return out;

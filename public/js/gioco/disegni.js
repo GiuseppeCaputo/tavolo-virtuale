@@ -1,7 +1,7 @@
 // Disegni a mano libera, aree degli incantesimi, gomma e ping. Li usano tutti, Master e giocatori.
 // Ogni disegno ha il colore di chi l'ha fatto; ognuno cancella i propri, il Master anche quelli degli altri.
-// Opzioni nel menu: Durata (permanente, o temporaneo: sparisce da solo dopo 15 secondi) e, per Sfera, Cilindro e Cubo,
-// da dove parte l'area (dal centro, o dal bordo come su Roll20: si trascina dal bordo al lato opposto).
+// Opzioni nel menu: Durata (permanente, o temporaneo: gli altri lo vedono mentre lo disegni e sparisce appena lasci il mouse)
+// e Partenza delle figure (cono, linea, sfera, cubo, cilindro): dal centro della casella o dal bordo (incrocio delle linee).
 // Ping: tieni premuto mezzo secondo su un punto della mappa (strumento Sposta): a tutti compaiono degli anelli del tuo colore (senza nome).
 import { db, doc, collection, setDoc, deleteDoc, writeBatch } from '../firebase.js';
 import { undoable } from './annulla.js';
@@ -14,14 +14,14 @@ const MAX_DISEGNI = 300;
 const fmtM = v => v.toLocaleString('it-IT', { maximumFractionDigits: 1 });
 const drawRef = id => doc(db, ...sp('draws', id));
 const myColor = () => userColor(S.user.uid);
-const TEMP_MS = 15000;
+const LIVE_MS = 60000;            // disegno temporaneo: se chi disegna si disconnette, sparisce comunque dopo un minuto
 // opzioni scelte nel menu (restano per la prossima volta)
-const opt = { dur: 'p', from: 'c' };
-try { Object.assign(opt, JSON.parse(localStorage.getItem('tv_drawopt') || '{}')); } catch (e) { /* niente */ }
+const opt = { dur: 'p', from: 'e' };
+try { Object.assign(opt, JSON.parse(localStorage.getItem('tv_drawopt2') || '{}')); } catch (e) { /* niente */ }
 function optUI() {
   [['drawDur', 'dur'], ['drawFrom', 'from']].forEach(([id, k]) => $(id).querySelectorAll('button').forEach(b => {
     b.classList.toggle('on', b.dataset.v === opt[k]);
-    b.onclick = ev => { ev.stopPropagation(); opt[k] = b.dataset.v; try { localStorage.setItem('tv_drawopt', JSON.stringify(opt)); } catch (er) { /* niente */ } optUI(); };
+    b.onclick = ev => { ev.stopPropagation(); opt[k] = b.dataset.v; try { localStorage.setItem('tv_drawopt2', JSON.stringify(opt)); } catch (er) { /* niente */ } optUI(); };
   }));
 }
 optUI();
@@ -29,10 +29,7 @@ optUI();
 /* ---------- geometria delle aree (pixel della mappa; 1 casella = 1,5 m) ---------- */
 export function areaGeom(d) {
   const g = grid(), unit = g.size / 1.5, L = d.size * unit;
-  if (d.shape === 'sfera' || d.shape === 'cilindro') {
-    if (d.from === 'e') return { circle: true, cx: d.x + Math.cos(d.ang) * L, cy: d.y + Math.sin(d.ang) * L, r: L };   // dal bordo
-    return { circle: true, cx: d.x, cy: d.y, r: L };
-  }
+  if (d.shape === 'sfera' || d.shape === 'cilindro') return { circle: true, cx: d.x, cy: d.y, r: L };
   if (d.shape === 'emanazione') {
     const t = d.tok && S.tokens.find(x => x.id === d.tok);      // segue la pedina
     if (t) { const half = (t.size || 1) / 2; return { circle: true, cx: g.ox + (t.x + half) * g.size, cy: g.oy + (t.y + half) * g.size, r: L + half * g.size }; }
@@ -41,10 +38,6 @@ export function areaGeom(d) {
   const c = Math.cos(d.ang), s = Math.sin(d.ang), px = -s, py = c;
   if (d.shape === 'cono') {   // la larghezza in fondo è uguale alla lunghezza
     return { pts: [[d.x, d.y], [d.x + c * L + px * L / 2, d.y + s * L + py * L / 2], [d.x + c * L - px * L / 2, d.y + s * L - py * L / 2]] };
-  }
-  if (d.shape === 'cubo' && d.from === 'c') {      // cubo dal centro
-    const h = L / 2;
-    return { pts: [[d.x + (c - px) * h, d.y + (s - py) * h], [d.x + (c + px) * h, d.y + (s + py) * h], [d.x + (-c + px) * h, d.y + (-s + py) * h], [d.x + (-c - px) * h, d.y + (-s - py) * h]] };
   }
   const W = (d.shape === 'cubo' ? d.size : (d.w || 1.5)) * unit;
   return { pts: [[d.x + px * W / 2, d.y + py * W / 2], [d.x + px * W / 2 + c * L, d.y + py * W / 2 + s * L],
@@ -70,8 +63,7 @@ function drawShape(parent, d, color, preview) {
   const st = { fill: color, 'fill-opacity': preview ? .22 : .3, stroke: color, 'stroke-width': Math.max(2, g.size * .05), 'stroke-dasharray': preview ? '8 5' : 'none' };
   if (geo.circle) svgEl(parent, 'circle', Object.assign({ cx: geo.cx, cy: geo.cy, r: geo.r }, st));
   else svgEl(parent, 'polygon', Object.assign({ points: geo.pts.map(p => p.join(',')).join(' ') }, st));
-  const og = geo.circle && d.from !== 'e';           // pallino del punto di partenza
-  svgEl(parent, 'circle', { cx: og ? geo.cx : d.x, cy: og ? geo.cy : d.y, r: Math.max(3, g.size * .07), fill: color, stroke: '#000', 'stroke-width': 1 });
+  svgEl(parent, 'circle', { cx: geo.circle ? geo.cx : d.x, cy: geo.circle ? geo.cy : d.y, r: Math.max(3, g.size * .07), fill: color, stroke: '#000', 'stroke-width': 1 });
   if (!preview) return;      // nome e misura solo mentre si disegna: una volta confermata l'area resta pulita
   const fs = Math.max(12, g.size * .3), label = areaLabel(d);
   let lx = geo.circle ? geo.cx : d.x, ly = geo.circle ? geo.cy - geo.r - fs * .9 : d.y;
@@ -82,15 +74,13 @@ function drawShape(parent, d, color, preview) {
 }
 
 /* ---------- disegni salvati ---------- */
-let lastKey = '', expT = 0;
-const alive = () => { const now = Date.now(); return S.draws.filter(d => !(d.exp && d.exp <= now)); };
+let lastKey = '', liveId = '';
+// disegni da mostrare: i temporanei degli altri sì (finché li stanno disegnando), il mio temporaneo no (c'è già l'anteprima),
+// quelli rimasti orfani (chi disegnava si è disconnesso) no, e li cancella il Master
+export const visibleDraws = () => { const now = Date.now(); return (S.draws || []).filter(d => !(d.exp && (d.exp <= now || d.id === liveId))); };
 function renderDraws() {
-  const sv = $('drawsLayer'), g = grid(), list = alive();
-  // il prossimo disegno temporaneo che scade: allora si ridisegna (e chi l'ha fatto lo cancella)
-  clearTimeout(expT);
-  const next = Math.min(...S.draws.filter(d => d.exp && d.exp > Date.now()).map(d => d.exp));
-  if (isFinite(next)) expT = setTimeout(() => { renderDraws(); emit('disegni'); }, next - Date.now() + 50);
-  S.draws.filter(d => d.exp && d.exp <= Date.now() && (d.by === S.user.uid || isGm())).forEach(d => deleteDoc(drawRef(d.id)).catch(() => {}));
+  const sv = $('drawsLayer'), g = grid(), list = visibleDraws();
+  if (isGm()) S.draws.filter(d => d.exp && d.exp <= Date.now()).forEach(d => deleteDoc(drawRef(d.id)).catch(() => {}));
   const emaPos = S.draws.filter(d => d.tok).map(d => { const t = S.tokens.find(x => x.id === d.tok); return t ? [t.x, t.y, t.size] : 0; });
   const key = JSON.stringify([list, g.size, g.ox, g.oy, emaPos]);
   if (key === lastKey) return;
@@ -98,7 +88,6 @@ function renderDraws() {
   sv.querySelectorAll('.draw').forEach(e => e.remove());
   list.forEach(d => {
     const grp = svgEl(sv, 'g', { class: 'draw' + (d.by === S.user.uid ? ' mine' : '') + (d.exp ? ' temp' : ''), 'data-id': d.id });
-    if (d.exp) grp.style.animationDelay = -Math.max(0, Date.now() - (d.exp - TEMP_MS)) + 'ms';
     drawShape(grp, d, d.color || '#ccc', false);
     grp.appendChild(document.createElementNS(SVGNS, 'title')).textContent = 'Disegno di ' + memberName(d.by);
   });
@@ -123,13 +112,24 @@ function drawDown(e) {
       const g = grid(), half = (tk.size || 1) / 2;
       sketch = { kind: 'area', shape, x: g.ox + (tk.x + half) * g.size, y: g.oy + (tk.y + half) * g.size, ang: 0, size: 1.5, r0: half * g.size, tok: tk.id };
     } else {
-      const g = grid();
-      sketch = { kind: 'area', shape, x: g.ox + Math.round((w.x - g.ox) / g.size) * g.size, y: g.oy + Math.round((w.y - g.oy) / g.size) * g.size, ang: 0, size: 1.5, w: Number($('lineW').value) || 1.5 };
-      if (['sfera', 'cilindro', 'cubo'].includes(shape)) sketch.from = opt.from;
+      // partenza: incrocio delle linee (bordo) o centro della casella
+      const g = grid(), at = (p, o) => opt.from === 'c' ? o + (Math.floor((p - o) / g.size) + .5) * g.size : o + Math.round((p - o) / g.size) * g.size;
+      sketch = { kind: 'area', shape, x: at(w.x, g.ox), y: at(w.y, g.oy), ang: 0, size: 1.5, w: Number($('lineW').value) || 1.5 };
     }
   }
   vp.setPointerCapture(e.pointerId);
+  if (opt.dur === 't') { live = doc(collection(db, ...sp('draws'))); liveId = live.id; liveT = 0; }
   drawSketch();
+}
+// disegno temporaneo: si manda mentre lo si disegna (al massimo ~6 volte al secondo), così gli altri lo vedono
+let live = null, liveT = 0, liveBusy = false;
+function sendLive() {
+  if (!live || !sketch || liveBusy || Date.now() - liveT < 160) return;
+  if (sketch.kind === 'free' && sketch.pts.length < 4) return;
+  liveT = Date.now(); liveBusy = true;
+  const r = live, data = toData(sketch); data.exp = Date.now() + LIVE_MS;
+  // se nel frattempo il mouse è stato lasciato, l'ultimo invio non deve far ricomparire il disegno
+  setDoc(r, data).catch(() => {}).finally(() => { liveBusy = false; if (live !== r) deleteDoc(r).catch(() => {}); });
 }
 function drawMove(e) {
   if (!sketch) return;
@@ -141,32 +141,37 @@ function drawMove(e) {
     sketch.pts.push(w.x, w.y);
   } else {
     const unit = grid().size / 1.5, dist = Math.hypot(w.x - sketch.x, w.y - sketch.y) - (sketch.r0 || 0);
-    // passi di 1,5 m; dal bordo il trascinamento è il diametro (sfera), dal centro è metà lato (cubo)
-    const f = sketch.from === 'e' && sketch.shape !== 'cubo' ? .5 : sketch.from === 'c' && sketch.shape === 'cubo' ? 2 : 1;
-    sketch.size = Math.max(1.5, Math.round(dist * f / unit / 1.5) * 1.5);
+    sketch.size = Math.max(1.5, Math.round(dist / unit / 1.5) * 1.5);   // passi di 1,5 m
     sketch.ang = Math.atan2(w.y - sketch.y, w.x - sketch.x);
   }
   drawSketch();
+  sendLive();
 }
-async function drawUp() {
-  const d = sketch; sketch = null;
-  const tmp = () => { const t = $('drawsLayer').querySelector('[data-k="tmp"]'); if (t) t.remove(); };
-  if (!d || (d.kind === 'free' && d.pts.length < 4)) return tmp();
+// dati da salvare di un disegno
+function toData(d) {
   const data = { by: S.user.uid, color: myColor(), kind: d.kind, ts: Date.now() };
   if (d.kind === 'free') data.pts = simplify(d.pts).map(v => Math.round(v));
   else {
     Object.assign(data, { shape: d.shape, x: Math.round(d.x), y: Math.round(d.y), ang: Math.round(d.ang * 1000) / 1000, size: d.size });
     if (d.shape === 'linea') data.w = d.w;
-    if (d.from) data.from = d.from;
     if (d.tok) { data.tok = d.tok; data.r0 = Math.round(d.r0); }
   }
-  if (opt.dur === 't') data.exp = data.ts + TEMP_MS;
+  return data;
+}
+async function drawUp() {
+  const d = sketch; sketch = null;
+  const tmp = () => { const t = $('drawsLayer').querySelector('[data-k="tmp"]'); if (t) t.remove(); };
+  if (live) {                                       // temporaneo: appena lasci il mouse sparisce, per tutti
+    const r = live; live = null; tmp();
+    if (!liveBusy) deleteDoc(r).catch(() => {});      // se un invio è in viaggio, lo cancella lui appena arriva
+    setTimeout(() => { if (liveId === r.id) liveId = ''; }, 3000);
+    return;
+  }
+  if (!d || (d.kind === 'free' && d.pts.length < 4)) return tmp();
+  const data = toData(d);
   tmp();
   const r = doc(collection(db, ...sp('draws')));
-  try {
-    if (data.exp) await setDoc(r, data);            // temporaneo: niente annulla
-    else await undoable(data.shape ? 'Area' : 'Disegno', [r], () => setDoc(r, data));
-  } catch (er) { toast(errMsg(er), true); }
+  try { await undoable(data.shape ? 'Area' : 'Disegno', [r], () => setDoc(r, data)); } catch (er) { toast(errMsg(er), true); }
 }
 function drawSketch() {
   const sv = $('drawsLayer');

@@ -88,30 +88,28 @@ with sync_playwright() as p:
     A.click('#toolBtn'); A.wait_for_timeout(100)
     if not A.is_visible('#eraseAll'): A.click('.mgrp[data-g=draw] .mhead')
     A.click('#eraseAll'); A.click('#eraseAll'); A.wait_for_timeout(600); print('dopo "disegni di tutti":',draws_db(A))
-    # sfera dal bordo: si trascina dal bordo al lato opposto (150 px = 4,5 m di diametro → raggio 3 m, centro a metà)
+    # partenza delle figure: dal centro della casella o dal bordo (incrocio), per tutte le figure
     A.click('#toolBtn'); A.wait_for_timeout(100)
     if not A.is_visible('#drawFrom'): A.click('.mgrp[data-g=draw] .mhead')
-    A.click('#drawFrom [data-v=e]'); print('menu ancora aperto dopo l\'opzione:',A.is_visible('#toolMenu')); A.click('[data-tool=area][data-shape=sfera]'); A.wait_for_timeout(100)
-    drag(A,[(500,300),(650,300)]); A.mouse.up(); A.wait_for_timeout(500)
-    sf=A.evaluate("Object.values(JSON.parse(localStorage.fakeDb)).filter(v=>v.shape==='sfera').map(v=>[v.from,v.size,v.x,v.y])")
-    circ=A.evaluate("[...document.querySelectorAll('#drawsLayer .draw circle')].map(c=>[Math.round(+c.getAttribute('cx')),Math.round(+c.getAttribute('r'))]).filter(c=>c[1]>20)")
-    print('sfera dal bordo:',sf,'cerchio',circ); assert sf[0][0]=='e' and sf[0][1]==3 and circ[0][0]==600 and circ[0][1]==100
-    # cubo dal centro: 2 m di trascinamento = metà lato → lato 4,5 m centrato
-    A.click('#toolBtn'); A.wait_for_timeout(100); A.click('#drawFrom [data-v=c]'); A.click('[data-tool=area][data-shape=cubo]'); A.wait_for_timeout(100)
-    drag(A,[(800,500),(875,500)]); A.mouse.up(); A.wait_for_timeout(500)
-    cu=A.evaluate("Object.values(JSON.parse(localStorage.fakeDb)).filter(v=>v.shape==='cubo').map(v=>[v.from,v.size])"); print('cubo dal centro:',cu); assert cu[0]==['c',4.5]
+    A.click('#drawFrom [data-v=c]'); print('menu ancora aperto dopo l\'opzione:',A.is_visible('#toolMenu')); A.click('[data-tool=area][data-shape=sfera]'); A.wait_for_timeout(100)
+    drag(A,[(510,310),(610,310)]); A.mouse.up(); A.wait_for_timeout(500)
+    A.click('#toolBtn'); A.wait_for_timeout(100); A.click('#drawFrom [data-v=e]'); A.click('[data-tool=area][data-shape=cono]'); A.wait_for_timeout(100)
+    drag(A,[(810,510),(910,510)]); A.mouse.up(); A.wait_for_timeout(500)
+    og=A.evaluate("Object.values(JSON.parse(localStorage.fakeDb)).filter(v=>v.kind==='area').map(v=>[v.shape,v.x,v.y,v.size])")
+    print('partenze:',og); assert ['sfera',525,325,3] in og and ['cono',800,500,3] in og
     # in 3D: un gruppo per ogni disegno
     A.click('#view3dBtn'); A.wait_for_timeout(2500)
     n3=A.evaluate("import('/js/gioco/modelli3d.js').then(m=>m.v3.drawGrp?m.v3.drawGrp.children.length:-1)"); print('disegni in 3D:',n3); assert n3==2
     A.screenshot(path=OUT+'d_3d.png'); A.click('#view3dBtn'); A.wait_for_timeout(800)
-    # temporaneo: sparisce da solo dopo 15 secondi (e si cancella dal database)
+    # temporaneo: il giocatore lo vede mentre il Master disegna, poi sparisce appena il Master lascia il mouse
     A.click('#toolBtn'); A.wait_for_timeout(100)
     if not A.is_visible('#drawDur'): A.click('.mgrp[data-g=draw] .mhead')
-    A.click('#drawDur [data-v=t]'); A.click('[data-tool=draw]'); A.wait_for_timeout(100)
-    drag(A,[(300,600),(350,650),(400,620)]); A.mouse.up(); A.wait_for_timeout(600)
-    t0=A.evaluate("document.querySelectorAll('#drawsLayer .draw.temp').length"); tb=B.evaluate("document.querySelectorAll('#drawsLayer .draw.temp').length")
-    A.wait_for_timeout(15500); t1=A.evaluate("document.querySelectorAll('#drawsLayer .draw.temp').length"); n=len(draws_db(A))
-    print('temporaneo: subito',t0,'(giocatore',tb,') dopo 15 s',t1,'| nel db restano',n); assert t0==1 and tb==1 and t1==0 and n==2
+    A.click('#drawDur [data-v=t]'); A.click('[data-tool=area][data-shape=cono]'); A.wait_for_timeout(100)
+    drag(A,[(300,600),(350,620),(450,640)]); A.wait_for_timeout(700)
+    seen=B.evaluate("document.querySelectorAll('#drawsLayer .draw').length"); mine=A.evaluate("document.querySelectorAll('#drawsLayer .draw').length")
+    A.mouse.up(); A.wait_for_timeout(800)
+    after=B.evaluate("document.querySelectorAll('#drawsLayer .draw').length"); n=len(draws_db(A))
+    print('temporaneo: il giocatore lo vede mentre disegno',seen,'(io ne vedo',mine,'salvati) | dopo il rilascio',after,'| nel db',n); assert seen==3 and after==2 and n==2
     A.click('#toolBtn'); A.wait_for_timeout(100)
     if not A.is_visible('#drawDur'): A.click('.mgrp[data-g=draw] .mhead')
     A.click('#drawDur [data-v=p]'); A.keyboard.press('Escape')

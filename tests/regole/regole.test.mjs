@@ -139,6 +139,14 @@ test('righello e «Termina turno»: solo i propri, solo nella scena in onda', as
 test('disegni e ping: ognuno i propri', async () => {
   await assertSucceeds(addDoc(collection(db('p1'), T + '/scenes/S1/draws'), { by: 'p1', color: '#f00', kind: 'free', ts: 1, pts: [] }));
   await assertFails(addDoc(collection(db('p1'), T + '/scenes/S1/draws'), { by: 'p2', color: '#f00', kind: 'free', ts: 1, pts: [] }));
+  // temporaneo: chi lo disegna lo aggiorna; un disegno normale non si modifica; quello di un altro nemmeno
+  const tmp = { by: 'p1', color: '#f00', kind: 'area', shape: 'cono', x: 1, y: 1, ang: 0, size: 3, ts: 1, exp: 99 };
+  await assertSucceeds(setDoc(doc(db('p1'), T + '/scenes/S1/draws/live1'), tmp));
+  await assertSucceeds(setDoc(doc(db('p1'), T + '/scenes/S1/draws/live1'), Object.assign({}, tmp, { size: 6 })));
+  await assertFails(setDoc(doc(db('p2'), T + '/scenes/S1/draws/live1'), Object.assign({}, tmp, { by: 'p2' })));
+  const perm = { by: 'p1', color: '#f00', kind: 'free', ts: 1, pts: [] };
+  await assertSucceeds(setDoc(doc(db('p1'), T + '/scenes/S1/draws/perm1'), perm));
+  await assertFails(setDoc(doc(db('p1'), T + '/scenes/S1/draws/perm1'), Object.assign({}, perm, { ts: 2 })));
   await assertSucceeds(addDoc(collection(db('p1'), T + '/scenes/S1/pings'), { by: 'p1', x: 1, y: 1, ts: 1 }));
   await assertFails(addDoc(collection(db('p1'), T + '/scenes/S2/pings'), { by: 'p1', x: 1, y: 1, ts: 1 }));
 });

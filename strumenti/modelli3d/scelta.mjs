@@ -10,6 +10,7 @@
 //   tonda   ingombro rotondo
 //   fronte  ha un lato frontale (freccia in 2D, pallino di rotazione davanti)
 //   y       altezza da terra in metri (oggetti appesi: lanterne, mensole, lampadari)
+//   muro    1 = si attacca al muro: il retro va sul bordo della casella (gli oggetti appesi lo fanno sempre)
 //   sopra   1 = oggetto piccolo che si appoggia sui mobili (se cade su un tavolo sale alla sua altezza)
 export const SCELTA = [
   // --- piante e alberi
@@ -55,18 +56,18 @@ export const SCELTA = [
   ['Vase_Rubble_Medium', 'fp', 'pietre', 'Cocci', { pass: 1, sopra: 1 }],
   // --- mobili
   ['Bench', 'fp', 'mobili', 'Panca', {}],
-  ['Bed_Twin1', 'fp', 'mobili', 'Letto', { fronte: 1 }],
-  ['Bed_Twin2', 'fp', 'mobili', 'Letto 2', { fronte: 1 }],
-  ['Bookcase_2', 'fp', 'mobili', 'Libreria', { fronte: 1 }],
-  ['Cabinet', 'fp', 'mobili', 'Credenza', { fronte: 1 }],
-  ['Nightstand_Shelf', 'fp', 'mobili', 'Comodino', { fronte: 1 }],
+  ['Bed_Twin1', 'fp', 'mobili', 'Letto', { fronte: 1, muro: 1 }],
+  ['Bed_Twin2', 'fp', 'mobili', 'Letto 2', { fronte: 1, muro: 1 }],
+  ['Bookcase_2', 'fp', 'mobili', 'Libreria', { fronte: 1, muro: 1 }],
+  ['Cabinet', 'fp', 'mobili', 'Credenza', { fronte: 1, muro: 1 }],
+  ['Nightstand_Shelf', 'fp', 'mobili', 'Comodino', { fronte: 1, muro: 1 }],
   ['Table_Large', 'fp', 'mobili', 'Tavolo', {}],
   ['Chair_1', 'fp', 'mobili', 'Sedia', { fronte: 1 }],
   ['Stool', 'fp', 'mobili', 'Sgabello', { tonda: 1 }],
-  ['Workbench', 'fp', 'mobili', 'Banco da lavoro', { fronte: 1 }],
+  ['Workbench', 'fp', 'mobili', 'Banco da lavoro', { fronte: 1, muro: 1 }],
   ['Workbench_Drawers', 'fp', 'mobili', 'Cassettina', { pass: 1, sopra: 1, fronte: 1 }],
   ['BookStand', 'fp', 'mobili', 'Leggio', { fronte: 1 }],
-  ['WeaponStand', 'fp', 'mobili', 'Rastrelliera d\'armi', { fronte: 1 }],
+  ['WeaponStand', 'fp', 'mobili', 'Rastrelliera d\'armi', { fronte: 1, muro: 1 }],
   ['Stall_Empty', 'fp', 'mobili', 'Bancarella', { fronte: 1 }],
   ['Stall_Cart_Empty', 'fp', 'mobili', 'Carretto', { fronte: 1 }],
   ['Anvil', 'fp', 'mobili', 'Incudine', {}],
@@ -74,11 +75,11 @@ export const SCELTA = [
   ['Cauldron', 'fp', 'mobili', 'Calderone', { tonda: 1 }],
   ['Dummy', 'fp', 'mobili', 'Manichino', { fronte: 1 }],
   ['Whetstone', 'fp', 'mobili', 'Mola', {}],
-  ['Shelf_Arch', 'fp', 'mobili', 'Scaffale ad arco', { fronte: 1 }],
+  ['Shelf_Arch', 'fp', 'mobili', 'Scaffale ad arco', { fronte: 1, muro: 1 }],
   ['Shelf_Simple', 'fp', 'mobili', 'Mensola', { pass: 1, y: 1.4, fronte: 1 }],
   ['Shelf_Small_Bottles', 'fp', 'mobili', 'Mensola con bottiglie', { pass: 1, y: 1.2, fronte: 1 }],
   ['Peg_Rack', 'fp', 'mobili', 'Attaccapanni', { pass: 1, y: 1.5, fronte: 1 }],
-  ['Barrel_Holder', 'fp', 'mobili', 'Portabotti', { fronte: 1 }],
+  ['Barrel_Holder', 'fp', 'mobili', 'Portabotti', { fronte: 1, muro: 1 }],
   // --- contenitori
   ['Chest_Wood', 'fp', 'contenitori', 'Forziere', { fronte: 1 }],
   ['Barrel', 'fp', 'contenitori', 'Barile', { tonda: 1 }],

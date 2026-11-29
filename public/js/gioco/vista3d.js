@@ -605,7 +605,7 @@ function emaTick(now) {
 function buildDraws3d() {
   const T = v3.T, g = grid(), k = k3(), now = Date.now();
   const list = (S.draws || []).filter(d => !(d.kind === 'area' && d.shape === 'emanazione') && !(d.exp && d.exp < now));
-  const key = JSON.stringify([list.map(d => d.id), g.size, g.ox, g.oy]);
+  const key = JSON.stringify([list.map(d => d.exp ? d : d.id), g.size, g.ox, g.oy]);   // i temporanei cambiano mentre li disegnano
   if (v3.drawKey === key) return;
   v3.drawKey = key;
   if (!v3.drawGrp) { v3.drawGrp = new T.Group(); v3.scene.add(v3.drawGrp); }
