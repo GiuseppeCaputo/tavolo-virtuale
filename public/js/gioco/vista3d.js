@@ -9,7 +9,7 @@ import { setTool } from './menu.js';
 import { toggleDoor } from './muri.js';
 import { onProp } from './oggetti.js';
 import { areaGeom, sendPing } from './disegni.js';
-import { canMove, moveTo, isDown } from './pedine.js';
+import { canMove, moveTo, isDown, tokColor } from './pedine.js';
 import { view, barRows } from './barre.js';
 import { pointVisible, segVisible } from './nebbia.js';
 import { condList } from './condizioni.js';
@@ -267,11 +267,12 @@ function standeeTexture(t, img) {
   const T = v3.T, W = 256, H = 336;
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   const x = c.getContext('2d');
-  x.fillStyle = t.color; x.beginPath(); x.roundRect(0, 0, W, H, 18); x.fill();
+  x.fillStyle = tokColor(t); x.beginPath(); x.roundRect(0, 0, W, H, 18); x.fill();
   x.fillStyle = '#1c1812'; x.beginPath(); x.roundRect(10, 10, W - 20, W - 20, 12); x.fill();
   if (img) { x.save(); x.beginPath(); x.roundRect(10, 10, W - 20, W - 20, 12); x.clip(); x.drawImage(img, 10, 10, W - 20, W - 20); x.restore(); }
   else {
-    x.fillStyle = t.color; x.beginPath(); x.arc(W / 2, W / 2, 90, 0, 7); x.fill();
+    x.fillStyle = '#2b261e'; x.beginPath(); x.arc(W / 2, W / 2, 90, 0, 7); x.fill();
+    x.strokeStyle = tokColor(t); x.lineWidth = 8; x.stroke();
     x.fillStyle = '#fff'; x.font = 'bold 84px Inter, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
     x.fillText(t.name ? initials(t.name) : '?', W / 2, W / 2 + 4);
   }
@@ -292,12 +293,12 @@ function syncTokens() {
     if (t.id === v3.viewer) return;                 // la mia pedina non la vedo: sono io
     ids.add(t.id);
     let s = v3.standees[t.id];
-    const look = [t.name, t.color, t.img, t.size, !!t.hidden].join('|');
+    const look = [t.name, tokColor(t), t.img, t.size, !!t.hidden].join('|');
     if (!s || s.look !== look) {
       if (s) v3.tokGrp.remove(s.grp);
       const size = t.size || 1, wd = size * 1.5 * 0.85, ht = wd * 1.31;
       const grp = new T.Group();
-      const base = new T.Mesh(new T.CylinderGeometry(size * 1.5 * 0.42, size * 1.5 * 0.45, 0.06, 32), new T.MeshStandardMaterial({ color: t.color }));
+      const base = new T.Mesh(new T.CylinderGeometry(size * 1.5 * 0.42, size * 1.5 * 0.45, 0.06, 32), new T.MeshStandardMaterial({ color: tokColor(t) }));
       base.position.y = 0.03; grp.add(base);
       const mat = new T.MeshStandardMaterial({ map: standeeTexture(t, null), side: T.DoubleSide, transparent: true, opacity: t.hidden ? 0.5 : 1, roughness: .7 });
       // la sagoma è appesa a un perno sul bordo inferiore: così, a terra, cade all'indietro e resta sdraiata

@@ -36,7 +36,7 @@ def main():
         print(('✓ ' if ok else '✗ ') + n + '  (%ds)' % (time.time() - t), flush=True)
         if not ok:
             falliti.append(n)
-            print('\n'.join('    ' + l for l in out.strip().splitlines()[-25:]), flush=True)
+            print('\n'.join('    ' + l for l in out.strip().splitlines()[-60:]), flush=True)
     print('\n%d prove, %d passate, %d fallite%s' % (len(nomi), len(nomi) - len(falliti), len(falliti), (': ' + ', '.join(falliti)) if falliti else ''))
     sys.exit(1 if falliti else 0)
 

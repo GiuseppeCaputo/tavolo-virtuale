@@ -33,7 +33,7 @@ const two = () => [...touches.values()].slice(0, 2);
 const dist = ([a, b]) => Math.hypot(a.x - b.x, a.y - b.y) || 1;
 const mid = ([a, b]) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
 vp.addEventListener('pointerdown', e => {
-  if (e.pointerType !== 'touch' || e.target.closest('#toolbar, #propPanel')) return;
+  if (e.pointerType !== 'touch' || e.target.closest('#toolbar, #propPanel, #selBar')) return;
   touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (touches.size === 2) {
     pan = null; vp.classList.remove('panning');
@@ -67,7 +67,7 @@ window.addEventListener('pointercancel', lift, true);
 let pan = null;
 vp.addEventListener('pointerdown', e => {
   if (S.pinching) return;
-  if (S.mode3d || e.target.closest('#toolbar, #propPanel')) return;     // pannelli sopra la mappa; in 3D comanda vista3d.js
+  if (S.mode3d || e.target.closest('#toolbar, #propPanel, #selBar')) return;     // pannelli sopra la mappa; in 3D comanda vista3d.js
   const tl = tools[S.tool];
   if (tl && e.button !== 1) { e.preventDefault(); tl.down(e); return; }   // strumento attivo (il tasto centrale sposta sempre la vista)
   if (e.target.closest('.token') && e.button !== 1) return;  // le pedine si trascinano da sole (pedine.js)

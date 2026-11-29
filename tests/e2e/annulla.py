@@ -69,4 +69,16 @@ with sync_playwright() as p:
     A.mouse.move(vr['x']+40,vr['y']+120); A.mouse.down(); A.mouse.move(vr['x']+vr['width']-40,vr['y']+vr['height']-40,steps=8); A.mouse.up(); A.wait_for_timeout(500)
     before=toks(); key('Delete'); print('Canc:',toks(),props()); assert toks()==[] and props()==[]
     key('Control+z'); A.wait_for_timeout(500); print('annulla eliminazione:',toks()==before,len(props())); assert toks()==before and len(props())==1
+    # barra della selezione: i pulsanti funzionano (prima il clic arrivava alla mappa e svuotava la selezione)
+    A.click('#toolBtn'); A.click('#toolMenu [data-tool=select]'); A.wait_for_timeout(200)
+    A.mouse.move(vr['x']+40,vr['y']+120); A.mouse.down(); A.mouse.move(vr['x']+vr['width']-40,vr['y']+vr['height']-40,steps=8); A.mouse.up(); A.wait_for_timeout(500)
+    n0=len(toks()); A.click('#selBar [data-a=dup]'); A.wait_for_timeout(1500); print('barra Duplica:',n0,'→',len(toks()),len(props())); assert len(toks())==2*n0 and len(props())==2
+    key('Control+z'); assert len(toks())==n0
+    A.mouse.move(vr['x']+40,vr['y']+120); A.mouse.down(); A.mouse.move(vr['x']+vr['width']-40,vr['y']+vr['height']-40,steps=8); A.mouse.up(); A.wait_for_timeout(500)
+    A.click('#selBar [data-a=vis]'); A.wait_for_timeout(1200); print('barra Mostra/Nascondi:',A.inner_text('#selBar [data-a=vis]'))
+    # tasto destro su una pedina della selezione: Elimina vale per tutte le pedine scelte
+    A.click('#tokens .token.msel >> nth=0', button='right'); A.wait_for_timeout(300)
+    lb=A.inner_text('#tokMenu .tmItem[data-cat=del]'); print('voce:',lb); assert str(n0+1)+' elementi' in lb
+    A.click('#tokMenu .tmItem[data-cat=del]'); A.wait_for_timeout(1200); print('dopo Elimina dal tasto destro:',len(toks()),'oggetti',len(props())); assert len(toks())==0 and len(props())==0
+    key('Control+z'); A.wait_for_timeout(500); assert len(toks())==n0 and len(props())==1
     print('errori',errs); b.close()

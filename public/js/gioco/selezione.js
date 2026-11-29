@@ -2,7 +2,8 @@
 // Strumento «⬚ Seleziona»: trascinando sullo sfondo si disegna un rettangolo e si scelgono pedine e oggetti
 // che tocca; Maiusc+clic (col dito: un tocco) aggiunge o toglie un elemento; trascinando un elemento scelto si
 // sposta tutta la selezione. La barra in fondo alla mappa dice quanti sono e ha Copia, Duplica, Mostra/Nascondi,
-// Elimina. Tasti: Canc elimina, Ctrl+C copia, Ctrl+V incolla dove c'è il mouse, Ctrl+D duplica, Esc deseleziona.
+// Elimina. Tasto destro su una pedina scelta: Duplica / Elimina valgono per tutte, «Raggruppa» le mette in un gruppo.
+// Tasti: Canc elimina, Ctrl+C copia, Ctrl+V incolla dove c'è il mouse, Ctrl+D duplica, Esc deseleziona.
 // Senza selezione, Ctrl+C / Ctrl+D / Canc valgono per la pedina scelta (strumento Sposta).
 // Le copie dei mostri prendono il numero dopo («Goblin 3»), PF pieni, senza condizioni né gruppo.
 // Tutto passa dall'annulla (annulla.js): spostare, incollare, eliminare sono una sola azione ciascuno.
@@ -11,13 +12,15 @@ import { $, vp, S, sp, tid, isGm, grid, on, tools, hooks, toast, errMsg, typing 
 import { toWorld } from './camera.js';
 import { setTool } from './menu.js';
 import { propAt, propSize, propRef, refreshProps } from './oggetti.js';
-import { createTokens, deleteTokens, tokRefs, moveTokensBy, tokPosRef, change, renderTokens } from './pedine.js';
+import { createTokens, deleteTokens, tokRefs, moveTokensBy, tokPosRef, change, renderTokens, groupTokens, ungroupToken, dissolveGroup } from './pedine.js';
 import { undoable } from './annulla.js';
 
 const sel = { tok: new Set(), prop: new Set() };
 let op = null, clip = null, lastW = null;
 const count = () => sel.tok.size + sel.prop.size;
 hooks.isMsel = (k, id) => sel[k].has(id);
+hooks.selToks = () => [...sel.tok];
+hooks.selCount = () => count();
 hooks.mselKey = () => [...sel.tok].join(',') + '|' + [...sel.prop].join(',');
 const layer = (() => { const d = document.createElement('div'); d.id = 'selLayer'; $('world').appendChild(d); return d; })();
 
@@ -52,7 +55,7 @@ function bar() {
 /* ---------- strumento «Seleziona» ---------- */
 const tokAt = e => { const el = e.target.closest && e.target.closest('.token'); return el ? el.dataset.id : null; };
 function down(e) {
-  if (!isGm() || e.button === 2) return;
+  if (!isGm() || e.button === 2 || (e.target.closest && e.target.closest('#selBar'))) return;
   const w = toWorld(e), tid = tokAt(e), pr = tid ? null : propAt(w);
   const hit = tid ? ['tok', tid] : pr ? ['prop', pr.id] : null;
   const add = e.shiftKey || e.pointerType === 'touch';
@@ -130,13 +133,14 @@ vp.addEventListener('pointermove', e => { if (S.tool !== 'select') lastW = toWor
 
 /* ---------- copia, incolla, duplica, elimina ---------- */
 // cosa si copia: la selezione, oppure la pedina scelta con Sposta
-function sources() {
+function sources(only) {
+  if (only) { const t = S.tokens.find(x => x.id === only); return { toks: t ? [t] : [], props: [] }; }
   if (count()) return { toks: [...sel.tok].map(id => S.tokens.find(t => t.id === id)).filter(Boolean), props: [...sel.prop].map(id => S.props.find(p => p.id === id)).filter(Boolean) };
   const t = S.selected && S.tokens.find(x => x.id === S.selected);
   return { toks: t ? [t] : [], props: [] };
 }
-function copy(silent) {
-  const { toks, props } = sources();
+function copy(silent, only) {
+  const { toks, props } = sources(only);
   if (!toks.length && !props.length) { if (!silent) toast('Niente da copiare: scegli pedine o oggetti', true); return null; }
   const g = grid();
   // punto di riferimento: l'angolo in alto a sinistra di tutto ciò che si copia (in pixel della mappa)
@@ -157,7 +161,7 @@ function copyName(name, used) {
   S.tokens.concat(used).forEach(t => { const m = String(t.name || '').match(new RegExp('^' + base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?:\\s+(\\d+))?$')); if (m) n = Math.max(n, Number(m[1] || 1)); });
   return base + ' ' + (n + 1);
 }
-async function paste(at) {
+async function paste(at, keepSel) {
   if (!clip) return toast('Niente da incollare: prima copia (Ctrl+C)', true);
   const g = grid(), p0 = at || lastW || { x: clip.ax + g.size, y: clip.ay + g.size };
   // l'angolo in alto a sinistra va sulla casella sotto il mouse
@@ -184,19 +188,19 @@ async function paste(at) {
       }
     });
     // la selezione passa alle copie (così si spostano subito tutte insieme)
-    sel.tok = new Set(ids); sel.prop = new Set(prefs.map(r => r.id));
+    if (!keepSel) { sel.tok = new Set(ids); sel.prop = new Set(prefs.map(r => r.id)); }
     setTimeout(refresh, 300);
   } catch (e) { toast(errMsg(e), true); }
 }
-async function duplicate() {
-  const c = copy(true); if (!c) return toast('Niente da duplicare', true);
+async function duplicate(only) {
+  const c = copy(true, only); if (!c) return toast('Niente da duplicare', true);
   const g = grid();
   // accanto: una casella a destra di tutto ciò che si duplica
   const right = Math.max(...c.toks.map(x => x.dx + (x.t.size || 1) * g.size).concat(c.props.map(x => x.dx + propSize(x.p.k, x.p.s)[0] / 2)), g.size);
-  await paste({ x: c.ax + right + 1, y: c.ay + 1 });
+  await paste({ x: c.ax + right + 1, y: c.ay + 1 }, !!only);
 }
-async function removeSel() {
-  const { toks, props } = sources();
+async function removeSel(only) {
+  const { toks, props } = sources(only);
   if (!toks.length && !props.length) return;
   const n = toks.length + props.length;
   try {
@@ -204,12 +208,23 @@ async function removeSel() {
       if (toks.length) await deleteTokens(toks.map(t => t.id));
       if (props.length) { const b = writeBatch(db); props.forEach(p => b.delete(propRef(p.id))); await b.commit(); }
     });
-    sel.tok.clear(); sel.prop.clear(); refresh();
+    if (only) sel.tok.delete(only); else { sel.tok.clear(); sel.prop.clear(); }
+    refresh();
     toast(n > 1 ? n + ' elementi eliminati (Ctrl+Z per annullare)' : 'Eliminato (Ctrl+Z per annullare)');
   } catch (e) { toast(errMsg(e), true); }
 }
-hooks.dupTok = id => { sel.tok.clear(); sel.prop.clear(); S.selected = id; duplicate(); };
-hooks.delTok = id => { sel.tok.clear(); sel.prop.clear(); S.selected = id; removeSel(); };
+// tasto destro su una pedina: se fa parte della selezione (2 o più) vale per tutta la selezione, altrimenti solo per lei
+// (e la selezione resta com'è)
+const inSel = id => sel.tok.has(id) && count() > 1;
+hooks.dupTok = id => inSel(id) ? duplicate() : duplicate(id);
+hooks.delTok = id => inSel(id) ? removeSel() : removeSel(id);
+const grpErr = e => toast(errMsg(e), true);
+hooks.groupSel = id => {
+  const ids = [...sel.tok]; if (!ids.includes(id) || ids.length < 2) return;
+  groupTokens(ids).then(() => { toast('🔗 ' + ids.length + ' pedine in gruppo: si muovono insieme'); setTimeout(refresh, 200); }, grpErr);
+};
+hooks.ungroupTok = id => ungroupToken(id).then(() => setTimeout(refresh, 200), grpErr);
+hooks.dissolveGrp = id => dissolveGroup(id).then(() => { toast('Gruppo sciolto'); setTimeout(refresh, 200); }, grpErr);
 
 window.addEventListener('keydown', e => {
   if (!isGm() || S.mode3d || typing(e)) return;

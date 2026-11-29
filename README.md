@@ -32,7 +32,7 @@ public/                  le pagine pubblicate su Firebase Hosting
       presenza.js        chi è al tavolo e chi è in linea (pallino verde)
       note.js            note segrete del Master con salvataggio automatico
       annulla.js         annulla e ripeti del Master (Ctrl+Z / Ctrl+Y, ↶ ↷ sul telefono)
-      selezione.js       strumento Seleziona, copia, incolla, duplica, elimina più elementi
+      selezione.js       strumento Seleziona, copia, incolla, duplica, elimina più elementi; tasto destro → Raggruppa
       chat.js            chat del tavolo, chat segrete del Master con uno o più giocatori, /r per tirare
       dispense.js        dispense: preparate dal Master (in «Note»), mostrate a tutti o ad alcuni, ritirate
       condizioni.js      le 15 condizioni ufficiali: icone sulle pedine, riquadro per metterle e toglierle
@@ -97,7 +97,7 @@ lo si importa in `main.js` e ci si iscrive agli avvisi necessari.
 | `tables/{id}/sheets/{pedina}` | scheda del personaggio: classi, caratteristiche, competenze, CA, attacchi, incantesimi e slot, cariche (usate), privilegi e talenti, inventario, note (PF attuali, tiri contro la morte e Indebolimento restano sulla pedina) | Master e proprietario della pedina |
 | `tables/{id}/scenes/{sid}/combatReq/{uid}` | richiesta «Termina turno» del giocatore di turno (pedina e round); la pagina del Master la controlla, passa al turno successivo e la cancella | la scrive solo il giocatore, la legge e cancella il Master |
 | `tables/{id}/scenes/{sid}/rulers/{uid}` | righello in uso: caselle di partenza e arrivo (sparisce 2,5 s dopo il rilascio) | lo vedono quelli della scena, lo scrive solo chi misura |
-| `tables/{id}/tokens/{id}` | pedine: ciò che vedono tutti (anche le condizioni, `conds`, e i tiri contro la morte, `ds` = {s, f}; `grp` = gruppo che si muove insieme; `size` 0.5 = minuscola, anche su mezze caselle; per mostri e PNG il nome è vuoto finché il Master non spunta «Nome visibile ai giocatori», `nv`: il nome vero sta in `tokenPriv`); `scene` = scena della pedina (`*` = tutte, posizione in `pos.{sid}`) | Master; giocatori solo pedine della scena in onda |
+| `tables/{id}/tokens/{id}` | pedine: ciò che vedono tutti (anche le condizioni, `conds`, e i tiri contro la morte, `ds` = {s, f}; `grp` = gruppo che si muove insieme (si crea selezionando le pedine e poi tasto destro → Raggruppa); `color` = colore del contorno scelto dal Master (vuoto = verde per i giocatori, rosso per le creature); `size` 0.5 = minuscola, anche su mezze caselle; per mostri e PNG il nome è vuoto finché il Master non spunta «Nome visibile ai giocatori», `nv`: il nome vero sta in `tokenPriv`); `scene` = scena della pedina (`*` = tutte, posizione in `pos.{sid}`) | Master; giocatori solo pedine della scena in onda |
 | Storage `tables/{id}/maps/…` | immagini delle mappe (massimo 15 MB) | membri; le carica il Master |
 | Storage `tables/{id}/tokens/…` | immagini delle pedine, JPEG 256×256 (campi `img` e `imgPath` della pedina) | membri; le carica solo il Master |
 | `tables/{id}/tokenPriv/{id}` | dati completi delle pedine: PF, barre anche 🙈, CA, creatura del bestiario (`mon`), condizioni segrete del Master (`scond`) | Master e proprietario |

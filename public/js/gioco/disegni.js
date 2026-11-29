@@ -226,7 +226,7 @@ export function setPingsData(list, reset) {
 }
 // il ping parte con lo strumento Sposta, sulla mappa o su una pedina (fase di cattura: prima delle pedine)
 vp.addEventListener('pointerdown', e => {
-  if (S.mode3d || S.pinching || S.tool !== 'move' || e.button !== 0 || e.target.closest('#toolbar, #propPanel')) return;   // in 3D il ping lo gestisce vista3d.js
+  if (S.mode3d || S.pinching || S.tool !== 'move' || e.button !== 0 || e.target.closest('#toolbar, #propPanel, #selBar')) return;   // in 3D il ping lo gestisce vista3d.js
   startHold(e);
 }, true);
 window.addEventListener('pointermove', e => { if (hold && Math.hypot(e.clientX - hold.sx, e.clientY - hold.sy) > 6) cancelHold(); });

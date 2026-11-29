@@ -1,5 +1,5 @@
 // Menu della pedina (tasto destro sulla pedina, in 2D e in 3D): un elenco di categorie; cliccandone una
-// si apre accanto il suo sottomenu. Ci sono «Scheda del personaggio», «Condizioni», «Tiri contro la morte» e «Gruppo» (Master);
+// si apre accanto il suo sottomenu. Ci sono «Scheda del personaggio», «Condizioni», «Tiri contro la morte» e, per il Master, Duplica, Elimina e i comandi del gruppo;
 // qui andranno le altre azioni rapide.
 // Lo apre il Master su qualsiasi pedina, il giocatore solo sulla propria.
 import { $, S, isGm, hooks } from './stato.js';
@@ -11,14 +11,24 @@ let curId = null, curSub = '';
 
 // categorie del menu: etichetta, conteggio (facoltativo) e contenuto del sottomenu;
 // oppure una voce «azione» (act) che fa subito qualcosa e chiude il menu; show = quando compare
+// pedine scelte con «Seleziona» (0 se questa pedina non ne fa parte)
+const selN = t => { const ids = hooks.selToks ? hooks.selToks() : []; return ids.length > 1 && ids.includes(t.id) ? ids.length : 0; };
+// «Elimina 3 pedine», oppure «Elimina 4 elementi» se nella selezione ci sono anche oggetti
+const selLabel = t => { if (!selN(t)) return ''; const n = hooks.selCount(); return n > selN(t) ? ' ' + n + ' elementi' : ' ' + n + ' pedine'; };
+const groupN = t => t.grp ? S.tokens.filter(x => x.grp === t.grp).length : 0;
+// la selezione è già esattamente un gruppo: niente «Raggruppa»
+const sameGroup = t => { const ids = hooks.selToks(); return !!t.grp && groupN(t) === ids.length && ids.every(id => (S.tokens.find(x => x.id === id) || {}).grp === t.grp); };
 const CATS = [
   { id: 'sheet', label: '📜 Scheda del personaggio', show: t => !t.mon, act: t => hooks.openCharSheet && hooks.openCharSheet(t.id) },
   { id: 'conds', label: '🩹 Condizioni', count: t => condList(t).length, fill: (box, t) => renderCondEd(box, t, f => hooks.changeTok(t.id, f)) },
   { id: 'ds', label: '💀 Tiri contro la morte', count: dsCount, fill: (box, t) => renderDsEd(box, t, f => hooks.changeTok(t.id, f)) },
-  // gruppo: il Master unisce pedine che si muovono insieme (anche una minuscola sopra una grande, «in spalla»)
-  { id: 'dup', label: '⧉ Duplica', show: () => isGm(), act: t => hooks.dupTok && hooks.dupTok(t.id) },
-  { id: 'del', label: '🗑 Elimina', show: () => isGm(), act: t => hooks.delTok && hooks.delTok(t.id) },
-  { id: 'grp', label: '🔗 Gruppo', show: () => isGm(), count: t => t.grp ? S.tokens.filter(x => x.grp === t.grp).length : 0, fill: (box, t) => hooks.groupEd(box, t) },
+  // Duplica / Elimina: se la pedina fa parte di una selezione di più pedine, valgono per tutta la selezione
+  { id: 'dup', label: t => '⧉ Duplica' + selLabel(t), show: () => isGm(), act: t => hooks.dupTok && hooks.dupTok(t.id) },
+  { id: 'del', label: t => '🗑 Elimina' + selLabel(t), show: () => isGm(), act: t => hooks.delTok && hooks.delTok(t.id) },
+  // gruppo: si scelgono le pedine con lo strumento «Seleziona», poi tasto destro su una di loro
+  { id: 'grpMk', label: t => '🔗 Raggruppa le ' + selN(t) + ' pedine', show: t => isGm() && selN(t) >= 2 && !sameGroup(t), act: t => hooks.groupSel && hooks.groupSel(t.id) },
+  { id: 'grpOut', label: '⛓️‍💥 Togli dal gruppo', show: t => isGm() && groupN(t) >= 3, act: t => hooks.ungroupTok && hooks.ungroupTok(t.id) },
+  { id: 'grpOff', label: t => '✂️ Sciogli il gruppo (' + groupN(t) + ')', show: t => isGm() && groupN(t) >= 2, act: t => hooks.dissolveGrp && hooks.dissolveGrp(t.id) },
 ];
 
 export function openTokMenu(id, clientX, clientY) {
@@ -39,8 +49,8 @@ function renderMenu() {
   const t = S.tokens.find(x => x.id === curId);
   if (!t) return closeTokMenu();
   menu.innerHTML = '<div class="tmHead"></div>' + CATS.filter(c => !c.show || c.show(t)).map(c => {
-    const n = c.count ? c.count(t) : 0;
-    return '<div class="tmItem' + (curSub === c.id ? ' on' : '') + '" data-cat="' + c.id + '">' + c.label + (n ? ' <span class="tmCount">' + n + '</span>' : '') + (c.act ? '' : '<span class="tmArrow">▸</span>') + '</div>';
+    const n = c.count ? c.count(t) : 0, lb = typeof c.label === 'function' ? c.label(t) : c.label;
+    return '<div class="tmItem' + (curSub === c.id ? ' on' : '') + '" data-cat="' + c.id + '">' + lb + (n ? ' <span class="tmCount">' + n + '</span>' : '') + (c.act ? '' : '<span class="tmArrow">▸</span>') + '</div>';
   }).join('');
   menu.querySelector('.tmHead').textContent = t.name;
   menu.querySelectorAll('.tmItem').forEach(it => it.onclick = () => {
@@ -53,7 +63,7 @@ function renderMenu() {
 function renderSub() {
   const t = S.tokens.find(x => x.id === curId), cat = CATS.find(c => c.id === curSub);
   if (!t || !cat) { sub.hidden = true; return; }
-  sub.innerHTML = '<div class="tmHead">' + cat.label + '</div><div class="tmSubBody"></div>';
+  sub.innerHTML = '<div class="tmHead">' + (typeof cat.label === 'function' ? cat.label(t) : cat.label) + '</div><div class="tmSubBody"></div>';
   cat.fill(sub.querySelector('.tmSubBody'), t);
   sub.hidden = false;
   // accanto alla voce: a destra del menu, oppure a sinistra se non c'è spazio

@@ -1,11 +1,12 @@
 // Finte Cloud Functions per le prove: eseguono nel browser lo STESSO codice di controllo del server
 // (functions/controlli.js) su un adattatore che imita firebase-admin sopra il Firestore finto.
 import { tira, muovi } from '/functions/controlli.js';
-import { getDoc, setDoc, updateDoc, getDocs, doc, collection } from './firebase-firestore.js';
+import { getDoc, setDoc, updateDoc, getDocs, doc, collection, writeBatch } from './firebase-firestore.js';
 const adm = {
   doc: p => { const r = doc(null, p); return {
     get: async () => { const s = await getDoc(r); return { exists: s.exists(), data: () => s.data() }; },
-    update: o => updateDoc(r, o), set: o => setDoc(r, o) }; },
+    update: o => updateDoc(r, o), set: o => setDoc(r, o), _r: r }; },
+  batch: () => { const b = writeBatch(); return { update: (d, o) => b.update(d._r, o), commit: () => b.commit() }; },
   collection: c => ({
     get: async () => ({ docs: (await getDocs(collection(null, c))).docs.map(s => ({ id: s.id, data: () => s.data() })) }),
     doc: () => { const r = doc(collection(null, c)); return { id: r.id, set: o => setDoc(r, o) }; } }),

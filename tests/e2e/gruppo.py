@@ -43,15 +43,23 @@ with sync_playwright() as p:
         if alt: pg.keyboard.down('Alt')
         pg.mouse.move(x,y); pg.mouse.down(); pg.mouse.move(x+dx*st/2,y+dy*st/2,steps=4); pg.mouse.move(x+dx*st,y+dy*st,steps=4); pg.mouse.up(); pg.wait_for_timeout(1500)
         if alt: pg.keyboard.up('Alt')
+    def nano_click(**kw):   # in alto a sinistra: il gatto sta sugli altri angoli
+        bb=A.locator('#tokens .token:has-text("Marco il Nano")').first.bounding_box(); A.click('#tokens .token:has-text("Marco il Nano")', position={'x':7,'y':7}, **kw)
     newtok('Marco il Nano','Marco'); drag(A,'Marco il Nano',-3,0)
     newtok('Gatto'); A.select_option('#eSize','0.5'); A.wait_for_timeout(800)
     print('taglia minuscola:',db('Gatto').get('size'),'| larghezza 2D',A.evaluate("document.querySelector('#tokens .token.tiny')?.offsetWidth"),'vs',A.evaluate("document.querySelector('#tokens .token:not(.tiny)')?.offsetWidth"))
     mx,my=xy('Marco il Nano'); gx,gy=xy('Gatto')
     # il gatto sull'angolo in alto a destra del nano: mezze caselle
     drag(A,'.tiny',(mx+0.5)-gx,my-gy); print('gatto sulla spalla:',xy('Gatto'),'nano',(mx,my)); assert xy('Gatto')==(mx+0.5,my)
-    # gruppo dal tasto destro
-    A.click('#tokens .token:has-text("Gatto")', button='right'); A.wait_for_timeout(300); A.click('#tokMenu .tmItem[data-cat=grp]'); A.wait_for_timeout(300)
-    A.locator('#tokSub .grpRow:has-text("Marco il Nano") input').check(); A.wait_for_timeout(1200); A.keyboard.press('Escape')
+    # contorno: verde per la pedina del giocatore, rosso per la creatura
+    bc=lambda nm: A.evaluate("[...document.querySelectorAll('#tokens .token')].find(e=>e.textContent.includes('%s')).style.borderColor"%nm)
+    print('contorni:',bc('Marco il Nano'),bc('Gatto')); assert bc('Marco il Nano')=='rgb(63, 185, 80)' and bc('Gatto')=='rgb(210, 59, 59)'
+    # gruppo: Seleziona le due pedine (Maiusc+clic), poi tasto destro → Raggruppa
+    A.click('#toolBtn'); A.click('#toolMenu [data-tool=select]'); A.wait_for_timeout(200)
+    nano_click(modifiers=['Shift']); A.click('#tokens .token.tiny', modifiers=['Shift']); A.wait_for_timeout(300)
+    A.click('#tokens .token.tiny', button='right'); A.wait_for_timeout(300)
+    print('voce:',A.inner_text('#tokMenu .tmItem[data-cat=grpMk]')); A.click('#tokMenu .tmItem[data-cat=grpMk]'); A.wait_for_timeout(1200)
+    A.keyboard.press('Escape'); A.evaluate("(async()=>{const m=await import('/js/gioco/menu.js');m.setTool('move')})()"); A.wait_for_timeout(200)
     g=db('Gatto'); m=db('Marco il Nano'); print('gruppo:',bool(g.get('grp')) and g.get('grp')==m.get('grp'),'| icona 🔗:',A.locator('#tokens .token .grpMark:not([hidden])').count())
     assert g.get('grp') and g.get('grp')==m.get('grp')
     B.wait_for_timeout(800); A.screenshot(path=OUT+'gruppo_gm.png')
@@ -66,10 +74,28 @@ with sync_playwright() as p:
     # 3D: si vedono tutte e due
     A.click('#view3dBtn'); A.wait_for_timeout(4000); print('3D sagome:',A.evaluate("(async()=>{const m=await import('/js/gioco/modelli3d.js');return Object.keys(m.v3.standees).length})()")); A.screenshot(path=OUT+'gruppo_3d.png'); A.click('#view3dBtn'); A.wait_for_timeout(1500)
     # sciogli
-    A.click('#tokens .token:has-text("Marco il Nano")', button='right'); A.wait_for_timeout(300); A.click('#tokMenu .tmItem[data-cat=grp]'); A.wait_for_timeout(300)
-    A.click('#grpOff'); A.wait_for_timeout(1200); A.keyboard.press('Escape')
+    nano_click(button='right'); A.wait_for_timeout(300); A.click('#tokMenu .tmItem[data-cat=grpOff]'); A.wait_for_timeout(1200)
     print('sciolto:',repr(db('Gatto').get('grp')),repr(db('Marco il Nano').get('grp'))); assert not db('Gatto').get('grp') and not db('Marco il Nano').get('grp')
     n=xy('Marco il Nano'); drag(B,'Marco il Nano',1,0); print('dopo: il nano va da solo',xy('Marco il Nano'),'gatto',xy('Gatto')); assert xy('Gatto')==(n[0],n[1]+0.5)
+    # colore scelto dal Master = colore del contorno; ↺ torna al predefinito
+    A.click('[data-pane=pTok]'); A.click('#tlist .titem:has-text("Gatto")'); A.wait_for_timeout(400)
+    A.evaluate("(()=>{const c=document.getElementById('eColor');c.value='#2266ff';c.dispatchEvent(new Event('change'))})()"); A.wait_for_timeout(900)
+    print('contorno scelto:',bc('Gatto')); assert bc('Gatto')=='rgb(34, 102, 255)'
+    A.click('#eColorDef'); A.wait_for_timeout(900); print('predefinito:',bc('Gatto')); assert bc('Gatto')=='rgb(210, 59, 59)'
+    # gruppo di tre: il Master lo trascina e tutti arrivano spostati della stessa quantità
+    newtok('Lupo'); A.evaluate("(async()=>{const m=await import('/js/gioco/menu.js');m.setTool('select')})()"); A.wait_for_timeout(200)
+    nano_click(modifiers=['Shift']); A.click('#tokens .token:has-text("Lupo")', modifiers=['Shift'])
+    A.click('#tokens .token.tiny', modifiers=['Shift']); A.wait_for_timeout(300)
+    A.click('#tokens .token:has-text("Lupo")', button='right'); A.wait_for_timeout(300); A.click('#tokMenu .tmItem[data-cat=grpMk]'); A.wait_for_timeout(1200)
+    A.keyboard.press('Escape'); A.evaluate("(async()=>{const m=await import('/js/gioco/menu.js');m.setTool('move')})()"); A.wait_for_timeout(200)
+    before={nm:xy(nm) for nm in ['Marco il Nano','Lupo','Gatto']}
+    drag(A,'Lupo',2,-1); after={nm:xy(nm) for nm in before}; print('gruppo di 3:',before,'→',after)
+    assert all(after[k]==(before[k][0]+2,before[k][1]-1) for k in before)
+    # togli dal gruppo (con tre pedine) e annulla
+    A.click('#tokens .token:has-text("Lupo")', button='right'); A.wait_for_timeout(300); A.click('#tokMenu .tmItem[data-cat=grpOut]'); A.wait_for_timeout(1200)
+    print('Lupo fuori:',repr(db('Lupo').get('grp')),'altri insieme:',db('Gatto').get('grp')==db('Marco il Nano').get('grp')!=None); assert not db('Lupo').get('grp') and db('Gatto').get('grp')
+    A.keyboard.press('Control+z'); A.wait_for_timeout(900); print('annulla: Lupo di nuovo nel gruppo',db('Lupo').get('grp')==db('Gatto').get('grp')); assert db('Lupo').get('grp')==db('Gatto').get('grp')
+    A.click('#tokens .token:has-text("Lupo")', button='right'); A.wait_for_timeout(300); A.click('#tokMenu .tmItem[data-cat=grpOff]'); A.wait_for_timeout(1200)
     # taglia di nuovo normale: torna su una casella intera
     A.click('[data-pane=pTok]'); A.click('#tlist .titem:has-text("Gatto")'); A.wait_for_timeout(400); A.select_option('#eSize','1'); A.wait_for_timeout(900); print('gatto taglia 1:',xy('Gatto'))
     print('errori',errs); b.close()

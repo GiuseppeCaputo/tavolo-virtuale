@@ -11,7 +11,9 @@ function nuovoDb() {
   let n = 0;
   const upd = (o, d) => { for (const k in d) { if (k.includes('.')) { const [a, b] = k.split('.'); o[a] = o[a] || {}; o[a][b] = d[k]; } else o[k] = d[k]; } };
   const db = {
-    doc: p => ({ get: async () => snap(p), update: async o => { if (!(p in D)) throw new Error('nf'); upd(D[p], o); }, set: async o => { D[p] = o; } }),
+    doc: p => ({ p, get: async () => snap(p), update: async o => { if (!(p in D)) throw new Error('nf'); upd(D[p], o); }, set: async o => { D[p] = o; } }),
+    // scrittura in blocco: si applica tutta al commit (e se un documento manca non cambia niente)
+    batch: () => { const ops = []; return { update: (r, o) => ops.push([r.p, o]), commit: async () => { if (ops.some(([p]) => !(p in D))) throw new Error('nf'); ops.forEach(([p, o]) => upd(D[p], o)); } }; },
     collection: c => ({
       get: async () => ({ docs: Object.keys(D).filter(k => k.startsWith(c + '/') && k.split('/').length === c.split('/').length + 1).map(snap) }),
       doc: () => { const id = 'r' + (++n), p = c + '/' + id; return { id, set: async o => { D[p] = o; } }; },

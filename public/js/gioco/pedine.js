@@ -5,7 +5,7 @@
 //                   PF solo per le pedine dei giocatori e solo se non sono 🙈
 //   tokenPriv/{id}  i dati completi (PF, barre anche 🙈, CA): li leggono il Master e il proprietario
 //   gmTokens/{id}   le pedine nascoste ai giocatori, per intero: solo il Master
-// Gruppo: grp = id del gruppo (lo crea il Master dal tasto destro). Spostando una pedina si spostano tutte quelle
+// Gruppo: grp = id del gruppo (il Master sceglie le pedine con «Seleziona», poi tasto destro → Raggruppa). Spostando una pedina si spostano tutte quelle
 // del gruppo; lo muove il Master e ogni giocatore che ci ha una pedina sua. Taglia ½ = minuscola (¼ di casella):
 // sta anche sulle mezze caselle, per esempio sull'angolo di una pedina più grande («in spalla», con un gruppo).
 import { db, doc, collection, updateDoc, writeBatch, chiama } from '../firebase.js';
@@ -29,6 +29,10 @@ const ref = (col, id) => doc(db, 'tables', tid, col, id);
 const isPlayer = uid => !!uid && S.members.some(m => m.id === uid && m.role === 'player');
 // Nome delle creature (mostri e PNG): nascosto ai giocatori finché il Master non spunta «Nome visibile ai
 // giocatori» (nv). Il nome vero sta nei dati riservati; in quelli pubblici il nome è vuoto.
+// colore del contorno: quello scelto dal Master, altrimenti verde per le pedine dei giocatori e rosso per le creature
+// (il vecchio rosso scuro di prima conta come «non scelto»)
+export const OLD_COLOR = '#7f1d1d', PG_COLOR = '#3fb950', MON_COLOR = '#d23b3b';
+export const tokColor = t => (t && t.color && t.color !== OLD_COLOR) ? t.color : (t && isPlayer(t.owner) ? PG_COLOR : MON_COLOR);
 export const nameHidden = t => !!t && !isPlayer(t.owner) && !t.nv;
 export const shownName = t => (t && t.name) || 'Creatura';
 
@@ -73,7 +77,7 @@ function pubForm(t) {
   const hideName = nameHidden(t);
   // il giocatore salva la posizione com'è nel database (la cambia solo il server, anche quella del suo gruppo)
   const raw = !isGm() && pub[t.id] ? at(pub[t.id]) : t;
-  const o = { name: hideName ? '' : t.name, color: t.color || '#7f1d1d', x: raw.x, y: raw.y, size: t.size || 1, owner: t.owner || '', scene: t.scene || S.scene };
+  const o = { name: hideName ? '' : t.name, color: (t.color && t.color !== OLD_COLOR) ? t.color : '', x: raw.x, y: raw.y, size: t.size || 1, owner: t.owner || '', scene: t.scene || S.scene };
   if (o.scene === '*') o.pos = Object.assign({}, t.pos, { [S.scene]: { x: raw.x, y: raw.y } });   // posizione in questa scena
   if (t.grp) o.grp = t.grp;                                    // gruppo: si muove insieme
   if (t.createdAt) o.createdAt = t.createdAt;
@@ -154,34 +158,45 @@ export function moveTokensBy(ids, dc, dr) {
 }
 export const tokPosRef = t => ref(t.hidden ? 'gmTokens' : 'tokens', t.id);
 
-/* ---------- gruppi (solo Master, dal menu del tasto destro) ---------- */
-// sottomenu «🔗 Gruppo»: le pedine della scena da spuntare; spuntarne una la unisce al gruppo di questa
-function renderGroupEd(box, t) {
-  const mine = groupOf(t), ids = new Set(mine.map(o => o.id));
-  const others = S.tokens.filter(o => o.id !== t.id).sort((a, b) => (ids.has(b.id) - ids.has(a.id)) || (isPlayer(b.owner) - isPlayer(a.owner)) || shownName(a).localeCompare(shownName(b)));
-  box.innerHTML = '<p class="small muted">Le pedine del gruppo si muovono insieme. Lo muovi tu e ogni giocatore che ci ha una sua pedina. ' +
-    'Alt mentre trascini: muovi solo quella pedina (per sistemarle).</p>' +
-    (others.length ? '<div class="grpList">' + others.map(o => '<label class="grpRow"><input type="checkbox" value="' + o.id + '"' + (ids.has(o.id) ? ' checked' : '') + '><span>' +
-      esc(shownName(o)) + (o.owner ? ' <span class="muted small">· ' + esc(memberName(o.owner)) + '</span>' : '') + (o.grp && !ids.has(o.id) ? ' <span class="muted small">· in un altro gruppo</span>' : '') + '</span></label>').join('') + '</div>'
-      : '<p class="small muted">Nessun\'altra pedina in questa scena.</p>') +
-    (mine.length > 1 ? '<button class="btn wide danger" id="grpOff">Sciogli il gruppo</button>' : '');
-  box.querySelectorAll('.grpRow input').forEach(c => c.onchange = () => {
-    const o = S.tokens.find(x => x.id === c.value); if (!o) return;
-    if (c.checked) {
-      const gid = t.grp || doc(collection(db, 'tables', tid, 'tokens')).id;
-      if (!t.grp) change(t.id, { grp: gid });
-      const old = groupOf(o).filter(x => x.id !== o.id);
-      change(o.id, { grp: gid });
-      if (o.grp && o.grp !== gid && old.length === 1) change(old[0].id, { grp: '' });   // il suo vecchio gruppo resta da solo
-    } else {
-      change(o.id, { grp: '' });
-      if (groupOf(t).filter(x => x.id !== o.id).length <= 1) change(t.id, { grp: '' });
-    }
+/* ---------- gruppi (solo Master: si scelgono le pedine con «Seleziona», poi tasto destro → Raggruppa) ---------- */
+// scrive il campo grp di più pedine in un colpo solo, come un'unica azione da annullare
+async function setGroups(map, label) {
+  const ids = Object.keys(map).filter(id => S.tokens.some(t => t.id === id));
+  if (!ids.length) return;
+  await undoable(label, ids.flatMap(tokRefs), async () => {
+    const b = writeBatch(db);
+    ids.forEach(id => {
+      const t = Object.assign({}, S.tokens.find(x => x.id === id), { grp: map[id] || '' });
+      if (!t.grp) delete t.grp;
+      if (t.hidden) b.set(ref('gmTokens', id), fullForm(t));
+      else { b.set(ref('tokens', id), pubForm(t)); b.set(ref('tokenPriv', id), privForm(t)); }
+    });
+    await b.commit();
   });
-  const off = box.querySelector('#grpOff');
-  if (off) off.onclick = () => groupOf(t).forEach(o => change(o.id, { grp: '' }));
 }
-hooks.groupEd = renderGroupEd;
+// unisce le pedine in un gruppo nuovo; un vecchio gruppo che resta con una sola pedina si scioglie
+export async function groupTokens(ids) {
+  if (ids.length < 2) return;
+  const gid = doc(collection(db, 'tables', tid, 'tokens')).id, map = {}, inNew = new Set(ids);
+  ids.forEach(id => { map[id] = gid; });
+  new Set(ids.map(id => (S.tokens.find(t => t.id === id) || {}).grp).filter(Boolean)).forEach(old => {
+    const rest = S.tokens.filter(t => t.grp === old && !inNew.has(t.id));
+    if (rest.length === 1) map[rest[0].id] = '';
+  });
+  await setGroups(map, 'Raggruppa ' + ids.length + ' pedine');
+}
+// toglie una pedina dal suo gruppo (se ne resta una sola, il gruppo si scioglie)
+export async function ungroupToken(id) {
+  const t = S.tokens.find(x => x.id === id); if (!t || !t.grp) return;
+  const rest = groupOf(t).filter(o => o.id !== id), map = { [id]: '' };
+  if (rest.length === 1) map[rest[0].id] = '';
+  await setGroups(map, 'Togli dal gruppo');
+}
+export async function dissolveGroup(id) {
+  const t = S.tokens.find(x => x.id === id); if (!t || !t.grp) return;
+  const map = {}; groupOf(t).forEach(o => { map[o.id] = ''; });
+  await setGroups(map, 'Sciogli il gruppo');
+}
 hooks.changeTok = (id, f) => change(id, f);
 // modifica: subito a schermo, salvataggio dopo 0,4 s (più clic di fila = un solo salvataggio)
 const timers = {};
@@ -256,7 +271,7 @@ export function renderTokens() {
     const s = (t.size || 1) * g.size;
     el.style.left = (g.ox + t.x * g.size) + 'px'; el.style.top = (g.oy + t.y * g.size) + 'px';
     el.style.width = el.style.height = s + 'px';
-    el.style.background = t.color || '#7f1d1d';
+    el.style.borderColor = tokColor(t);
     el.style.fontSize = Math.max(10, s * .36) + 'px';
     el.querySelector('.ini').textContent = t.name ? initials(t.name) : '?';
     const face = el.querySelector('.face');
@@ -326,7 +341,7 @@ function tokenDown(e) {
     const oe = $('tokens').querySelector('[data-id="' + o.id + '"]');
     return oe && { t: o, el: oe, left: parseFloat(oe.style.left), top: parseFloat(oe.style.top) };
   }).filter(Boolean);
-  drag = { id: t.id, el, sx: w.x, sy: w.y, left: parseFloat(el.style.left), top: parseFloat(el.style.top), moved: false, fx: t.x, fy: t.y, size: t.size || 1, color: t.color, step: STEP(t), solo, others };
+  drag = { id: t.id, el, sx: w.x, sy: w.y, left: parseFloat(el.style.left), top: parseFloat(el.style.top), moved: false, fx: t.x, fy: t.y, size: t.size || 1, color: tokColor(t), step: STEP(t), solo, others };
   if (others.some(o => (o.t.size || 1) >= 1)) drag.step = 1;
   window.addEventListener('pointermove', dragMove);
   window.addEventListener('pointerup', dragEnd);
@@ -338,9 +353,10 @@ function dragMove(e) {
   const p = toWorld(e), dx = p.x - drag.sx, dy = p.y - drag.sy;
   if (!drag.moved) { if ((Math.abs(dx) + Math.abs(dy)) * S.cam.z < 5) return; drag.moved = true; drag.el.classList.add('dragging'); drag.others.forEach(o => o.el.classList.add('dragging')); }
   drag.el.style.left = (drag.left + dx) + 'px'; drag.el.style.top = (drag.top + dy) + 'px';
-  const g = grid(), [cx, cy] = snap(drag, dx, dy);
+  const [cx, cy] = snap(drag, dx, dy);
   const ddx = cx - drag.fx, ddy = cy - drag.fy;
-  drag.others.forEach(o => { o.el.style.left = (o.left + ddx * g.size) + 'px'; o.el.style.top = (o.top + ddy * g.size) + 'px'; });
+  // il resto del gruppo segue il dito esattamente come la pedina trascinata (al rilascio tutti cadono sulla stessa casella di scarto)
+  drag.others.forEach(o => { o.el.style.left = (o.left + dx) + 'px'; o.el.style.top = (o.top + dy) + 'px'; });
   // per i giocatori: casella con un oggetto o nella nebbia = pedina e freccia rosse (al rilascio la pedina torna indietro)
   const bad = (x, y, sz) => onProp(x, y, sz) || !areaClear(x, y, sz);
   const blocked = !isGm() && (bad(cx, cy, drag.size) || drag.others.some(o => bad(o.t.x + ddx, o.t.y + ddy, o.t.size || 1)));
@@ -401,7 +417,7 @@ function renderTokList() {
   S.tokens.slice().sort((a, b) => (a.owner ? 0 : 1) - (b.owner ? 0 : 1) || shownName(a).localeCompare(shownName(b))).forEach(t => {
     const d = document.createElement('div'); d.className = 'titem' + (S.selected === t.id ? ' sel' : '');
     d.innerHTML = '<span class="sw"></span><span class="n"></span><span class="meta"></span>';
-    d.querySelector('.sw').style.background = t.img ? 'center/cover url("' + t.img.replace(/"/g, '%22') + '")' : (t.color || '#7f1d1d');
+    d.querySelector('.sw').style.background = t.img ? 'center/cover url("' + t.img.replace(/"/g, '%22') + '")' : tokColor(t);
     d.querySelector('.n').textContent = shownName(t);
     d.querySelector('.meta').textContent = [groupOf(t).length > 1 ? '🔗 gruppo' : '', t.hidden ? (t.fogHidden ? 'nella nebbia' : 'nascosta') : '', t.scene === '*' ? 'tutte le scene' : '', t.maxHp > 0 && t.hp !== undefined ? t.hp + '/' + t.maxHp + ' PF' : '', isGm() ? (t.owner ? memberName(t.owner) : 'Master') : ''].filter(Boolean).join(' · ');
     d.onclick = () => { select(t.id); centerOn(t); };
@@ -423,7 +439,7 @@ function renderEditor() {
   } else {
     const opts = '<option value="">Master (PNG o mostro)</option>' + S.members.filter(m => m.role === 'player').map(m => '<option value="' + esc(m.id) + '">' + esc(m.name) + '</option>').join('');
     ed.innerHTML =
-      '<div class="row"><label>Nome</label><input type="text" id="eName" maxlength="40"><input type="color" id="eColor"></div>' +
+      '<div class="row"><label>Nome</label><input type="text" id="eName" maxlength="40"><input type="color" id="eColor" title="Colore del contorno"><button class="btn" id="eColorDef" title="Contorno predefinito (verde per i giocatori, rosso per le creature)">↺</button></div>' +
       '<div class="row"><label>CA</label><input type="number" id="eCa" style="width:80px;flex:none"><span class="small muted">vista solo da te e dal proprietario</span></div>' +
       '<div class="row imgRow"><label>Immagine</label><img class="thumb" id="eThumb" alt="" hidden>' +
       '<label class="btn" style="min-width:0;margin:0">🖼 Scegli…<input type="file" id="eImg" accept="image/*" hidden></label>' +
@@ -437,7 +453,7 @@ function renderEditor() {
       '<div class="row"><label style="min-width:0"><input type="checkbox" id="eHid"> Nascosta ai giocatori' + (t.fogHidden ? ' (dalla nebbia)' : '') + '</label>' +
       '<button class="btn danger" id="eDel" style="margin-left:auto">Elimina</button></div>' +
       '<div id="barsEd"></div>';
-    ed.querySelector('#eName').value = t.name; ed.querySelector('#eColor').value = t.color || '#7f1d1d';
+    ed.querySelector('#eName').value = t.name; ed.querySelector('#eColor').value = tokColor(t);
     ed.querySelector('#eCa').value = t.ca ?? ''; ed.querySelector('#eSize').value = String(t.size || 1);
     ed.querySelector('#eOwner').value = t.owner || ''; ed.querySelector('#eHid').checked = !!t.hidden;
     ed.querySelector('#eAll').checked = t.scene === '*';
@@ -472,6 +488,9 @@ function renderEditor() {
     ed.querySelector('#eImgDel').onclick = () => { const old = t.imgPath; change(t.id, { img: '', imgPath: '' }); dropImage(old, t.id); };
     ed.querySelector('#eName').onchange = e => set({ name: e.target.value.trim().slice(0, 40) || 'Pedina' });
     ed.querySelector('#eColor').onchange = e => set({ color: e.target.value });
+    const cDef = ed.querySelector('#eColorDef');
+    cDef.hidden = !(t.color && t.color !== OLD_COLOR);
+    cDef.onclick = () => { set({ color: '' }); cDef.hidden = true; ed.querySelector('#eColor').value = tokColor(Object.assign({}, t, { color: '' })); };
     ed.querySelector('#eCa').onchange = e => set({ ca: e.target.value === '' ? '' : Math.max(0, Math.min(50, Math.round(Number(e.target.value) || 0))) });
     // da minuscola a più grande: torna su una casella intera
     ed.querySelector('#eSize').onchange = e => { const v = Number(e.target.value); set(v >= 1 ? { size: v, x: Math.floor(t.x), y: Math.floor(t.y) } : { size: v }); };
@@ -526,7 +545,7 @@ $('addTok').onclick = async () => {
   }
   // la pedina nuova nasce nascosta ai giocatori: il Master la prepara e poi la mostra
   try {
-    const [id] = await createTokens([{ name: 'Mostro', color: '#7f1d1d', x, y, size: 1, owner: '', hp: 10, maxHp: 10, bars: [], scene: S.scene, hidden: true }], 'Nuova pedina');
+    const [id] = await createTokens([{ name: 'Mostro', color: '', x, y, size: 1, owner: '', hp: 10, maxHp: 10, bars: [], scene: S.scene, hidden: true }], 'Nuova pedina');
     select(id);
   } catch (er) { toast(errMsg(er), true); }
 };

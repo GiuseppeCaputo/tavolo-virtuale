@@ -17,7 +17,7 @@ import { centerOn } from './camera.js';
 import { loadBest, findMon } from './bestiario.js';
 import { condIconsHTML } from './condizioni.js';
 import { dsHTML } from './tirimorte.js';
-import { nameHidden } from './pedine.js';
+import { nameHidden, tokColor } from './pedine.js';
 
 const C = { pub: null, gm: null, mode: '', unsub: [], lastPub: '', min: false, open: false, prevTurn: undefined, prevOn: false, first: true };
 const floatWin = $('cbWin'), dockBox = $('cbDock');
@@ -285,7 +285,7 @@ function turnTokens() {
 function avatar(id, color) {
   const t = tok(id);
   if (t && t.img) return '<span class="cbAv" style="background:center/cover url(&quot;' + esc(t.img) + '&quot;)"></span>';
-  return '<span class="cbAv" style="background:' + esc((t && t.color) || color || '#555') + '">' + esc(t && t.name ? initials(t.name) : '?') + '</span>';
+  return '<span class="cbAv" style="background:' + esc(t ? tokColor(t) : (color || '#555')) + '">' + esc(t && t.name ? initials(t.name) : '?') + '</span>';
 }
 const condsOf = ids => { const t = tok(ids[0]); return t ? condIconsHTML(t, 4) + dsHTML(t) : ''; };
 

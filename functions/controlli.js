@@ -94,9 +94,12 @@ export async function muovi(db, uid, data) {
       if (fog.on && cellsOf(nx, ny, sz).some(k => !rev.has(k))) throw new Errore('failed-precondition', 'Lì c\'è la nebbia: non puoi andarci');
     }
   }
+  // tutte insieme in un'unica scrittura: chi guarda vede il gruppo muoversi in blocco, non una pedina alla volta
+  const b = db.batch();
   for (const m of list) {
     const p0 = posOf(m.p), nx = p0.x + dx, ny = p0.y + dy;
-    await db.doc(base + '/' + m.col + '/' + m.id).update(m.p.scene === '*' ? { ['pos.' + active]: { x: nx, y: ny } } : { x: nx, y: ny });
+    b.update(db.doc(base + '/' + m.col + '/' + m.id), m.p.scene === '*' ? { ['pos.' + active]: { x: nx, y: ny } } : { x: nx, y: ny });
   }
+  await b.commit();
   return { x, y };
 }

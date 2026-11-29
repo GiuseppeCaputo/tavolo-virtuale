@@ -279,7 +279,7 @@ async function addToScene(m, qty, rolled, hidden) {
   const list = spots.map(([x, y]) => {
     n++;
     const hp = (rolled && rollHp(m.dv)) || Number(m.pf) || 1;
-    const t = { name: (qty > 1 || n > 1) ? base + ' ' + n : base, color: '#7f1d1d', x, y, size: sz, owner: '', hp, maxHp: hp, ca: Number(m.ca) || 0, mon: m.id, bars: [], hidden, scene: S.scene };
+    const t = { name: (qty > 1 || n > 1) ? base + ' ' + n : base, color: '', x, y, size: sz, owner: '', hp, maxHp: hp, ca: Number(m.ca) || 0, mon: m.id, bars: [], hidden, scene: S.scene };
     if (img) { t.img = img.img; t.imgPath = img.imgPath; }
     return t;
   });
