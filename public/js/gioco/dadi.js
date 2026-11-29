@@ -5,7 +5,7 @@ import { $, S, tid, on, emit, toast, errMsg, esc, confirmInline, memberName, use
 
 // Il tiro lo fa il server (funzione «tira»): nessuno può truccare il risultato dal proprio browser.
 // secret: tiro segreto, salvato in gmRolls. Del Master: lo vede solo lui. Di un giocatore: lo vedono lui e il Master,
-//   gli altri vedono solo un segnaposto («ha fatto un tiro segreto»). Se non è indicato, vale la casella 🔒 del pannello.
+//   gli altri non vedono niente. Se non è indicato, vale la casella 🔒 del pannello.
 // opt.ini: id della pedina, se è il tiro d'iniziativa (il combattimento lo usa da solo)
 let busy = 0;
 const shown = new Set();          // tiri già mostrati nel riquadro (dalla risposta del server o dal database: mai due volte)
@@ -43,14 +43,12 @@ setInterval(warm, 10 * 60 * 1000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') warm(); });
 // i tiri arrivano da due raccolte (pubblici e segreti): si uniscono in ordine di tempo
 let pubRolls = [], gmRolls = [], loadedPub = false, loadedGm = false;
-// il segnaposto di un tiro segreto sparisce per chi vede anche il tiro vero (il Master e chi l'ha fatto)
+// (i vecchi segnaposto «ha fatto un tiro segreto» di prima non si mostrano più)
 function mergeRolls() {
-  const real = new Set(gmRolls.map(r => r.stub).filter(Boolean));
-  S.rolls = pubRolls.filter(r => !real.has(r.id)).concat(gmRolls).sort((a, b) => b.ts - a.ts).slice(0, 40);
+  S.rolls = pubRolls.filter(r => !r.hid).concat(gmRolls).sort((a, b) => b.ts - a.ts).slice(0, 40);
   S.rollsLoaded = loadedPub && loadedGm;
   emit('tiri');
 }
-const isStub = r => !!r.hid;
 export function setRolls(list) { pubRolls = list; loadedPub = true; mergeRolls(); }
 export function setGmRolls(list) { gmRolls = list; loadedGm = true; mergeRolls(); }
 /* ---------- pannello: [n] [dado] + [mod], vantaggio/normale/svantaggio, motivo, segreto, Lancia ---------- */
@@ -82,7 +80,9 @@ $('rollLabel').addEventListener('keydown', e => { if (e.key === 'Enter') $('roll
 diceUI();
 $('clearRolls').onclick = async e => {
   if (!confirmInline(e.currentTarget)) return;
-  try { const b = writeBatch(db); S.rolls.forEach(r => b.delete(doc(db, 'tables', tid, r.secret ? 'gmRolls' : 'rolls', r.id))); await b.commit(); } catch (er) { toast(errMsg(er), true); }
+  // tutto: tiri pubblici (anche i vecchi segnaposto), segreti del Master e dei giocatori
+  const refs = pubRolls.map(r => doc(db, 'tables', tid, 'rolls', r.id)).concat(gmRolls.map(r => doc(db, 'tables', tid, 'gmRolls', r.id)));
+  try { for (let i = 0; i < refs.length; i += 400) { const b = writeBatch(db); refs.slice(i, i + 400).forEach(r => b.delete(r)); await b.commit(); } } catch (er) { toast(errMsg(er), true); }
 };
 
 /* ---------- storico e riquadro ---------- */
@@ -96,24 +96,16 @@ function renderRolls() {
   if (S.rollsLoaded) seenRolls = new Set(rolls.map(r => r.id));
   fresh.slice(0, 4).reverse().forEach(r => {
     shown.add(r.id);
-    // il segnaposto aspetta un attimo: se nel frattempo arriva il tiro vero (Master), si mostra solo quello
-    if (isStub(r)) setTimeout(() => { if (S.rolls.some(x => x.id === r.id)) rollPopup(r); }, 900);
-    else rollPopup(r);
+    rollPopup(r);
   });
-  box.innerHTML = rolls.map(r => isStub(r) ? stubHTML(r) : '<div class="roll' + (r.crit ? ' ' + r.crit : '') + '" style="border-left-color:' + userColor(r.by) + '">' +
+  box.innerHTML = rolls.map(r => '<div class="roll' + (r.crit ? ' ' + r.crit : '') + '" style="border-left-color:' + userColor(r.by) + '">' +
     '<div class="top"><div><span class="who" style="color:' + userColor(r.by) + '">' + esc(r.name || memberName(r.by)) + '</span>' + (r.label ? '<span class="small muted"> · ' + esc(r.label) + '</span>' : '') +
       (r.secret ? '<span class="badge">🔒 segreto</span>' : '') + (r.crit === 'max' ? '<span class="badge c">20 naturale!</span>' : r.crit === 'min' ? '<span class="badge">1 naturale</span>' : '') + '</div>' +
     '<div class="tot">' + esc(r.total) + '</div></div><div class="det">' + esc(r.formula + ' → ' + detText(r)) + ' · ' + new Date(r.ts).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) + '</div></div>').join('') ||
     '<p class="small muted">Nessun tiro ancora.</p>';
 }
-function stubHTML(r) {
-  return '<div class="roll stub" style="border-left-color:' + userColor(r.by) + '"><div class="top"><div><span class="who" style="color:' + userColor(r.by) + '">' + esc(r.name || memberName(r.by)) + '</span>' +
-    '<span class="small muted"> · tiro segreto</span><span class="badge">🔒</span></div><div class="tot">?</div></div>' +
-    '<div class="det">lo vede solo il Master · ' + new Date(r.ts).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) + '</div></div>';
-}
 // riquadro in basso: resta circa 6 secondi (clic per chiuderlo subito)
 function rollPopup(r) {
-  if (isStub(r)) r = Object.assign({}, r, { total: '?', label: 'tiro segreto', formula: 'lo vede solo il Master', parts: [] });
   const d = document.createElement('div');
   d.className = 'rpop' + (r.crit ? ' ' + r.crit : ''); d.style.borderLeftColor = userColor(r.by);
   d.innerHTML = '<span class="rt"></span><span class="ri"><div class="rw"></div><div class="rd"></div></span>';

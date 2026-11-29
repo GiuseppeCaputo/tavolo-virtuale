@@ -16,8 +16,8 @@ async function membro(db, tid, uid) {
 }
 
 /* Tiro di dado: {tid, formula, label, secret, ini} → il risultato viene scritto in rolls, o in gmRolls se segreto.
-   Segreto del Master: lo vede solo il Master. Segreto di un giocatore: lo vedono lui e il Master; in rolls resta
-   solo un segnaposto senza risultato né motivo («Marco ha fatto un tiro segreto»), collegato al tiro vero (stub).
+   Segreto del Master: lo vede solo il Master. Segreto di un giocatore: lo vedono lui e il Master; gli altri non sanno
+   nemmeno che c'è stato.
    ini: id della pedina di cui è il tiro d'iniziativa (solo il proprietario o il Master) → il combattimento lo usa. */
 export async function tira(db, uid, data, rnd) {
   // «riscaldamento»: il browser chiama la funzione a vuoto all'apertura del tavolo, così il primo tiro
@@ -41,10 +41,7 @@ export async function tira(db, uid, data, rnd) {
   if (ini) doc.ini = ini;
   if (secret) doc.secret = true;
   const ref = db.collection('tables/' + d.tid + '/' + (secret ? 'gmRolls' : 'rolls')).doc();
-  let stub = null;
-  if (secret && !gm) { stub = db.collection('tables/' + d.tid + '/rolls').doc(); doc.stub = stub.id; }
-  await ref.set(doc);                    // prima il tiro vero, poi il segnaposto: chi vede tutti e due nasconde il segnaposto
-  if (stub) await stub.set({ by: uid, name, formula: '', label: '', total: null, parts: [], crit: '', ts, secret: true, hid: true });
+  await ref.set(doc);
   return Object.assign({ id: ref.id }, doc);       // il risultato completo: il browser lo mostra subito
 }
 

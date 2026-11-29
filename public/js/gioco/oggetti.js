@@ -41,9 +41,22 @@ export function propSize(k, s) {
   const g = grid(), u = g.size / 1.5 * (s || 1), f = PROP_FOOT[k] || [1, 1, 'r', 0];
   return [Math.max(f[0] * u, 10), Math.max(f[1] * u, 10)];
 }
-// aggancio alla griglia: un lato che occupa un numero pari di caselle si centra su una linea, dispari al centro della casella
+// aggancio alla griglia: un lato che occupa un numero pari di caselle si centra su una linea, dispari al centro della casella.
+// Oggetti piccoli (calice, candela, libro…): un quarto di casella. Oggetti appesi (lanterna, torcia, mensola, stendardo):
+// il retro sul bordo della casella cliccata, dalla parte opposta al davanti (contro il muro).
 function snapProp(k, rot, s, px, py) {
-  const g = grid(), f = PROP_FOOT[k] || [1, 1], r = ((rot % 180) + 180) % 180;
+  const g = grid(), f = PROP_FOOT[k] || [1, 1], r = ((rot % 180) + 180) % 180, md = MOD[k];
+  if (md && md.sopra) {
+    const q = g.size / 2, at = (p, o) => Math.round(o + (Math.floor((p - o) / q) + .5) * q);
+    return [at(px, g.ox), at(py, g.oy)];
+  }
+  if (md && md.y > 0 && md.fronte && rot % 90 === 0) {
+    const a = rot * Math.PI / 180, bx = Math.round(Math.sin(a)), by = Math.round(-Math.cos(a));   // verso del retro
+    const hd = f[1] * (s || 1) * g.size / 1.5 / 2;
+    const cell = (p, o) => o + (Math.floor((p - o) / g.size) + .5) * g.size;
+    const edge = (p, o, b) => o + (Math.floor((p - o) / g.size) + (b > 0 ? 1 : 0)) * g.size - b * hd;
+    return [Math.round(bx ? edge(px, g.ox, bx) : cell(px, g.ox)), Math.round(by ? edge(py, g.oy, by) : cell(py, g.oy))];
+  }
   let w = f[0] * (s || 1), d = f[1] * (s || 1);
   if (r === 90) [w, d] = [d, w];
   const straight = r % 90 === 0;
@@ -158,7 +171,8 @@ function ghost(e) {
   if (gh) gh.remove();
   if (!editing() || !e || op) return;
   const p = toWorld(e);
-  if (propAt(p)) { vp.style.cursor = 'move'; return; }
+  const h = propAt(p);
+  if (h && !(MOD[kind] && MOD[kind].sopra && !(MOD[h.k] && MOD[h.k].sopra) && h.id !== selId)) { vp.style.cursor = 'move'; return; }
   const so = selId && propsEff().find(o => o.id === selId);
   if (so) { const [kx, ky, kr] = knobPos(so); if (Math.hypot(p.x - kx, p.y - ky) < kr * 1.4) { vp.style.cursor = 'grab'; return; } }
   vp.style.cursor = '';
@@ -247,7 +261,9 @@ function propDown(e) {
   }
   // 2) oggetto esistente: selezione e trascinamento
   const hit = propAt(p);
-  if (hit) { select(hit.id); return startOp(e, { mode: 'move', o: hit, dx: hit.x - p.x, dy: hit.y - p.y }); }
+  // con un oggetto piccolo scelto nel pannello, il clic su un mobile ce lo appoggia sopra (invece di prendere il mobile)
+  const onTop = hit && MOD[kind] && MOD[kind].sopra && !(MOD[hit.k] && MOD[hit.k].sopra) && hit.id !== selId;
+  if (hit && !onTop) { select(hit.id); return startOp(e, { mode: 'move', o: hit, dx: hit.x - p.x, dy: hit.y - p.y }); }
   // 3) casella vuota: il primo clic fuori deseleziona soltanto, poi si piazza
   if (selId) return select(null);
   if (S.props.length >= MAX_OGGETTI) return toast('Troppi oggetti su questa mappa (massimo ' + MAX_OGGETTI + ')', true);

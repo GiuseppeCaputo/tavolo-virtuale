@@ -84,4 +84,29 @@ with sync_playwright() as p:
     A.click('#toolBtn'); A.wait_for_timeout(100)
     if not A.is_visible('#propsClear'): A.click('.mgrp[data-g=props] .mhead')
     A.click('#propsClear'); A.click('#propsClear'); A.wait_for_timeout(500); print('dopo cancella tutti:',props_db(A))
+    # oggetti piccoli: un quarto di casella, e sopra un mobile ci si appoggiano invece di prendere il mobile
+    A.click('#toolBtn'); A.wait_for_timeout(100)
+    if not A.is_visible('[data-tool=props]'): A.click('.mgrp[data-g=props] .mhead')
+    A.click('[data-tool=props]'); A.click('#propCats [data-c=mobili]'); A.click('#propPal [data-k=tavolo]'); x,y=scr(A,425,325); A.mouse.click(x,y); A.wait_for_timeout(400)
+    A.click('#propCats [data-c=oggetti]'); A.click('#propPal [data-k=calice]')
+    x,y=scr(A,440,310); A.mouse.click(x,y); A.wait_for_timeout(300); A.mouse.click(x,y); A.wait_for_timeout(400)
+    ca=[p for p in props_db(A) if p[0]=='calice']; print('calice sul tavolo:',ca,'| oggetti',[p[0] for p in props_db(A)]); assert len(ca)==1 and ca[0][1:3]==[438,313]
+    # vicino al muro: angolo della casella (quarto in alto a sinistra)
+    x,y=scr(A,652,104); A.mouse.click(x,y); A.wait_for_timeout(300); A.mouse.click(x,y); A.wait_for_timeout(400)
+    ca=sorted(p[1:3] for p in props_db(A) if p[0]=='calice'); print('calici:',ca); assert [663,113] in ca
+    # lanterna appesa: il retro sul bordo alto della casella cliccata
+    A.click('#propCats [data-c=luci]'); A.click('#propPal [data-k=lanterna]'); x,y=scr(A,825,330); A.mouse.click(x,y); A.wait_for_timeout(300); A.mouse.click(x,y); A.wait_for_timeout(400)
+    la=[p for p in props_db(A) if p[0]=='lanterna']; print('lanterna:',la); assert la and la[0][1]==825 and la[0][2]==322   # 1,3 m di braccio: il retro sulla linea a 300
+    # forziere: in 3D c'è davvero (prima la copia del modello perdeva le ossa del coperchio e spariva)
+    A.click('#propCats [data-c=contenitori]'); A.click('#propPal [data-k=forziere]'); x,y=scr(A,575,425); A.mouse.click(x,y); A.wait_for_timeout(300); A.mouse.click(x,y); A.wait_for_timeout(400)
+    A.keyboard.press('Escape'); A.keyboard.press('Escape'); A.click('#view3dBtn'); A.wait_for_timeout(4000)
+    fz=A.evaluate("""import('/js/gioco/modelli3d.js').then(m=>{const T=m.v3.T;const g=m.v3.propGrp.children.find(c=>Math.abs(c.position.x-575*m.k3())<.01);if(!g)return 'manca';g.updateMatrixWorld(true);
+      let n=0;g.traverse(o=>{if(o.isSkinnedMesh){n++;o.skeleton.update();}});const b=new T.Box3();g.traverse(o=>{if(o.isMesh){o.geometry.computeBoundingBox();const bb=o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld);b.union(bb)}});
+      return [n, +(b.max.y-b.min.y).toFixed(2)]})""")
+    print('forziere in 3D: mesh con ossa, altezza',fz); A.screenshot(path=OUT+'o_3d.png'); assert fz[0]>=1 and fz[1]>.3
+    # tiro contro la morte dal menu del tasto destro (il giocatore sulla sua pedina): d20 e contatore aggiornato da solo
+    B.click('.token', button='right'); B.wait_for_timeout(300); B.click('#tokMenu .tmItem[data-cat=dsRoll]'); B.wait_for_timeout(1500)
+    msg=B.inner_text('#toast'); ds=B.evaluate("Object.entries(JSON.parse(localStorage.fakeDb)).filter(([k])=>k.includes('/tokens/')).map(([k,v])=>v.ds||null)")
+    last=B.evaluate("[...document.querySelectorAll('#rolls .roll')].map(r=>r.innerText.split('\\n').join(' '))[0]||''")
+    print('tiro contro la morte:',msg,'| contatore',ds,'| storico',last); assert '💀' in msg and 'Contro la morte' in last and (ds[0] or '20' in msg)
     print('errori',errs); b.close()

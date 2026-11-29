@@ -2,9 +2,10 @@
 // si apre accanto il suo sottomenu. Ci sono «Scheda del personaggio», «Condizioni», «Tiri contro la morte» e, per il Master, Duplica, Elimina e i comandi del gruppo;
 // qui andranno le altre azioni rapide.
 // Lo apre il Master su qualsiasi pedina, il giocatore solo sulla propria.
-import { $, S, isGm, hooks } from './stato.js';
+import { $, S, isGm, hooks, toast } from './stato.js';
 import { renderCondEd, condList } from './condizioni.js';
-import { renderDsEd, dsCount } from './tirimorte.js';
+import { renderDsEd, dsCount, deathRollResult } from './tirimorte.js';
+import { roll } from './dadi.js';
 
 const menu = $('tokMenu'), sub = $('tokSub');
 let curId = null, curSub = '';
@@ -18,9 +19,19 @@ const selLabel = t => { if (!selN(t)) return ''; const n = hooks.selCount(); ret
 const groupN = t => t.grp ? S.tokens.filter(x => x.grp === t.grp).length : 0;
 // la selezione è già esattamente un gruppo: niente «Raggruppa»
 const sameGroup = t => { const ids = hooks.selToks(); return !!t.grp && groupN(t) === ids.length && ids.every(id => (S.tokens.find(x => x.id === id) || {}).grp === t.grp); };
+// tiro salvezza contro la morte: d20 dal server (segreto se è spuntata la casella 🔒 dei dadi), poi il contatore si aggiorna da solo
+async function deathRoll(t) {
+  const r = await roll('1d20', ('Contro la morte · ' + t.name).slice(0, 40));
+  const nat = r && r.parts && r.parts[0] && r.parts[0].dice && r.parts[0].dice[0] && r.parts[0].dice[0].r;
+  if (!nat) return;
+  const cur = S.tokens.find(x => x.id === t.id) || t, [f, msg] = deathRollResult(cur, nat);
+  hooks.changeTok(t.id, f);
+  toast('💀 ' + t.name + ' · ' + msg);
+}
 const CATS = [
   { id: 'sheet', label: '📜 Scheda del personaggio', show: t => !t.mon, act: t => hooks.openCharSheet && hooks.openCharSheet(t.id) },
   { id: 'conds', label: '🩹 Condizioni', count: t => condList(t).length, fill: (box, t) => renderCondEd(box, t, f => hooks.changeTok(t.id, f)) },
+  { id: 'dsRoll', label: '🎲 Tiro contro la morte', show: t => !t.mon, act: t => deathRoll(t) },
   { id: 'ds', label: '💀 Tiri contro la morte', count: dsCount, fill: (box, t) => renderDsEd(box, t, f => hooks.changeTok(t.id, f)) },
   // Duplica / Elimina: se la pedina fa parte di una selezione di più pedine, valgono per tutta la selezione
   { id: 'dup', label: t => '⧉ Duplica' + selLabel(t), show: () => isGm(), act: t => hooks.dupTok && hooks.dupTok(t.id) },

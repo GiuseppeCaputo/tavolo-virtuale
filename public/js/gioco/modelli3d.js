@@ -198,16 +198,18 @@ function flame(G, x, y, z, s) {      // fiamma a due strati che tremola (animata
 /* ---------- modelli 3D dei pacchetti (public/modelli, preparati da strumenti/modelli3d) ---------- */
 const MOD = Object.fromEntries(MODELLI.map(m => [m.id, m]));
 export const isModel = k => !!MOD[k];
-let loaderP = null;
+let loaderP = null, skClone = null;     // skClone: copia che tiene insieme ossa e mesh (es. il coperchio del forziere)
 const cacheMod = {};                    // id → Promise della scena caricata (si scarica una volta sola, poi si copia)
 function gltfLoader() {
-  if (!loaderP) loaderP = Promise.all([import('../vendor/three/loaders/GLTFLoader.js'), import('../vendor/three/libs/meshopt_decoder.module.js')])
-    .then(([{ GLTFLoader }, { MeshoptDecoder }]) => { v3.T.Cache.enabled = true; const l = new GLTFLoader(); l.setMeshoptDecoder(MeshoptDecoder); return l; });
+  if (!loaderP) loaderP = Promise.all([import('../vendor/three/loaders/GLTFLoader.js'), import('../vendor/three/libs/meshopt_decoder.module.js'), import('../vendor/three/utils/SkeletonUtils.js')])
+    .then(([{ GLTFLoader }, { MeshoptDecoder }, SU]) => { v3.T.Cache.enabled = true; skClone = SU.clone; const l = new GLTFLoader(); l.setMeshoptDecoder(MeshoptDecoder); return l; });
   return loaderP;
 }
 export function loadModel(id) {
   if (!cacheMod[id]) cacheMod[id] = gltfLoader().then(l => l.loadAsync('modelli/' + id + '.gltf')).then(g => {
-    g.scene.traverse(n => { if (n.isMesh && n.material && n.material.alphaTest) n.material.side = v3.T.DoubleSide; });   // foglie viste da entrambi i lati
+    let skin = false;
+    g.scene.traverse(n => { if (n.isSkinnedMesh) { skin = true; n.frustumCulled = false; } if (n.isMesh && n.material && n.material.alphaTest) n.material.side = v3.T.DoubleSide; });   // foglie viste da entrambi i lati
+    g.scene.userData.skin = skin;
     return g.scene;
   });
   return cacheMod[id];
@@ -215,7 +217,7 @@ export function loadModel(id) {
 // oggetto da un pacchetto: il gruppo c'è subito, il modello arriva appena scaricato (se non arriva, resta un segnaposto)
 function buildModel(o, lift) {
   const T = v3.T, G = new T.Group(), md = MOD[o.k];
-  loadModel(o.k).then(sc => G.add(sc.clone(true)), () => {
+  loadModel(o.k).then(sc => G.add(sc.userData.skin ? skClone(sc) : sc.clone(true)), () => {
     G.add(new T.Mesh(new T.BoxGeometry(md.foot[0], Math.max(.1, md.h - md.y), md.foot[1]), new T.MeshStandardMaterial({ color: 0x6b5a44, roughness: .9 })));
     G.children[0].position.y = md.y + (md.h - md.y) / 2;
   });

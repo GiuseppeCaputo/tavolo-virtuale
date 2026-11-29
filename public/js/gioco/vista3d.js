@@ -369,6 +369,7 @@ function update3D() {
   step('muri', buildWalls);
   step('oggetti', buildProps);
   step('aree', buildEmanations);
+  step('disegni', buildDraws3d);
   if (v3.viewer && !S.tokens.find(t => t.id === v3.viewer)) resetViewer(true);   // la pedina è sparita o è nella nebbia
   // giocatore senza pedina inquadrata (era sparita per un attimo): appena la sua pedina c'è, si torna in prima persona
   if (!isGm() && !v3.viewer && S.tokens.some(t => t.owner === S.user.uid && !t.hidden)) resetViewer(true);
@@ -597,6 +598,54 @@ function emaTick(now) {
   });
 }
 
+
+/* ---------- 3D: disegni e aree (tranne l'Emanazione, qui sopra) ---------- */
+// mano libera: nastro colorato appena sopra il pavimento · cono e linea: sagoma a terra col bordo ·
+// sfera: cupola trasparente · cilindro: cilindro alto 3 m · cubo: cubo trasparente
+function buildDraws3d() {
+  const T = v3.T, g = grid(), k = k3(), now = Date.now();
+  const list = (S.draws || []).filter(d => !(d.kind === 'area' && d.shape === 'emanazione') && !(d.exp && d.exp < now));
+  const key = JSON.stringify([list.map(d => d.id), g.size, g.ox, g.oy]);
+  if (v3.drawKey === key) return;
+  v3.drawKey = key;
+  if (!v3.drawGrp) { v3.drawGrp = new T.Group(); v3.scene.add(v3.drawGrp); }
+  v3.drawGrp.children.slice().forEach(o => { v3.drawGrp.remove(o); o.traverse(m => { if (m.geometry) m.geometry.dispose(); if (m.material) m.material.dispose(); }); });
+  list.forEach(d => {
+    const col = new T.Color(d.color || '#ccc');
+    const mat = o => new T.MeshBasicMaterial(Object.assign({ color: col, transparent: true, depthWrite: false, side: T.DoubleSide }, o));
+    const grp = new T.Group();
+    if (d.kind === 'free') {
+      const pts = []; for (let i = 0; i < d.pts.length; i += 2) pts.push(new T.Vector3(d.pts[i] * k, .05, d.pts[i + 1] * k));
+      if (pts.length < 2) return;
+      const curve = new T.CatmullRomCurve3(pts, false, 'centripetal');
+      grp.add(new T.Mesh(new T.TubeGeometry(curve, Math.min(600, pts.length * 4), .045, 6, false), mat({ opacity: .95, depthWrite: true })));
+    } else {
+      const a = areaGeom(d), L = d.size / 1.5 * g.size * k;
+      if (a.circle) {
+        const r = a.r * k, cx = a.cx * k, cz = a.cy * k;
+        const disc = new T.Mesh(new T.CircleGeometry(r, 64), mat({ opacity: .18 })); disc.rotation.x = -Math.PI / 2; disc.position.set(cx, .015, cz);
+        const ring = new T.Mesh(new T.RingGeometry(Math.max(0, r - .06), r, 96), mat({ opacity: .85 })); ring.rotation.x = -Math.PI / 2; ring.position.set(cx, .02, cz);
+        const vol = d.shape === 'cilindro'
+          ? new T.Mesh(new T.CylinderGeometry(r, r, 3, 64, 1, true), mat({ opacity: .16 }))
+          : new T.Mesh(new T.SphereGeometry(r, 48, 24, 0, Math.PI * 2, 0, Math.PI / 2), mat({ opacity: .14 }));
+        vol.position.set(cx, d.shape === 'cilindro' ? 1.5 : 0, cz);
+        grp.add(disc, ring, vol);
+      } else {
+        const sh = new T.Shape(a.pts.map(p => new T.Vector2(p[0] * k, p[1] * k)));
+        const flat = new T.Mesh(new T.ShapeGeometry(sh), mat({ opacity: d.shape === 'cubo' ? .1 : .26 }));
+        flat.rotation.x = Math.PI / 2; flat.position.y = .02;            // la forma è in (x, y della mappa) → (x, z)
+        const edge = new T.LineLoop(new T.BufferGeometry().setFromPoints(a.pts.map(p => new T.Vector3(p[0] * k, .03, p[1] * k))), new T.LineBasicMaterial({ color: col }));
+        grp.add(flat, edge);
+        if (d.shape === 'cubo') {                                       // il cubo è alto quanto è largo
+          const cxm = a.pts.reduce((s2, p) => s2 + p[0], 0) / 4 * k, czm = a.pts.reduce((s2, p) => s2 + p[1], 0) / 4 * k;
+          const box = new T.Mesh(new T.BoxGeometry(L, L, L), mat({ opacity: .12 })); box.position.set(cxm, L / 2, czm); box.rotation.y = -d.ang;
+          grp.add(box);
+        }
+      }
+    }
+    v3.drawGrp.add(grp);
+  });
+}
 
 /* ---------- 3D: selezione delle pedine (Master), ping a pressione prolungata ---------- */
 function hoverStandee(e) {

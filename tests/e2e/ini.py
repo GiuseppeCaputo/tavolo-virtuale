@@ -42,8 +42,8 @@ with sync_playwright() as p:
     print('storico Marco:',hist(B)); print('storico Master:',hist(A)); print('storico Anna:',hist(C))
     assert 'Furtività' in hist(B)[0] and '🔒' in hist(B)[0]
     assert 'Furtività' in hist(A)[0] and '?' != hist(A)[0].split()[-1]
-    assert 'tiro segreto' in hist(C)[0] and 'Furtività' not in ' '.join(hist(C))
-    assert len(hist(A))==1 and len(hist(B))==1, 'il segnaposto non deve comparire a chi vede il tiro vero'
+    assert len(hist(C))==0, 'gli altri giocatori non devono sapere nemmeno che c\'è stato un tiro segreto'
+    assert len(hist(A))==1 and len(hist(B))==1
     print('db: pubblici',[(r.get('label'),r.get('total'),r.get('hid')) for r in col(A,'rolls')],'| segreti',[(r.get('label'),r.get('by')==r.get('by')) for r in col(A,'gmRolls')])
     B.uncheck('#secret')
 
