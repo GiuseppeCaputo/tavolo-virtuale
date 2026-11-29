@@ -110,10 +110,11 @@ function init3D(T) {
     if (S.pinching) { dragL = null; return; }
     const pinged = hold3 && hold3.fired; cancelHold3D();
     if (dragL && !dragL.moved && !pinged && e.button !== 2) click3D(e);   // dopo un ping il rilascio non conta come clic
-    dragL = null; hover3D(e);
+    dragL = null;
+    if (e.pointerType !== 'touch') hover3D(e);    // col dito non c'è il «passarci sopra»: la casella la mostra il tocco
   });
   cv.addEventListener('pointercancel', () => { cancelHold3D(); dragL = null; });
-  cv.addEventListener('pointerleave', () => { if (!dragL) clearHover3D(); });
+  cv.addEventListener('pointerleave', e => { if (!dragL && e.pointerType !== 'touch') clearHover3D(); });
   cv.addEventListener('wheel', e => { e.preventDefault(); v3.fov = Math.max(35, Math.min(95, v3.fov + (e.deltaY > 0 ? 4 : -4))); }, { passive: false });
   // pizzico con due dita (camera.js): dita che si allontanano = zoom avanti (campo visivo più stretto)
   hooks.zoom3d = f => { v3.fov = Math.max(35, Math.min(95, v3.fov / f)); };
@@ -837,10 +838,23 @@ function hover3D(e) {
   hl.label.scale.set(1.1, 1.1 * 96 / 256, 1);
   hl.label.position.set(cxm, 0.55, czm);
 }
+// Col mouse: la casella si vede passandoci sopra, il clic sposta. Col dito (telefono, tablet): il primo tocco mostra
+// la casella con i metri, un secondo tocco sulla stessa casella sposta la pedina (toccandone un'altra si cambia).
+let touchPick = null;
 function moveClick3D(e) {
   hover3D(e);
   const t = moverToken(), h = v3.hl && v3.hl.on && v3.hl.target;
-  if (!t || !h) return;
+  if (!t || !h) { touchPick = null; return; }
+  if (e.pointerType === 'touch') {
+    const key = t.id + ':' + h.x + ',' + h.y;
+    if (!touchPick || touchPick.key !== key || Date.now() - touchPick.t > 8000) {
+      touchPick = { key, t: Date.now() };
+      if (h.why) toast(h.why, true);
+      else if (!v3.touchHint) { v3.touchHint = true; toast('Tocca di nuovo la casella per andarci'); }
+      return;
+    }
+    touchPick = null;
+  }
   if (h.why) return toast(h.why, true);
   const x = h.x, y = h.y;
   clearHover3D();

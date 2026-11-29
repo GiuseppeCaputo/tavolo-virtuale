@@ -35,6 +35,7 @@ with sync_playwright() as p:
     A.reload(); A.wait_for_timeout(1500); print('ridotta anche dopo ricarica:',A.evaluate("document.getElementById('toolbar').classList.contains('railMin')")); A.tap('#railBtn'); A.wait_for_timeout(200)
     # scena: il pulsante 🎬 apre la scelta (select trasparente sopra l'icona)
     print('scena:',A.evaluate("(()=>{const w=document.querySelector('.selWrap'),s=document.getElementById('sceneSel');return [w.dataset.ic,!w.hidden,Math.round(s.getBoundingClientRect().width)]})()"))
+    print('icona vista (assi):',A.evaluate("getComputedStyle(document.getElementById('view3dBtn'),'::before').maskImage.slice(0,30)"))
     A.tap('#toolBtn'); A.wait_for_timeout(200); A.locator('#toolMenu .mgrp[data-g=props] .mhead').tap(); A.wait_for_timeout(200); A.locator('#toolMenu [data-tool=props]').tap(); A.wait_for_timeout(400)
     vr=A.locator('#viewport').bounding_box(); pr=A.locator('#propPanel').bounding_box(); tb=A.locator('#toolBtn').bounding_box()
     print('pannello oggetti in fondo alla mappa:',round(pr['y']+pr['height']),'≤',round(vr['y']+vr['height']),'| non copre il pulsante strumenti:',pr['y']>tb['y']+tb['height'])
@@ -50,6 +51,20 @@ with sync_playwright() as p:
     A.click('[data-d="20"]'); A.wait_for_timeout(1000)
     side=A.locator('#side').bounding_box()['y']; vb=A.locator('#verBadge').bounding_box(); rp=A.locator('#rollPops').bounding_box()
     print('versione e tiri sopra il pannello:',round(vb['y']+vb['height']),round(rp['y']+rp['height']),'≤',round(side)); assert vb['y']+vb['height']<=side+1 and rp['y']+rp['height']<=side+1
+    A.click('[data-pane=pTok]'); A.click('#addTok'); A.wait_for_timeout(600); A.fill('#eName','Marco'); A.press('#eName','Tab'); A.uncheck('#eHid'); A.wait_for_timeout(700)
     A.click('#view3dBtn'); A.wait_for_timeout(4000); A.screenshot(path=OUT+'tel_icone_3d.png')
+    # 3D col dito: primo tocco = casella e metri, secondo tocco sulla stessa casella = la pedina ci va
+    A.tap('#hud3dBtn'); A.wait_for_timeout(200)
+    tid_=A.evaluate("(async()=>{const m=await import('/js/gioco/stato.js');return m.S.tokens[0].id})()")
+    A.select_option('#viewSel', tid_); A.wait_for_timeout(1500)
+    pos="(async()=>{const m=await import('/js/gioco/stato.js');return [m.S.tokens[0].x,m.S.tokens[0].y]})()"
+    hl="(async()=>{const m=await import('/js/gioco/modelli3d.js');return m.v3.hl?[m.v3.hl.on,m.v3.hlGrp.visible,m.v3.hl.target]:null})()"
+    p0=A.evaluate(pos); vr=A.locator('#viewport').bounding_box(); tx,ty=vr['x']+vr['width']*0.55, vr['y']+vr['height']*0.8
+    A.tap('#c3d', position={'x':tx-vr['x'],'y':ty-vr['y']}); A.wait_for_timeout(700)
+    h1=A.evaluate(hl); print('primo tocco:',h1,'| pedina',A.evaluate(pos)); assert h1 and h1[0] and h1[1] and A.evaluate(pos)==p0
+    A.screenshot(path=OUT+'tel_3d_casella.png')
+    if h1[2] and 'steps' in h1[2]:
+        A.tap('#c3d', position={'x':tx-vr['x'],'y':ty-vr['y']}); A.wait_for_timeout(1500)
+        p1=A.evaluate(pos); print('secondo tocco: pedina',p0,'→',p1); assert p1==[h1[2]['x'],h1[2]['y']]
     print('3D icone:',A.evaluate("[...document.querySelectorAll('#toolbar > .tb')].filter(b=>b.offsetParent).map(b=>b.dataset.ic||b.textContent.trim())"))
     print('errori',errs); b.close()
