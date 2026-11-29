@@ -14,7 +14,7 @@ export function doc(a, ...p){
 }
 const snapDoc = path => ({ id: path.split('/').pop(), ref: { type:'doc', path }, exists: () => path in DB, data: () => DB[path] && JSON.parse(JSON.stringify(DB[path])) });
 const childrenOf = col => Object.keys(DB).filter(k => k.startsWith(col + '/') && k.slice(col.length + 1).indexOf('/') < 0);
-const snapCol = (col, q) => { let docs = childrenOf(col).map(snapDoc); if (q && q.wh) docs = docs.filter(d => q.wh[1] === 'in' ? q.wh[2].includes(d.data()[q.wh[0]]) : d.data()[q.wh[0]] === q.wh[2]);
+const snapCol = (col, q) => { let docs = childrenOf(col).map(snapDoc); if (q && q.wh) docs = docs.filter(d => { const v = d.data()[q.wh[0]]; return q.wh[1] === 'in' ? q.wh[2].includes(v) : q.wh[1] === 'array-contains' ? Array.isArray(v) && v.includes(q.wh[2]) : v === q.wh[2]; });
   if (q && q.ob) docs.sort((a, b) => (a.data()[q.ob] - b.data()[q.ob]) * (q.dir === 'desc' ? -1 : 1));
   if (q && q.lim) docs = docs.slice(0, q.lim);
   return { empty: !docs.length, docs }; };

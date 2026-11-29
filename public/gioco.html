@@ -128,6 +128,7 @@
     <div id="cbDock" hidden></div>
     <div id="tabs">
       <div class="tab on" data-pane="pDice">Dadi</div>
+      <div class="tab" data-pane="pChat">Chat<b class="tabBadge" id="chatBadge" hidden></b></div>
       <div class="tab" data-pane="pTok">Pedine</div>
       <div class="tab gmOnly" data-pane="pMap" hidden>Mappa</div>
       <div class="tab gmOnly" data-pane="pBest" hidden>Bestiario</div>
@@ -190,7 +191,28 @@
     </div>
 
     <!-- NOTE (Master) -->
+    <!-- CHAT: chat del tavolo, chat segrete, dispense ricevute -->
+    <div class="pane" id="pChat">
+      <div id="hoRecv" hidden></div>
+      <div class="chatTabs" id="chatTabs"></div>
+      <div id="chatNew" class="chatNew" hidden>
+        <p class="small muted">Chat segreta con:</p>
+        <div id="chatNewList" class="grpList"></div>
+        <button class="btn pri wide" id="chatNewGo">🔒 Apri la chat segreta</button>
+      </div>
+      <div class="chatLog" id="chatLog"></div>
+      <form class="chatForm" id="chatForm" autocomplete="off">
+        <input type="text" id="chatText" maxlength="500" enterkeyhint="send"><button class="btn pri" type="submit">Invia</button>
+      </form>
+      <button class="btn small ghost" id="chatClear" hidden>Svuota la chat</button>
+    </div>
+
     <div class="pane" id="pNotes">
+      <!-- dispense: preparate qui, mostrate a tutti o ad alcuni giocatori (dispense.js) -->
+      <div class="hoHead"><b>📜 Dispense</b><button class="btn small" id="hoNew">＋ Nuova</button></div>
+      <div id="hoEd" class="hoEd" hidden></div>
+      <div id="hoList" class="hoList"></div>
+      <h4 class="notesH">📝 Note</h4>
       <p class="small muted">Le vedi solo tu. Si salvano da sole mentre scrivi.</p>
       <textarea id="notes" rows="24" maxlength="100000" placeholder="Trama, PNG, tesori, cosa è successo nell'ultima sessione…"></textarea>
       <p class="small muted" id="notesState"></p>
@@ -218,6 +240,7 @@
 <!-- finestra fluttuante del combattimento (per tutti) -->
 <div id="cbWin" hidden></div>
 <div id="shWin" hidden></div>
+<div id="hoWin" hidden></div>
 <div id="mbWin" hidden></div>
 <!-- menu della pedina (tasto destro) -->
 <div id="tokMenu" hidden></div>

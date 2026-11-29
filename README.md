@@ -31,6 +31,8 @@ public/                  le pagine pubblicate su Firebase Hosting
       bestiario.js       bestiario (solo Master): creature SRD e personali, scheda con tiri, aggiunta alla scena
       presenza.js        chi è al tavolo e chi è in linea (pallino verde)
       note.js            note segrete del Master con salvataggio automatico
+      chat.js            chat del tavolo, chat segrete del Master con uno o più giocatori, /r per tirare
+      dispense.js        dispense: preparate dal Master (in «Note»), mostrate a tutti o ad alcuni, ritirate
       condizioni.js      le 15 condizioni ufficiali: icone sulle pedine, riquadro per metterle e toglierle
       menupedina.js      menu della pedina con il tasto destro (2D e 3D): condizioni e tiri contro la morte
       tirimorte.js       contatore manuale dei tiri salvezza contro la morte (pallini su pedina, 3D, combattimento)
@@ -101,6 +103,10 @@ lo si importa in `main.js` e ci si iscrive agli avvisi necessari.
 | `tables/{id}/rolls/{id}` | tiri di dado (`ini` = pedina, se è un tiro d'iniziativa dalla scheda) | membri |
 | `tables/{id}/gmRolls/{id}` | tiri segreti: del Master e dei giocatori (per gli altri, in `rolls` resta un segnaposto senza risultato) | il Master tutti; ogni giocatore i propri |
 | `tables/{id}/gm/notes` | note segrete del Master | solo il Master |
+| `tables/{id}/chat/{id}` | chat del tavolo | tutti i membri (ognuno scrive a nome suo; il Master svuota) |
+| `tables/{id}/threads/{id}` (+ `/msgs`) | chat segrete: `members` = i giocatori, il Master c'è sempre | il Master e quei giocatori; il giocatore apre solo la sua con il Master |
+| `tables/{id}/gmHandouts/{id}` | dispense preparate | solo il Master |
+| `tables/{id}/handoutsPub/{id}` | dispense mostrate: `all` oppure `to` | chi le ha ricevute (le scrive il Master) |
 | `tables/{id}/presence/{uid}` | ora dell'ultimo segnale di ciascuno (in linea = negli ultimi 3 minuti) | membri; ognuno scrive solo il suo |
 
 I vecchi `tables/{id}/board`, `walls`, `props`… (prima delle scene) vengono spostati in «Scena 1»

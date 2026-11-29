@@ -21,6 +21,8 @@ import { startNotes } from './note.js';
 import './combattimento.js';
 import './righello.js';
 import './scheda.js';
+import { startChat } from './chat.js';
+import { startHandouts } from './dispense.js';
 import { bindThemeButton } from '../tema.js';
 import { initSidePanel, initRail } from './pannello.js';
 
@@ -88,6 +90,8 @@ function listen() {
   onSnapshot(query(collection(db, ...T('rolls')), orderBy('ts', 'desc'), limit(40)), s => setRolls(docs(s)), fail);
   if (isGm()) onSnapshot(query(collection(db, ...T('gmRolls')), orderBy('ts', 'desc'), limit(40)), s => setGmRolls(docs(s)), fail);
   else onSnapshot(query(collection(db, ...T('gmRolls')), where('by', '==', S.user.uid)), s => setGmRolls(docs(s)), fail);
+  startChat();          // chat del tavolo e chat segrete
+  startHandouts();      // dispense
 }
 
 /* ---------- cambio di scena: ci si stacca dalla vecchia e ci si collega alla nuova ---------- */

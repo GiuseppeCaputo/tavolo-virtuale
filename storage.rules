@@ -23,6 +23,14 @@ service firebase.storage {
         && request.resource.contentType.matches('image/.*');
       allow delete: if isGm(tid);
     }
+    // immagini delle dispense: le carica il Master (ridotte nel browser, massimo 4 MB)
+    match /tables/{tid}/handouts/{file} {
+      allow read: if isMember(tid);
+      allow create, update: if isGm(tid)
+        && request.resource.size < 4 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+      allow delete: if isGm(tid);
+    }
     // immagini per tipo di creatura del bestiario personale del Master (valgono in tutti i suoi tavoli)
     match /users/{uid}/creatures/{file} {
       allow read: if request.auth != null;

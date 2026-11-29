@@ -101,6 +101,50 @@ service cloud.firestore {
       match /gm/{d} {
         allow read, write: if signedIn() && isGm(tid);
       }
+      // Chat del tavolo: la leggono tutti i membri; ognuno scrive solo a proprio nome; il Master può svuotarla.
+      function okMsg(d) {
+        return d.keys().hasOnly(['by', 'name', 'text', 'ts']) && d.by == me()
+          && okName(d.name, 40) && d.text is string && d.text.size() > 0 && d.text.size() <= 500 && d.ts is int;
+      }
+      match /chat/{m} {
+        allow read: if signedIn() && isMember(tid);
+        allow create: if signedIn() && isMember(tid) && okMsg(request.resource.data);
+        allow delete: if signedIn() && isGm(tid);
+      }
+      // Chat segrete: il Master con uno o più giocatori (members). Le leggono solo il Master e quei giocatori.
+      // Il Master ne apre con chi vuole; un giocatore solo con il Master (members = [sé stesso]): tra giocatori no.
+      function inThread(tid, th) {
+        return isGm(tid) || (isMember(tid) && me() in get(/databases/$(database)/documents/tables/$(tid)/threads/$(th)).data.members);
+      }
+      match /threads/{th} {
+        allow read: if signedIn() && (isGm(tid) || (isMember(tid) && me() in resource.data.members));
+        allow create: if signedIn() && request.resource.data.keys().hasOnly(['members', 'ts'])
+          && request.resource.data.members is list && request.resource.data.members.size() > 0 && request.resource.data.members.size() <= 12
+          && request.resource.data.ts is int
+          && (isGm(tid) || (isMember(tid) && request.resource.data.members == [me()]));
+        allow update: if signedIn() && (isGm(tid) || (isMember(tid) && me() in resource.data.members))
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ts']) && request.resource.data.ts is int;
+        allow delete: if signedIn() && isGm(tid);
+        match /msgs/{m} {
+          allow read: if signedIn() && inThread(tid, th);
+          allow create: if signedIn() && inThread(tid, th) && okMsg(request.resource.data);
+          allow delete: if signedIn() && isGm(tid);
+        }
+      }
+      // Dispense: quelle preparate dal Master stanno in gmHandouts (solo lui); quando le mostra ne va una copia qui,
+      // leggibile da tutti (all) o solo dai giocatori scelti (to). Le scrive e le ritira solo il Master.
+      match /gmHandouts/{h} {
+        allow read, write: if signedIn() && isGm(tid);
+      }
+      match /handoutsPub/{h} {
+        allow read: if signedIn() && (isGm(tid) || (isMember(tid) && (resource.data.all == true || me() in resource.data.to)));
+        allow create, update: if signedIn() && isGm(tid)
+          && request.resource.data.keys().hasOnly(['title', 'text', 'img', 'all', 'to', 'ts'])
+          && okName(request.resource.data.title, 80) && request.resource.data.text is string && request.resource.data.text.size() <= 5000
+          && request.resource.data.img is string && request.resource.data.img.size() <= 2000
+          && request.resource.data.all is bool && request.resource.data.to is list && request.resource.data.ts is int;
+        allow delete: if signedIn() && isGm(tid);
+      }
       // chi è in linea: ognuno scrive solo l'ora del proprio ultimo segnale
       match /presence/{u} {
         allow read: if signedIn() && isMember(tid);

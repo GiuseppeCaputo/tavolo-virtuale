@@ -158,6 +158,53 @@ test('ingresso nel tavolo: solo con un invito valido, e niente promozioni a Mast
   await assertFails(getDoc(doc(db('x'), T + '/members/p1')));
 });
 
+test('chat del tavolo: tutti i membri la leggono, ognuno scrive a nome suo', async () => {
+  const m = { by: 'p1', name: 'Marco', text: 'ciao', ts: 1 };
+  await assertSucceeds(setDoc(doc(db('p1'), T + '/chat/m1'), m));
+  await assertSucceeds(getDocs(collection(db('p2'), T + '/chat')));
+  await assertFails(getDocs(collection(db('x'), T + '/chat')));
+  await assertFails(setDoc(doc(db('p2'), T + '/chat/m2'), m));                                  // a nome di un altro
+  await assertFails(setDoc(doc(db('p1'), T + '/chat/m3'), Object.assign({}, m, { text: 'x'.repeat(501) })));
+  await assertFails(setDoc(doc(db('x'), T + '/chat/m4'), { by: 'x', name: 'X', text: 'ciao', ts: 1 }));
+  await assertFails(deleteDoc(doc(db('p1'), T + '/chat/m1')));
+  await assertSucceeds(deleteDoc(doc(db('gm'), T + '/chat/m1')));
+});
+
+test('chat segrete: il Master con chi vuole, il giocatore solo con il Master', async () => {
+  await assertSucceeds(setDoc(doc(db('gm'), T + '/threads/p1_p2'), { members: ['p1', 'p2'], ts: 1 }));
+  await assertSucceeds(setDoc(doc(db('p1'), T + '/threads/p1'), { members: ['p1'], ts: 1 }));
+  await assertFails(setDoc(doc(db('p1'), T + '/threads/p1_p2b'), { members: ['p1', 'p2'], ts: 1 }));   // tra giocatori no
+  await assertFails(setDoc(doc(db('p2'), T + '/threads/p1b'), { members: ['p1'], ts: 1 }));
+  await assertSucceeds(getDoc(doc(db('p2'), T + '/threads/p1_p2')));
+  await assertFails(getDoc(doc(db('p2'), T + '/threads/p1')));
+  await assertSucceeds(getDocs(query(collection(db('p2'), T + '/threads'), where('members', 'array-contains', 'p2'))));
+  await assertFails(getDocs(collection(db('p2'), T + '/threads')));
+  const m = by => ({ by, name: 'N', text: 'segreto', ts: 2 });
+  await assertSucceeds(setDoc(doc(db('p1'), T + '/threads/p1/msgs/a'), m('p1')));
+  await assertSucceeds(setDoc(doc(db('gm'), T + '/threads/p1/msgs/b'), m('gm')));
+  await assertFails(setDoc(doc(db('p2'), T + '/threads/p1/msgs/c'), m('p2')));
+  await assertSucceeds(getDoc(doc(db('p1'), T + '/threads/p1/msgs/b')));
+  await assertFails(getDoc(doc(db('p2'), T + '/threads/p1/msgs/b')));
+  await assertSucceeds(updateDoc(doc(db('p1'), T + '/threads/p1'), { ts: 3 }));
+  await assertFails(updateDoc(doc(db('p1'), T + '/threads/p1'), { members: ['p1', 'p2'] }));
+  await assertFails(deleteDoc(doc(db('p1'), T + '/threads/p1')));
+});
+
+test('dispense: preparate solo dal Master, mostrate a tutti o ad alcuni', async () => {
+  const h = (all, to) => ({ title: 'Lettera', text: 'Caro…', img: '', all, to, ts: 1 });
+  await assertSucceeds(setDoc(doc(db('gm'), T + '/gmHandouts/h1'), { title: 'bozza' }));
+  await assertFails(getDoc(doc(db('p1'), T + '/gmHandouts/h1')));
+  await assertSucceeds(setDoc(doc(db('gm'), T + '/handoutsPub/tutti'), h(true, [])));
+  await assertSucceeds(setDoc(doc(db('gm'), T + '/handoutsPub/marco'), h(false, ['p1'])));
+  await assertFails(setDoc(doc(db('p1'), T + '/handoutsPub/fake'), h(true, [])));
+  await assertSucceeds(getDoc(doc(db('p2'), T + '/handoutsPub/tutti')));
+  await assertSucceeds(getDoc(doc(db('p1'), T + '/handoutsPub/marco')));
+  await assertFails(getDoc(doc(db('p2'), T + '/handoutsPub/marco')));
+  await assertSucceeds(getDocs(query(collection(db('p2'), T + '/handoutsPub'), where('all', '==', true))));
+  await assertSucceeds(getDocs(query(collection(db('p1'), T + '/handoutsPub'), where('to', 'array-contains', 'p1'))));
+  await assertFails(getDocs(collection(db('p2'), T + '/handoutsPub')));
+});
+
 test('Storage: immagini delle mappe solo per i membri, le carica il Master', async () => {
   const st = uid => env.authenticatedContext(uid).storage();
   const img = new Uint8Array([137, 80, 78, 71]);
