@@ -65,9 +65,9 @@ with sync_playwright() as p:
     pick(B,'#namesBtn','view'); print('giocatore senza nomi: nomi visibili',B.evaluate("[...document.querySelectorAll('.token .nm')].filter(e=>e.offsetParent).length")); B.mouse.click(5,790)
     # 3) tiro segreto
     A.click('[data-pane=pDice]'); B.click('[data-pane=pDice]')
-    A.check('#secret'); A.fill('#formula','1d20+7'); A.fill('#rollLabel','Furtività orco'); A.click('#rollBtn'); A.wait_for_timeout(700)
+    A.check('#secret'); A.fill('#mod','7'); A.fill('#rollLabel','Furtività orco'); A.click('#rollGo'); A.wait_for_timeout(700)
     print('tiro segreto: Master',A.evaluate("[...document.querySelectorAll('#rolls .roll')].map(r=>r.innerText.split('\\n')[0])"),'| giocatore',B.evaluate("document.querySelectorAll('#rolls .roll').length"),'| gmRolls',len(col(A,'gmRolls')),'rolls',len(col(A,'rolls')))
-    A.uncheck('#secret'); A.click('[data-d="6"]'); A.wait_for_timeout(700)
+    A.uncheck('#secret'); A.fill('#mod','0'); A.select_option('#dDie','6'); A.click('#rollGo'); A.wait_for_timeout(700)
     print('tiro normale visto dal giocatore:',B.evaluate("[...document.querySelectorAll('#rolls .roll')].map(r=>r.innerText.split('\\n')[0])"))
     A.screenshot(path=OUT+'s_gm.png'); B.screenshot(path=OUT+'s_pl.png')
     # 4) il Master nasconde di nuovo l'orco e lo sposta

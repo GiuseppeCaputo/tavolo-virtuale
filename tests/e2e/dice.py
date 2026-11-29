@@ -34,6 +34,6 @@ with sync_playwright() as p:
 
 
     for i in range(3):
-        A.click('[data-d="20"]'); A.wait_for_timeout(1500)
+        A.click('#rollGo'); A.wait_for_timeout(1500)
         print('tiro',i+1,': riquadri del Master',A.locator('#rollPops .rpop:not(.wait):not(.out)').count(),'| del giocatore',B.locator('#rollPops .rpop:not(.wait):not(.out)').count())
     print('errori',errs); b.close()

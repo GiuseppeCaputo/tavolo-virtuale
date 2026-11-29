@@ -137,20 +137,17 @@
 
     <!-- DADI -->
     <div class="pane on" id="pDice">
-      <div class="row"><label>Modificatore</label><input type="number" id="mod" value="0" style="width:80px"></div>
-      <div class="dice">
-        <button class="btn" data-d="4">d4</button><button class="btn" data-d="6">d6</button>
-        <button class="btn" data-d="8">d8</button><button class="btn" data-d="10">d10</button>
-        <button class="btn" data-d="12">d12</button><button class="btn" data-d="20">d20</button>
-        <button class="btn" data-d="100">d100</button><button class="btn" id="advBtn" title="2d20, tieni il più alto">Vant.</button>
+      <!-- tiro: quanti dadi, quale dado, modificatore; poi vantaggio/normale/svantaggio (solo d20), motivo, segreto, Lancia -->
+      <div class="diceRow">
+        <span class="spin"><input type="number" id="dCount" value="1" min="1" max="20" title="Quanti dadi"><span class="spinB"><button type="button" data-sp="dCount" data-v="1" tabindex="-1">▴</button><button type="button" data-sp="dCount" data-v="-1" tabindex="-1">▾</button></span></span>
+        <select id="dDie" title="Dado"><option value="4">D4</option><option value="6">D6</option><option value="8">D8</option><option value="10">D10</option><option value="12">D12</option><option value="20" selected>D20</option><option value="100">D100</option></select>
+        <span class="dPlus">+</span>
+        <span class="spin"><input type="number" id="mod" value="0" min="-30" max="30" title="Modificatore"><span class="spinB"><button type="button" data-sp="mod" data-v="1" tabindex="-1">▴</button><button type="button" data-sp="mod" data-v="-1" tabindex="-1">▾</button></span></span>
       </div>
-      <div class="row"><button class="btn" id="disBtn" style="flex:1" title="2d20, tieni il più basso">Svantaggio</button></div>
-      <div class="row">
-        <input type="text" id="formula" placeholder="es. 2d6+3, 1d20+5, 4d6kh3">
-        <button class="btn pri" id="rollBtn">Tira</button>
-      </div>
+      <div class="advSeg" id="advSeg"><button type="button" data-adv="adv" title="2d20, tieni il più alto">Vantaggio</button><button type="button" data-adv="" class="on">Normale</button><button type="button" data-adv="dis" title="2d20, tieni il più basso">Svantaggio</button></div>
       <div class="row"><input type="text" id="rollLabel" maxlength="40" placeholder="Motivo (facoltativo): attacco, furtività…"></div>
       <div class="row"><label style="min-width:0"><input type="checkbox" id="secret"> 🔒 Tiro segreto <span class="small muted" id="secretWho">(lo vedi solo tu)</span></label></div>
+      <button class="btn pri wide" id="rollGo">🎲 Lancia</button>
       <div id="rolls"></div>
       <div class="gmOnly" hidden style="margin-top:10px"><button class="btn danger" id="clearRolls">Svuota storico</button></div>
     </div>

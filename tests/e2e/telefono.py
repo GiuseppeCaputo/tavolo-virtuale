@@ -48,7 +48,7 @@ with sync_playwright() as p:
     A.tap('#psD'); A.wait_for_timeout(800); n=A.evaluate("Object.keys(JSON.parse(localStorage.fakeDb)).filter(k=>k.includes('/props/')).length"); print('oggetti dopo il cestino:',n); assert n==0
     A.tap('#ppClose'); A.wait_for_timeout(300); print('pannello chiuso con ✕:',not A.is_visible('#propPanel'),'| strumento',A.evaluate("(async()=>{const m=await import('/js/gioco/stato.js');return m.S.tool})()")); assert not A.is_visible('#propPanel')
     # versione e riquadri dei tiri sopra il pannello, non sui comandi dei dadi
-    A.click('[data-d="20"]'); A.wait_for_timeout(1000)
+    A.click('#rollGo'); A.wait_for_timeout(1000)
     side=A.locator('#side').bounding_box()['y']; vb=A.locator('#verBadge').bounding_box(); rp=A.locator('#rollPops').bounding_box()
     print('versione e tiri sopra il pannello:',round(vb['y']+vb['height']),round(rp['y']+rp['height']),'≤',round(side)); assert vb['y']+vb['height']<=side+1 and rp['y']+rp['height']<=side+1
     A.click('[data-pane=pTok]'); A.click('#addTok'); A.wait_for_timeout(600); A.fill('#eName','Marco'); A.press('#eName','Tab'); A.uncheck('#eHid'); A.wait_for_timeout(700)

@@ -53,12 +53,33 @@ function mergeRolls() {
 const isStub = r => !!r.hid;
 export function setRolls(list) { pubRolls = list; loadedPub = true; mergeRolls(); }
 export function setGmRolls(list) { gmRolls = list; loadedGm = true; mergeRolls(); }
-const modStr = () => { const m = parseInt($('mod').value, 10) || 0; return m ? (m > 0 ? '+' + m : String(m)) : ''; };
-document.querySelectorAll('[data-d]').forEach(b => b.onclick = () => roll('1d' + b.dataset.d + modStr()));
-$('advBtn').onclick = () => roll('2d20kh1' + modStr());
-$('disBtn').onclick = () => roll('2d20kl1' + modStr());
-$('rollBtn').onclick = () => { const f = $('formula').value.trim(); if (f) roll(f); };
-$('formula').addEventListener('keydown', e => { if (e.key === 'Enter') $('rollBtn').click(); });
+/* ---------- pannello: [n] [dado] + [mod], vantaggio/normale/svantaggio, motivo, segreto, Lancia ---------- */
+// La formula esce da qui (es. 2d6+3); vantaggio e svantaggio valgono solo per un d20 (2d20kh1 / 2d20kl1).
+// Formule libere (4d6kh3, 1d8+1d6…): dalla chat con /r.
+const num = (id, lo, hi) => Math.max(lo, Math.min(hi, parseInt($(id).value, 10) || 0));
+let adv = '';
+function diceUI() {
+  const d20 = $('dDie').value === '20';
+  if (!d20) adv = '';
+  $('advSeg').querySelectorAll('[data-adv]').forEach(b => { b.classList.toggle('on', b.dataset.adv === adv); b.disabled = !d20 && !!b.dataset.adv; });
+  $('dCount').disabled = !!adv;                     // con vantaggio/svantaggio si tira un d20 (due, tenendone uno)
+}
+function diceFormula() {
+  const n = num('dCount', 1, 20), die = $('dDie').value, m = num('mod', -30, 30);
+  const base = adv ? (adv === 'adv' ? '2d20kh1' : '2d20kl1') : n + 'd' + die;
+  return base + (m ? (m > 0 ? '+' + m : String(m)) : '');
+}
+$('advSeg').querySelectorAll('[data-adv]').forEach(b => b.onclick = () => { adv = b.dataset.adv; diceUI(); });
+$('dDie').onchange = diceUI;
+// frecce ▴▾ accanto ai numeri (sul telefono le frecce del campo non ci sono)
+document.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => {
+  const i = $(b.dataset.sp); if (i.disabled) return;
+  i.value = Math.max(+i.min, Math.min(+i.max, (parseInt(i.value, 10) || 0) + Number(b.dataset.v)));
+});
+['dCount', 'mod'].forEach(id => $(id).addEventListener('change', e => { const i = e.target; i.value = num(id, +i.min, +i.max); }));
+$('rollGo').onclick = () => roll(diceFormula());
+$('rollLabel').addEventListener('keydown', e => { if (e.key === 'Enter') $('rollGo').click(); });
+diceUI();
 $('clearRolls').onclick = async e => {
   if (!confirmInline(e.currentTarget)) return;
   try { const b = writeBatch(db); S.rolls.forEach(r => b.delete(doc(db, 'tables', tid, r.secret ? 'gmRolls' : 'rolls', r.id))); await b.commit(); } catch (er) { toast(errMsg(er), true); }

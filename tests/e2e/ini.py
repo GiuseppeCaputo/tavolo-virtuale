@@ -38,7 +38,7 @@ with sync_playwright() as p:
     # ---- tiri segreti del giocatore
     print('casella segreta visibile al giocatore:',B.is_visible('#secret'),'|',B.inner_text('#secretWho'),'| Master:',A.inner_text('#secretWho'))
     assert B.is_visible('#secret')
-    B.check('#secret'); B.fill('#rollLabel','Furtività'); B.click('[data-d="20"]'); B.wait_for_timeout(2000)
+    B.check('#secret'); B.fill('#rollLabel','Furtività'); B.click('#rollGo'); B.wait_for_timeout(2000)
     print('storico Marco:',hist(B)); print('storico Master:',hist(A)); print('storico Anna:',hist(C))
     assert 'Furtività' in hist(B)[0] and '🔒' in hist(B)[0]
     assert 'Furtività' in hist(A)[0] and '?' != hist(A)[0].split()[-1]
