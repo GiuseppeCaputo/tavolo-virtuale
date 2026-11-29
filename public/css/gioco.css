@@ -193,8 +193,10 @@ input[type=color]{width:42px;height:32px;padding:0;border:1px solid var(--line);
 #c3d{position:absolute;left:0;top:0;display:none !important;cursor:grab;touch-action:none;pointer-events:auto}
 #viewport.mode3d #c3d{display:block !important}   /* !important: la libreria 3D imposta da sola display:block */
 #viewport.mode3d #world,#viewport.mode3d #emptyMap,#viewport.mode3d #propPanel{display:none !important}
-#viewport.mode3d #toolbar > *:not(#view3dBtn):not(#backLink):not(#shBtn):not(#hud3dBtn){display:none !important}
-#hud3dBtn{display:none !important}   /* solo telefono, in 3D (vedi in fondo) */
+#viewport.mode3d #toolbar > *:not(#view3dBtn):not(#backLink):not(#shBtn):not(#hud3dBtn):not(#railBtn){display:none !important}
+#hud3dBtn,#railBtn{display:none !important}   /* solo telefono (vedi in fondo) */
+.selWrap{display:contents}                    /* sul telefono diventa il pulsante 🎬 della scena */
+.selWrap[hidden]{display:none}
 #hud3d{display:none;position:absolute;left:12px;top:54px;z-index:6;background:rgba(31,28,23,.9);border:1px solid var(--line);border-radius:8px;padding:8px;max-width:340px}
 #viewport.mode3d #hud3d{display:block}
 #hud3d select{margin-bottom:6px;width:auto}
@@ -596,6 +598,23 @@ html[data-theme=light] .roll.max .tot,html[data-theme=light] .rpop.max .rt{color
   #viewport.mode3d #hud3d{display:none;left:12px;right:12px;max-width:none}
   #viewport.mode3d.hudOpen #hud3d{display:block}
   #hud3dHint{display:none}
+  /* pulsanti della mappa: colonna di sole icone a sinistra (« la riduce); i menu si aprono a destra della colonna */
+  #toolbar{flex-direction:column;flex-wrap:nowrap;left:6px;top:6px;right:auto;gap:4px;padding:4px;pointer-events:auto;
+    background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 6px 18px rgba(0,0,0,.45)}
+  #toolbar > .tb,#toolbar > .tbwrap > .tb,#toolbar > .selWrap{width:40px;height:40px;padding:0;justify-content:center;font-size:0 !important;position:relative}
+  #toolbar > .tb::before,#toolbar > .tbwrap > .tb::before,#toolbar > .selWrap::before{content:attr(data-ic);font-size:19px;line-height:1}
+  #toolbar > #railBtn{display:inline-flex !important;height:28px;border:none;background:none}
+  #toolbar > #railBtn::before{content:none}
+  #toolbar > #railBtn{font-size:18px !important;color:var(--muted)}
+  #toolbar > .tbwrap > #toolBtn::after{content:'';position:absolute;right:3px;bottom:3px;border:4px solid transparent;border-right-color:currentColor;border-bottom-color:currentColor}
+  #toolbar > .selWrap{display:inline-flex;align-items:center;background:var(--panel2);border:1px solid var(--line);border-radius:8px}
+  #toolbar > .selWrap[hidden]{display:none}
+  #toolbar > .selWrap > select{position:absolute;inset:0;width:100%;height:100%;opacity:0}
+  #toolbar.railMin > *:not(#railBtn){display:none !important}
+  #toolbar.railMin{padding:2px}
+  #toolbar .menu{left:calc(100% + 8px);top:0}
+  #viewport.mode3d #hud3d{left:60px !important}
+  #viewport #propPanel{left:60px}
   /* combattimento: in fondo alla mappa, larga quanto lo schermo, così non copre i pulsanti in alto; ridotta resta lì */
   #cbWin{width:calc(100vw - 12px) !important;height:auto !important;max-height:calc(54vh - 70px);min-width:0;resize:none}
   #cbWin.min{width:auto !important;max-width:calc(100vw - 12px)}

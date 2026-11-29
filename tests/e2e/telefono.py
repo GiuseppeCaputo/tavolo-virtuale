@@ -24,6 +24,17 @@ with sync_playwright() as p:
     A=ctx.new_page(); A.on('pageerror',lambda e:errs.append('A '+str(e))); routes(A); A.goto('http://localhost:8123/'); A.evaluate("localStorage.clear()"); A.reload(); A.wait_for_timeout(500)
     reg(A,'Giuseppe','g@t.it'); A.fill('#newTableName','La Cripta');A.click('#newTableForm button');A.wait_for_timeout(700)
     A.click('#playLink'); A.wait_for_timeout(1500)
+    # pulsanti della mappa: colonna di icone a sinistra
+    ics=A.evaluate("[...document.querySelectorAll('#toolbar > .tb, #toolbar > .tbwrap > .tb, #toolbar > .selWrap')].filter(b=>b.offsetParent).map(b=>(b.dataset.ic||b.textContent).trim()+':'+b.offsetWidth)")
+    print('icone:',ics); assert all(x.endswith(':40') for x in ics if not x.startswith('«'))
+    A.screenshot(path=OUT+'tel_icone.png')
+    A.tap('#toolBtn'); A.wait_for_timeout(300); mb=A.locator('#toolMenu').bounding_box(); tb=A.locator('#toolbar').bounding_box()
+    print('menu strumenti a destra della colonna:',round(mb['x']),'>',round(tb['x']+tb['width'])); assert mb['x']>=tb['x']+tb['width']
+    A.screenshot(path=OUT+'tel_icone_menu.png'); A.tap('#toolBtn'); A.wait_for_timeout(200)
+    A.tap('#railBtn'); A.wait_for_timeout(200); vis=A.evaluate("[...document.querySelectorAll('#toolbar > *')].filter(b=>b.offsetParent).map(b=>b.id)"); print('ridotta:',vis); assert vis==['railBtn']
+    A.reload(); A.wait_for_timeout(1500); print('ridotta anche dopo ricarica:',A.evaluate("document.getElementById('toolbar').classList.contains('railMin')")); A.tap('#railBtn'); A.wait_for_timeout(200)
+    # scena: il pulsante 🎬 apre la scelta (select trasparente sopra l'icona)
+    print('scena:',A.evaluate("(()=>{const w=document.querySelector('.selWrap'),s=document.getElementById('sceneSel');return [w.dataset.ic,!w.hidden,Math.round(s.getBoundingClientRect().width)]})()"))
     A.tap('#toolBtn'); A.wait_for_timeout(200); A.locator('#toolMenu .mgrp[data-g=props] .mhead').tap(); A.wait_for_timeout(200); A.locator('#toolMenu [data-tool=props]').tap(); A.wait_for_timeout(400)
     vr=A.locator('#viewport').bounding_box(); pr=A.locator('#propPanel').bounding_box(); tb=A.locator('#toolBtn').bounding_box()
     print('pannello oggetti in fondo alla mappa:',round(pr['y']+pr['height']),'≤',round(vr['y']+vr['height']),'| non copre il pulsante strumenti:',pr['y']>tb['y']+tb['height'])
@@ -39,4 +50,6 @@ with sync_playwright() as p:
     A.click('[data-d="20"]'); A.wait_for_timeout(1000)
     side=A.locator('#side').bounding_box()['y']; vb=A.locator('#verBadge').bounding_box(); rp=A.locator('#rollPops').bounding_box()
     print('versione e tiri sopra il pannello:',round(vb['y']+vb['height']),round(rp['y']+rp['height']),'≤',round(side)); assert vb['y']+vb['height']<=side+1 and rp['y']+rp['height']<=side+1
+    A.click('#view3dBtn'); A.wait_for_timeout(4000); A.screenshot(path=OUT+'tel_icone_3d.png')
+    print('3D icone:',A.evaluate("[...document.querySelectorAll('#toolbar > .tb')].filter(b=>b.offsetParent).map(b=>b.dataset.ic||b.textContent.trim())"))
     print('errori',errs); b.close()

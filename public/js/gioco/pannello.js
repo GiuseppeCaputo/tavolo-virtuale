@@ -37,3 +37,28 @@ export function initSidePanel() {
   grip.addEventListener('dblclick', () => { apply(MIN); store(MIN); window.dispatchEvent(new Event('resize')); });
   window.addEventListener('resize', () => { if (!document.body.classList.contains('sideDrag')) apply(load()); });
 }
+
+/* ---------- telefono: pulsanti della mappa in una colonna di sole icone ---------- */
+// Il CSS (solo schermi stretti) mostra di ogni pulsante solo data-ic, cioè la sua icona: il primo pezzo del testo
+// («✋ Sposta ▾» → ✋). Il testo cambia (strumento scelto, 2D/3D, scena in onda): l'icona lo segue da sola.
+// « riduce la colonna al solo pulsante » (la scelta resta in questo browser). Sul PC non cambia niente.
+export function initRail() {
+  const bar = document.getElementById('toolbar'), btn = document.getElementById('railBtn');
+  const icons = () => bar.querySelectorAll(':scope > .tb, :scope > .tbwrap > .tb').forEach(b => {
+    if (b === btn) return;
+    const ic = (b.textContent || '').trim().split(/\s+/)[0] || '•';
+    if (b.dataset.ic !== ic) b.dataset.ic = ic;
+  });
+  icons();
+  new MutationObserver(icons).observe(bar, { childList: true, characterData: true, subtree: true });
+  const KEY_R = 'tv_rail_min';
+  const set = min => {
+    bar.classList.toggle('railMin', min);
+    btn.textContent = min ? '»' : '«';
+    btn.title = min ? 'Mostra i pulsanti' : 'Nascondi i pulsanti';
+    try { if (min) localStorage.setItem(KEY_R, '1'); else localStorage.removeItem(KEY_R); } catch (e) { /* niente */ }
+  };
+  let start = false; try { start = localStorage.getItem(KEY_R) === '1'; } catch (e) { /* niente */ }
+  set(start);
+  btn.onclick = () => set(!bar.classList.contains('railMin'));
+}

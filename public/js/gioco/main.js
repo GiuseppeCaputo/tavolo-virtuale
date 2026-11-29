@@ -22,9 +22,10 @@ import './combattimento.js';
 import './righello.js';
 import './scheda.js';
 import { bindThemeButton } from '../tema.js';
-import { initSidePanel } from './pannello.js';
+import { initSidePanel, initRail } from './pannello.js';
 
 initSidePanel();
+initRail();
 bindThemeButton(document.getElementById('themeBtn'));
 
 if (!tid) location.replace('index.html');
