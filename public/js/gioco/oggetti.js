@@ -2,10 +2,11 @@
 // Tutti li vedono dall'alto; per i giocatori le caselle occupate da un oggetto sono ostacoli.
 // La stessa forma e la stessa rotazione verranno usate dalla vista 3D.
 import { db, doc, collection, setDoc, updateDoc, deleteDoc, writeBatch } from '../firebase.js';
-import { $, vp, S, sp, isGm, grid, on, emit, tools, toast, errMsg, confirmInline, svgEl, SVGNS } from './stato.js';
+import { $, vp, S, sp, isGm, grid, on, emit, tools, toast, errMsg, confirmInline, svgEl, SVGNS, hooks } from './stato.js';
 import { toWorld } from './camera.js';
 import { setTool, closeMenu } from './menu.js';
 import { pointVisible, cellsOf } from './nebbia.js';
+import { undoable } from './annulla.js';
 
 // ingombro visto dall'alto in metri [larghezza x, profondità z], forma ('c' = rotonda) e se ha un lato frontale
 export const PROP_FOOT = {
@@ -21,7 +22,8 @@ export const PROP_INFO = {
   albero: ['🌳', 'Albero'], sarcofago: ['⚰️', 'Sarcofago'],
 };
 const MAX_OGGETTI = 300;
-const propRef = id => doc(db, ...sp('props', id));
+export const propRef = id => doc(db, ...sp('props', id));
+const pname = o => (PROP_INFO[o && o.k] || ['', 'oggetto'])[1].toLowerCase();
 
 /* ---------- geometria ---------- */
 let local = {};                         // modifiche in corso di trascinamento (non ancora salvate)
@@ -67,7 +69,7 @@ export function onProp(x, y, sz) {
   return cellsOf(x, y, sz).some(k => busy.has(k));
 }
 // l'oggetto sotto il punto (forma e rotazione comprese); vince quello disegnato sopra
-function propAt(p) {
+export function propAt(p) {
   const list = propsEff(), pad = 4 / S.cam.z;
   for (let i = list.length - 1; i >= 0; i--) {
     const o = list[i], a = (o.rot || 0) * Math.PI / 180, [W, D] = propSize(o.k, o.s);
@@ -105,7 +107,8 @@ function propShape(parent, k, x, y, rot, s, ghost) {
 function renderProps() {
   const sv = $('propsLayer'), g = grid(), list = propsEff().filter(o => isGm() || pointVisible(o.x, o.y));
   if (selId && !list.find(o => o.id === selId)) selId = null;
-  const key = JSON.stringify([list, g.size, selId, editing(), isGm() ? 0 : S.fog]);
+  const msel = hooks.mselKey ? hooks.mselKey() : '';
+  const key = JSON.stringify([list, g.size, selId, editing(), isGm() ? 0 : S.fog, msel]);
   if (key === lastKey) { placeSel(); return; }
   lastKey = key;
   sv.querySelectorAll('.pl').forEach(e => e.remove());
@@ -113,6 +116,11 @@ function renderProps() {
     const grp = propShape(sv, o.k, o.x, o.y, o.rot || 0, o.s || 1, false);
     grp.setAttribute('class', 'pl'); grp.dataset.id = o.id;
     grp.appendChild(document.createElementNS(SVGNS, 'title')).textContent = (PROP_INFO[o.k] || ['', o.k])[1];
+    if (hooks.isMsel && hooks.isMsel('prop', o.id)) {           // nella selezione multipla (strumento Seleziona)
+      const [W, D] = propSize(o.k, o.s), pad = g.size * .1;
+      const m = svgEl(sv, 'g', { class: 'pl', transform: 'translate(' + o.x + ' ' + o.y + ') rotate(' + (o.rot || 0) + ')' });
+      svgEl(m, 'rect', { x: -W / 2 - pad, y: -D / 2 - pad, width: W + pad * 2, height: D + pad * 2, rx: pad, fill: 'rgba(255,210,122,.12)', stroke: '#ffd27a', 'stroke-width': 3 });
+    }
     if (o.id === selId && editing()) {
       const [W, D] = propSize(o.k, o.s), pad = g.size * .08, [kx, ky, kr] = knobPos(o);
       const sel = svgEl(sv, 'g', { class: 'pl', transform: 'translate(' + o.x + ' ' + o.y + ') rotate(' + (o.rot || 0) + ')' });
@@ -172,7 +180,8 @@ function placeSel() {
 /* ---------- salvataggio ---------- */
 async function update(id, f) {
   local[id] = Object.assign({}, local[id], f); renderProps();           // subito a schermo
-  try { await updateDoc(propRef(id), f); } catch (er) { toast(errMsg(er), true); }
+  const o = S.props.find(x => x.id === id), lab = f.rot !== undefined ? 'Ruota ' : f.s !== undefined ? 'Ridimensiona ' : 'Sposta ';
+  try { await undoable(lab + pname(o), [propRef(id)], () => updateDoc(propRef(id), f)); } catch (er) { toast(errMsg(er), true); }
   delete local[id]; renderProps();
 }
 function rotate(id, d) {
@@ -186,7 +195,8 @@ function resize(id, d) {
 }
 async function remove(id) {
   select(null);
-  try { await deleteDoc(propRef(id)); } catch (er) { toast(errMsg(er), true); }
+  const o = S.props.find(x => x.id === id);
+  try { await undoable('Elimina ' + pname(o), [propRef(id)], () => deleteDoc(propRef(id))); } catch (er) { toast(errMsg(er), true); }
 }
 $('psL').onclick = () => rotate(selId, -45);
 $('psR').onclick = () => rotate(selId, 45);
@@ -212,7 +222,7 @@ function propDown(e) {
   if (S.props.length >= MAX_OGGETTI) return toast('Troppi oggetti su questa mappa (massimo ' + MAX_OGGETTI + ')', true);
   const [x, y] = snapProp(kind, rotP, 1, p.x, p.y);
   const ref = doc(collection(db, ...sp('props')));
-  setDoc(ref, { k: kind, x, y, rot: rotP, s: 1 }).catch(er => toast(errMsg(er), true));
+  undoable('Aggiungi ' + pname({ k: kind }), [ref], () => setDoc(ref, { k: kind, x, y, rot: rotP, s: 1 })).catch(er => toast(errMsg(er), true));
   select(ref.id);
 }
 function startOp(e, o) {
@@ -266,12 +276,15 @@ $('propsClear').onclick = async e => {
   closeMenu(); select(null);
   try {
     const list = S.props.slice();
-    for (let i = 0; i < list.length; i += 400) { const b = writeBatch(db); list.slice(i, i + 400).forEach(o => b.delete(propRef(o.id))); await b.commit(); }
+    await undoable('Cancella tutti gli oggetti', list.length <= 300 ? list.map(o => propRef(o.id)) : [], async () => {
+      for (let i = 0; i < list.length; i += 400) { const b = writeBatch(db); list.slice(i, i + 400).forEach(o => b.delete(propRef(o.id))); await b.commit(); }
+    });
     toast('Oggetti cancellati');
   } catch (er) { toast(errMsg(er), true); }
 };
 
 export function setPropsData(list) { S.props = list; renderProps(); emit('oggetti'); }
+export const refreshProps = () => renderProps();
 on('strumento', () => {
   $('propPanel').hidden = !editing();
   if (!editing()) { selId = null; ghost(null); vp.style.cursor = ''; }

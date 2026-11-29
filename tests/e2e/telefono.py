@@ -31,6 +31,7 @@ with sync_playwright() as p:
     A.tap('#toolBtn'); A.wait_for_timeout(300); mb=A.locator('#toolMenu').bounding_box(); tb=A.locator('#toolbar').bounding_box()
     print('menu strumenti a destra della colonna:',round(mb['x']),'>',round(tb['x']+tb['width'])); assert mb['x']>=tb['x']+tb['width']
     A.screenshot(path=OUT+'tel_icone_menu.png'); A.tap('#toolBtn'); A.wait_for_timeout(200)
+    print('↶ ↷ nella colonna:',A.is_visible('#undoBtn'),A.is_visible('#redoBtn')); assert A.is_visible('#undoBtn')
     A.tap('#railBtn'); A.wait_for_timeout(200); vis=A.evaluate("[...document.querySelectorAll('#toolbar > *')].filter(b=>b.offsetParent).map(b=>b.id)"); print('ridotta:',vis); assert vis==['railBtn']
     A.reload(); A.wait_for_timeout(1500); print('ridotta anche dopo ricarica:',A.evaluate("document.getElementById('toolbar').classList.contains('railMin')")); A.tap('#railBtn'); A.wait_for_timeout(200)
     # scena: il pulsante 🎬 apre la scelta (select trasparente sopra l'icona)

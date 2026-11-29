@@ -3,6 +3,7 @@
 // I giocatori vedono sulla mappa solo i pulsanti delle porte (i muri sono già disegnati sull'immagine).
 // Le porte segrete, per i giocatori, sono muri qualsiasi finché il Master non le apre.
 import { db, doc, collection, writeBatch } from '../firebase.js';
+import { undoable } from './annulla.js';
 import { $, S, sp, isGm, grid, on, emit, tools, toast, errMsg, confirmInline, svgEl, SVGNS } from './stato.js';
 import { toWorld } from './camera.js';
 import { setTool, closeMenu } from './menu.js';
@@ -31,30 +32,35 @@ function publicForm(w) {
   if (w.t === 'secret') return Object.assign(base, { t: w.open ? 'door' : 'wall', open: !!w.open, locked: false });
   return Object.assign(base, { t: w.t, open: !!w.open, locked: !!w.locked });
 }
-async function saveWall(w, wasSecret) {
+// rec: etichetta per l'annulla (aprire e chiudere le porte durante il gioco non si registra)
+async function saveWall(w, wasSecret, rec) {
   try {
-    const b = writeBatch(db);
-    b.set(wallRef(w.id), publicForm(w));
-    if (w.t === 'secret') b.set(secretRef(w.id), { locked: !!w.locked });
-    else if (wasSecret) b.delete(secretRef(w.id));
-    await b.commit();
+    await undoable(rec || '', rec ? [wallRef(w.id), secretRef(w.id)] : [], () => {
+      const b = writeBatch(db);
+      b.set(wallRef(w.id), publicForm(w));
+      if (w.t === 'secret') b.set(secretRef(w.id), { locked: !!w.locked });
+      else if (wasSecret) b.delete(secretRef(w.id));
+      return b.commit();
+    });
   } catch (er) { toast(errMsg(er), true); }
 }
 async function addWalls(list) {
   if (S.walls.length + list.length > MAX_MURI) return toast('Troppi muri su questa mappa (massimo ' + MAX_MURI + ')', true);
   try {
-    const b = writeBatch(db);
-    list.forEach(w => {
-      const ref = doc(collection(db, ...sp('walls')));
-      b.set(ref, publicForm(Object.assign({ open: false, locked: false }, w)));
-      if (w.t === 'secret') b.set(secretRef(ref.id), { locked: false });
+    const ids = list.map(() => doc(collection(db, ...sp('walls'))).id);
+    await undoable(list.length > 1 ? 'Traccia ' + list.length + ' muri' : 'Traccia muro', ids.flatMap(id => [wallRef(id), secretRef(id)]), () => {
+      const b = writeBatch(db);
+      list.forEach((w, i) => {
+        b.set(wallRef(ids[i]), publicForm(Object.assign({ open: false, locked: false }, w)));
+        if (w.t === 'secret') b.set(secretRef(ids[i]), { locked: false });
+      });
+      return b.commit();
     });
-    await b.commit();
   } catch (er) { toast(errMsg(er), true); }
 }
 async function delWall(w) {
   try {
-    const b = writeBatch(db); b.delete(wallRef(w.id)); if (w.t === 'secret') b.delete(secretRef(w.id)); await b.commit();
+    await undoable('Elimina muro', [wallRef(w.id), secretRef(w.id)], () => { const b = writeBatch(db); b.delete(wallRef(w.id)); if (w.t === 'secret') b.delete(secretRef(w.id)); return b.commit(); });
   } catch (er) { toast(errMsg(er), true); }
 }
 export function toggleDoor(w) {
@@ -175,9 +181,9 @@ function showPop(w, x, y) {
   pop.style.left = Math.min(x + 10, window.innerWidth - 220) + 'px'; pop.style.top = Math.min(y + 10, window.innerHeight - 160) + 'px';
   pop.hidden = false;
   const cur = () => S.walls.find(o => o.id === w.id) || w;
-  $('wpT').onchange = ev => { const c = cur(); saveWall(Object.assign({}, c, { t: ev.target.value, open: false }), c.t === 'secret'); hidePop(); };
-  if ($('wpO')) $('wpO').onchange = ev => { const c = cur(); saveWall(Object.assign({}, c, { open: ev.target.checked }), c.t === 'secret'); };
-  if ($('wpL')) $('wpL').onchange = ev => { const c = cur(); saveWall(Object.assign({}, c, { locked: ev.target.checked }), c.t === 'secret'); };
+  $('wpT').onchange = ev => { const c = cur(); saveWall(Object.assign({}, c, { t: ev.target.value, open: false }), c.t === 'secret', 'Cambia muro'); hidePop(); };
+  if ($('wpO')) $('wpO').onchange = ev => { const c = cur(); saveWall(Object.assign({}, c, { open: ev.target.checked }), c.t === 'secret', 'Apri/chiudi porta'); };
+  if ($('wpL')) $('wpL').onchange = ev => { const c = cur(); saveWall(Object.assign({}, c, { locked: ev.target.checked }), c.t === 'secret', 'Chiudi a chiave'); };
   $('wpDel').onclick = () => { delWall(cur()); hidePop(); };
   $('wpX').onclick = hidePop;
 }
@@ -188,11 +194,13 @@ $('wallsClear').onclick = async e => {
   closeMenu();
   try {
     const list = S.walls.slice();
-    for (let i = 0; i < list.length; i += 200) {      // al massimo 500 scritture per gruppo: muro + eventuale segreto
-      const b = writeBatch(db);
-      list.slice(i, i + 200).forEach(w => { b.delete(wallRef(w.id)); if (w.t === 'secret') b.delete(secretRef(w.id)); });
-      await b.commit();
-    }
+    await undoable('Cancella tutti i muri', list.length <= 200 ? list.flatMap(w => [wallRef(w.id), secretRef(w.id)]) : [], async () => {
+      for (let i = 0; i < list.length; i += 200) {      // al massimo 500 scritture per gruppo: muro + eventuale segreto
+        const b = writeBatch(db);
+        list.slice(i, i + 200).forEach(w => { b.delete(wallRef(w.id)); if (w.t === 'secret') b.delete(secretRef(w.id)); });
+        await b.commit();
+      }
+    });
     toast('Muri cancellati');
   } catch (er) { toast(errMsg(er), true); }
 };

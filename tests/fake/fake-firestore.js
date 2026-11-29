@@ -24,6 +24,7 @@ export const limit = n => ({ lim: n });
 export const where = (f, op, v) => ({ wh: [f, op, v] });
 export const serverTimestamp = () => Date.now();
 export async function getDoc(r){ return snapDoc(r.path); }
+export const getDocFromCache = getDoc;
 export async function getDocs(c){ return snapCol(c.path); }
 export async function setDoc(r, d, o){ DB[r.path] = o && o.merge ? Object.assign({}, DB[r.path], JSON.parse(JSON.stringify(d))) : JSON.parse(JSON.stringify(d)); persist(); }
 const applyUpd = (o, d) => { for (const k in d) { const v = JSON.parse(JSON.stringify(d[k])); if (k.includes('.')) { const ps = k.split('.'); let c = o; ps.slice(0, -1).forEach(p => { c[p] = c[p] && typeof c[p] === 'object' ? c[p] : {}; c = c[p]; }); c[ps[ps.length - 1]] = v; } else o[k] = v; } };

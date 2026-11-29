@@ -2,6 +2,7 @@
 // Ogni disegno ha il colore di chi l'ha fatto; ognuno cancella i propri, il Master anche quelli degli altri.
 // Ping: tieni premuto mezzo secondo su un punto della mappa (strumento Sposta): a tutti compaiono degli anelli del tuo colore (senza nome).
 import { db, doc, collection, setDoc, deleteDoc, writeBatch } from '../firebase.js';
+import { undoable } from './annulla.js';
 import { $, vp, S, sp, isGm, grid, on, emit, tools, hooks, toast, errMsg, confirmInline, svgEl, SVGNS, memberName, userColor } from './stato.js';
 import { toWorld } from './camera.js';
 import { setTool, closeMenu } from './menu.js';
@@ -128,7 +129,8 @@ async function drawUp() {
     if (d.tok) { data.tok = d.tok; data.r0 = Math.round(d.r0); }
   }
   tmp();
-  try { await setDoc(doc(collection(db, ...sp('draws'))), data); } catch (er) { toast(errMsg(er), true); }
+  const r = doc(collection(db, ...sp('draws')));
+  try { await undoable(data.shape ? 'Area' : 'Disegno', [r], () => setDoc(r, data)); } catch (er) { toast(errMsg(er), true); }
 }
 function drawSketch() {
   const sv = $('drawsLayer');
@@ -164,12 +166,14 @@ async function eraseAt(e) {
   if (!d) return;
   if (!isGm() && d.by !== S.user.uid) return toast('Puoi cancellare solo i tuoi disegni', true);
   el.remove();
-  try { await deleteDoc(drawRef(d.id)); } catch (er) { toast(errMsg(er), true); }
+  try { await undoable('Cancella disegno', [drawRef(d.id)], () => deleteDoc(drawRef(d.id))); } catch (er) { toast(errMsg(er), true); }
 }
 async function clearDraws(all) {
   const list = S.draws.filter(d => all || d.by === S.user.uid);
   try {
-    for (let i = 0; i < list.length; i += 400) { const b = writeBatch(db); list.slice(i, i + 400).forEach(d => b.delete(drawRef(d.id))); await b.commit(); }
+    await undoable('Cancella disegni', list.length <= 300 ? list.map(d => drawRef(d.id)) : [], async () => {
+      for (let i = 0; i < list.length; i += 400) { const b = writeBatch(db); list.slice(i, i + 400).forEach(d => b.delete(drawRef(d.id))); await b.commit(); }
+    });
     toast(list.length ? 'Disegni cancellati' : 'Nessun disegno da cancellare');
   } catch (er) { toast(errMsg(er), true); }
 }

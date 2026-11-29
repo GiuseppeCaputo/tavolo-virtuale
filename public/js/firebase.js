@@ -7,7 +7,7 @@ import {
   signInWithRedirect, getRedirectResult,
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
 import {
-  getFirestore, connectFirestoreEmulator, doc, collection, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot,
+  getFirestore, connectFirestoreEmulator, doc, collection, getDoc, getDocFromCache, setDoc, updateDoc, deleteDoc, onSnapshot,
   writeBatch, serverTimestamp, getDocs, query, orderBy, limit, where,
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 import {
@@ -54,6 +54,6 @@ export async function chiama(nome, dati) {
 export {
   onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail,
   sendEmailVerification, updateProfile, signOut, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult,
-  doc, collection, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, writeBatch, serverTimestamp, getDocs,
+  doc, collection, getDoc, getDocFromCache, setDoc, updateDoc, deleteDoc, onSnapshot, writeBatch, serverTimestamp, getDocs,
   query, orderBy, limit, where, storageRef, uploadBytes, getDownloadURL, deleteObject,
 };

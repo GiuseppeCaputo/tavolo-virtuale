@@ -28,6 +28,8 @@ export const isGm = () => S.role === 'gm';
 export const sp = (...p) => ['tables', tid, 'scenes', S.scene, ...p];
 export const grid = () => S.board.grid || DEFAULT_BOARD.grid;
 // telefono (schermo stretto): stessa soglia delle regole @media (max-width:800px) del CSS
+// si sta scrivendo in un campo (lì Ctrl+Z, Canc… restano quelli del testo); caselle e pulsanti non contano
+export const typing = e => !!(e.target && e.target.closest && e.target.closest('input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=range]):not([type=color]), textarea, select, [contenteditable]'));
 export const phone = () => window.matchMedia('(max-width:800px)').matches;
 
 /* ---------- avvisi tra moduli ---------- */

@@ -59,6 +59,15 @@ button,input,select{font:inherit;color:inherit}
 .token.mine{cursor:grab}
 .token.dragging{transition:none;z-index:50;box-shadow:0 8px 18px rgba(0,0,0,.7)}
 .token.sel{outline:3px solid var(--gold);outline-offset:3px}
+/* selezione multipla (strumento Seleziona) */
+.token.msel{outline:3px dashed #ffd27a;outline-offset:3px}
+#selLayer{position:absolute;left:0;top:0;pointer-events:none;z-index:55}
+.selRect{position:absolute;border:2px dashed #ffd27a;background:rgba(255,210,122,.1)}
+.selGhost{position:absolute;border:2px dashed #ffd27a;background:rgba(255,210,122,.15)}
+#selBar{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);z-index:8;display:flex;align-items:center;gap:6px;flex-wrap:nowrap;white-space:nowrap;width:max-content;justify-content:center;
+  max-width:calc(100% - 24px);background:var(--panel);border:1px solid var(--gold);border-radius:10px;padding:6px 8px;box-shadow:0 6px 18px rgba(0,0,0,.5)}
+#selBar[hidden]{display:none}
+.sbN{font-weight:600;color:var(--gold);margin-right:4px}
 .token .nm{position:absolute;top:100%;margin-top:3px;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:11px;font-weight:600;background:rgba(0,0,0,.7);padding:1px 6px;border-radius:8px}
 .token .hp{position:absolute;bottom:-2px;left:8%;width:84%;height:5px;background:#000a;border-radius:3px;overflow:hidden}
 .token .hp i{display:block;height:100%}
@@ -253,7 +262,8 @@ input[type=color]{width:42px;height:32px;padding:0;border:1px solid var(--line);
 #viewport.mode3d #toolbar > *:not(#view3dBtn):not(#backLink):not(#shBtn):not(.v3Only):not(#railBtn){display:none !important}
 #viewport:not(.mode3d) #toolbar > .v3Only{display:none !important}   /* telecamera e barre: solo in 3D */
 #viewSel{width:auto;max-width:220px}
-#railBtn{display:none !important}   /* solo telefono (vedi in fondo) */
+#railBtn,#undoBtn,#redoBtn{display:none !important}   /* solo telefono (vedi in fondo); sul PC Ctrl+Z / Ctrl+Y */
+.tb.dim{opacity:.45}
 .selWrap{display:contents}                    /* sul telefono diventa il pulsante 🎬 della scena */
 .selWrap[hidden]{display:none}
 
@@ -657,6 +667,7 @@ html[data-theme=light] .roll.max .tot,html[data-theme=light] .rpop.max .rt{color
   #toolbar > .tb,#toolbar > .tbwrap > .tb,#toolbar > .selWrap{width:40px;height:40px;padding:0;justify-content:center;font-size:0 !important;position:relative}
   #toolbar > .tb::before,#toolbar > .tbwrap > .tb::before,#toolbar > .selWrap::before{content:attr(data-ic);font-size:19px;line-height:1}
   #toolbar > #railBtn{display:inline-flex !important;height:28px;border:none;background:none}
+  #viewport:not(.mode3d) #toolbar:not(.railMin) > #undoBtn:not([hidden]),#viewport:not(.mode3d) #toolbar:not(.railMin) > #redoBtn:not([hidden]){display:inline-flex !important}
   #toolbar > #railBtn::before{content:none}
   #toolbar > #railBtn{font-size:18px !important;color:var(--muted)}
   #toolbar > .tbwrap > #toolBtn::after{content:'';position:absolute;right:3px;bottom:3px;border:4px solid transparent;border-right-color:currentColor;border-bottom-color:currentColor}
@@ -670,6 +681,7 @@ html[data-theme=light] .roll.max .tot,html[data-theme=light] .rpop.max .rt{color
   #toolbar.railMin{padding:2px}
   #toolbar .menu{left:calc(100% + 8px);top:0}
   #viewport #propPanel{left:60px}
+  #selBar{flex-wrap:wrap;width:auto;left:60px;right:6px;transform:none}
   /* combattimento: in fondo alla mappa, larga quanto lo schermo, così non copre i pulsanti in alto; ridotta resta lì */
   #cbWin{width:calc(100vw - 12px) !important;height:auto !important;max-height:calc(54vh - 70px);min-width:0;resize:none}
   #cbWin.min{width:auto !important;max-width:calc(100vw - 12px)}

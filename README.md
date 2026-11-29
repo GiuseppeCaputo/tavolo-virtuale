@@ -31,6 +31,8 @@ public/                  le pagine pubblicate su Firebase Hosting
       bestiario.js       bestiario (solo Master): creature SRD e personali, scheda con tiri, aggiunta alla scena
       presenza.js        chi è al tavolo e chi è in linea (pallino verde)
       note.js            note segrete del Master con salvataggio automatico
+      annulla.js         annulla e ripeti del Master (Ctrl+Z / Ctrl+Y, ↶ ↷ sul telefono)
+      selezione.js       strumento Seleziona, copia, incolla, duplica, elimina più elementi
       chat.js            chat del tavolo, chat segrete del Master con uno o più giocatori, /r per tirare
       dispense.js        dispense: preparate dal Master (in «Note»), mostrate a tutti o ad alcuni, ritirate
       condizioni.js      le 15 condizioni ufficiali: icone sulle pedine, riquadro per metterle e toglierle

@@ -3,6 +3,7 @@
 // del tutto dalla nebbia vengono nascoste ai giocatori in automatico (pedine.js), e i giocatori non vedono
 // muri e oggetti nelle zone coperte, né in 2D né in 3D.
 import { db, doc, setDoc } from '../firebase.js';
+import { undoable } from './annulla.js';
 import { $, vp, S, isGm, grid, on, emit, tools, toast, errMsg, confirmInline, sp } from './stato.js';
 import { toWorld } from './camera.js';
 import { setTool } from './menu.js';
@@ -67,7 +68,10 @@ export function setFogData(f) {
   emit('nebbia');
 }
 const fogRef = () => doc(db, ...sp('fog', 'main'));
-async function saveFog(f) { try { await setDoc(fogRef(), f, { merge: true }); } catch (er) { toast(errMsg(er), true); } }
+async function saveFog(f) {
+  const lab = f.on !== undefined && !f.cells ? (f.on ? 'Accendi la nebbia' : 'Spegni la nebbia') : 'Nebbia';
+  try { await undoable(lab, [fogRef()], () => setDoc(fogRef(), f, { merge: true })); } catch (er) { toast(errMsg(er), true); }
+}
 
 /* ---------- pennello (solo Master) ---------- */
 let paint = null;

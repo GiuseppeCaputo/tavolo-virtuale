@@ -8,10 +8,11 @@
 // Gruppo: grp = id del gruppo (lo crea il Master dal tasto destro). Spostando una pedina si spostano tutte quelle
 // del gruppo; lo muove il Master e ogni giocatore che ci ha una pedina sua. Taglia ½ = minuscola (¼ di casella):
 // sta anche sulle mezze caselle, per esempio sull'angolo di una pedina più grande («in spalla», con un gruppo).
-import { db, doc, collection, setDoc, updateDoc, writeBatch, chiama } from '../firebase.js';
+import { db, doc, collection, updateDoc, writeBatch, chiama } from '../firebase.js';
 import { $, vp, S, tid, isGm, grid, on, emit, select, toast, errMsg, esc, confirmInline, memberName, initials, svgEl, hooks } from './stato.js';
 import { toWorld, centerOn } from './camera.js';
 import { onProp } from './oggetti.js';
+import { undoable } from './annulla.js';
 import { view, barRows, barsHTML, renderBarsEd, cleanBars } from './barre.js';
 import { areaVisible, areaClear, fogOn } from './nebbia.js';
 import { openCrop, uploadTokenImage, deleteTokenImage } from './immagini.js';
@@ -100,8 +101,12 @@ const privForm = t => {
   return o;
 };
 const fullForm = t => Object.assign(pubForm(t), privForm(t), { hidden: true }, t.fogHidden ? { fogHidden: true } : {});
+// i documenti di una pedina (per l'annulla: tutti, perché nascondere/mostrare la sposta da uno all'altro)
+export const tokRefs = id => ['tokens', 'tokenPriv', 'gmTokens'].map(c => ref(c, id));
 // salva la pedina dove deve stare: nascosta (solo Master) oppure visibile (dati pubblici + riservati)
-async function save(t, wasHidden) {
+// rec: etichetta per l'annulla (niente = non si registra: migrazioni e nebbia automatica)
+async function save(t, wasHidden, rec) {
+  if (rec) return undoable(rec, tokRefs(t.id), () => save(t, wasHidden));
   const b = writeBatch(db);
   if (isGm() && t.hidden) {
     b.set(ref('gmTokens', t.id), fullForm(t)); b.delete(ref('tokens', t.id)); b.delete(ref('tokenPriv', t.id));
@@ -112,18 +117,42 @@ async function save(t, wasHidden) {
   await b.commit();
 }
 // pedine nuove (bestiario): nascoste in gmTokens, oppure visibili (dati pubblici + riservati)
-async function createTokens(list) {
-  for (let i = 0; i < list.length; i += 150) {
-    const b = writeBatch(db);
-    list.slice(i, i + 150).forEach(t => {
-      const id = doc(collection(db, 'tables', tid, 'gmTokens')).id;
-      if (t.hidden) b.set(ref('gmTokens', id), fullForm(t));
-      else { b.set(ref('tokens', id), pubForm(t)); b.set(ref('tokenPriv', id), privForm(t)); }
-    });
-    await b.commit();
-  }
+// (con l'annulla: un'unica azione «Aggiungi pedine»; restituisce gli id nuovi)
+async function createTokens(list, label, given) {
+  const ids = given || list.map(() => doc(collection(db, 'tables', tid, 'gmTokens')).id);
+  await undoable(label || (list.length > 1 ? 'Aggiungi ' + list.length + ' pedine' : 'Aggiungi pedina'), list.length <= 60 ? ids.flatMap(tokRefs) : [], async () => {
+    for (let i = 0; i < list.length; i += 150) {
+      const b = writeBatch(db);
+      list.slice(i, i + 150).forEach((t, j) => {
+        const id = ids[i + j];
+        if (t.hidden) b.set(ref('gmTokens', id), fullForm(t));
+        else { b.set(ref('tokens', id), pubForm(t)); b.set(ref('tokenPriv', id), privForm(t)); }
+      });
+      await b.commit();
+    }
+  });
+  return ids;
 }
 hooks.createTokens = createTokens;
+// elimina pedine (anche la scheda del personaggio), come un'unica azione da annullare
+export async function deleteTokens(ids) {
+  const refs = ids.flatMap(id => tokRefs(id).concat([ref('sheets', id)]));
+  await undoable(ids.length > 1 ? 'Elimina ' + ids.length + ' pedine' : 'Elimina pedina', refs, async () => {
+    for (let i = 0; i < refs.length; i += 400) { const b = writeBatch(db); refs.slice(i, i + 400).forEach(r => b.delete(r)); await b.commit(); }
+  });
+}
+export { createTokens, pubForm, fullForm, privForm };
+// sposta più pedine della stessa distanza in caselle (strumento Seleziona): scritture senza annulla, le registra chi chiama
+export function moveTokensBy(ids, dc, dr) {
+  const b = writeBatch(db);
+  ids.forEach(id => {
+    const t = S.tokens.find(x => x.id === id), r = rawOf(id); if (!t || !r) return;
+    const p = stored(t), nx = Math.max(0, p.x + dc), ny = Math.max(0, p.y + dr);
+    b.update(ref(t.hidden ? 'gmTokens' : 'tokens', id), r.scene === '*' ? { ['pos.' + S.scene]: { x: nx, y: ny } } : { x: nx, y: ny });
+  });
+  return b.commit();
+}
+export const tokPosRef = t => ref(t.hidden ? 'gmTokens' : 'tokens', t.id);
 
 /* ---------- gruppi (solo Master, dal menu del tasto destro) ---------- */
 // sottomenu «🔗 Gruppo»: le pedine della scena da spuntare; spuntarne una la unisce al gruppo di questa
@@ -156,15 +185,19 @@ hooks.groupEd = renderGroupEd;
 hooks.changeTok = (id, f) => change(id, f);
 // modifica: subito a schermo, salvataggio dopo 0,4 s (più clic di fila = un solo salvataggio)
 const timers = {};
-export function change(id, f) {
+// auto: modifica automatica (nebbia), che non va tra le azioni da annullare
+const recFlag = {};
+export function change(id, f, auto) {
   if (!S.tokens.some(x => x.id === id)) return;
   local[id] = Object.assign({}, local[id], f);
+  if (!auto) recFlag[id] = true;
   merge();
   clearTimeout(timers[id]);
   timers[id] = setTimeout(async () => {
-    const mine = local[id], t = S.tokens.find(x => x.id === id);
+    const mine = local[id], t = S.tokens.find(x => x.id === id), rec = recFlag[id];
+    delete recFlag[id];
     if (!t) return;
-    try { await save(t, !!hid[id]); } catch (er) { toast(errMsg(er), true); }   // !!hid[id]: era nascosta, va tolta da gmTokens
+    try { await save(t, !!hid[id], rec ? 'Modifica «' + t.name + '»' : ''); } catch (er) { toast(errMsg(er), true); }   // !!hid[id]: era nascosta, va tolta da gmTokens
     if (local[id] === mine) { delete local[id]; merge(); }
   }, f.hidden !== undefined ? 0 : 400);
 }
@@ -175,8 +208,8 @@ function fogSync() {
   S.tokens.forEach(t => {
     if (isPlayer(t.owner) || t.scene === '*' || local[t.id]) return;
     const vis = areaVisible(t.x, t.y, t.size || 1);
-    if (!t.hidden && fogOn() && !vis) change(t.id, { hidden: true, fogHidden: true });
-    else if (t.hidden && t.fogHidden && vis) change(t.id, { hidden: false, fogHidden: false });
+    if (!t.hidden && fogOn() && !vis) change(t.id, { hidden: true, fogHidden: true }, true);
+    else if (t.hidden && t.fogHidden && vis) change(t.id, { hidden: false, fogHidden: false }, true);
   });
 }
 // Il Master sposta direttamente; il giocatore chiede al server (funzione «muovi»), che controlla
@@ -191,12 +224,14 @@ export async function moveTo(t, x, y, solo) {
   let dx = x - from.x, dy = y - from.y;
   if (list.length > 1 && list.some(m => (m.size || 1) >= 1)) { dx = Math.round(dx); dy = Math.round(dy); }
   if (isGm()) {
-    const b = writeBatch(db);
-    list.forEach(m => {
-      const r = rawOf(m.id) || m, p = stored(m), nx = p.x + dx, ny = p.y + dy;
-      b.update(ref(m.hidden ? 'gmTokens' : 'tokens', m.id), r.scene === '*' ? { ['pos.' + S.scene]: { x: nx, y: ny } } : { x: nx, y: ny });
+    return undoable(list.length > 1 ? 'Sposta gruppo' : 'Sposta «' + t.name + '»', list.map(m => ref(m.hidden ? 'gmTokens' : 'tokens', m.id)), () => {
+      const b = writeBatch(db);
+      list.forEach(m => {
+        const r = rawOf(m.id) || m, p = stored(m), nx = p.x + dx, ny = p.y + dy;
+        b.update(ref(m.hidden ? 'gmTokens' : 'tokens', m.id), r.scene === '*' ? { ['pos.' + S.scene]: { x: nx, y: ny } } : { x: nx, y: ny });
+      });
+      return b.commit();
     });
-    return b.commit();
   }
   const mv = {};
   list.forEach(m => { const p = stored(m); mv[m.id] = moving[m.id] = { x: p.x + dx, y: p.y + dy, t: Date.now() }; });
@@ -258,6 +293,7 @@ export function renderTokens() {
     const gm = groupOf(t);
     el.querySelector('.grpMark').hidden = gm.length < 2;
     el.classList.toggle('tiny', (t.size || 1) < 1);
+    el.classList.toggle('msel', !!(hooks.isMsel && hooks.isMsel('tok', t.id)));   // selezione multipla
     el.classList.toggle('hiddenTok', !!t.hidden);
     el.classList.toggle('mine', canMove(t));
     el.classList.toggle('sel', S.selected === t.id);
@@ -458,10 +494,8 @@ function renderEditor() {
     ed.querySelector('#eDel').onclick = async e => {
       if (!confirmInline(e.currentTarget)) return;
       try {
-        const b = writeBatch(db);
-        ['tokens', 'tokenPriv', 'gmTokens', 'sheets'].forEach(c => b.delete(ref(c, t.id)));   // anche la scheda del personaggio
         const rest = groupOf(t).filter(o => o.id !== t.id);
-        await b.commit(); select(null);
+        await deleteTokens([t.id]); select(null);
         if (rest.length === 1) change(rest[0].id, { grp: '' });             // gruppo rimasto con una sola pedina: si scioglie
         dropImage(t.imgPath, t.id);
       } catch (er) { toast(errMsg(er), true); }
@@ -491,10 +525,9 @@ $('addTok').onclick = async () => {
     if (!busy(x + dx, y + dy)) { x += dx; y += dy; break search; }
   }
   // la pedina nuova nasce nascosta ai giocatori: il Master la prepara e poi la mostra
-  const r0 = doc(collection(db, 'tables', tid, 'gmTokens'));
   try {
-    await setDoc(r0, fullForm({ name: 'Mostro', color: '#7f1d1d', x, y, size: 1, owner: '', hp: 10, maxHp: 10, bars: [], scene: S.scene }));
-    select(r0.id);
+    const [id] = await createTokens([{ name: 'Mostro', color: '#7f1d1d', x, y, size: 1, owner: '', hp: 10, maxHp: 10, bars: [], scene: S.scene, hidden: true }], 'Nuova pedina');
+    select(id);
   } catch (er) { toast(errMsg(er), true); }
 };
 $('meBtn').onclick = () => { const t = S.tokens.find(x => x.owner === S.user.uid && !x.hidden); if (t) { centerOn(t); select(t.id); } };

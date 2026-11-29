@@ -21,6 +21,8 @@ import { startNotes } from './note.js';
 import './combattimento.js';
 import './righello.js';
 import './scheda.js';
+import './annulla.js';
+import './selezione.js';
 import { startChat } from './chat.js';
 import { startHandouts } from './dispense.js';
 import { bindThemeButton } from '../tema.js';

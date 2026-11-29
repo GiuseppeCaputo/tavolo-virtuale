@@ -23,6 +23,7 @@
       <div id="tokens"></div>
       <svg id="arrows" xmlns="http://www.w3.org/2000/svg"></svg>
     </div>
+    <div id="selBar" hidden></div>
     <div id="toolbar">
       <span class="tb" id="railBtn" title="Riduci o espandi i pulsanti">«</span>
       <a class="tb" id="backLink" href="index.html" title="I miei tavoli">← I miei tavoli</a>
@@ -32,6 +33,7 @@
         <span class="tb on" id="toolBtn" title="Strumenti">✋ Sposta ▾</span>
         <div id="toolMenu" class="menu">
           <div class="mi" data-tool="move" data-label="✋ Sposta">✋ Sposta pedine e mappa</div>
+          <div class="mi gmOnly" hidden data-tool="select" data-label="⬚ Seleziona">⬚ Seleziona (rettangolo · Maiusc+clic)</div>
           <div class="mi" data-tool="ruler" data-label="📏 Righello">📏 Righello (trascina per misurare)</div>
           <div class="mgrp" data-g="draw">
             <div class="mhead">✏️ Disegno <span class="chev">▸</span></div>
@@ -99,6 +101,8 @@
       <span class="tb v3Only" id="bars3dBtn" title="Barre sopra le pedine (solo per te)">📊</span>
       <span class="tb v3Only gmOnly" id="hidBars3dBtn" hidden title="Barre invisibili: mostrale o nascondile (solo per te, Master)">🙈</span>
       <span class="tb" id="fitBtn" title="Adatta la mappa allo schermo">⤢ Adatta</span>
+      <span class="tb gmOnly dim" id="undoBtn" hidden title="Annulla (Ctrl+Z)">↶ Annulla</span>
+      <span class="tb gmOnly dim" id="redoBtn" hidden title="Ripeti (Ctrl+Y)">↷ Ripeti</span>
       <span class="tb" id="meBtn" title="Vai alla mia pedina" hidden>◎ La mia pedina</span>
     </div>
     <div id="propPanel" hidden>

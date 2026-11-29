@@ -16,6 +16,8 @@ const CATS = [
   { id: 'conds', label: '🩹 Condizioni', count: t => condList(t).length, fill: (box, t) => renderCondEd(box, t, f => hooks.changeTok(t.id, f)) },
   { id: 'ds', label: '💀 Tiri contro la morte', count: dsCount, fill: (box, t) => renderDsEd(box, t, f => hooks.changeTok(t.id, f)) },
   // gruppo: il Master unisce pedine che si muovono insieme (anche una minuscola sopra una grande, «in spalla»)
+  { id: 'dup', label: '⧉ Duplica', show: () => isGm(), act: t => hooks.dupTok && hooks.dupTok(t.id) },
+  { id: 'del', label: '🗑 Elimina', show: () => isGm(), act: t => hooks.delTok && hooks.delTok(t.id) },
   { id: 'grp', label: '🔗 Gruppo', show: () => isGm(), count: t => t.grp ? S.tokens.filter(x => x.grp === t.grp).length : 0, fill: (box, t) => hooks.groupEd(box, t) },
 ];
 
