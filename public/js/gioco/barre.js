@@ -1,7 +1,6 @@
 // Barre sopra le pedine: PF più barre extra (PF temporanei, cariche d'ira, ki…), ognuna con 👁 / 🙈.
 // 👁 = visibile sopra la pedina a tutti · 🙈 = invisibile sulla mappa per tutti i giocatori, proprietario compreso
-// (la vede e la modifica solo nella scheda). PF delle creature con 🙈: nascosti sulla mappa anche al Master.
-// (la vede e la modifica solo nella scheda). Il Master sceglie se vedere sulla mappa le barre 🙈.
+// (la vede e la modifica solo nella scheda). Il Master sceglie se vedere sulla mappa le barre 🙈; i PF delle creature con 🙈 invece sono nascosti anche a lui.
 // Qui ci sono anche le opzioni «Mostra / nascondi» (nomi, barre), che valgono solo per chi le sceglie.
 import { $, isGm, esc, confirmInline, emit } from './stato.js';
 
