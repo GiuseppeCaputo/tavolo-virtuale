@@ -88,4 +88,8 @@ with sync_playwright() as p:
     A.keyboard.up('Alt'); A.wait_for_timeout(200)
     print('con Alt:',tool,'| dopo:',A.evaluate("document.getElementById('toolBtn').textContent"),'| scelte:',A.locator('#tokens .token.msel').count())
     assert 'Seleziona' in tool and 'Sposta' in A.evaluate("document.getElementById('toolBtn').textContent") and A.locator('#tokens .token.msel').count()==2
+    # dopo Alt, con «Sposta»: trascinando una pedina scelta si sposta tutta la selezione
+    t0=toks(); bb=A.locator('#tokens .token.msel >> nth=0').bounding_box(); cx,cy=bb['x']+bb['width']/2,bb['y']+bb['height']/2; cell=bb['width']
+    A.mouse.move(cx,cy); A.mouse.down(); A.mouse.move(cx+cell*.5,cy,steps=4); A.mouse.move(cx+cell*1.1,cy,steps=4); A.mouse.up(); A.wait_for_timeout(1200)
+    t1=toks(); moved=[(a[0],a[1],b[1]) for a,b in zip(t0,t1) if a[1]!=b[1]]; print('spostate insieme:',moved); assert len(moved)==2 and all(b-a==1 for _,a,b in moved)
     print('errori',errs); b.close()

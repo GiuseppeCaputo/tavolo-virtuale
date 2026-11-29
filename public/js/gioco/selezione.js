@@ -54,6 +54,7 @@ function bar() {
 }
 
 /* ---------- strumento «Seleziona» ---------- */
+const selEls = () => [...sel.tok].map(id => { const el = $('tokens').querySelector('[data-id="' + id + '"]'); return el && [el, parseFloat(el.style.left), parseFloat(el.style.top)]; }).filter(Boolean);
 const tokAt = e => { const el = e.target.closest && e.target.closest('.token'); return el ? el.dataset.id : null; };
 function down(e) {
   if (!isGm() || e.button === 2 || (e.target.closest && e.target.closest('#selBar'))) return;
@@ -64,7 +65,7 @@ function down(e) {
     const has = sel[hit[0]].has(hit[1]);
     if (add && has && e.pointerType !== 'touch') { sel[hit[0]].delete(hit[1]); refresh(); return; }
     if (!has) { if (!add) { sel.tok.clear(); sel.prop.clear(); } sel[hit[0]].add(hit[1]); refresh(); }
-    op = { mode: 'drag', sx: w.x, sy: w.y, hit, toggle: e.pointerType === 'touch' && has, moved: false, els: [...sel.tok].map(id => { const el = $('tokens').querySelector('[data-id="' + id + '"]'); return el && [el, parseFloat(el.style.left), parseFloat(el.style.top)]; }).filter(Boolean) };
+    op = { mode: 'drag', sx: w.x, sy: w.y, hit, toggle: e.pointerType === 'touch' && has, moved: false, els: selEls() };
   } else {
     if (!add) { sel.tok.clear(); sel.prop.clear(); refresh(); }
     op = { mode: 'rect', sx: w.x, sy: w.y, x: w.x, y: w.y };
@@ -107,6 +108,7 @@ async function up() {
   }
   o.els.forEach(([el]) => el.classList.remove('dragging'));
   if (!o.moved || (!o.dc && !o.dr)) {
+    if (o.click) o.click();
     if (o.toggle) sel[o.hit[0]].delete(o.hit[1]);          // tocco su un elemento già scelto: lo toglie
     refresh(); return;
   }
@@ -128,6 +130,16 @@ async function moveSel(dc, dr) {
   refresh();
 }
 tools.select = { down, move };
+// strumento Sposta (per esempio dopo aver scelto con Alt): trascinando una pedina della selezione si sposta tutta la selezione.
+// click = cosa fare se non la si muove (aprire la sua scheda, come un clic normale)
+hooks.selDrag = (e, id, click) => {
+  if (!isGm() || !sel.tok.has(id) || count() < 2) return false;
+  const w = toWorld(e);
+  op = { mode: 'drag', sx: w.x, sy: w.y, hit: ['tok', id], toggle: false, moved: false, els: selEls(), click };
+  const mv = ev => move(ev), end = () => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', end); up(); };
+  window.addEventListener('pointermove', mv); window.addEventListener('pointerup', end);
+  return true;
+};
 vp.addEventListener('pointerup', () => { if (S.tool === 'select') up().finally(altBack); });
 
 /* ---------- Alt tenuto premuto: selezione al volo dallo strumento Sposta ---------- */

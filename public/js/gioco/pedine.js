@@ -333,9 +333,12 @@ function tokenDown(e) {
   e.preventDefault(); e.stopPropagation();
   const el = e.currentTarget, t = S.tokens.find(x => x.id === el.dataset.id);
   if (!t) return;
+  const solo = isGm() && (e.ctrlKey || e.metaKey);
+  // pedina che fa parte di una selezione multipla: si trascina tutta la selezione
+  if (!solo && hooks.selDrag && hooks.selDrag(e, t.id, () => select(t.id))) return;
   select(t.id);
   if (!canMove(t)) return;
-  const w = toWorld(e), solo = isGm() && (e.ctrlKey || e.metaKey);
+  const w = toWorld(e);
   // il gruppo si trascina insieme (Ctrl per il Master: solo questa pedina)
   const others = (solo ? [] : groupOf(t).filter(o => o.id !== t.id)).map(o => {
     const oe = $('tokens').querySelector('[data-id="' + o.id + '"]');
