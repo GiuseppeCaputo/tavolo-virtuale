@@ -1,5 +1,6 @@
 // Barre sopra le pedine: PF più barre extra (PF temporanei, cariche d'ira, ki…), ognuna con 👁 / 🙈.
 // 👁 = visibile sopra la pedina a tutti · 🙈 = invisibile sulla mappa per tutti i giocatori, proprietario compreso
+// (la vede e la modifica solo nella scheda). PF delle creature con 🙈: nascosti sulla mappa anche al Master.
 // (la vede e la modifica solo nella scheda). Il Master sceglie se vedere sulla mappa le barre 🙈.
 // Qui ci sono anche le opzioni «Mostra / nascondi» (nomi, barre), che valgono solo per chi le sceglie.
 import { $, isGm, esc, confirmInline, emit } from './stato.js';
@@ -30,7 +31,8 @@ export function barRows(t) {
   const rows = [];
   if (t.maxHp > 0 && t.hp !== undefined) {
     const pct = Math.max(0, Math.min(1, t.hp / t.maxHp));
-    rows.push({ n: 'PF', v: t.hp, m: t.maxHp, c: hpColor(pct), vis: !t.hpHide });
+    // PF delle creature con 🙈: i giocatori non li vedono comunque, quindi li nasconde anche al Master (pedine sovrapposte)
+    if (t.owner || !t.hpHide) rows.push({ n: 'PF', v: t.hp, m: t.maxHp, c: hpColor(pct), vis: !t.hpHide });
   }
   (t.bars || []).forEach(b => rows.push(b));
   return rows.filter(b => b.vis !== false || (isGm() && view.hidBars));
@@ -45,10 +47,13 @@ export function barsHTML(rows) {
 export function renderBarsEd(box, t, change) {
   const gm = isGm(), bars = (t.bars || []).map(b => Object.assign({}, b));
   const pct = t.maxHp > 0 ? Math.max(0, Math.min(1, (t.hp || 0) / t.maxHp)) : 0, col = hpColor(pct);
-  const hpVisBtn = !!t.owner;                    // i PF dei mostri sono già segreti per i giocatori
+  // 👁/🙈 sui PF: per le pedine dei giocatori nasconde ai giocatori; per le creature (PF già segreti) li toglie dalla mappa anche al Master
+  const hpVisBtn = !!t.owner || gm, monHp = !t.owner;
+  const hpTitle = t.hpHide ? (monHp ? 'Nascosta sulla mappa, anche a te (clic: visibile)' : 'Invisibile sulla mappa (clic: visibile)')
+    : (monHp ? 'Visibile sulla mappa solo a te (clic: nascondila anche a te)' : 'Visibile sulla mappa (clic: invisibile)');
   box.innerHTML = '<h3 style="margin:12px 0 6px">Barre</h3>' +
     '<div class="barRow" id="hpRow"><div class="l1"><span class="hpDot" style="background:' + col + '"></span><b style="flex:1">Punti ferita</b>' +
-      (hpVisBtn ? '<button class="btn bvis' + (t.hpHide ? ' off' : '') + '" title="' + (t.hpHide ? 'Invisibile sulla mappa (clic: visibile)' : 'Visibile sulla mappa (clic: invisibile)') + '">' + (t.hpHide ? '🙈' : '👁') + '</button>' : '') + '</div>' +
+      (hpVisBtn ? '<button class="btn bvis' + (t.hpHide ? ' off' : '') + '" title="' + hpTitle + '">' + (t.hpHide ? '🙈' : '👁') + '</button>' : '') + '</div>' +
     '<div class="l2"><button class="btn bm" title="−1">−</button><input type="number" class="bv"><span class="small">/</span>' +
       (gm ? '<input type="number" class="bx" title="Massimo">' : '<b class="bx">' + (t.maxHp || 0) + '</b>') +
       '<button class="btn bp" title="+1">＋</button><span class="track"><i style="width:' + pct * 100 + '%;background:' + col + '"></i></span></div></div>' +

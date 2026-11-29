@@ -82,6 +82,12 @@ with sync_playwright() as p:
     A.evaluate("(()=>{const c=document.getElementById('eColor');c.value='#2266ff';c.dispatchEvent(new Event('change'))})()"); A.wait_for_timeout(900)
     print('contorno scelto:',bc('Gatto')); assert bc('Gatto')=='rgb(34, 102, 255)'
     A.click('#eColorDef'); A.wait_for_timeout(900); print('predefinito:',bc('Gatto')); assert bc('Gatto')=='rgb(210, 59, 59)'
+    # barra dei PF della creatura: 🙈 la toglie dalla mappa anche al Master
+    pf=lambda: A.evaluate("[...document.querySelectorAll('#tokens .token')].find(e=>e.textContent.includes('Gatto')).querySelectorAll('.bars b').length")
+    n1=pf(); A.click('#hpRow .bvis'); A.wait_for_timeout(1000); n2=pf(); print('barre del gatto:',n1,'→',n2,A.inner_text('#hpRow .bvis')); assert n1==1 and n2==0
+    A.click('#hpRow .bvis'); A.wait_for_timeout(1000); assert pf()==1
+    # durante il trascinamento la minuscola resta sopra
+    print('z-index minuscola trascinata:',A.evaluate("(()=>{const e=document.querySelector('#tokens .token.tiny');e.classList.add('dragging');const z=getComputedStyle(e).zIndex;e.classList.remove('dragging');return z})()")); 
     # gruppo di tre: il Master lo trascina e tutti arrivano spostati della stessa quantità
     newtok('Lupo'); A.evaluate("(async()=>{const m=await import('/js/gioco/menu.js');m.setTool('select')})()"); A.wait_for_timeout(200)
     nano_click(modifiers=['Shift']); A.click('#tokens .token:has-text("Lupo")', modifiers=['Shift'])

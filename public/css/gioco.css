@@ -432,6 +432,7 @@ select.tb{width:auto;max-width:220px;padding:0 8px}
 .token.sel{z-index:4}
 .token.tiny{z-index:5}
 .token.dragging{z-index:50}
+.token.tiny.dragging{z-index:51}   /* gruppo «in spalla»: la minuscola resta sopra la grande anche mentre si trascina */
 
 /* tiri salvezza contro la morte */
 .dsPips{display:inline-flex;align-items:center;gap:.18em;padding:.12em .3em;border-radius:1em;background:rgba(15,12,8,.85);line-height:1;vertical-align:middle}
