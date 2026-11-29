@@ -54,7 +54,6 @@ with sync_playwright() as p:
     A.click('[data-pane=pTok]'); A.click('#addTok'); A.wait_for_timeout(600); A.fill('#eName','Marco'); A.press('#eName','Tab'); A.uncheck('#eHid'); A.wait_for_timeout(700)
     A.click('#view3dBtn'); A.wait_for_timeout(4000); A.screenshot(path=OUT+'tel_icone_3d.png')
     # 3D col dito: primo tocco = casella e metri, secondo tocco sulla stessa casella = la pedina ci va
-    A.tap('#hud3dBtn'); A.wait_for_timeout(200)
     tid_=A.evaluate("(async()=>{const m=await import('/js/gioco/stato.js');return m.S.tokens[0].id})()")
     A.select_option('#viewSel', tid_); A.wait_for_timeout(1500)
     pos="(async()=>{const m=await import('/js/gioco/stato.js');return [m.S.tokens[0].x,m.S.tokens[0].y]})()"

@@ -41,9 +41,6 @@ async function toggle3D() {
     $('view3dBtn').textContent = '🗺 Torna al 2D';
     setTool('move');
     v3.floorKey = ''; v3.wallsKey = ''; v3.propsKey = ''; v3.emaKey = '';
-    $('hud3dHint').textContent = isGm()
-      ? 'Clic su una pedina: la selezioni e ne vedi la scheda · clic su una porta: aprila o chiudila · tieni premuto: ping · trascina: guardati intorno · WASD, Q/E: muovi la telecamera libera'
-      : 'Clic su una casella del pavimento per spostarti · tieni premuto: ping · trascina per guardarti intorno · rotellina: zoom · frecce: ruota';
     resetViewer(true);
     update3D();
     resize3D();
@@ -56,7 +53,6 @@ function exit3D() {
   clearHover3D(); cancelHold3D();
   vp.classList.remove('mode3d');
   $('view3dBtn').textContent = '🧊 Vista 3D';
-  vp.classList.remove('hudOpen');
 }
 
 function init3D(T) {
@@ -92,7 +88,6 @@ function init3D(T) {
     if (id && hooks.tokMenu) hooks.tokMenu(id, e.clientX, e.clientY);
   });
   cv.addEventListener('pointerdown', e => {
-    vp.classList.remove('hudOpen');             // telefono: toccando la scena il riquadro della telecamera si chiude
     if (S.pinching) return;
     dragL = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false };
     cv.setPointerCapture(e.pointerId);
@@ -122,7 +117,7 @@ function init3D(T) {
   window.addEventListener('keydown', e => { if (v3.on && !e.target.closest('input,textarea,select')) v3.keys[e.key.toLowerCase()] = true; });
   window.addEventListener('keyup', e => { v3.keys[e.key.toLowerCase()] = false; });
   new ResizeObserver(() => { if (v3.on) resize3D(); }).observe(vp);
-  $('viewSel').onchange = e => { v3.viewer = e.target.value; resetViewer(false); vp.classList.remove('hudOpen'); };
+  $('viewSel').onchange = e => { v3.viewer = e.target.value; resetViewer(false); e.target.blur(); };
 }
 function resize3D() {
   const w = vp.clientWidth, h = vp.clientHeight;
@@ -373,8 +368,6 @@ function update3D() {
   step('muri', buildWalls);
   step('oggetti', buildProps);
   step('aree', buildEmanations);
-  const info = $('hud3dInfo');
-  if (info) info.textContent = isGm() ? 'Muri: ' + (S.walls || []).length + ' · Oggetti: ' + (S.props || []).length : '';
   if (v3.viewer && !S.tokens.find(t => t.id === v3.viewer)) resetViewer(true);   // la pedina è sparita o è nella nebbia
   // giocatore senza pedina inquadrata (era sparita per un attimo): appena la sua pedina c'è, si torna in prima persona
   if (!isGm() && !v3.viewer && S.tokens.some(t => t.owner === S.user.uid && !t.hidden)) resetViewer(true);
@@ -468,8 +461,6 @@ function click3D(e) {
   toggleDoor(w);           // solo il Master: per i giocatori mostra l'avviso
 }
 $('view3dBtn').onclick = toggle3D;
-// telefono: 🎥 Visuale apre e chiude il riquadro della telecamera (sul PC il pulsante non c'è e il riquadro resta aperto)
-$('hud3dBtn').onclick = () => vp.classList.toggle('hudOpen');
 
 
 // etichetta con PF e barre sopra la sagoma (stesse righe della vista 2D, barre.js)
@@ -873,8 +864,8 @@ on('scena', () => {
   exit3D();
   toast('Il Master ha cambiato scena: sei tornato alla vista 2D (🧊 Vista 3D per rientrare)');
 });
-// 📊 e 🙈 nel riquadro 3D: le stesse opzioni del menu «Mostra / nascondi»
+// 📊 e 🙈 nella barra in alto (solo in 3D): le stesse opzioni del menu «Mostra / nascondi»
 $('bars3dBtn').onclick = () => $('bars2dBtn').click();
 $('hidBars3dBtn').onclick = () => $('hidBars2dBtn').click();
-const bars3dUI = () => { $('bars3dBtn').classList.toggle('pri', view.bars); $('hidBars3dBtn').classList.toggle('pri', view.hidBars); };
+const bars3dUI = () => { $('bars3dBtn').classList.toggle('on', view.bars); $('hidBars3dBtn').classList.toggle('on', view.hidBars); };
 on('pedine', bars3dUI); bars3dUI();

@@ -94,16 +94,12 @@
       <span class="tb gmOnly" id="cbBtn" hidden title="Combattimento: iniziativa e turni">⚔ Combattimento</span>
       <span class="tb" id="shBtn" hidden title="La scheda del tuo personaggio">📜 Scheda</span>
       <span class="tb" id="view3dBtn" title="Passa alla vista 3D in prima persona">🧊 Vista 3D</span>
-      <span class="tb" id="hud3dBtn" title="Da quale pedina guardare e barre (telefono)">🎥 Visuale</span>
+      <!-- solo in 3D: da quale pedina guardare (Master: anche la telecamera libera) e barre sopra le pedine -->
+      <span class="selWrap v3Only" data-ic="🎥"><select class="tb" id="viewSel" title="Da quale pedina guardare"></select></span>
+      <span class="tb v3Only" id="bars3dBtn" title="Barre sopra le pedine (solo per te)">📊</span>
+      <span class="tb v3Only gmOnly" id="hidBars3dBtn" hidden title="Barre invisibili: mostrale o nascondile (solo per te, Master)">🙈</span>
       <span class="tb" id="fitBtn" title="Adatta la mappa allo schermo">⤢ Adatta</span>
       <span class="tb" id="meBtn" title="Vai alla mia pedina" hidden>◎ La mia pedina</span>
-    </div>
-    <div id="hud3d">
-      <div style="display:flex;gap:6px;align-items:center"><select id="viewSel" title="Da quale pedina guardare" style="flex:1"></select>
-      <button class="btn" id="bars3dBtn" title="Barre sopra le pedine (solo per te)">📊</button>
-      <button class="btn gmOnly" id="hidBars3dBtn" hidden title="Barre invisibili: mostrale o nascondile (solo per te, Master)">🙈</button></div>
-      <div class="small" id="hud3dInfo" style="margin-bottom:4px;color:var(--gold)"></div>
-      <div class="small" id="hud3dHint"></div>
     </div>
     <div id="propPanel" hidden>
       <div class="ppT">🏺 Oggetti di scena<button class="cbIcon" id="ppClose" title="Chiudi: torna a Sposta">✕</button></div>

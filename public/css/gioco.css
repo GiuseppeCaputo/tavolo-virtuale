@@ -193,14 +193,12 @@ input[type=color]{width:42px;height:32px;padding:0;border:1px solid var(--line);
 #c3d{position:absolute;left:0;top:0;display:none !important;cursor:grab;touch-action:none;pointer-events:auto}
 #viewport.mode3d #c3d{display:block !important}   /* !important: la libreria 3D imposta da sola display:block */
 #viewport.mode3d #world,#viewport.mode3d #emptyMap,#viewport.mode3d #propPanel{display:none !important}
-#viewport.mode3d #toolbar > *:not(#view3dBtn):not(#backLink):not(#shBtn):not(#hud3dBtn):not(#railBtn){display:none !important}
-#hud3dBtn,#railBtn{display:none !important}   /* solo telefono (vedi in fondo) */
+#viewport.mode3d #toolbar > *:not(#view3dBtn):not(#backLink):not(#shBtn):not(.v3Only):not(#railBtn){display:none !important}
+#viewport:not(.mode3d) #toolbar > .v3Only{display:none !important}   /* telecamera e barre: solo in 3D */
+#viewSel{width:auto;max-width:220px}
+#railBtn{display:none !important}   /* solo telefono (vedi in fondo) */
 .selWrap{display:contents}                    /* sul telefono diventa il pulsante 🎬 della scena */
 .selWrap[hidden]{display:none}
-#hud3d{display:none;position:absolute;left:12px;top:54px;z-index:6;background:rgba(31,28,23,.9);border:1px solid var(--line);border-radius:8px;padding:8px;max-width:340px}
-#viewport.mode3d #hud3d{display:block}
-#hud3d select{margin-bottom:6px;width:auto}
-#hud3d .btn.pri{background:var(--gold);color:#1a1611;border-color:var(--gold)}
 
 /* scene */
 .scn{display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:6px;background:var(--panel2);margin-bottom:4px;cursor:pointer}
@@ -555,8 +553,8 @@ html[data-theme=light] #shWin:not([data-theme=dark]),#shWin[data-theme=light]{--
 #shWin[data-theme=light],#shWin[data-theme=dark]{color:var(--text)}
 html[data-theme=light] #viewport{background:radial-gradient(circle at 50% 40%,#e6dfd0 0,#cfc6b3 70%)}
 html[data-theme=light] .tb:not(.on):not(.live),html[data-theme=light] .menu,html[data-theme=light] #propPanel,html[data-theme=light] #propSel,
-html[data-theme=light] #wallPop,html[data-theme=light] .rpop,html[data-theme=light] #hud3d{background:rgba(251,248,242,.96);color:var(--text)}
-html[data-theme=light] .tb.on,html[data-theme=light] .mi.on,html[data-theme=light] .btn.pri,html[data-theme=light] #hud3d .btn.pri,
+html[data-theme=light] #wallPop,html[data-theme=light] .rpop{background:rgba(251,248,242,.96);color:var(--text)}
+html[data-theme=light] .tb.on,html[data-theme=light] .mi.on,html[data-theme=light] .btn.pri,
 html[data-theme=light] .mi.tog.on .chk,html[data-theme=light] #propPal button.on span,#shWin[data-theme=light] .btn.pri{color:#fff}
 html[data-theme=light] .mi.danger{color:#b03a2e}
 html[data-theme=light] #editor{background:var(--panel2)}
@@ -591,13 +589,6 @@ html[data-theme=light] .roll.max .tot,html[data-theme=light] .rpop.max .rt{color
   #shWin,#mbWin{left:6px !important;right:6px !important;top:max(6px, env(safe-area-inset-top)) !important;bottom:max(6px, env(safe-area-inset-bottom)) !important;
     width:auto !important;height:auto !important;min-width:0;min-height:0;max-width:none;max-height:none;resize:none}
   #shWin .shHead,#mbWin .mbHead{cursor:default}
-  /* vista 3D: il riquadro «da quale pedina guardare» si apre con il pulsante 🎥 Visuale; i suggerimenti per mouse e
-     tastiera non servono */
-  #viewport.mode3d #hud3dBtn{display:inline-flex !important}
-  #viewport.mode3d.hudOpen #hud3dBtn{background:var(--gold);color:#1a1611;border-color:var(--gold)}
-  #viewport.mode3d #hud3d{display:none;left:12px;right:12px;max-width:none}
-  #viewport.mode3d.hudOpen #hud3d{display:block}
-  #hud3dHint{display:none}
   /* pulsanti della mappa: colonna di sole icone a sinistra (« la riduce); i menu si aprono a destra della colonna */
   #toolbar{flex-direction:column;flex-wrap:nowrap;left:6px;top:6px;right:auto;gap:4px;padding:4px;pointer-events:auto;
     background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 6px 18px rgba(0,0,0,.45)}
@@ -616,7 +607,6 @@ html[data-theme=light] .roll.max .tot,html[data-theme=light] .rpop.max .rt{color
   #toolbar.railMin > *:not(#railBtn){display:none !important}
   #toolbar.railMin{padding:2px}
   #toolbar .menu{left:calc(100% + 8px);top:0}
-  #viewport.mode3d #hud3d{left:60px !important}
   #viewport #propPanel{left:60px}
   /* combattimento: in fondo alla mappa, larga quanto lo schermo, così non copre i pulsanti in alto; ridotta resta lì */
   #cbWin{width:calc(100vw - 12px) !important;height:auto !important;max-height:calc(54vh - 70px);min-width:0;resize:none}

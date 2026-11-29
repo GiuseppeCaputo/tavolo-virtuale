@@ -41,7 +41,7 @@ with sync_playwright() as p:
     A.reload(); B.reload(); A.wait_for_timeout(1500); B.wait_for_timeout(1500)
     # Master: vista 3D, telecamera libera
     A.click('#view3dBtn'); A.wait_for_timeout(2500)
-    print('Master 3D: canvas',A.evaluate("!!document.querySelector('#c3d') && getComputedStyle(document.querySelector('#c3d')).display"),'| pulsante',A.inner_text('#view3dBtn'),'| chi guarda:',A.evaluate("[...document.querySelectorAll('#viewSel option')].map(o=>o.textContent)"),'| info',A.inner_text('#hud3dInfo'))
+    print('Master 3D: canvas',A.evaluate("!!document.querySelector('#c3d') && getComputedStyle(document.querySelector('#c3d')).display"),'| pulsante',A.inner_text('#view3dBtn'),'| chi guarda:',A.evaluate("[...document.querySelectorAll('#viewSel option')].map(o=>o.textContent)"))
     A.screenshot(path=OUT+'v3_gm.png')
     # giocatore: guarda dalla sua pedina
     B.click('#view3dBtn'); B.wait_for_timeout(2500)
