@@ -3,6 +3,7 @@
 // che tocca; Maiusc+clic (col dito: un tocco) aggiunge o toglie un elemento; trascinando un elemento scelto si
 // sposta tutta la selezione. La barra in fondo alla mappa dice quanti sono e ha Copia, Duplica, Mostra/Nascondi,
 // Elimina. Tasto destro su una pedina scelta: Duplica / Elimina valgono per tutte, «Raggruppa» le mette in un gruppo.
+// Alt tenuto premuto (strumento Sposta): diventa «Seleziona» finché non lo lasci; clic con Alt = aggiungi/togli.
 // Tasti: Canc elimina, Ctrl+C copia, Ctrl+V incolla dove c'è il mouse, Ctrl+D duplica, Esc deseleziona.
 // Senza selezione, Ctrl+C / Ctrl+D / Canc valgono per la pedina scelta (strumento Sposta).
 // Le copie dei mostri prendono il numero dopo («Goblin 3»), PF pieni, senza condizioni né gruppo.
@@ -58,7 +59,7 @@ function down(e) {
   if (!isGm() || e.button === 2 || (e.target.closest && e.target.closest('#selBar'))) return;
   const w = toWorld(e), tid = tokAt(e), pr = tid ? null : propAt(w);
   const hit = tid ? ['tok', tid] : pr ? ['prop', pr.id] : null;
-  const add = e.shiftKey || e.pointerType === 'touch';
+  const add = e.shiftKey || e.altKey || e.pointerType === 'touch';   // Alt tenuto premuto: clic una per una
   if (hit) {
     const has = sel[hit[0]].has(hit[1]);
     if (add && has && e.pointerType !== 'touch') { sel[hit[0]].delete(hit[1]); refresh(); return; }
@@ -127,7 +128,23 @@ async function moveSel(dc, dr) {
   refresh();
 }
 tools.select = { down, move };
-vp.addEventListener('pointerup', () => { if (S.tool === 'select') up(); });
+vp.addEventListener('pointerup', () => { if (S.tool === 'select') up().finally(altBack); });
+
+/* ---------- Alt tenuto premuto: selezione al volo dallo strumento Sposta ---------- */
+// premi Alt → «Seleziona» (trascina per il rettangolo, clic per aggiungere/togliere una pedina); lasci Alt → torna «Sposta».
+// La selezione resta: poi tasto destro → Raggruppa, Duplica, Elimina…
+let altOn = false, altHeld = false;
+function altBack() { if (altOn && !altHeld && !op) { altOn = false; setTool('move'); } }
+window.addEventListener('keydown', e => {
+  if (e.key !== 'Alt' || e.repeat || !isGm() || S.mode3d || typing(e)) return;
+  e.preventDefault();                                     // niente barra dei menu del browser
+  altHeld = true;
+  if (S.tool !== 'move' || document.querySelector('#tokens .token.dragging')) return;
+  altOn = true; setTool('select');
+});
+const altUp = e => { if (e && e.key !== 'Alt') return; if (e) e.preventDefault(); altHeld = false; altBack(); };
+window.addEventListener('keyup', altUp);
+window.addEventListener('blur', () => altUp());
 vp.addEventListener('pointercancel', () => { if (op) { op.els && op.els.forEach(([el]) => el.classList.remove('dragging')); op = null; layer.innerHTML = ''; renderTokens(); } });
 vp.addEventListener('pointermove', e => { if (S.tool !== 'select') lastW = toWorld(e); });
 

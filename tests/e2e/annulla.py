@@ -81,4 +81,11 @@ with sync_playwright() as p:
     lb=A.inner_text('#tokMenu .tmItem[data-cat=del]'); print('voce:',lb); assert str(n0+1)+' elementi' in lb
     A.click('#tokMenu .tmItem[data-cat=del]'); A.wait_for_timeout(1200); print('dopo Elimina dal tasto destro:',len(toks()),'oggetti',len(props())); assert len(toks())==0 and len(props())==0
     key('Control+z'); A.wait_for_timeout(500); assert len(toks())==n0 and len(props())==1
+    # Alt tenuto premuto: selezione al volo, poi si torna a Sposta e la selezione resta
+    A.evaluate("(async()=>{const m=await import('/js/gioco/menu.js');m.setTool('move')})()"); A.keyboard.press('Escape'); A.wait_for_timeout(200)
+    A.keyboard.down('Alt'); A.wait_for_timeout(150); tool=A.evaluate("document.getElementById('toolBtn').textContent")
+    A.click('#tokens .token >> nth=0', modifiers=['Alt']); A.click('#tokens .token >> nth=1', modifiers=['Alt']); A.wait_for_timeout(200)
+    A.keyboard.up('Alt'); A.wait_for_timeout(200)
+    print('con Alt:',tool,'| dopo:',A.evaluate("document.getElementById('toolBtn').textContent"),'| scelte:',A.locator('#tokens .token.msel').count())
+    assert 'Seleziona' in tool and 'Sposta' in A.evaluate("document.getElementById('toolBtn').textContent") and A.locator('#tokens .token.msel').count()==2
     print('errori',errs); b.close()

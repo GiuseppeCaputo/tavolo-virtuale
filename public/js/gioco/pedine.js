@@ -230,7 +230,7 @@ function fogSync() {
 // Il Master sposta direttamente; il giocatore chiede al server (funzione «muovi»), che controlla
 // che la pedina sia sua (o del suo gruppo) e che nelle caselle non ci siano oggetti o nebbia.
 // Con un gruppo si spostano tutte le pedine della stessa distanza (a caselle intere se ce n'è una normale);
-// solo = il Master sposta solo quella pedina (Alt mentre trascina), per sistemare il gruppo.
+// solo = il Master sposta solo quella pedina (Ctrl mentre trascina), per sistemare il gruppo.
 const rawOf = id => pub[id] || hid[id];
 const stored = t => { const r = rawOf(t.id); return r ? at(r) : { x: t.x, y: t.y }; };
 export async function moveTo(t, x, y, solo) {
@@ -335,8 +335,8 @@ function tokenDown(e) {
   if (!t) return;
   select(t.id);
   if (!canMove(t)) return;
-  const w = toWorld(e), solo = isGm() && e.altKey;
-  // il gruppo si trascina insieme (Alt per il Master: solo questa pedina)
+  const w = toWorld(e), solo = isGm() && (e.ctrlKey || e.metaKey);
+  // il gruppo si trascina insieme (Ctrl per il Master: solo questa pedina)
   const others = (solo ? [] : groupOf(t).filter(o => o.id !== t.id)).map(o => {
     const oe = $('tokens').querySelector('[data-id="' + o.id + '"]');
     return oe && { t: o, el: oe, left: parseFloat(oe.style.left), top: parseFloat(oe.style.top) };

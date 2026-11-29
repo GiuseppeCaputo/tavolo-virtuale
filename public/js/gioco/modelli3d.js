@@ -274,8 +274,21 @@ export function buildProp(o) {
     e.position.copy(a).addScaledVector(d, .5); e.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize()); G.add(e); return e;
   };
   const turnedLeg = (h, r, mat, x, z) => lathe([[r * .7, 0], [r, .04 * h], [r * .75, .12 * h], [r * 1.1, .3 * h], [r * .7, .45 * h], [r * .85, .8 * h], [r * 1.15, .88 * h], [r * 1.15, h], [0, h]], mat, x, 0, z, 12);
+  // sasso irregolare (icosaedro deformato) appoggiato a terra
+  const lump = (r, det, sy, x, z) => {
+    const g = new T.IcosahedronGeometry(r, det), p = g.attributes.position, sd = rnd() * 100;
+    for (let i = 0; i < p.count; i++) {
+      const x0 = p.getX(i), y0 = p.getY(i), z0 = p.getZ(i);
+      const n = Math.sin(x0 * 5 / r * .6 + sd) * Math.cos(z0 * 4 / r * .6 + sd) * .5 + Math.sin(y0 * 7 / r * .6 + sd * 2) * .3;
+      const f = .82 + n * .18;
+      p.setXYZ(i, x0 * f, Math.max(-r * .25, y0 * f * sy), z0 * f);
+    }
+    g.computeVertexNormals();
+    return put(new T.Mesh(g, m.rock), x, r * sy * .55, z);
+  };
   const rivets = (pts, r) => pts.forEach(([x, y, z]) => sph(r || .018, m.metal, x, y, z, 8, 6));
 
+  let fit = 1;                        // riduzione del modello per farlo stare nel suo ingombro
   switch (o.k) {
     case 'colonna': {
       box(1.0, .14, 1.0, m.carved, 0, .07);
@@ -456,22 +469,56 @@ export function buildProp(o) {
       break;
     }
     case 'roccia': {
-      const mk = (r, det, sy, x, z) => {
-        const g = new T.IcosahedronGeometry(r, det), p = g.attributes.position, sd = rnd() * 100;
-        for (let i = 0; i < p.count; i++) {
-          const x0 = p.getX(i), y0 = p.getY(i), z0 = p.getZ(i);
-          const n = Math.sin(x0 * 5 + sd) * Math.cos(z0 * 4 + sd) * .5 + Math.sin(y0 * 7 + sd * 2) * .3;
-          const f = .82 + n * .18;
-          p.setXYZ(i, x0 * f, Math.max(-r * .25, y0 * f * sy), z0 * f);
-        }
-        g.computeVertexNormals();
-        return put(new T.Mesh(g, m.rock), x, r * sy * .55, z);
-      };
-      mk(.6, 3, .75, 0, 0).rotation.y = rnd() * 6;
-      for (let i = 0; i < 4; i++) { const a = rnd() * 6.28, d = .55 + rnd() * .25; mk(.08 + rnd() * .12, 1, .7, Math.cos(a) * d, Math.sin(a) * d); }
+      lump(.6, 3, .75, 0, 0).rotation.y = rnd() * 6;
+      for (let i = 0; i < 4; i++) { const a = rnd() * 6.28, d = .55 + rnd() * .25; lump(.08 + rnd() * .12, 1, .7, Math.cos(a) * d, Math.sin(a) * d); }
       break;
     }
-    case 'albero': {
+    case 'masso': {      // grande masso con due rocce appoggiate
+      lump(1.2, 4, .7, 0, 0).rotation.y = rnd() * 6;
+      lump(.55, 3, .8, .9, .5); lump(.4, 3, .8, -.8, -.7);
+      for (let i = 0; i < 5; i++) { const a = rnd() * 6.28, d = 1.1 + rnd() * .2; lump(.08 + rnd() * .1, 1, .7, Math.cos(a) * d, Math.sin(a) * d); }
+      break;
+    }
+    case 'sassi': {      // gruppetto di pietre basse
+      for (let i = 0; i < 7; i++) { const a = rnd() * 6.28, d = rnd() * .4; lump(.12 + rnd() * .14, 2, .6, Math.cos(a) * d, Math.sin(a) * d).rotation.y = rnd() * 6; }
+      break;
+    }
+    case 'pino': {       // conifera: tronco e palchi di aghi a cono
+      const bk = m.bark;
+      put(new T.Mesh(new T.CylinderGeometry(.1, .2, 1.4, 12), bk), 0, .7, 0);
+      for (let i = 0; i < 4; i++) {
+        const r = .95 - i * .2, h = 1.2 - i * .12, g = new T.ConeGeometry(r, h, 14, 2), q = g.attributes.position;
+        for (let j = 0; j < q.count; j++) { const f = .9 + rnd() * .2; q.setX(j, q.getX(j) * f); q.setZ(j, q.getZ(j) * f); }
+        g.computeVertexNormals();
+        const lf = m.leaf.clone(); lf.color = new T.Color().setHSL(.33 + rnd() * .04, .4, .38 + i * .04);
+        put(new T.Mesh(g, lf), 0, 1.3 + i * .62, 0).rotation.y = rnd() * 6;
+      }
+      break;
+    }
+    case 'cespuglio': {  // ciuffi di foglie bassi
+      for (let i = 0; i < 6; i++) {
+        const a = rnd() * 6.28, d = i ? .22 + rnd() * .15 : 0, r = .3 + rnd() * .14, g = new T.IcosahedronGeometry(r, 2), q = g.attributes.position;
+        for (let j = 0; j < q.count; j++) { const f = .85 + rnd() * .3; q.setXYZ(j, q.getX(j) * f, q.getY(j) * f * .8, q.getZ(j) * f); }
+        g.computeVertexNormals();
+        const lf = m.leaf.clone(); lf.color = new T.Color().setHSL(.26 + rnd() * .06, .38, .55 + rnd() * .12);
+        put(new T.Mesh(g, lf), Math.cos(a) * d, r * .75 + (i ? 0 : .12), Math.sin(a) * d);
+      }
+      break;
+    }
+    case 'ceppo': {      // ceppo tagliato con anelli sul taglio
+      const st = new T.CylinderGeometry(.3, .36, .5, 18, 3), p = st.attributes.position;
+      for (let i = 0; i < p.count; i++) { const f = .94 + rnd() * .1; p.setX(i, p.getX(i) * f); p.setZ(i, p.getZ(i) * f); }
+      st.computeVertexNormals();
+      put(new T.Mesh(st, m.bark), 0, .25, 0);
+      const [c, x] = cnv(128); x.fillStyle = '#b08a5a'; x.fillRect(0, 0, 128, 128);
+      x.strokeStyle = 'rgba(90,60,30,.6)'; for (let r = 6; r < 64; r += 7) { x.lineWidth = 1 + rnd() * 1.5; x.beginPath(); x.arc(64, 64, r, 0, 7); x.stroke(); }
+      put(new T.Mesh(new T.CircleGeometry(.29, 20), new T.MeshStandardMaterial({ map: texFrom(c, 1, 1, true), roughness: .9 })), 0, .505, 0).rotation.x = -Math.PI / 2;
+      for (let i = 0; i < 4; i++) { const a = i / 4 * 6.28 + rnd(), cc = Math.cos(a), ss = Math.sin(a);
+        G.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3([V(cc * .25, .2, ss * .25), V(cc * .42, .06, ss * .42), V(cc * .55, .01, ss * .55)]), 6, .05, 6), m.bark)); }
+      break;
+    }
+    case 'albero': {     // occupa una casella sola: modello rimpicciolito, la chioma sporge appena
+      fit = .72;
       const trunk = new T.CylinderGeometry(.14, .26, 2.3, 14, 8), p = trunk.attributes.position;
       for (let i = 0; i < p.count; i++) { const y = p.getY(i), tw = Math.sin(y * 2.2) * .04; p.setX(i, p.getX(i) + tw); p.setZ(i, p.getZ(i) + Math.cos(y * 1.7) * .03); }
       trunk.computeVertexNormals();
@@ -516,6 +563,6 @@ export function buildProp(o) {
   const k = k3();
   G.position.set(o.x * k, 0, o.y * k);
   G.rotation.y = -(o.rot || 0) * Math.PI / 180;
-  G.scale.setScalar(o.s || 1);
+  G.scale.setScalar((o.s || 1) * fit);
   return G;
 }

@@ -36,7 +36,8 @@ export const PROP_FOOT = {
   colonna: [.95, .95, 'r'], tavolo: [2.4, 1.1, 'r'], sedia: [.5, .5, 'r'], forziere: [1.0, .62, 'r'],
   cassa: [1.0, 1.0, 'r'], barile: [.84, .84, 'c'], libreria: [1.4, .4, 'r'], letto: [1.1, 2.1, 'r'],
   altare: [1.8, 1.0, 'r'], statua: [1.05, 1.05, 'r'], braciere: [.75, .75, 'c'], roccia: [1.1, 1.1, 'c'],
-  albero: [2.2, 2.2, 'c'], sarcofago: [1.05, 2.2, 'r'],
+  albero: [1.4, 1.4, 'c'], sarcofago: [1.05, 2.2, 'r'],
+  pino: [1.3, 1.3, 'c'], cespuglio: [1.0, 1.0, 'c'], ceppo: [.8, .8, 'c'], masso: [2.6, 2.6, 'c'], sassi: [1.2, 1.2, 'c'],
 };
 // caselle occupate: il centro della casella cade dentro la sagoma ruotata dell'oggetto
 export function propCells(props, g) {

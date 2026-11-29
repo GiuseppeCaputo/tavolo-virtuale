@@ -13,14 +13,24 @@ export const PROP_FOOT = {
   colonna: [.95, .95, 'r', 0], tavolo: [2.4, 1.1, 'r', 0], sedia: [.5, .5, 'r', 1], forziere: [1.0, .62, 'r', 1],
   cassa: [1.0, 1.0, 'r', 0], barile: [.84, .84, 'c', 0], libreria: [1.4, .4, 'r', 1], letto: [1.1, 2.1, 'r', 1],
   altare: [1.8, 1.0, 'r', 1], statua: [1.05, 1.05, 'r', 1], braciere: [.75, .75, 'c', 0], roccia: [1.1, 1.1, 'c', 0],
-  albero: [2.2, 2.2, 'c', 0], sarcofago: [1.05, 2.2, 'r', 1],
+  albero: [1.4, 1.4, 'c', 0], sarcofago: [1.05, 2.2, 'r', 1],
+  pino: [1.3, 1.3, 'c', 0], cespuglio: [1.0, 1.0, 'c', 0], ceppo: [.8, .8, 'c', 0], masso: [2.6, 2.6, 'c', 0], sassi: [1.2, 1.2, 'c', 0],
 };
 export const PROP_INFO = {
   colonna: ['🏛️', 'Colonna'], tavolo: ['🍽️', 'Tavolo'], sedia: ['🪑', 'Sedia'], forziere: ['💰', 'Forziere'],
   cassa: ['📦', 'Cassa'], barile: ['🛢️', 'Barile'], libreria: ['📚', 'Libreria'], letto: ['🛏️', 'Letto'],
   altare: ['⛩️', 'Altare'], statua: ['🗿', 'Statua'], braciere: ['🔥', 'Braciere'], roccia: ['🪨', 'Roccia'],
   albero: ['🌳', 'Albero'], sarcofago: ['⚰️', 'Sarcofago'],
+  pino: ['🌲', 'Pino'], cespuglio: ['🌿', 'Cespuglio'], ceppo: ['🪵', 'Ceppo'], masso: ['⛰️', 'Masso'], sassi: ['🪨', 'Sassi'],
 };
+// categorie del pannello degli oggetti (i nuovi modelli 3D andranno nella categoria giusta)
+export const PROP_CATS = [
+  ['piante', '🌳', 'Piante e alberi', ['albero', 'pino', 'cespuglio', 'ceppo']],
+  ['pietre', '🪨', 'Pietre e rocce', ['roccia', 'masso', 'sassi']],
+  ['mobili', '🪑', 'Mobili', ['tavolo', 'sedia', 'libreria', 'letto']],
+  ['contenitori', '📦', 'Contenitori', ['forziere', 'cassa', 'barile']],
+  ['statue', '🗿', 'Statue e monumenti', ['statua', 'colonna', 'altare', 'sarcofago', 'braciere']],
+];
 const MAX_OGGETTI = 300;
 export const propRef = id => doc(db, ...sp('props', id));
 const pname = o => (PROP_INFO[o && o.k] || ['', 'oggetto'])[1].toLowerCase();
@@ -149,11 +159,24 @@ function ghost(e) {
 }
 
 /* ---------- pannello e barra dell'oggetto selezionato ---------- */
-$('propPal').innerHTML = Object.keys(PROP_INFO).map(k => '<button data-k="' + k + '" title="' + PROP_INFO[k][1] + '">' + PROP_INFO[k][0] + '<span>' + PROP_INFO[k][1] + '</span></button>').join('');
+let cat = (() => { try { return localStorage.getItem('tv_propcat') || ''; } catch { return ''; } })();
+if (!PROP_CATS.some(c => c[0] === cat)) cat = (PROP_CATS.find(c => c[3].includes(kind)) || PROP_CATS[0])[0];
+{ const c0 = PROP_CATS.find(c => c[0] === cat); if (!c0[3].includes(kind)) kind = c0[3][0]; }
+$('propCats').innerHTML = PROP_CATS.map(c => '<button data-c="' + c[0] + '" title="' + c[2] + '">' + c[1] + '</button>').join('');
 function palUI() {
-  $('propPal').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.k === kind));
+  const c = PROP_CATS.find(x => x[0] === cat);
+  $('propCats').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.c === cat));
+  $('propCatName').textContent = c[2];
+  $('propPal').innerHTML = c[3].map(k => '<button data-k="' + k + '" title="' + PROP_INFO[k][1] + '"' + (k === kind ? ' class="on"' : '') + '>' + PROP_INFO[k][0] + '<span>' + PROP_INFO[k][1] + '</span></button>').join('');
   $('propRotLbl').textContent = rotP + '°';
 }
+$('propCats').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  cat = b.dataset.c; try { localStorage.setItem('tv_propcat', cat); } catch { /* niente */ }
+  const c = PROP_CATS.find(x => x[0] === cat);
+  if (!c[3].includes(kind)) { kind = c[3][0]; select(null); }   // scegliendo la categoria si prende il primo oggetto
+  palUI(); if (lastEv) ghost(lastEv);
+};
 $('propPal').onclick = e => { const b = e.target.closest('button'); if (!b) return; kind = b.dataset.k; select(null); palUI(); };
 function rotatePlacement(d) { rotP = ((rotP + d) % 360 + 360) % 360; palUI(); if (lastEv) ghost(lastEv); }
 $('ppRotL').onclick = () => rotatePlacement(-45);
@@ -283,7 +306,19 @@ $('propsClear').onclick = async e => {
   } catch (er) { toast(errMsg(er), true); }
 };
 
-export function setPropsData(list) { S.props = list; renderProps(); emit('oggetti'); }
+export function setPropsData(list) { S.props = list; renderProps(); emit('oggetti'); fixOldTrees(); }
+// gli alberi ora stanno in una casella sola: quelli messi prima sull'incrocio delle linee vengono spostati al centro della casella
+let treesFixed = '';
+function fixOldTrees() {
+  if (!isGm() || treesFixed === S.scene) return;
+  const bad = S.props.filter(o => o.k === 'albero' && (o.s || 1) === 1 && !(o.rot % 90)).map(o => [o, snapProp(o.k, o.rot || 0, 1, o.x, o.y)]).filter(([o, [x, y]]) => x !== o.x || y !== o.y);
+  if (!S.props.length) return;
+  treesFixed = S.scene;
+  if (!bad.length) return;
+  const b = writeBatch(db);
+  bad.forEach(([o, [x, y]]) => b.update(propRef(o.id), { x, y }));
+  b.commit().catch(() => {});
+}
 export const refreshProps = () => renderProps();
 on('strumento', () => {
   $('propPanel').hidden = !editing();

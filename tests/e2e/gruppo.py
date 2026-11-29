@@ -40,9 +40,9 @@ with sync_playwright() as p:
         e=pg.locator(sel).first.bounding_box()
         z=pg.evaluate("(async()=>{const m=await import('/js/gioco/stato.js');return [m.S.cam.z, m.grid().size]})()")
         st=z[0]*z[1]; x=e['x']+e['width']/2; y=e['y']+e['height']/2
-        if alt: pg.keyboard.down('Alt')
+        if alt: pg.keyboard.down('Control')
         pg.mouse.move(x,y); pg.mouse.down(); pg.mouse.move(x+dx*st/2,y+dy*st/2,steps=4); pg.mouse.move(x+dx*st,y+dy*st,steps=4); pg.mouse.up(); pg.wait_for_timeout(1500)
-        if alt: pg.keyboard.up('Alt')
+        if alt: pg.keyboard.up('Control')
     def nano_click(**kw):   # in alto a sinistra: il gatto sta sugli altri angoli
         bb=A.locator('#tokens .token:has-text("Marco il Nano")').first.bounding_box(); A.click('#tokens .token:has-text("Marco il Nano")', position={'x':7,'y':7}, **kw)
     newtok('Marco il Nano','Marco'); drag(A,'Marco il Nano',-3,0)
@@ -68,9 +68,9 @@ with sync_playwright() as p:
     # e può trascinare anche il gatto (non suo) perché è nel suo gruppo: a caselle intere
     drag(B,'.tiny',1,1); print('giocatore muove il gatto:',xy('Marco il Nano'),xy('Gatto')); assert xy('Gatto')==(xy('Marco il Nano')[0]+0.5,xy('Marco il Nano')[1]) and xy('Marco il Nano')==(mx+3,my+2)
     B.screenshot(path=OUT+'gruppo_pl.png')
-    # il Master muove il gruppo, poi con Alt solo il gatto
+    # il Master muove il gruppo, poi con Ctrl solo il gatto
     drag(A,'Marco il Nano',0,1); print('Master muove il gruppo:',xy('Marco il Nano'),xy('Gatto'))
-    n=xy('Marco il Nano'); drag(A,'.tiny',-0.5,0.5,alt=True); print('Master con Alt solo il gatto:',xy('Marco il Nano'),xy('Gatto')); assert xy('Marco il Nano')==n and xy('Gatto')==(n[0],n[1]+0.5)
+    n=xy('Marco il Nano'); drag(A,'.tiny',-0.5,0.5,alt=True); print('Master con Ctrl solo il gatto:',xy('Marco il Nano'),xy('Gatto')); assert xy('Marco il Nano')==n and xy('Gatto')==(n[0],n[1]+0.5)
     # 3D: si vedono tutte e due
     A.click('#view3dBtn'); A.wait_for_timeout(4000); print('3D sagome:',A.evaluate("(async()=>{const m=await import('/js/gioco/modelli3d.js');return Object.keys(m.v3.standees).length})()")); A.screenshot(path=OUT+'gruppo_3d.png'); A.click('#view3dBtn'); A.wait_for_timeout(1500)
     # sciogli

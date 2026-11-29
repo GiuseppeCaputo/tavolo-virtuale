@@ -32,7 +32,7 @@ public/                  le pagine pubblicate su Firebase Hosting
       presenza.js        chi è al tavolo e chi è in linea (pallino verde)
       note.js            note segrete del Master con salvataggio automatico
       annulla.js         annulla e ripeti del Master (Ctrl+Z / Ctrl+Y, ↶ ↷ sul telefono)
-      selezione.js       strumento Seleziona, copia, incolla, duplica, elimina più elementi; tasto destro → Raggruppa
+      selezione.js       strumento Seleziona, copia, incolla, duplica, elimina più elementi; tasto destro → Raggruppa; Alt tenuto premuto = selezione al volo
       chat.js            chat del tavolo, chat segrete del Master con uno o più giocatori, /r per tirare
       dispense.js        dispense: preparate dal Master (in «Note»), mostrate a tutti o ad alcuni, ritirate
       condizioni.js      le 15 condizioni ufficiali: icone sulle pedine, riquadro per metterle e toglierle
@@ -48,7 +48,7 @@ public/                  le pagine pubblicate su Firebase Hosting
       dadi.js            formule, tiri, storico, riquadro del risultato
       menu.js            menu degli strumenti (Sposta, Muri e porte…)
       muri.js            muri, porte, finestre, porte segrete
-      oggetti.js         oggetti di scena (piazzare, spostare, ruotare; ostacoli per i giocatori)
+      oggetti.js         oggetti di scena divisi in categorie (piazzare, spostare, ruotare; ostacoli per i giocatori)
       disegni.js         disegni a mano libera, aree degli incantesimi, gomma, ping
       vista3d.js         vista 3D: scena, telecamera, movimento a caselle, porte, ping
       modelli3d.js       modelli 3D degli oggetti e materiali (legno, pietra, ferro…)

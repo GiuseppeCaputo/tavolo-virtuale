@@ -34,7 +34,10 @@ with sync_playwright() as p:
     A.reload(); B.reload(); A.wait_for_timeout(1200); B.wait_for_timeout(1200)
     A.click('#toolBtn'); A.click('.mgrp[data-g=props] .mhead'); A.click('[data-tool=props]'); A.wait_for_timeout(200)
     print('pannello oggetti:',A.is_visible('#propPanel'),'| etichetta:',A.inner_text('#toolBtn'))
-    A.click('#propPal [data-k=tavolo]')
+    # categorie: ogni categoria mostra i suoi oggetti
+    cats=A.locator('#propCats button').count(); A.click('#propCats [data-c=piante]'); pl=A.inner_text('#propCatName'),A.locator('#propPal button').count()
+    print('categorie:',cats,pl); assert cats==5 and pl[0]=='Piante e alberi' and pl[1]==4
+    A.click('#propCats [data-c=mobili]'); A.click('#propPal [data-k=tavolo]')
     x,y=scr(A,760,240); A.mouse.move(x,y); A.wait_for_timeout(100)
     print('anteprima che segue il mouse:',A.evaluate("!!document.querySelector('[data-k=pghost]')"))
     A.mouse.click(x,y); A.wait_for_timeout(500)
@@ -48,8 +51,13 @@ with sync_playwright() as p:
     A.click('#psB'); A.wait_for_timeout(400); print('dopo ＋:',props_db(A))
     A.keyboard.press('Shift+R'); A.wait_for_timeout(400); print('dopo Maiusc+R:',props_db(A))
     # una cassa sotto la pedina di Marco? no: cassa nella casella (4,2) accanto alla pedina
-    A.keyboard.press('Escape'); A.click('#propPal [data-k=cassa]'); x,y=scr(A,725,125); A.mouse.click(x,y); A.wait_for_timeout(500)
+    A.keyboard.press('Escape'); A.click('#propCats [data-c=contenitori]'); A.click('#propPal [data-k=cassa]'); x,y=scr(A,725,125); A.mouse.click(x,y); A.wait_for_timeout(500)
     print('oggetti:',props_db(A))
+    # albero: una casella sola, al centro della casella
+    nc=A.evaluate("import('/js/gioco/oggetti.js').then(m=>m.propCells().size)")
+    A.click('#propCats [data-c=piante]'); A.click('#propPal [data-k=albero]'); x,y=scr(A,905,305); A.mouse.click(x,y); A.wait_for_timeout(500)
+    tr=[p for p in props_db(A) if p[0]=='albero']; nc2=A.evaluate("import('/js/gioco/oggetti.js').then(m=>m.propCells().size)")
+    print('albero:',tr,'caselle occupate in più:',nc2-nc); assert nc2-nc==1 and tr[0][1]%50==25 and tr[0][2]%50==25
     A.keyboard.press('Escape'); A.keyboard.press('Escape'); A.wait_for_timeout(200); print('strumento dopo 2×Esc:',A.inner_text('#toolBtn'),'| pannello:',A.is_visible('#propPanel'))
     # il giocatore prova a mettere la pedina sulla cassa (casella 4,2)
     x,y=scr(B,625,125); B.mouse.move(x,y); B.mouse.down()
