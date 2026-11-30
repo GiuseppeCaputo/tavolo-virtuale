@@ -180,8 +180,8 @@ $('propCats').onclick = e => {
   palUI();
 };
 // clic su un oggetto del pannello: lo sceglie; di nuovo sullo stesso: lo toglie (e si torna a spostare quelli sulla mappa)
-$('propPal').onclick = e => { const b = e.target.closest('button'); if (!b) return; kind = kind === b.dataset.k ? null : b.dataset.k; sP = 1; select(null); palUI(); };
-export function dropKind() { if (!kind) return false; kind = null; sP = 1; palUI(); return true; }
+$('propPal').onclick = e => { const b = e.target.closest('button'); if (!b) return; kind = kind === b.dataset.k ? null : b.dataset.k; sP = 1; rotP = 0; select(null); palUI(); };   // oggetto nuovo: rotazione da capo
+export function dropKind() { if (!kind) return false; kind = null; sP = 1; rotP = 0; palUI(); return true; }
 // duplica: l'oggetto selezionato passa «in mano» (stessa rotazione e grandezza), ogni clic ne piazza una copia
 function duplicate(id) {
   const o = propsEff().find(x => x.id === id); if (!o) return;
@@ -213,6 +213,7 @@ function placeSel() {
 /* ---------- salvataggio ---------- */
 async function update(id, f) {
   local[id] = Object.assign({}, local[id], f); renderProps();           // subito a schermo
+  if (hooks.propLocal) hooks.propLocal(id, local[id]);                  // e in 3D, senza aspettare il salvataggio
   const o = S.props.find(x => x.id === id), lab = f.rot !== undefined ? 'Ruota ' : f.s !== undefined ? 'Ridimensiona ' : 'Sposta ';
   try { await undoable(lab + pname(o), [propRef(id)], () => updateDoc(propRef(id), f)); } catch (er) { toast(errMsg(er), true); }
   delete local[id]; renderProps();
@@ -291,11 +292,11 @@ export const build = {
   select, snap: snapProp, rotatePlacement, dropKind, setKind(k) { kind = k || null; palUI(); }, eff: () => propsEff(), placeSel,
   rotate: (id, d) => rotate(id, d),
   // piazza l'oggetto scelto in x, y (mappa); free = senza aggancio (Ctrl)
-  place(x, y) {
+  place(x, y, rot = rotP) {
     if (!kind) return null;
     if (S.props.length >= MAX_OGGETTI) { toast('Troppi oggetti su questa mappa (massimo ' + MAX_OGGETTI + ')', true); return null; }
     const ref = doc(collection(db, ...sp('props'))), k = kind;
-    undoable('Aggiungi ' + pname({ k }), [ref], () => setDoc(ref, { k, x: Math.round(x), y: Math.round(y), rot: rotP, s: sP, v: 2 })).catch(er => toast(errMsg(er), true));
+    undoable('Aggiungi ' + pname({ k }), [ref], () => setDoc(ref, { k, x: Math.round(x), y: Math.round(y), rot: Math.round(rot), s: sP, v: 2 })).catch(er => toast(errMsg(er), true));
     return ref.id;
   },
   move(id, x, y, rot) { const f = { x: Math.round(x), y: Math.round(y) }; if (rot !== undefined) f.rot = rot; update(id, f); },

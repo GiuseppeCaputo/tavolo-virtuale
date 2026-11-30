@@ -74,6 +74,22 @@ with sync_playwright() as p:
     kd=A.evaluate("import('/js/gioco/oggetti.js').then(m=>[m.build.kind(),m.build.rot(),m.build.sel()])"); print('duplica:',kd); assert kd==['sedia',45,None]
     A.mouse.move(cx+150,cy+100); A.mouse.move(cx+151,cy+100); A.wait_for_timeout(500); A.mouse.click(cx+151,cy+100); A.wait_for_timeout(1200)
     du=full(); print('copie:',du); assert len(du)==2 and all(d[0]=='sedia' and d[3]==45 for d in du)
+    # muro: la libreria si gira da sola con il retro contro il muro, da tutti e due i lati
+    G=A.evaluate("import('/js/gioco/stato.js').then(s=>{const g=s.grid();return [g.ox,g.oy,g.size,s.S.board.w,s.S.board.h]})"); ox,oy,gs,bw,bh=G; y0=oy+round((bh/2-oy)/gs-3)*gs; ox=ox+round((bw*.6-ox)/gs-6)*gs
+    A.evaluate("([a,b,c,d])=>Promise.all([import('/js/firebase.js'),import('/js/gioco/stato.js')]).then(([f,s])=>f.setDoc(f.doc(f.db,...s.sp('walls','wtest')),{x1:a,y1:b,x2:c,y2:d,t:'wall',open:false,locked:false}))",[ox,y0,ox+12*gs,y0]); A.wait_for_timeout(800)
+    def toScr(x,y): return A.evaluate("([x,y])=>import('/js/gioco/modelli3d.js').then(m=>{const k=m.k3(),v=new m.v3.T.Vector3(x*k,0,y*k).project(m.v3.camera),r=m.v3.renderer.domElement.getBoundingClientRect();return [r.left+(v.x+1)/2*r.width,r.top+(1-v.y)/2*r.height]})",[x,y])
+    A.mouse.click(cx+300,cy+200,button='right'); A.wait_for_timeout(200)
+    A.click('#propPal [data-k=libreria]'); r0=A.evaluate("import('/js/gioco/oggetti.js').then(m=>m.build.rot())"); print('rotazione azzerata cambiando oggetto:',r0); assert r0==0
+    for side,dy in (('sud',.45),('nord',-.45)):
+        sx,sy=toScr(ox+6.3*gs,y0+dy*gs); A.mouse.move(sx,sy); A.mouse.move(sx+1,sy); A.wait_for_timeout(700); print(side,round(sx),round(sy)); A.mouse.click(sx+1,sy); A.wait_for_timeout(900)
+    lib=[d for d in full() if d[0]=='libreria']; print('librerie sul muro:',lib,'muro y',y0); assert len(lib)==2 and sorted(d[3] for d in lib)==[0,180] and all(abs(d[2]-y0)<gs*.6 and d[2]!=y0 for d in lib)
+    # con un oggetto in mano il clic su un oggetto già messo piazza, non seleziona; R gira subito il fantasma
+    A.click('#propPal [data-k=tavolo]'); n0=len(full())
+    sx,sy=toScr(ox+8.5*gs,y0+1.5*gs); A.mouse.move(sx,sy); A.mouse.move(sx+1,sy); A.wait_for_timeout(1200)
+    A.keyboard.press('r'); gr=A.evaluate("import('/js/gioco/modelli3d.js').then(m=>{const g=m.v3.scene.children.find(c=>c.userData.styled!==undefined);return Math.round(-g.rotation.y*180/Math.PI)})"); print('R subito sul fantasma:',gr); assert gr==45
+    A.keyboard.press('Shift+R'); A.wait_for_timeout(200)
+    sx,sy=toScr(ox+6.3*gs,y0+.45*gs+gs*.2); A.mouse.move(sx,sy); A.mouse.move(sx+1,sy); A.wait_for_timeout(500); A.mouse.click(sx+1,sy); A.wait_for_timeout(900)
+    sel=A.evaluate("import('/js/gioco/oggetti.js').then(m=>m.build.sel())"); print('clic sopra la libreria con il tavolo in mano:',len(full())-n0,'nuovi, selezionato',sel); assert len(full())==n0+1 and sel is None
     A.screenshot(path=OUT+'costruisci.png')
     A.keyboard.press('Escape'); A.keyboard.press('Escape'); A.wait_for_timeout(300); print('Esc: strumento',A.evaluate("import('/js/gioco/stato.js').then(m=>m.S.tool)"))
     # telecamera libera: la rotella si avvicina fino quasi al pavimento; tornando al 3D riparte da lì

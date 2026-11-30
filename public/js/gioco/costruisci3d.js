@@ -2,14 +2,16 @@
 // - Scegli un oggetto: il modello vero segue il mouse sul pavimento, verde se si può mettere, rosso se sbatte contro
 //   un muro o un oggetto che blocca. Clic per piazzarlo (si continua finché non lo togli: riclic o tasto destro).
 // - Puntando un tavolo (o un mobile) gli oggetti piccoli ci vanno sopra.
-// - Aggancio come in 2D (casella, quarto di casella, retro sul muro); Ctrl tenuto premuto = posizione libera.
+// - Aggancio come in 2D (casella, quarto di casella); i mobili da muro e gli oggetti appesi vicino a un muro
+//   si girano da soli con il retro contro il muro. Ctrl tenuto premuto = posizione libera.
+// - Con un oggetto scelto il clic piazza sempre, anche puntando un oggetto già messo (niente selezione).
 // - Clic su un oggetto: selezionato (riquadro giallo e barra con ruota/grandezza/elimina); trascinalo per spostarlo.
 //   R / Maiusc+R ruota di 45°, Alt + rotella di 15°, Canc elimina, Ctrl+D (o ⧉) duplica, Esc deseleziona (di nuovo: esce).
 // I dati e il salvataggio (con annulla) sono quelli di oggetti.js; qui solo il puntatore e la grafica in 3D.
 import { $, S, isGm, grid, on, hooks, phone } from './stato.js';
 import { setTool } from './menu.js';
 import { build, propCells, cellsOfProp } from './oggetti.js';
-import { v3, k3, buildProp, liftOf } from './modelli3d.js';
+import { v3, k3, buildProp, liftOf, WALL_T } from './modelli3d.js';
 
 const active = () => !!S.mode3d && S.tool === 'props' && isGm() && !phone();
 let drag = null, placing = null, lastE = null, ctrl = false;
@@ -49,8 +51,38 @@ function candidate(e, free = e.ctrlKey) {
   if (!p) p = floorAt(e);
   if (!p) return null;
   const rot = build.rot(), s = build.scale();
+  if (!free && md && md.muro) { const w = wallSnap(k, s, p.x, p.y); if (w) return { k, x: w.x, y: w.y, rot: w.rot, s }; }
   const [x, y] = free ? [Math.round(p.x), Math.round(p.y)] : build.snap(k, rot, s, p.x, p.y);
   return { k, x, y, rot, s };
+}
+// mobili da muro e oggetti appesi: il muro più vicino al mouse (entro circa una casella) decide
+// rotazione (retro contro il muro, davanti verso la stanza) e posizione (appoggiato alla faccia del muro;
+// lungo i muri dritti a mezza casella, senza uscire dal muro)
+function wallSnap(k, s, px, py) {
+  const f = build.foot(k); if (!f) return null;
+  const g = grid(), u = g.size / 1.5 * (s || 1), W = f[0] * u, D = f[1] * u, reach = Math.max(g.size, D / 2 + g.size * .6);
+  let best = null;
+  (S.walls || []).forEach(w => {
+    if (w.t === 'door' || w.t === 'secret') return;            // sulle porte niente mobili
+    const dx = w.x2 - w.x1, dy = w.y2 - w.y1, L = Math.hypot(dx, dy); if (L < 1) return;
+    const t = Math.max(0, Math.min(1, ((px - w.x1) * dx + (py - w.y1) * dy) / (L * L)));
+    const d = Math.hypot(px - (w.x1 + dx * t), py - (w.y1 + dy * t));
+    if (d <= reach && (!best || d < best.d)) best = { w, dx, dy, L, t, d };
+  });
+  if (!best) return null;
+  const { w, dx, dy, L } = best, ux = dx / L, uy = dy / L;
+  let nx = -uy, ny = ux;                                         // normale verso il lato del mouse
+  if ((px - w.x1) * nx + (py - w.y1) * ny < 0) { nx = -nx; ny = -ny; }
+  let a = ((px - w.x1) * ux + (py - w.y1) * uy);                 // distanza lungo il muro
+  const q = g.size / 2;
+  const half = (v, o) => o + Math.round((v - o) / q) * q;        // mezza casella della griglia
+  if (Math.abs(uy) < 1e-6) a = (half(w.x1 + a * ux, g.ox) - w.x1) * Math.sign(ux);
+  else if (Math.abs(ux) < 1e-6) a = (half(w.y1 + a * uy, g.oy) - w.y1) * Math.sign(uy);
+  a = L > W ? Math.max(W / 2, Math.min(L - W / 2, a)) : L / 2;
+  const off = D / 2 + WALL_T / 2 / k3();
+  const x = w.x1 + ux * a + nx * off, y = w.y1 + uy * a + ny * off;
+  const rot = ((Math.round(Math.atan2(-nx, ny) * 180 / Math.PI) % 360) + 360) % 360;
+  return { x: Math.round(x), y: Math.round(y), rot };
 }
 // sbatte? (oggetti che bloccano: caselle già occupate, o un muro che attraversa l'ingombro)
 function blocked(o) {
@@ -133,8 +165,8 @@ hooks.build3d = {
   down(e) {
     if (e.button !== 0) return false;
     lastE = e;
-    const h = propHit(e), k = build.kind(), md = k && build.model(k);
-    if (h && !(md && md.sopra && isSurface(h.id))) {           // oggetto esistente: selezionalo e trascinalo
+    const h = propHit(e), k = build.kind();
+    if (h && !k) {                                             // niente in mano: l'oggetto puntato si seleziona e si trascina
       const o = build.eff().find(p => p.id === h.id); if (!o) return false;
       build.select(h.id);
       const f = floorAt(e) || { x: o.x, y: o.y };
@@ -151,10 +183,11 @@ hooks.build3d = {
       drag.moved = true;
       const f = floorAt(e); if (!f) return true;
       const o = drag.o, px = f.x + drag.dx, py = f.y + drag.dy;
-      const [x, y] = e.ctrlKey ? [Math.round(px), Math.round(py)] : build.snap(o.k, o.rot || 0, o.s, px, py);
-      drag.res = { x, y };
+      const md = build.model(o.k), ws = !e.ctrlKey && md && md.muro ? wallSnap(o.k, o.s, px, py) : null;
+      const [x, y] = ws ? [ws.x, ws.y] : e.ctrlKey ? [Math.round(px), Math.round(py)] : build.snap(o.k, o.rot || 0, o.s, px, py);
+      drag.res = { x, y, rot: ws ? ws.rot : (o.rot || 0) };
       const G = groupOf(o.id), k = k3();
-      if (G) { G.position.x = x * k; G.position.z = y * k; }
+      if (G) { G.position.x = x * k; G.position.z = y * k; G.rotation.y = -drag.res.rot * Math.PI / 180; }
       $('propSel').hidden = true;
       return true;
     }
@@ -165,7 +198,7 @@ hooks.build3d = {
   up(e, camDrag) {
     if (drag) {
       const d = drag; drag = null;
-      if (d.moved && d.res && (d.res.x !== d.o.x || d.res.y !== d.o.y)) build.move(d.id, d.res.x, d.res.y);
+      if (d.moved && d.res && (d.res.x !== d.o.x || d.res.y !== d.o.y || d.res.rot !== (d.o.rot || 0))) build.move(d.id, d.res.x, d.res.y, d.res.rot);
       build.placeSel();
       return true;
     }
@@ -173,7 +206,7 @@ hooks.build3d = {
       const p = placing; placing = null;
       if (Math.hypot(e.clientX - p.sx, e.clientY - p.sy) < 6) {
         const c = candidate(e);
-        if (c) { const id = build.place(c.x, c.y); if (id) build.select(null); }
+        if (c) { const id = build.place(c.x, c.y, c.rot); if (id) build.select(null); }
       }
       return true;
     }
@@ -212,6 +245,18 @@ function ctrlKey(e) {
   if (active() && lastE && build.kind() && !drag) showGhost(candidate(lastE, ctrl));
 }
 window.addEventListener('keydown', ctrlKey);
+// R: il fantasma gira subito (prima aspettava che si muovesse il mouse)
+window.addEventListener('keydown', e => {
+  if ((e.key === 'r' || e.key === 'R') && !e.ctrlKey && active() && lastE && build.kind() && !drag && !e.target.closest('input,textarea,select')) showGhost(candidate(lastE, ctrl));
+});
+// modifiche non ancora salvate (ruota, grandezza, sposta): l'oggetto in 3D cambia subito
+hooks.propLocal = (id, f) => {
+  const G = groupOf(id), k = k3(); if (!G) return;
+  if (f.x !== undefined) G.position.x = f.x * k;
+  if (f.y !== undefined) G.position.z = f.y * k;
+  if (f.rot !== undefined) G.rotation.y = -f.rot * Math.PI / 180;
+  if (f.s !== undefined) G.scale.setScalar(f.s);
+};
 window.addEventListener('keyup', ctrlKey);
 window.addEventListener('blur', () => { ctrl = false; });
 
