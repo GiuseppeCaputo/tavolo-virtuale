@@ -90,6 +90,7 @@ with sync_playwright() as p:
     A.click('#delScene'); A.wait_for_timeout(200); print('elimina scena in onda:',A.inner_text('#toast'))
     A.select_option('#sceneSel',index=0); A.wait_for_timeout(800); A.click('#showBtn'); A.wait_for_timeout(1200)
     A.select_option('#sceneSel',index=1); A.wait_for_timeout(1200); A.click('#delScene'); A.click('#delScene'); A.wait_for_timeout(1500)
+    print('avviso:',A.inner_text('#toast')); assert 'Marco il Nano' in [v['name'] for v in col(A,T+'/tokens').values()], 'la pedina del giocatore non deve sparire'
     print('dopo elimina: scene',[v['name'] for v in col(A,T+'/scenes').values()],'| pedine rimaste',[v['name'] for v in col(A,T+'/tokens').values()]+[v['name'] for v in col(A,T+'/gmTokens').values()],'| giocatore vede',toks(B))
     st="[document.getElementById('world').style.visibility||'visibile', document.getElementById('mapImg').hidden, !!document.getElementById('mapImg').getAttribute('src')]"
     A.select_option('#sceneSel',index=0); vis0=A.evaluate(st); A.wait_for_timeout(1200)

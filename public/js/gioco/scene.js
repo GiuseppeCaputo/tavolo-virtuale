@@ -117,11 +117,15 @@ $('delScene').onclick = async e => {
       if (c === 'board') mapPath = d.data().mapPath || '';
       ops.push(b => b.delete(d.ref));
     });
-    // le pedine di questa scena (non quelle presenti in tutte le scene)
-    const gone = [], kept = new Set();          // immagini delle pedine eliminate / ancora usate da altre pedine
+    // le pedine di questa scena (non quelle presenti in tutte le scene); quelle dei giocatori si spostano
+    const gone = [], kept = new Set();
+    let moved = 0;          // immagini delle pedine eliminate / ancora usate da altre pedine
     for (const c of ['tokens', 'gmTokens']) (await getDocs(collection(db, 'tables', tid, c))).docs.forEach(d => {
       const v = d.data();
-      if (v.scene === sid) { ops.push(b => b.delete(d.ref)); ops.push(b => b.delete(doc(db, 'tables', tid, 'tokenPriv', d.id))); if (v.imgPath) gone.push(v.imgPath); }
+      if (v.scene === sid && v.owner && c === 'tokens') {      // pedina di un giocatore: non si perde, passa alla scena in onda
+        ops.push(b => b.update(d.ref, { scene: S.table.active })); moved++;
+        if (v.imgPath) kept.add(v.imgPath);
+      } else if (v.scene === sid) { ops.push(b => b.delete(d.ref)); ops.push(b => b.delete(doc(db, 'tables', tid, 'tokenPriv', d.id))); if (v.imgPath) gone.push(v.imgPath); }
       else if (v.imgPath) kept.add(v.imgPath);
     });
     ops.push(b => b.delete(sref(sid)));
@@ -129,7 +133,7 @@ $('delScene').onclick = async e => {
     await inBatches(ops);
     if (mapPath && !(await mapUsedElsewhere(mapPath, sid))) deleteObject(storageRef(storage, mapPath)).catch(() => {});
     [...new Set(gone)].filter(p => !kept.has(p)).forEach(deleteTokenImage);
-    toast('Scena eliminata');
+    toast('Scena eliminata' + (moved ? ' · ' + moved + (moved > 1 ? ' pedine dei giocatori spostate' : ' pedina di un giocatore spostata') + ' nella scena in onda' : ''));
   } catch (er) { toast(errMsg(er), true); }
 };
 on('scene', render);

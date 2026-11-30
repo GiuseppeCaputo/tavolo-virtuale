@@ -136,6 +136,13 @@ test('righello e «Termina turno»: solo i propri, solo nella scena in onda', as
   await assertSucceeds(deleteDoc(doc(db('gm'), T + '/scenes/S1/combatReq/p1')));
 });
 
+test('nebbia: la scrive e la cancella il Master (eliminare una scena con la nebbia)', async () => {
+  await assertSucceeds(setDoc(doc(db('gm'), T + '/scenes/S1/fog/f'), { cells: ['1,1'] }));
+  await assertFails(setDoc(doc(db('p1'), T + '/scenes/S1/fog/f'), { cells: [] }));
+  await assertFails(deleteDoc(doc(db('p1'), T + '/scenes/S1/fog/f')));
+  await assertSucceeds(deleteDoc(doc(db('gm'), T + '/scenes/S1/fog/f')));
+});
+
 test('disegni e ping: ognuno i propri', async () => {
   await assertSucceeds(addDoc(collection(db('p1'), T + '/scenes/S1/draws'), { by: 'p1', color: '#f00', kind: 'free', ts: 1, pts: [] }));
   await assertFails(addDoc(collection(db('p1'), T + '/scenes/S1/draws'), { by: 'p2', color: '#f00', kind: 'free', ts: 1, pts: [] }));
