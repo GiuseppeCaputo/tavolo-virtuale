@@ -2,9 +2,8 @@
 // Tutti li vedono dall'alto; per i giocatori le caselle occupate da un oggetto sono ostacoli.
 // La stessa forma e la stessa rotazione verranno usate dalla vista 3D.
 import { db, doc, collection, setDoc, updateDoc, deleteDoc, writeBatch } from '../firebase.js';
-import { $, vp, S, sp, isGm, grid, on, emit, tools, toast, errMsg, confirmInline, svgEl, SVGNS, hooks } from './stato.js';
-import { toWorld } from './camera.js';
-import { setTool, closeMenu } from './menu.js';
+import { $, vp, S, sp, isGm, grid, on, emit, toast, errMsg, confirmInline, svgEl, SVGNS, hooks } from './stato.js';
+import { setTool } from './menu.js';
 import { pointVisible, cellsOf } from './nebbia.js';
 import { undoable } from './annulla.js';
 import { MODELLI, SOSTITUTI } from './catalogo3d.js';
@@ -92,8 +91,8 @@ export function cellsOfProp(o) {
         const lx = dx * ca + dy * sa, ly = -dx * sa + dy * ca;
         if (f[2] === 'c' ? (lx * lx) / (W * W) + (ly * ly) / (D * D) <= 1 : Math.abs(lx) <= W && Math.abs(ly) <= D) out.add(c + ',' + r);
       }
-    // la casella dove sta il centro è sempre occupata (mobili sottili contro il muro: libreria, credenza…)
-    out.add(Math.floor((o.x - g.ox) / g.size) + ',' + Math.floor((o.y - g.oy) / g.size));
+    // una casella è occupata solo se l'oggetto ne copre il centro: nelle caselle coperte solo in parte
+    // (libreria, credenza, letto contro il muro…) la pedina ci può stare
   }
   return out;
 }
@@ -114,15 +113,9 @@ export function propAt(p) {
   return null;
 }
 // pallino di rotazione: davanti all'oggetto (lato frontale)
-function knobPos(o) {
-  const g = grid(), [, D] = propSize(o.k, o.s), a = (o.rot || 0) * Math.PI / 180, R = D / 2 + g.size * .5;
-  return [o.x - R * Math.sin(a), o.y + R * Math.cos(a), g.size * .22];
-}
-
-/* ---------- disegno dall'alto ---------- */
-let selId = null, op = null, lastKey = '', lastEv = null;
+let selId = null, lastKey = '';
 let kind = null, rotP = 0;                // oggetto scelto nel pannello (nessuno = non si piazza niente) e rotazione
-const editing = () => S.tool === 'props' && isGm();
+const editing = () => S.tool === 'props' && isGm() && !!S.mode3d;   // solo in 3D
 function propShape(parent, k, x, y, rot, s, ghost) {
   const g = grid(), u = g.size / 1.5 * s, f = PROP_FOOT[k] || [1, 1, 'r', 0];
   const W = Math.max(f[0] * u, 10), D = Math.max(f[1] * u, 10);
@@ -166,35 +159,9 @@ function renderProps() {
       const m = svgEl(sv, 'g', { class: 'pl', transform: 'translate(' + o.x + ' ' + o.y + ') rotate(' + (o.rot || 0) + ')' });
       svgEl(m, 'rect', { x: -W / 2 - pad, y: -D / 2 - pad, width: W + pad * 2, height: D + pad * 2, rx: pad, fill: 'rgba(255,210,122,.12)', stroke: '#ffd27a', 'stroke-width': 3 });
     }
-    if (o.id === selId && editing()) {
-      const [W, D] = propSize(o.k, o.s), pad = g.size * .08, [kx, ky, kr] = knobPos(o);
-      const sel = svgEl(sv, 'g', { class: 'pl', transform: 'translate(' + o.x + ' ' + o.y + ') rotate(' + (o.rot || 0) + ')' });
-      svgEl(sel, 'rect', { x: -W / 2 - pad, y: -D / 2 - pad, width: W + pad * 2, height: D + pad * 2, rx: pad, fill: 'none', stroke: '#ffd27a', 'stroke-width': 2.5, 'stroke-dasharray': '7 4' });
-      const h = svgEl(sv, 'g', { class: 'pl' });
-      svgEl(h, 'line', { x1: o.x, y1: o.y, x2: kx, y2: ky, stroke: '#ffd27a', 'stroke-width': 2 });
-      svgEl(h, 'circle', { cx: kx, cy: ky, r: kr, fill: '#ffd27a', stroke: '#1a1611', 'stroke-width': 2 });
-      svgEl(h, 'text', { x: kx, y: ky, 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': kr * 1.3, fill: '#1a1611', 'font-weight': 700 }).textContent = '↻';
-    }
   });
-  const gh = sv.querySelector('[data-k="pghost"]'); if (gh) sv.appendChild(gh);
   placeSel();
 }
-// anteprima del prossimo oggetto che segue il mouse
-function ghost(e) {
-  const sv = $('propsLayer'); let gh = sv.querySelector('[data-k="pghost"]');
-  if (gh) gh.remove();
-  if (!editing() || !e || op) return;
-  const p = toWorld(e);
-  const h = propAt(p);
-  if (!kind) { vp.style.cursor = h ? 'move' : ''; return; }
-  if (h && !(MOD[kind] && MOD[kind].sopra && !(MOD[h.k] && MOD[h.k].sopra) && h.id !== selId)) { vp.style.cursor = 'move'; return; }
-  const so = selId && propsEff().find(o => o.id === selId);
-  if (so) { const [kx, ky, kr] = knobPos(so); if (Math.hypot(p.x - kx, p.y - ky) < kr * 1.4) { vp.style.cursor = 'grab'; return; } }
-  vp.style.cursor = '';
-  const [cx, cy] = snapProp(kind, rotP, 1, p.x, p.y);
-  gh = propShape(sv, kind, cx, cy, rotP, 1, true); gh.dataset.k = 'pghost';
-}
-
 /* ---------- pannello e barra dell'oggetto selezionato ---------- */
 let cat = (() => { try { return localStorage.getItem('tv_propcat') || ''; } catch { return ''; } })();
 if (!PROP_CATS.some(c => c[0] === cat)) cat = (PROP_CATS.find(c => c[3].includes(kind)) || PROP_CATS[0])[0];
@@ -209,14 +176,12 @@ function palUI() {
 $('propCats').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
   cat = b.dataset.c; try { localStorage.setItem('tv_propcat', cat); } catch { /* niente */ }
-  palUI(); if (lastEv) ghost(lastEv);
+  palUI();
 };
 // clic su un oggetto del pannello: lo sceglie; di nuovo sullo stesso: lo toglie (e si torna a spostare quelli sulla mappa)
 $('propPal').onclick = e => { const b = e.target.closest('button'); if (!b) return; kind = kind === b.dataset.k ? null : b.dataset.k; select(null); palUI(); };
-export function dropKind() { if (!kind) return false; kind = null; palUI(); ghost(lastEv); return true; }
-// tasto destro sulla mappa: toglie l'oggetto scelto
-vp.addEventListener('contextmenu', e => { if (editing() && kind) { e.preventDefault(); e.stopPropagation(); dropKind(); } }, true);
-function rotatePlacement(d) { rotP = ((rotP + d) % 360 + 360) % 360; palUI(); if (lastEv) ghost(lastEv); }
+export function dropKind() { if (!kind) return false; kind = null; palUI(); return true; }
+function rotatePlacement(d) { rotP = ((rotP + d) % 360 + 360) % 360; palUI(); }
 $('ppRotL').onclick = () => rotatePlacement(-45);
 $('ppClose').onclick = () => setTool('move');       // chiude il pannello (sul telefono non c'è Esc)
 $('ppRotR').onclick = () => rotatePlacement(45);
@@ -225,28 +190,16 @@ palUI();
 function select(id) { selId = id; renderProps(); }
 function placeSel() {
   const bar = $('propSel');
-  const o = selId && editing() && !op ? propsEff().find(x => x.id === selId) : null;
-  if (!o || (S.mode3d && !hooks.project3d)) { bar.hidden = true; return; }
-  const r = vp.getBoundingClientRect(), [W, D] = propSize(o.k, o.s), cam = S.cam;
-  if (S.mode3d) {                               // in 3D: sopra l'oggetto, dove lo vede la telecamera
-    const q = hooks.project3d(o);
-    if (!q) { bar.hidden = true; return; }
-    const info3 = PROP_INFO[o.k] || ['', o.k];
-    $('psName').textContent = (info3[0] ? info3[0] + ' ' : '') + info3[1] + ' · ' + (o.rot || 0) + '°' + ((o.s || 1) !== 1 ? ' · ×' + o.s : '');
-    bar.hidden = false;
-    const w3 = bar.offsetWidth;
-    bar.style.left = Math.max(6 + w3 / 2, Math.min(q.x, window.innerWidth - 6 - w3 / 2)) + 'px';
-    bar.style.top = Math.max(r.top + 50, Math.min(q.y - 12, window.innerHeight - 10)) + 'px';
-    return;
-  }
-  const top = o.y - Math.max(W, D) / 2 - grid().size * .25;
+  const o = selId && editing() ? propsEff().find(x => x.id === selId) : null;
+  if (!o || !hooks.project3d) { bar.hidden = true; return; }
+  const r = vp.getBoundingClientRect(), q = hooks.project3d(o);      // sopra l'oggetto, dove lo vede la telecamera
+  if (!q) { bar.hidden = true; return; }
   const info = PROP_INFO[o.k] || ['', o.k];
   $('psName').textContent = (info[0] ? info[0] + ' ' : '') + info[1] + ' · ' + (o.rot || 0) + '°' + ((o.s || 1) !== 1 ? ' · ×' + o.s : '');
   bar.hidden = false;
-  // sopra l'oggetto, ma sempre tutta dentro lo schermo (sul telefono altrimenti il cestino finiva fuori)
-  const w = bar.offsetWidth, x = r.left + cam.x + o.x * cam.z;
-  bar.style.left = Math.max(6 + w / 2, Math.min(x, window.innerWidth - 6 - w / 2)) + 'px';
-  bar.style.top = Math.max(r.top + 50, Math.min(r.top + cam.y + top * cam.z, window.innerHeight - 10)) + 'px';
+  const w = bar.offsetWidth;
+  bar.style.left = Math.max(6 + w / 2, Math.min(q.x, window.innerWidth - 6 - w / 2)) + 'px';
+  bar.style.top = Math.max(r.top + 50, Math.min(q.y - 12, window.innerHeight - 10)) + 'px';
 }
 
 /* ---------- salvataggio ---------- */
@@ -276,70 +229,6 @@ $('psS').onclick = () => resize(selId, -.25);
 $('psB').onclick = () => resize(selId, .25);
 $('psD').onclick = () => remove(selId);
 
-/* ---------- puntatore ---------- */
-function propDown(e) {
-  if (e.button !== 0) return;
-  const p = toWorld(e);
-  // 1) pallino di rotazione dell'oggetto selezionato
-  const sel = selId && propsEff().find(o => o.id === selId);
-  if (sel) {
-    const [kx, ky, kr] = knobPos(sel);
-    if (Math.hypot(p.x - kx, p.y - ky) < kr * 1.4) return startOp(e, { mode: 'rot', o: sel });
-  }
-  // 2) oggetto esistente: selezione e trascinamento
-  const hit = propAt(p);
-  // con un oggetto piccolo scelto nel pannello, il clic su un mobile ce lo appoggia sopra (invece di prendere il mobile)
-  const onTop = hit && MOD[kind] && MOD[kind].sopra && !(MOD[hit.k] && MOD[hit.k].sopra) && hit.id !== selId;
-  if (hit && !onTop) { select(hit.id); return startOp(e, { mode: 'move', o: hit, dx: hit.x - p.x, dy: hit.y - p.y }); }
-  // 3) casella vuota: il primo clic fuori deseleziona soltanto, poi si piazza (se nel pannello è scelto un oggetto)
-  if (selId) return select(null);
-  if (!kind || S.mode3d) return;
-  if (S.props.length >= MAX_OGGETTI) return toast('Troppi oggetti su questa mappa (massimo ' + MAX_OGGETTI + ')', true);
-  const [x, y] = snapProp(kind, rotP, 1, p.x, p.y);
-  const ref = doc(collection(db, ...sp('props')));
-  undoable('Aggiungi ' + pname({ k: kind }), [ref], () => setDoc(ref, { k: kind, x, y, rot: rotP, s: 1 })).catch(er => toast(errMsg(er), true));
-  select(ref.id);
-}
-function startOp(e, o) {
-  e.preventDefault();
-  op = Object.assign(o, { moved: false, sx: e.clientX, sy: e.clientY });
-  ghost(null); placeSel();
-  window.addEventListener('pointermove', opMove);
-  window.addEventListener('pointerup', opUp);
-  window.addEventListener('pointercancel', opUp);
-}
-function opMove(e) {
-  if (!op) return;
-  if (!op.moved && Math.hypot(e.clientX - op.sx, e.clientY - op.sy) < 4) return;
-  op.moved = true;
-  const p = toWorld(e), o = op.o;
-  if (op.mode === 'move') {
-    const [x, y] = snapProp(o.k, o.rot || 0, o.s, p.x + op.dx, p.y + op.dy);
-    op.res = { x, y };
-  } else {
-    let a = Math.atan2(-(p.x - o.x), p.y - o.y) * 180 / Math.PI;     // 0° = lato frontale in basso
-    a = ((Math.round(a / 15) * 15) % 360 + 360) % 360;                // scatti di 15°
-    const [x, y] = snapProp(o.k, a, o.s, o.x, o.y);
-    op.res = { rot: a, x, y };
-  }
-  local[o.id] = Object.assign({}, local[o.id], op.res);
-  vp.style.cursor = op.mode === 'move' ? 'move' : 'grabbing';
-  renderProps();
-}
-function opUp() {
-  window.removeEventListener('pointermove', opMove); window.removeEventListener('pointerup', opUp); window.removeEventListener('pointercancel', opUp);
-  const o = op; op = null;
-  vp.style.cursor = '';
-  if (o && o.moved && o.res) {
-    const r = o.res, b = o.o;
-    if (r.x !== b.x || r.y !== b.y || (r.rot !== undefined && r.rot !== (b.rot || 0))) update(b.id, r);
-    else { delete local[b.id]; renderProps(); }
-  }
-  placeSel();
-}
-
-tools.props = { down: propDown, move: e => { lastEv = e; ghost(e); } };
-vp.addEventListener('pointerleave', () => { ghost(null); if (S.tool === 'props') vp.style.cursor = ''; });
 window.addEventListener('keydown', e => {
   if (!editing() || e.target.closest('input,textarea,select')) return;
   if (e.key === 'r' || e.key === 'R') { const d = e.shiftKey ? -45 : 45; selId ? rotate(selId, d) : rotatePlacement(d); }
@@ -348,7 +237,7 @@ window.addEventListener('keydown', e => {
 });
 $('propsClear').onclick = async e => {
   if (!confirmInline(e.currentTarget)) return;
-  closeMenu(); select(null);
+  select(null);
   try {
     const list = S.props.slice();
     await undoable('Cancella tutti gli oggetti', list.length <= 300 ? list.map(o => propRef(o.id)) : [], async () => {
@@ -397,21 +286,11 @@ export const build = {
   },
   move(id, x, y, rot) { const f = { x: Math.round(x), y: Math.round(y) }; if (rot !== undefined) f.rot = rot; update(id, f); },
 };
-// in 2D gli oggetti si spostano, ruotano ed eliminano; si aggiungono solo in 3D (🏗️ Costruisci)
-function panelMode() {
-  const in3 = !!S.mode3d;
-  $('propPanel').classList.toggle('p3d', in3);
-  $('propIn3d').hidden = in3;
-  ['propCats', 'propCatName', 'propPal'].forEach(id => { $(id).hidden = !in3; });
-  document.querySelector('#propPanel .ppRot').hidden = !in3;
-  if (!in3 && kind) { kind = null; palUI(); }
-}
-on('modo3d', () => { panelMode(); ghost(null); renderProps(); });
+// gli oggetti si mettono e si modificano solo in 3D (🏗️ Costruisci, costruisci3d.js): in 2D si vedono soltanto
 on('strumento', () => {
   if (editing() && $('propPanel').hidden) { kind = null; palUI(); }      // si apre senza oggetto scelto
-  panelMode();
   $('propPanel').hidden = !editing();
-  if (!editing()) { selId = null; ghost(null); vp.style.cursor = ''; }
+  if (!editing()) selId = null;
   renderProps();
 });
 on('camera', placeSel);

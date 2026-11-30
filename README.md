@@ -51,7 +51,7 @@ public/                  le pagine pubblicate su Firebase Hosting
       oggetti.js         oggetti di scena divisi in categorie (piazzare, spostare, ruotare; ostacoli per i giocatori)
       disegni.js         disegni a mano libera, aree degli incantesimi, gomma, ping
       vista3d.js         vista 3D: scena, telecamera, movimento a caselle, porte, ping
-      costruisci3d.js    costruzione in 3D del Master: piazzare, spostare, ruotare gli oggetti; vista dall'alto
+      costruisci3d.js    costruzione in 3D del Master: piazzare, spostare, ruotare gli oggetti (solo qui, non in 2D)
       modelli3d.js       caricamento dei modelli 3D dei pacchetti, oggetti fatti a mano (colonna, statua…), materiali
       catalogo3d.js      catalogo dei modelli 3D (GENERATO da strumenti/modelli3d)
 functions/                funzioni del server (Cloud Functions), regione europe-west1

@@ -1,5 +1,5 @@
 // Selezione multipla, copia e incolla (solo Master).
-// Strumento «⬚ Seleziona»: trascinando sullo sfondo si disegna un rettangolo e si scelgono pedine e oggetti
+// Strumento «⬚ Seleziona»: trascinando sullo sfondo si disegna un rettangolo e si scelgono le pedine (gli oggetti di scena si modificano solo in 3D)
 // che tocca; Maiusc+clic (col dito: un tocco) aggiunge o toglie un elemento; trascinando un elemento scelto si
 // sposta tutta la selezione. La barra in fondo alla mappa dice quanti sono e ha Copia, Duplica, Mostra/Nascondi,
 // Elimina. Tasto destro su una pedina scelta: Duplica / Elimina valgono per tutte, «Raggruppa» le mette in un gruppo.
@@ -12,7 +12,7 @@ import { db, doc, collection, writeBatch } from '../firebase.js';
 import { $, vp, S, sp, tid, isGm, grid, on, tools, hooks, toast, errMsg, typing } from './stato.js';
 import { toWorld } from './camera.js';
 import { setTool } from './menu.js';
-import { propAt, propSize, propRef, refreshProps } from './oggetti.js';
+import { propSize, propRef, refreshProps } from './oggetti.js';
 import { createTokens, deleteTokens, tokRefs, moveTokensBy, tokPosRef, change, renderTokens, groupTokens, ungroupToken, dissolveGroup } from './pedine.js';
 import { undoable } from './annulla.js';
 
@@ -58,7 +58,7 @@ const selEls = () => [...sel.tok].map(id => { const el = $('tokens').querySelect
 const tokAt = e => { const el = e.target.closest && e.target.closest('.token'); return el ? el.dataset.id : null; };
 function down(e) {
   if (!isGm() || e.button === 2 || (e.target.closest && e.target.closest('#selBar'))) return;
-  const w = toWorld(e), tid = tokAt(e), pr = tid ? null : propAt(w);
+  const w = toWorld(e), tid = tokAt(e), pr = null;      // gli oggetti di scena si modificano solo in 3D
   const hit = tid ? ['tok', tid] : pr ? ['prop', pr.id] : null;
   const add = e.shiftKey || e.altKey || e.pointerType === 'touch';   // Alt tenuto premuto: clic una per una
   if (hit) {
@@ -103,7 +103,6 @@ async function up() {
       const tx1 = g.ox + t.x * g.size, ty1 = g.oy + t.y * g.size, s = (t.size || 1) * g.size;
       if (tx1 < x2 && tx1 + s > x1 && ty1 < y2 && ty1 + s > y1) sel.tok.add(t.id);
     });
-    S.props.forEach(p => { if (p.x >= x1 && p.x <= x2 && p.y >= y1 && p.y <= y2) sel.prop.add(p.id); });
     refresh(); return;
   }
   o.els.forEach(([el]) => el.classList.remove('dragging'));

@@ -50,14 +50,14 @@ with sync_playwright() as p:
     # strumento Seleziona: rettangolo su tutto
     A.click('#toolBtn'); A.click('#toolMenu [data-tool=select]'); A.wait_for_timeout(200)
     A.mouse.move(vr['x']+40,vr['y']+120); A.mouse.down(); A.mouse.move(vr['x']+vr['width']-40,vr['y']+vr['height']-40,steps=8); A.mouse.up(); A.wait_for_timeout(500)
-    print('barra:',A.inner_text('#selBar').replace('\n',' | ')); assert '2 pedine' in A.inner_text('#selBar') and '1 oggetto' in A.inner_text('#selBar')
+    print('barra:',A.inner_text('#selBar').replace('\n',' | ')); assert '2 pedine' in A.inner_text('#selBar') and 'oggett' not in A.inner_text('#selBar')   # gli oggetti si modificano solo in 3D
     A.screenshot(path=OUT+'sel_rett.png')
     t0=toks(); o0=props(); drag('Goblin',-2,1); t1=toks(); o1=props(); print('selezione spostata: pedine',t0,'→',t1,'| oggetto',o0,'→',o1)
-    assert all(a[1]-2==bb[1] and a[2]+1==bb[2] for a,bb in zip(t0,t1)) and o1[0][1]!=o0[0][1]
+    assert all(a[1]-2==bb[1] and a[2]+1==bb[2] for a,bb in zip(t0,t1)) and o1==o0
     key('Control+z'); print('annulla spostamento selezione:',toks()==t0 and props()==o0); assert toks()==t0 and props()==o0
     # copia e incolla
     key('Control+c'); A.mouse.move(vr['x']+200,vr['y']+500); A.keyboard.press('Control+v'); A.wait_for_timeout(1500)
-    print('dopo incolla:',toks(),props()); names=[t[0] for t in toks()]; assert len(toks())==4 and len(props())==2 and 'Goblin 2' in names
+    print('dopo incolla:',toks(),props()); names=[t[0] for t in toks()]; assert len(toks())==4 and len(props())==1 and 'Goblin 2' in names
     print('barra sulle copie:',A.inner_text('#selBar').split('\n')[0])
     key('Control+z'); print('annulla incolla:',len(toks()),len(props())); assert len(toks())==2 and len(props())==1
     # duplica una pedina dal menu del tasto destro (strumento Sposta)
@@ -67,19 +67,19 @@ with sync_playwright() as p:
     # elimina con Canc dopo una selezione, poi annulla (torna tutto, anche i dati riservati)
     A.click('#toolBtn'); A.click('#toolMenu [data-tool=select]'); A.wait_for_timeout(200)
     A.mouse.move(vr['x']+40,vr['y']+120); A.mouse.down(); A.mouse.move(vr['x']+vr['width']-40,vr['y']+vr['height']-40,steps=8); A.mouse.up(); A.wait_for_timeout(500)
-    before=toks(); key('Delete'); print('Canc:',toks(),props()); assert toks()==[] and props()==[]
+    before=toks(); key('Delete'); print('Canc:',toks(),props()); assert toks()==[] and len(props())==1
     key('Control+z'); A.wait_for_timeout(500); print('annulla eliminazione:',toks()==before,len(props())); assert toks()==before and len(props())==1
     # barra della selezione: i pulsanti funzionano (prima il clic arrivava alla mappa e svuotava la selezione)
     A.click('#toolBtn'); A.click('#toolMenu [data-tool=select]'); A.wait_for_timeout(200)
     A.mouse.move(vr['x']+40,vr['y']+120); A.mouse.down(); A.mouse.move(vr['x']+vr['width']-40,vr['y']+vr['height']-40,steps=8); A.mouse.up(); A.wait_for_timeout(500)
-    n0=len(toks()); A.click('#selBar [data-a=dup]'); A.wait_for_timeout(1500); print('barra Duplica:',n0,'→',len(toks()),len(props())); assert len(toks())==2*n0 and len(props())==2
+    n0=len(toks()); A.click('#selBar [data-a=dup]'); A.wait_for_timeout(1500); print('barra Duplica:',n0,'→',len(toks()),len(props())); assert len(toks())==2*n0 and len(props())==1
     key('Control+z'); assert len(toks())==n0
     A.mouse.move(vr['x']+40,vr['y']+120); A.mouse.down(); A.mouse.move(vr['x']+vr['width']-40,vr['y']+vr['height']-40,steps=8); A.mouse.up(); A.wait_for_timeout(500)
     A.click('#selBar [data-a=vis]'); A.wait_for_timeout(1200); print('barra Mostra/Nascondi:',A.inner_text('#selBar [data-a=vis]'))
     # tasto destro su una pedina della selezione: Elimina vale per tutte le pedine scelte
     A.click('#tokens .token.msel >> nth=0', button='right'); A.wait_for_timeout(300)
-    lb=A.inner_text('#tokMenu .tmItem[data-cat=del]'); print('voce:',lb); assert str(n0+1)+' elementi' in lb
-    A.click('#tokMenu .tmItem[data-cat=del]'); A.wait_for_timeout(1200); print('dopo Elimina dal tasto destro:',len(toks()),'oggetti',len(props())); assert len(toks())==0 and len(props())==0
+    lb=A.inner_text('#tokMenu .tmItem[data-cat=del]'); print('voce:',lb); assert str(n0)+' pedine' in lb
+    A.click('#tokMenu .tmItem[data-cat=del]'); A.wait_for_timeout(1200); print('dopo Elimina dal tasto destro:',len(toks()),'oggetti',len(props())); assert len(toks())==0 and len(props())==1
     key('Control+z'); A.wait_for_timeout(500); assert len(toks())==n0 and len(props())==1
     # Alt tenuto premuto: selezione al volo, poi si torna a Sposta e la selezione resta
     A.evaluate("(async()=>{const m=await import('/js/gioco/menu.js');m.setTool('move')})()"); A.keyboard.press('Escape'); A.wait_for_timeout(200)

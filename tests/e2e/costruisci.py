@@ -24,14 +24,10 @@ with sync_playwright() as p:
     reg(A,'Giuseppe','g@t.it'); A.fill('#newTableName','La Cripta');A.click('#newTableForm button');A.wait_for_timeout(700)
     A.click('#playLink'); A.wait_for_timeout(1500)
     def props_db(): return A.evaluate("Object.entries(JSON.parse(localStorage.fakeDb)).filter(([k])=>k.includes('/props/')).map(([k,v])=>[v.k,v.x,v.y,v.rot||0])")
-    # 2D: lo strumento oggetti non fa piazzare, dice di passare al 3D
-    A.evaluate("import('/js/gioco/menu.js').then(m=>m.setTool('props'))"); A.wait_for_timeout(300)
-    print('2D: messaggio',A.is_visible('#propIn3d'),'| lista',A.is_visible('#propPal')); assert A.is_visible('#propIn3d') and not A.is_visible('#propPal')
-    A.keyboard.press('Escape')
     # 3D: Costruisci
     A.click('#view3dBtn'); A.wait_for_timeout(2500)
-    A.click('#top3dBtn'); A.wait_for_timeout(600)
-    print('dall\'alto: pitch',A.evaluate("import('/js/gioco/modelli3d.js').then(m=>+m.v3.pitch.toFixed(2))"))
+    # telecamera libera che guarda giù (prima lo faceva il pulsante «Dall'alto», tolto)
+    A.evaluate("Promise.all([import('/js/gioco/modelli3d.js'),import('/js/gioco/stato.js')]).then(([m,s])=>{const v=m.v3,k=m.k3(),b=s.S.board;v.viewer='';v.free={x:b.w*k/2,y:Math.max(b.w,b.h)*k*.9,z:b.h*k/2};v.yaw=0;v.pitch=-Math.PI/2+.001})"); A.wait_for_timeout(400)
     A.click('#build3dBtn'); A.wait_for_timeout(300)
     print('3D: pannello',A.is_visible('#propPanel'),'lista',A.is_visible('#propPal'),'| scelti',A.locator('#propPal button.on').count()); assert A.is_visible('#propPal') and A.locator('#propPal button.on').count()==0
     cv=A.locator('#c3d').bounding_box(); cx,cy=cv['x']+cv['width']*.5, cv['y']+cv['height']*.5
@@ -61,6 +57,10 @@ with sync_playwright() as p:
     # Alt + rotella: ruota di 15°
     A.keyboard.down('Alt'); A.mouse.wheel(0,100); A.keyboard.up('Alt'); A.wait_for_timeout(900); print('ruotato:',props_db())
     A.keyboard.press('Control+z'); A.wait_for_timeout(600); print('annulla:',props_db())
+    # barra: più grande, R, Canc; poi «Cancella tutti gli oggetti» (due clic)
+    A.click('#psB'); A.wait_for_timeout(600); A.keyboard.press('r'); A.wait_for_timeout(600); print('＋ e R:',props_db()); assert any(p[0]=='tavolo' and p[3]==45 for p in props_db())
+    A.keyboard.press('Delete'); A.wait_for_timeout(600); print('Canc:',props_db()); assert [p[0] for p in props_db()]==['calice']
+    A.click('#propsClear'); A.click('#propsClear'); A.wait_for_timeout(700); print('cancella tutti:',props_db()); assert props_db()==[]
     A.screenshot(path=OUT+'costruisci.png')
     A.keyboard.press('Escape'); A.keyboard.press('Escape'); A.wait_for_timeout(300); print('Esc: strumento',A.evaluate("import('/js/gioco/stato.js').then(m=>m.S.tool)"))
     print('errori',errs); assert not errs; b.close()

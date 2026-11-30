@@ -5,7 +5,6 @@
 // - Aggancio come in 2D (casella, quarto di casella, retro sul muro); Ctrl tenuto premuto = posizione libera.
 // - Clic su un oggetto: selezionato (riquadro giallo e barra con ruota/grandezza/elimina); trascinalo per spostarlo.
 //   R / Maiusc+R ruota di 45°, Alt + rotella di 15°, Canc elimina, Esc deseleziona (di nuovo: esce).
-// - «⬇️ Dall'alto»: telecamera che guarda giù sulla mappa; di nuovo: torna com'eri.
 // I dati e il salvataggio (con annulla) sono quelli di oggetti.js; qui solo il puntatore e la grafica in 3D.
 import { $, S, isGm, grid, on, hooks, phone } from './stato.js';
 import { setTool } from './menu.js';
@@ -207,24 +206,8 @@ hooks.project3d = o => {
 
 /* ---------- pulsanti ---------- */
 $('build3dBtn').onclick = () => setTool(S.tool === 'props' ? 'move' : 'props');
-// vista dall'alto: la telecamera libera sopra il centro della mappa, che guarda giù
-$('top3dBtn').onclick = () => {
-  if (v3.top) {
-    const t = v3.top; v3.top = null;
-    Object.assign(v3, { viewer: t.viewer, yaw: t.yaw, pitch: t.pitch }); v3.free = t.free;
-    if (!t.viewer) v3.camPos = null;
-  } else {
-    v3.top = { viewer: v3.viewer, free: v3.free && Object.assign({}, v3.free), yaw: v3.yaw, pitch: v3.pitch };
-    const m = S.board, k = k3();
-    v3.viewer = ''; v3.camPos = null;
-    v3.free = { x: m.w * k / 2, y: Math.max(m.w, m.h) * k * .9, z: m.h * k / 2 };
-    v3.yaw = 0; v3.pitch = -Math.PI / 2 + .001;
-  }
-  ui();
-};
 function ui() {
   $('build3dBtn').classList.toggle('on', S.tool === 'props' && !!S.mode3d);
-  $('top3dBtn').classList.toggle('on', !!v3.top);
   if (!active()) { dropGhost(); drag = null; placing = null; }
 }
 on('strumento', ui);

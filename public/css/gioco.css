@@ -33,9 +33,8 @@ button,input,select{font:inherit;color:inherit}
    le piccole e le basse (fiori, sentieri, oggetti) hanno un alone chiaro più marcato */
 #propsLayer .pimg{filter:drop-shadow(0 0 1px rgba(0,0,0,.95)) drop-shadow(0 1px 2px rgba(0,0,0,.6))}
 #propsLayer .pimg.pthin{filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 1.5px rgba(255,240,200,.9)) drop-shadow(0 1px 2px rgba(0,0,0,.8))}
-#propIn3d{margin:4px 2px 6px;line-height:1.4;color:var(--ink)}
-#propPanel:not(.p3d) .ppHint .h3,#propPanel.p3d .ppHint .h2{display:none}
-#build3dBtn.on,#top3dBtn.on{background:rgba(212,175,55,.25);border-color:var(--gold)}
+#propsClear{margin-left:auto;padding:3px 8px}
+#build3dBtn.on{background:rgba(212,175,55,.25);border-color:var(--gold)}
 /* la finestra cresce con gli oggetti della categoria (scorre solo se lo schermo è davvero basso) */
 #propPal{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
 #propPal button img{width:40px;height:40px;object-fit:contain;pointer-events:none}

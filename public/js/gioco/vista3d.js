@@ -55,7 +55,7 @@ function exit3D() {
   clearHover3D(); cancelHold3D();
   vp.classList.remove('mode3d');
   $('view3dBtn').textContent = '🧊 Vista 3D';
-  if (v3.top) v3.top = null;
+  if (S.tool === 'props') setTool('move');      // gli oggetti si modificano solo in 3D
   emit('modo3d');
 }
 

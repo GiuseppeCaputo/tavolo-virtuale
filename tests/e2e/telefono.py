@@ -37,18 +37,8 @@ with sync_playwright() as p:
     # scena: il pulsante 🎬 apre la scelta (select trasparente sopra l'icona)
     print('scena:',A.evaluate("(()=>{const w=document.querySelector('.selWrap'),s=document.getElementById('sceneSel');return [w.dataset.ic,!w.hidden,Math.round(s.getBoundingClientRect().width)]})()"))
     print('icona vista (assi):',A.evaluate("getComputedStyle(document.getElementById('view3dBtn'),'::before').maskImage.slice(0,30)"))
-    A.tap('#toolBtn'); A.wait_for_timeout(200); A.locator('#toolMenu .mgrp[data-g=props] .mhead').tap(); A.wait_for_timeout(200); A.locator('#toolMenu [data-tool=props]').tap(); A.wait_for_timeout(400)
-    vr=A.locator('#viewport').bounding_box(); pr=A.locator('#propPanel').bounding_box(); tb=A.locator('#toolBtn').bounding_box()
-    print('pannello:',pr,tb,'| in fondo alla mappa:',round(pr['y']+pr['height']),'≤',round(vr['y']+vr['height']),'| non copre il pulsante strumenti:',pr['y']>tb['y']+tb['height'])
-    assert pr['y']>tb['y']+tb['height'] and pr['y']+pr['height']<=vr['y']+vr['height']+1
-    # sul telefono si piazza solo da PC in 3D: qui un oggetto lo mette il codice, poi lo si tocca per selezionarlo
-    x,y=vr['x']+vr['width']*0.9, vr['y']+vr['height']*0.3
-    A.evaluate("(async()=>{const m=await import('/js/gioco/oggetti.js');const s=await import('/js/gioco/stato.js');const c=s.S.cam,vr=document.getElementById('viewport').getBoundingClientRect();const wx=(%f-vr.left-c.x)/c.z,wy=(%f-vr.top-c.y)/c.z;m.build.setKind('colonna');const [px,py]=m.build.snap('colonna',0,1,wx,wy);m.build.place(px,py);m.build.setKind(null)})()"%(x,y)); A.wait_for_timeout(800)
-    A.mouse.click(x,y); A.wait_for_timeout(500)
-    r=A.evaluate("(()=>{const r=document.getElementById('propSel').getBoundingClientRect();return [r.left,r.right,innerWidth,!document.getElementById('propSel').hidden]})()"); print('barra dell\'oggetto:',[round(v) if type(v)!=bool else v for v in r]); assert r[3] and r[0]>=0 and r[1]<=r[2]
-    A.screenshot(path=OUT+'tel_oggetti.png')
-    A.tap('#psD'); A.wait_for_timeout(800); n=A.evaluate("Object.keys(JSON.parse(localStorage.fakeDb)).filter(k=>k.includes('/props/')).length"); print('oggetti dopo il cestino:',n); assert n==0
-    A.tap('#ppClose'); A.wait_for_timeout(300); print('pannello chiuso con ✕:',not A.is_visible('#propPanel'),'| strumento',A.evaluate("(async()=>{const m=await import('/js/gioco/stato.js');return m.S.tool})()")); assert not A.is_visible('#propPanel')
+    # oggetti di scena: sul telefono niente (si costruisce solo da PC, in 3D)
+    A.tap('#toolBtn'); A.wait_for_timeout(200); print('oggetti nel menu:',A.locator('#toolMenu .mgrp[data-g=props]').count()); assert A.locator('#toolMenu .mgrp[data-g=props]').count()==0; A.keyboard.press('Escape'); A.wait_for_timeout(200)
     # versione e riquadri dei tiri sopra il pannello, non sui comandi dei dadi
     A.click('#rollGo'); A.wait_for_timeout(1000)
     side=A.locator('#side').bounding_box()['y']; vb=A.locator('#verBadge').bounding_box(); rp=A.locator('#rollPops').bounding_box()
