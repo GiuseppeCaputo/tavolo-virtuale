@@ -41,9 +41,10 @@ with sync_playwright() as p:
     vr=A.locator('#viewport').bounding_box(); pr=A.locator('#propPanel').bounding_box(); tb=A.locator('#toolBtn').bounding_box()
     print('pannello:',pr,tb,'| in fondo alla mappa:',round(pr['y']+pr['height']),'≤',round(vr['y']+vr['height']),'| non copre il pulsante strumenti:',pr['y']>tb['y']+tb['height'])
     assert pr['y']>tb['y']+tb['height'] and pr['y']+pr['height']<=vr['y']+vr['height']+1
-    A.locator('#propPal > *').first.tap(); A.wait_for_timeout(200)
+    # sul telefono si piazza solo da PC in 3D: qui un oggetto lo mette il codice, poi lo si tocca per selezionarlo
     x,y=vr['x']+vr['width']*0.9, vr['y']+vr['height']*0.3
-    A.mouse.click(x,y); A.wait_for_timeout(800); A.mouse.click(x,y); A.wait_for_timeout(500)
+    A.evaluate("(async()=>{const m=await import('/js/gioco/oggetti.js');const s=await import('/js/gioco/stato.js');const c=s.S.cam,vr=document.getElementById('viewport').getBoundingClientRect();const wx=(%f-vr.left-c.x)/c.z,wy=(%f-vr.top-c.y)/c.z;m.build.setKind('colonna');const [px,py]=m.build.snap('colonna',0,1,wx,wy);m.build.place(px,py);m.build.setKind(null)})()"%(x,y)); A.wait_for_timeout(800)
+    A.mouse.click(x,y); A.wait_for_timeout(500)
     r=A.evaluate("(()=>{const r=document.getElementById('propSel').getBoundingClientRect();return [r.left,r.right,innerWidth,!document.getElementById('propSel').hidden]})()"); print('barra dell\'oggetto:',[round(v) if type(v)!=bool else v for v in r]); assert r[3] and r[0]>=0 and r[1]<=r[2]
     A.screenshot(path=OUT+'tel_oggetti.png')
     A.tap('#psD'); A.wait_for_timeout(800); n=A.evaluate("Object.keys(JSON.parse(localStorage.fakeDb)).filter(k=>k.includes('/props/')).length"); print('oggetti dopo il cestino:',n); assert n==0

@@ -3,7 +3,7 @@
 // gira intorno a muri, porte chiuse e (per i giocatori) oggetti. Master: telecamera libera (W A S D, Q/E),
 // clic su una pedina per selezionarla, clic su una porta per aprirla o chiuderla. Tieni premuto: ping.
 // La libreria three.js si scarica dal web solo quando si apre la vista 3D.
-import { $, vp, S, isGm, grid, on, select, toast, esc, initials, hooks } from './stato.js';
+import { $, vp, S, isGm, grid, on, emit, select, toast, esc, initials, hooks } from './stato.js';
 import { v3, k3, WALL_H, WALL_T, EYE, cnv, stoneSet, mats, buildProp, liftOf } from './modelli3d.js';
 import { setTool } from './menu.js';
 import { toggleDoor } from './muri.js';
@@ -46,6 +46,7 @@ async function toggle3D() {
     update3D();
     resize3D();
     v3.lastT = performance.now();
+    emit('modo3d');
     requestAnimationFrame(loop3D);
   } catch (e) { toast(e.message || 'Errore 3D', true); }
 }
@@ -54,6 +55,8 @@ function exit3D() {
   clearHover3D(); cancelHold3D();
   vp.classList.remove('mode3d');
   $('view3dBtn').textContent = '🧊 Vista 3D';
+  if (v3.top) v3.top = null;
+  emit('modo3d');
 }
 
 function init3D(T) {
@@ -81,8 +84,11 @@ function init3D(T) {
   // guardarsi intorno trascinando; clic senza trascinare = aprire/chiudere una porta
   const cv = r.domElement;
   let dragL = null;
+  // costruzione in 3D (costruisci3d.js): se il Master sta costruendo, il puntatore lo gestisce lei quando serve
+  const B = () => hooks.build3d && hooks.build3d.active() ? hooks.build3d : null;
   cv.addEventListener('contextmenu', e => {
     e.preventDefault();
+    if (B() && B().context(e)) return;
     const r = cv.getBoundingClientRect();
     v3.ray.setFromCamera(new v3.T.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), v3.camera);
     const th = v3.ray.intersectObjects(v3.tokGrp.children, true)[0], id = th && th.object.userData.tokId;
@@ -90,11 +96,13 @@ function init3D(T) {
   });
   cv.addEventListener('pointerdown', e => {
     if (S.pinching) return;
+    if (B() && B().down(e)) { cv.setPointerCapture(e.pointerId); return; }
     dragL = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false };
     cv.setPointerCapture(e.pointerId);
     if (e.button === 0) startHold3D(e);
   });
   cv.addEventListener('pointermove', e => {
+    if (B() && B().move(e, !!dragL)) return;
     if (!dragL) { hover3D(e); hoverStandee(e); return; }
     const dx = e.clientX - dragL.x, dy = e.clientY - dragL.y;
     if (Math.hypot(e.clientX - dragL.sx, e.clientY - dragL.sy) > 6) cancelHold3D();
@@ -104,6 +112,7 @@ function init3D(T) {
   });
   cv.addEventListener('pointerup', e => {
     if (S.pinching) { dragL = null; return; }
+    if (B() && B().up(e, dragL)) { dragL = null; return; }
     const pinged = hold3 && hold3.fired; cancelHold3D();
     if (dragL && !dragL.moved && !pinged && e.button !== 2) click3D(e);   // dopo un ping il rilascio non conta come clic
     dragL = null;
@@ -111,7 +120,7 @@ function init3D(T) {
   });
   cv.addEventListener('pointercancel', () => { cancelHold3D(); dragL = null; });
   cv.addEventListener('pointerleave', e => { if (!dragL && e.pointerType !== 'touch') clearHover3D(); });
-  cv.addEventListener('wheel', e => { e.preventDefault(); v3.fov = Math.max(35, Math.min(95, v3.fov + (e.deltaY > 0 ? 4 : -4))); }, { passive: false });
+  cv.addEventListener('wheel', e => { e.preventDefault(); if (B() && B().wheel(e)) return; v3.fov = Math.max(35, Math.min(95, v3.fov + (e.deltaY > 0 ? 4 : -4))); }, { passive: false });
   // pizzico con due dita (camera.js): dita che si allontanano = zoom avanti (campo visivo più stretto)
   hooks.zoom3d = f => { v3.fov = Math.max(35, Math.min(95, v3.fov / f)); };
   hooks.cancel3dLook = () => { cancelHold3D(); dragL = null; };
@@ -198,7 +207,8 @@ function buildProps() {
   if (!v3.propGrp) { v3.propGrp = new v3.T.Group(); v3.scene.add(v3.propGrp); }
   v3.propGrp.clear();
   v3.flames = [];
-  props.forEach(o => v3.propGrp.add(buildProp(o, liftOf(o, props))));   // gli oggetti piccoli salgono sui mobili
+  props.forEach(o => { const G = buildProp(o, liftOf(o, props)); G.userData.propId = o.id; v3.propGrp.add(G); });   // gli oggetti piccoli salgono sui mobili
+  if (hooks.build3d) hooks.build3d.rebuilt();
 }
 
 /* ---------- muri, porte, finestre ---------- */
@@ -406,6 +416,7 @@ function loop3D(now) {
     cam.position.set(f.x, f.y, f.z);
   }
   cam.rotation.set(v3.pitch, v3.yaw, 0);
+  if (hooks.build3d) hooks.build3d.tick();
   if (cam.fov !== v3.fov) { cam.fov = v3.fov; cam.updateProjectionMatrix(); }
   // sagome: scivolano verso la nuova casella e si girano verso chi guarda
   Object.values(v3.standees).forEach(s => {

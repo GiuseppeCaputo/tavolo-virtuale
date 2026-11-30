@@ -102,6 +102,8 @@
       <span class="tb" id="view3dBtn" title="Passa alla vista 3D in prima persona">🧊 Vista 3D</span>
       <!-- solo in 3D: da quale pedina guardare (Master: anche la telecamera libera) e barre sopra le pedine -->
       <span class="selWrap v3Only" data-ic="🎥"><select class="tb" id="viewSel" title="Da quale pedina guardare"></select></span>
+      <span class="tb v3Only gmOnly noPhone" id="build3dBtn" hidden title="Costruisci: aggiungi, sposta e ruota gli oggetti di scena direttamente in 3D">🏗️ Costruisci</span>
+      <span class="tb v3Only gmOnly noPhone" id="top3dBtn" hidden title="Vista dall'alto (di nuovo: torna com'eri)">⬇️ Dall'alto</span>
       <span class="tb v3Only" id="bars3dBtn" title="Barre sopra le pedine (solo per te)">📊</span>
       <span class="tb v3Only gmOnly" id="hidBars3dBtn" hidden title="Barre invisibili: mostrale o nascondile (solo per te, Master)">🙈</span>
       <span class="tb" id="fitBtn" title="Adatta la mappa allo schermo">⤢ Adatta</span>
@@ -111,12 +113,13 @@
     </div>
     <div id="propPanel" hidden>
       <div class="ppT">🏺 Oggetti di scena<button class="cbIcon" id="ppClose" title="Chiudi: torna a Sposta">✕</button></div>
+      <div id="propIn3d" class="small"><b>Per aggiungere oggetti</b> (da PC) passa alla <b>🧊 Vista 3D</b> e premi <b>🏗️ Costruisci</b>.<br>Qui puoi spostarli, ruotarli ed eliminarli.</div>
       <div id="propCats"></div>
       <div class="small muted" id="propCatName"></div>
       <div id="propPal"></div>
       <div class="ppRot"><span>Rotazione</span>
         <button class="btn" id="ppRotL" title="Ruota a sinistra (Maiusc+R)">↺</button><b id="propRotLbl">0°</b><button class="btn" id="ppRotR" title="Ruota a destra (R)">↻</button></div>
-      <div class="small ppHint">• <b>Scegli</b> un oggetto qui sopra, poi <b>clic</b> sulla mappa: piazza<br>• <b>Riclicca</b> l'oggetto scelto o <b>tasto destro</b>: non piazzare più<br>• <b>Trascina</b> un oggetto: spostalo<br>• <b>Trascina il pallino</b> giallo: ruotalo<br>• <b>R</b> ruota di 45° · <b>Canc</b> elimina · <b>Esc</b> deseleziona</div>
+      <div class="small ppHint"><span class="h3">• <b>Scegli</b> un oggetto qui sopra: il modello segue il mouse, <b>clic</b> per piazzarlo (verde = si può, rosso = sbatte)<br>• <b>Riclicca</b> l'oggetto scelto o <b>tasto destro</b>: non piazzare più<br>• Puntando un tavolo, gli oggetti piccoli ci vanno sopra<br>• <b>Ctrl</b>: posizione libera · <b>Alt + rotella</b>: ruota di 15°<br></span>• <b>Trascina</b> un oggetto: spostalo<br><span class="h2">• <b>Trascina il pallino</b> giallo: ruotalo<br></span>• <b>R</b> ruota di 45° · <b>Canc</b> elimina · <b>Esc</b> deseleziona</div>
     </div>
     <div id="emptyMap" hidden>
       <div class="card">

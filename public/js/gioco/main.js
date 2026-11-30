@@ -15,6 +15,7 @@ import { setDrawsData, setPingsData } from './disegni.js';
 import { setFogData } from './nebbia.js';
 import { migrate, savedScene, saveScene } from './scene.js';
 import './vista3d.js';
+import './costruisci3d.js';
 import './bestiario.js';
 import { startPresence } from './presenza.js';
 import { startNotes } from './note.js';

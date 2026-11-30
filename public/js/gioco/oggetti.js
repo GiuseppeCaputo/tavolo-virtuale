@@ -74,9 +74,16 @@ export function propCells() {
   const g = grid(), key = JSON.stringify([S.props, g.size, g.ox, g.oy]);
   if (cellsCache.key === key) return cellsCache.set;
   const out = new Set();
-  S.props.forEach(o => {
+  S.props.forEach(o => cellsOfProp(o).forEach(c => out.add(c)));
+  cellsCache = { key, set: out };
+  return out;
+}
+// caselle occupate da un oggetto (nessuna se non blocca)
+export function cellsOfProp(o) {
+  const g = grid(), out = new Set();
+  {
     const f = PROP_FOOT[o.k] || [1, 1, 'r'];
-    if (f[4]) return;                                   // fiori, sentieri, oggetti piccoli e appesi: non bloccano
+    if (f[4]) return out;                               // fiori, sentieri, oggetti piccoli e appesi: non bloccano
     const [W2, D2] = propSize(o.k, o.s), W = W2 / 2, D = D2 / 2, R = Math.hypot(W, D);
     const a = (o.rot || 0) * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a);
     for (let c = Math.floor((o.x - R - g.ox) / g.size); c <= Math.floor((o.x + R - g.ox) / g.size); c++)
@@ -87,8 +94,7 @@ export function propCells() {
       }
     // la casella dove sta il centro è sempre occupata (mobili sottili contro il muro: libreria, credenza…)
     out.add(Math.floor((o.x - g.ox) / g.size) + ',' + Math.floor((o.y - g.oy) / g.size));
-  });
-  cellsCache = { key, set: out };
+  }
   return out;
 }
 // una pedina di lato sz messa in x,y finirebbe su un oggetto?
@@ -219,9 +225,20 @@ palUI();
 function select(id) { selId = id; renderProps(); }
 function placeSel() {
   const bar = $('propSel');
-  const o = selId && editing() && !op && !S.mode3d ? propsEff().find(x => x.id === selId) : null;
-  if (!o) { bar.hidden = true; return; }
+  const o = selId && editing() && !op ? propsEff().find(x => x.id === selId) : null;
+  if (!o || (S.mode3d && !hooks.project3d)) { bar.hidden = true; return; }
   const r = vp.getBoundingClientRect(), [W, D] = propSize(o.k, o.s), cam = S.cam;
+  if (S.mode3d) {                               // in 3D: sopra l'oggetto, dove lo vede la telecamera
+    const q = hooks.project3d(o);
+    if (!q) { bar.hidden = true; return; }
+    const info3 = PROP_INFO[o.k] || ['', o.k];
+    $('psName').textContent = (info3[0] ? info3[0] + ' ' : '') + info3[1] + ' · ' + (o.rot || 0) + '°' + ((o.s || 1) !== 1 ? ' · ×' + o.s : '');
+    bar.hidden = false;
+    const w3 = bar.offsetWidth;
+    bar.style.left = Math.max(6 + w3 / 2, Math.min(q.x, window.innerWidth - 6 - w3 / 2)) + 'px';
+    bar.style.top = Math.max(r.top + 50, Math.min(q.y - 12, window.innerHeight - 10)) + 'px';
+    return;
+  }
   const top = o.y - Math.max(W, D) / 2 - grid().size * .25;
   const info = PROP_INFO[o.k] || ['', o.k];
   $('psName').textContent = (info[0] ? info[0] + ' ' : '') + info[1] + ' · ' + (o.rot || 0) + '°' + ((o.s || 1) !== 1 ? ' · ×' + o.s : '');
@@ -276,7 +293,7 @@ function propDown(e) {
   if (hit && !onTop) { select(hit.id); return startOp(e, { mode: 'move', o: hit, dx: hit.x - p.x, dy: hit.y - p.y }); }
   // 3) casella vuota: il primo clic fuori deseleziona soltanto, poi si piazza (se nel pannello è scelto un oggetto)
   if (selId) return select(null);
-  if (!kind) return;
+  if (!kind || S.mode3d) return;
   if (S.props.length >= MAX_OGGETTI) return toast('Troppi oggetti su questa mappa (massimo ' + MAX_OGGETTI + ')', true);
   const [x, y] = snapProp(kind, rotP, 1, p.x, p.y);
   const ref = doc(collection(db, ...sp('props')));
@@ -364,8 +381,35 @@ function migrateOld() {
   b.commit().catch(() => {});
 }
 export const refreshProps = () => renderProps();
+
+/* ---------- per la costruzione in 3D (costruisci3d.js) ---------- */
+export const build = {
+  editing, kind: () => kind, rot: () => rotP, sel: () => selId, info: k => PROP_INFO[k], foot: k => PROP_FOOT[k], model: k => MOD[k],
+  select, snap: snapProp, rotatePlacement, dropKind, setKind(k) { kind = k || null; palUI(); }, eff: () => propsEff(), placeSel,
+  rotate: (id, d) => rotate(id, d),
+  // piazza l'oggetto scelto in x, y (mappa); free = senza aggancio (Ctrl)
+  place(x, y) {
+    if (!kind) return null;
+    if (S.props.length >= MAX_OGGETTI) { toast('Troppi oggetti su questa mappa (massimo ' + MAX_OGGETTI + ')', true); return null; }
+    const ref = doc(collection(db, ...sp('props'))), k = kind;
+    undoable('Aggiungi ' + pname({ k }), [ref], () => setDoc(ref, { k, x: Math.round(x), y: Math.round(y), rot: rotP, s: 1 })).catch(er => toast(errMsg(er), true));
+    return ref.id;
+  },
+  move(id, x, y, rot) { const f = { x: Math.round(x), y: Math.round(y) }; if (rot !== undefined) f.rot = rot; update(id, f); },
+};
+// in 2D gli oggetti si spostano, ruotano ed eliminano; si aggiungono solo in 3D (🏗️ Costruisci)
+function panelMode() {
+  const in3 = !!S.mode3d;
+  $('propPanel').classList.toggle('p3d', in3);
+  $('propIn3d').hidden = in3;
+  ['propCats', 'propCatName', 'propPal'].forEach(id => { $(id).hidden = !in3; });
+  document.querySelector('#propPanel .ppRot').hidden = !in3;
+  if (!in3 && kind) { kind = null; palUI(); }
+}
+on('modo3d', () => { panelMode(); ghost(null); renderProps(); });
 on('strumento', () => {
   if (editing() && $('propPanel').hidden) { kind = null; palUI(); }      // si apre senza oggetto scelto
+  panelMode();
   $('propPanel').hidden = !editing();
   if (!editing()) { selId = null; ghost(null); vp.style.cursor = ''; }
   renderProps();

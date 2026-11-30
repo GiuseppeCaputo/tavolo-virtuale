@@ -40,8 +40,8 @@ with sync_playwright() as p:
     # sposta e annulla
     p0=toks()[0][1:3]; drag('Goblin',2,1); p1=toks()[0][1:3]; print('spostata',p0,'→',p1); key('Control+z'); print('annulla spostamento:',toks()[0][1:3]); assert toks()[0][1:3]==p0
     # oggetto
-    A.evaluate("(async()=>{const m=await import('/js/gioco/menu.js');m.setTool('props')})()"); A.wait_for_timeout(300); A.click('#propCats [data-c=statue]'); A.click('#propPal [data-k=colonna]')
-    vr=A.locator('#viewport').bounding_box(); A.mouse.click(vr['x']+vr['width']*0.75, vr['y']+vr['height']*0.5); A.wait_for_timeout(900); print('oggetto:',props())
+    A.evaluate("(async()=>{const m=await import('/js/gioco/menu.js');m.setTool('props')})()"); A.wait_for_timeout(300)
+    A.evaluate("(async()=>{const m=await import('/js/gioco/oggetti.js');const vr=document.getElementById('viewport').getBoundingClientRect();const s=await import('/js/gioco/stato.js');const c=s.S.cam;const wx=(vr.width*.75-c.x)/c.z,wy=(vr.height*.5-c.y)/c.z;m.build.setKind('colonna');const [x,y]=m.build.snap('colonna',0,1,wx,wy);m.build.place(x,y);m.build.setKind(null)})()"); A.wait_for_timeout(900); print('oggetto:',props()); vr=A.locator('#viewport').bounding_box()
     key('Control+z'); print('annulla oggetto:',props()); assert props()==[]
     key('Control+y'); A.wait_for_timeout(300); A.keyboard.press('Escape'); A.keyboard.press('Escape'); A.wait_for_timeout(300)
     # seconda pedina

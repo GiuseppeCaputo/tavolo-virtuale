@@ -33,29 +33,28 @@ with sync_playwright() as p:
     A.evaluate(f"(async()=>{{const db=JSON.parse(localStorage.fakeDb);for(const k in db) if(k.includes('/tokens/')){{db[k].x=12;db[k].y=2}};localStorage.fakeDb=JSON.stringify(db);}})()")
     A.reload(); B.reload(); A.wait_for_timeout(1200); B.wait_for_timeout(1200)
     A.click('#toolBtn'); A.click('.mgrp[data-g=props] .mhead'); A.click('[data-tool=props]'); A.wait_for_timeout(200)
-    print('pannello oggetti:',A.is_visible('#propPanel'),'| etichetta:',A.inner_text('#toolBtn'))
-    # categorie: ogni categoria mostra i suoi oggetti
-    cats=A.locator('#propCats button').count(); A.click('#propCats [data-c=piante]'); pl=A.inner_text('#propCatName'),A.locator('#propPal button').count()
-    print('categorie:',cats,pl); assert cats==7 and pl[0]=='Piante e alberi' and pl[1]==29
-    A.click('#propCats [data-c=mobili]'); A.click('#propPal [data-k=tavolo]')
-    x,y=scr(A,760,240); A.mouse.move(x,y); A.wait_for_timeout(100)
-    print('anteprima che segue il mouse:',A.evaluate("!!document.querySelector('[data-k=pghost]')"))
-    A.mouse.click(x,y); A.wait_for_timeout(500)
-    print('tavolo piazzato:',props_db(A),'| barra selezione:',A.is_visible('#propSel'),A.inner_text('#psName'))
+    print('pannello oggetti:',A.is_visible('#propPanel'),'| etichetta:',A.inner_text('#toolBtn'),'| in 2D si piazza in 3D:',A.is_visible('#propIn3d'))
+    # gli oggetti si piazzano in 3D (costruisci.py); qui li mette direttamente il codice, con lo stesso aggancio del clic
+    def put(k,wx,wy):
+        A.evaluate("(async()=>{const m=await import('/js/gioco/oggetti.js');m.build.setKind('%s');const [x,y]=m.build.snap('%s',m.build.rot(),1,%d,%d);m.build.place(x,y);m.build.setKind(null)})()"%(k,k,wx,wy)); A.wait_for_timeout(500)
+    put('tavolo',760,240)
+    print('tavolo piazzato:',props_db(A))
     print('il giocatore vede oggetti:',B.evaluate("document.querySelectorAll('#propsLayer .pl').length"))
+    # in 2D: clic su una casella vuota non piazza niente
+    n0=len(props_db(A)); x,y=scr(A,775,525); A.mouse.click(x,y); A.wait_for_timeout(400); assert len(props_db(A))==n0
     # trascina il tavolo di 2 caselle a destra
-    x,y=scr(A,750,225); A.mouse.move(x,y); A.mouse.down()
+    x,y=scr(A,750,225); A.mouse.click(x,y); A.wait_for_timeout(200); A.mouse.move(x,y); A.mouse.down()
     for i in range(1,6): x2,y2=scr(A,750+i*20,225); A.mouse.move(x2,y2); A.wait_for_timeout(30)
-    A.mouse.up(); A.wait_for_timeout(500); print('dopo trascinamento:',props_db(A))
+    A.mouse.up(); A.wait_for_timeout(500); print('dopo trascinamento:',props_db(A),'| barra selezione:',A.is_visible('#propSel'),A.inner_text('#psName'))
     A.keyboard.press('r'); A.wait_for_timeout(400); print('dopo R:',props_db(A))
     A.click('#psB'); A.wait_for_timeout(400); print('dopo ＋:',props_db(A))
     A.keyboard.press('Shift+R'); A.wait_for_timeout(400); print('dopo Maiusc+R:',props_db(A))
-    # una cassa sotto la pedina di Marco? no: cassa nella casella (4,2) accanto alla pedina
-    A.keyboard.press('Escape'); A.click('#propCats [data-c=contenitori]'); A.click('#propPal [data-k=cassa]'); x,y=scr(A,725,125); A.mouse.click(x,y); A.wait_for_timeout(500)
+    # una cassa nella casella (4,2) accanto alla pedina
+    A.keyboard.press('Escape'); put('cassa',725,125)
     print('oggetti:',props_db(A))
     # albero: una casella sola, al centro della casella
     nc=A.evaluate("import('/js/gioco/oggetti.js').then(m=>m.propCells().size)")
-    A.click('#propCats [data-c=piante]'); A.click('#propPal [data-k=quercia]'); x,y=scr(A,905,305); A.mouse.click(x,y); A.wait_for_timeout(500)
+    put('quercia',905,305)
     tr=[p for p in props_db(A) if p[0]=='quercia']; nc2=A.evaluate("import('/js/gioco/oggetti.js').then(m=>m.propCells().size)")
     print('albero:',tr,'caselle occupate in più:',nc2-nc); assert nc2-nc==1 and tr[0][1]%50==25 and tr[0][2]%50==25
     A.keyboard.press('Escape'); A.keyboard.press('Escape'); A.wait_for_timeout(200); print('strumento dopo 2×Esc:',A.inner_text('#toolBtn'),'| pannello:',A.is_visible('#propPanel'))
@@ -74,7 +73,6 @@ with sync_playwright() as p:
     print('casella libera:',B.evaluate("Object.entries(JSON.parse(localStorage.fakeDb)).filter(([k])=>k.includes('/tokens/')).map(([k,v])=>[v.x,v.y])"))
     tid=B.evaluate("new URLSearchParams(location.search).get('t')"); tk=B.evaluate("document.querySelector('.token').dataset.id")
     print('server, giocatore sulla cassa aggirando il browser:',B.evaluate("import('/js/firebase.js').then(m=>m.chiama('muovi',{tid:'%s',id:'%s',x:14,y:2})).then(r=>'ACCETTATO '+JSON.stringify(r),e=>'RIFIUTATO: '+e.message)"%(tid,tk)))
-    print('server, giocatore scrive la posizione direttamente nel database: lo bloccano le regole (non simulabili qui)')
     A.screenshot(path=OUT+'o_gm.png')
     # elimina con Canc, poi cancella tutto
     A.click('#toolBtn'); A.wait_for_timeout(100)
@@ -84,38 +82,14 @@ with sync_playwright() as p:
     A.click('#toolBtn'); A.wait_for_timeout(100)
     if not A.is_visible('#propsClear'): A.click('.mgrp[data-g=props] .mhead')
     A.click('#propsClear'); A.click('#propsClear'); A.wait_for_timeout(500); print('dopo cancella tutti:',props_db(A))
-    # oggetti piccoli: un quarto di casella, e sopra un mobile ci si appoggiano invece di prendere il mobile
-    A.click('#toolBtn'); A.wait_for_timeout(100)
-    if not A.is_visible('[data-tool=props]'): A.click('.mgrp[data-g=props] .mhead')
-    A.click('[data-tool=props]'); A.wait_for_timeout(200)
-    # aperto senza oggetto scelto: il clic sulla mappa non piazza niente
-    n0=len(props_db(A)); x,y=scr(A,775,525); A.mouse.click(x,y); A.wait_for_timeout(400)
-    print('appena aperto: scelti',A.locator('#propPal button.on').count(),'| piazzati',len(props_db(A))-n0); assert A.locator('#propPal button.on').count()==0 and len(props_db(A))==n0
-    # riclic sullo stesso oggetto o tasto destro: non è più scelto
-    A.click('#propCats [data-c=piante]'); A.click('#propPal [data-k=quercia]'); on1=A.locator('#propPal button.on').count(); A.click('#propPal [data-k=quercia]'); on2=A.locator('#propPal button.on').count()
-    A.click('#propPal [data-k=quercia]'); A.mouse.click(x,y,button='right'); A.wait_for_timeout(200); on3=A.locator('#propPal button.on').count()
-    sc=A.evaluate("(()=>{const p=document.getElementById('propPal'),w=document.getElementById('propPanel');return [p.scrollHeight<=p.clientHeight+1, w.scrollHeight<=w.clientHeight+1]})()")
-    print('scelta: dopo clic',on1,'riclic',on2,'tasto destro',on3,'| niente barre di scorrimento (29 piante):',sc); assert on1==1 and on2==0 and on3==0 and sc==[True,True]
-    # sedia: un quarto di casella (si accosta al tavolo)
-    A.click('#propCats [data-c=mobili]'); A.click('#propPal [data-k=sedia]'); x,y=scr(A,760,365); A.mouse.click(x,y); A.wait_for_timeout(400)
-    se=[p for p in props_db(A) if p[0]=='sedia']; print('sedia:',se); assert se and se[0][1:3]==[763,363]
-    A.keyboard.press('Delete'); A.wait_for_timeout(400)
-    A.click('#propPal [data-k=tavolo]'); print('scelto:',A.evaluate("[...document.querySelectorAll('#propPal button.on')].map(b=>b.dataset.k)"),A.is_visible('#toolMenu')); x,y=scr(A,675,325); A.mouse.click(x,y); A.wait_for_timeout(400)
-    A.click('#propCats [data-c=oggetti]'); A.click('#propPal [data-k=calice]')
-    x,y=scr(A,690,310); A.mouse.click(x,y); A.wait_for_timeout(300); A.mouse.click(x,y); A.wait_for_timeout(400)
-    ca=[p for p in props_db(A) if p[0]=='calice']; print('calice sul tavolo:',ca,'| oggetti',[p[0] for p in props_db(A)]); assert len(ca)==1 and ca[0][1:3]==[688,313]
-    # vicino al muro: angolo della casella (quarto in alto a sinistra)
-    x,y=scr(A,902,104); A.mouse.click(x,y); A.wait_for_timeout(300); A.mouse.click(x,y); A.wait_for_timeout(400)
-    ca=sorted(p[1:3] for p in props_db(A) if p[0]=='calice'); print('calici:',ca); assert [913,113] in ca
-    # lanterna appesa: il retro sul bordo alto della casella cliccata
-    A.click('#propCats [data-c=luci]'); A.click('#propPal [data-k=lanterna]'); x,y=scr(A,825,330); A.mouse.click(x,y); A.wait_for_timeout(300); A.mouse.click(x,y); A.wait_for_timeout(400)
-    la=[p for p in props_db(A) if p[0]=='lanterna']; print('lanterna:',la); assert la and la[0][1]==825 and la[0][2]==322   # 1,3 m di braccio: il retro sulla linea a 300
-    # libreria: mobile da muro, il retro sul bordo alto della casella; la casella resta occupata anche se è sottile
-    A.click('#propCats [data-c=mobili]'); A.click('#propPal [data-k=libreria]'); x,y=scr(A,725,440); A.mouse.click(x,y); A.wait_for_timeout(300); A.mouse.click(x,y); A.wait_for_timeout(400)
-    lb=[p for p in props_db(A) if p[0]=='libreria']; occ=A.evaluate("import('/js/gioco/oggetti.js').then(m=>m.propCells().has('14,8'))")
+    # aggancio: sedia a un quarto di casella, calice a un quarto (anche accanto al muro), lanterna e libreria contro il muro
+    put('sedia',760,365); se=[p for p in props_db(A) if p[0]=='sedia']; print('sedia:',se); assert se and se[0][1:3]==[763,363]
+    put('calice',902,104); ca=[p for p in props_db(A) if p[0]=='calice']; print('calice:',ca); assert ca[0][1:3]==[913,113]
+    put('lanterna',825,330); la=[p for p in props_db(A) if p[0]=='lanterna']; print('lanterna:',la); assert la and la[0][1]==825 and la[0][2]==322   # 1,3 m di braccio: il retro sulla linea a 300
+    put('libreria',725,440); lb=[p for p in props_db(A) if p[0]=='libreria']; occ=A.evaluate("import('/js/gioco/oggetti.js').then(m=>m.propCells().has('14,8'))")
     print('libreria:',lb,'| casella occupata:',occ); assert lb and lb[0][1]==725 and 400 < lb[0][2] < 425 and occ
     # forziere: in 3D c'è davvero (prima la copia del modello perdeva le ossa del coperchio e spariva)
-    A.click('#propCats [data-c=contenitori]'); A.click('#propPal [data-k=forziere]'); x,y=scr(A,575,425); A.mouse.click(x,y); A.wait_for_timeout(300); A.mouse.click(x,y); A.wait_for_timeout(400)
+    put('forziere',575,425)
     A.keyboard.press('Escape'); A.keyboard.press('Escape'); A.click('#view3dBtn'); A.wait_for_timeout(4000)
     fz=A.evaluate("""import('/js/gioco/modelli3d.js').then(m=>{const T=m.v3.T;const g=m.v3.propGrp.children.find(c=>Math.abs(c.position.x-575*m.k3())<.01);if(!g)return 'manca';g.updateMatrixWorld(true);
       let n=0;g.traverse(o=>{if(o.isSkinnedMesh){n++;o.skeleton.update();}});const b=new T.Box3();g.traverse(o=>{if(o.isMesh){o.geometry.computeBoundingBox();const bb=o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld);b.union(bb)}});
