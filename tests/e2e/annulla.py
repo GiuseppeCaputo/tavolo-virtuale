@@ -40,7 +40,7 @@ with sync_playwright() as p:
     # sposta e annulla
     p0=toks()[0][1:3]; drag('Goblin',2,1); p1=toks()[0][1:3]; print('spostata',p0,'→',p1); key('Control+z'); print('annulla spostamento:',toks()[0][1:3]); assert toks()[0][1:3]==p0
     # oggetto
-    A.evaluate("(async()=>{const m=await import('/js/gioco/menu.js');m.setTool('props')})()"); A.wait_for_timeout(300)
+    A.evaluate("(async()=>{const m=await import('/js/gioco/menu.js');m.setTool('props')})()"); A.wait_for_timeout(300); A.click('#propCats [data-c=statue]'); A.click('#propPal [data-k=colonna]')
     vr=A.locator('#viewport').bounding_box(); A.mouse.click(vr['x']+vr['width']*0.75, vr['y']+vr['height']*0.5); A.wait_for_timeout(900); print('oggetto:',props())
     key('Control+z'); print('annulla oggetto:',props()); assert props()==[]
     key('Control+y'); A.wait_for_timeout(300); A.keyboard.press('Escape'); A.keyboard.press('Escape'); A.wait_for_timeout(300)

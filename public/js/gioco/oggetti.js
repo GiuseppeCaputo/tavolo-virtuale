@@ -46,7 +46,7 @@ export function propSize(k, s) {
 // mobili da muro (libreria, credenza, comodino, letto…): il retro sul bordo della casella cliccata, contro il muro.
 function snapProp(k, rot, s, px, py) {
   const g = grid(), f = PROP_FOOT[k] || [1, 1], r = ((rot % 180) + 180) % 180, md = MOD[k];
-  if (md && md.sopra) {
+  if (md && (md.sopra || md.fine)) {             // piccoli e sedie/sgabelli/panche: un quarto di casella
     const q = g.size / 2, at = (p, o) => Math.round(o + (Math.floor((p - o) / q) + .5) * q);
     return [at(px, g.ox), at(py, g.oy)];
   }
@@ -115,18 +115,20 @@ function knobPos(o) {
 
 /* ---------- disegno dall'alto ---------- */
 let selId = null, op = null, lastKey = '', lastEv = null;
-let kind = 'quercia', rotP = 0;           // oggetto e rotazione per il prossimo piazzamento
+let kind = null, rotP = 0;                // oggetto scelto nel pannello (nessuno = non si piazza niente) e rotazione
 const editing = () => S.tool === 'props' && isGm();
 function propShape(parent, k, x, y, rot, s, ghost) {
   const g = grid(), u = g.size / 1.5 * s, f = PROP_FOOT[k] || [1, 1, 'r', 0];
   const W = Math.max(f[0] * u, 10), D = Math.max(f[1] * u, 10);
   const grp = svgEl(parent, 'g', { transform: 'translate(' + x + ' ' + y + ') rotate(' + rot + ')', opacity: ghost ? .6 : 1 });
   const md = MOD[k];
-  if (md) {             // modello: la sua immagine vista dall'alto, grande quanto è davvero (almeno un po', per vederlo)
-    const vw = Math.max(md.vis[0] * u, 8), vd = Math.max(md.vis[1] * u, 8);
+  if (md) {             // modello: la sua immagine vista dall'alto, grande quanto è davvero
+    // gli oggetti molto piccoli (monete, chiavi, candele…) si disegnano più grandi, almeno 0,6 m, per vederli
+    const big = Math.max(md.vis[0], md.vis[1]), up = big < .6 ? .6 / big : 1;
+    const vw = Math.max(md.vis[0] * up * u, 8), vd = Math.max(md.vis[1] * up * u, 8);
     if (ghost) svgEl(grp, md.tonda ? 'ellipse' : 'rect', md.tonda ? { cx: 0, cy: 0, rx: W / 2, ry: D / 2, fill: 'rgba(212,162,76,.18)', stroke: '#d4a24c', 'stroke-dasharray': '4 3' }
       : { x: -W / 2, y: -D / 2, width: W, height: D, fill: 'rgba(212,162,76,.18)', stroke: '#d4a24c', 'stroke-dasharray': '4 3' });
-    const im = svgEl(grp, 'image', { x: -vw / 2, y: -vd / 2, width: vw, height: vd, preserveAspectRatio: 'none' });
+    const im = svgEl(grp, 'image', { x: -vw / 2, y: -vd / 2, width: vw, height: vd, preserveAspectRatio: 'none', class: 'pimg' + (up > 1 || md.pass ? ' pthin' : '') });
     im.setAttribute('href', icon(k));
     return grp;
   }
@@ -178,6 +180,7 @@ function ghost(e) {
   if (!editing() || !e || op) return;
   const p = toWorld(e);
   const h = propAt(p);
+  if (!kind) { vp.style.cursor = h ? 'move' : ''; return; }
   if (h && !(MOD[kind] && MOD[kind].sopra && !(MOD[h.k] && MOD[h.k].sopra) && h.id !== selId)) { vp.style.cursor = 'move'; return; }
   const so = selId && propsEff().find(o => o.id === selId);
   if (so) { const [kx, ky, kr] = knobPos(so); if (Math.hypot(p.x - kx, p.y - ky) < kr * 1.4) { vp.style.cursor = 'grab'; return; } }
@@ -189,7 +192,6 @@ function ghost(e) {
 /* ---------- pannello e barra dell'oggetto selezionato ---------- */
 let cat = (() => { try { return localStorage.getItem('tv_propcat') || ''; } catch { return ''; } })();
 if (!PROP_CATS.some(c => c[0] === cat)) cat = (PROP_CATS.find(c => c[3].includes(kind)) || PROP_CATS[0])[0];
-{ const c0 = PROP_CATS.find(c => c[0] === cat); if (!c0[3].includes(kind)) kind = c0[3][0]; }
 $('propCats').innerHTML = PROP_CATS.map(c => '<button data-c="' + c[0] + '" title="' + c[2] + '">' + c[1] + '</button>').join('');
 function palUI() {
   const c = PROP_CATS.find(x => x[0] === cat);
@@ -201,11 +203,13 @@ function palUI() {
 $('propCats').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
   cat = b.dataset.c; try { localStorage.setItem('tv_propcat', cat); } catch { /* niente */ }
-  const c = PROP_CATS.find(x => x[0] === cat);
-  if (!c[3].includes(kind)) { kind = c[3][0]; select(null); }   // scegliendo la categoria si prende il primo oggetto
   palUI(); if (lastEv) ghost(lastEv);
 };
-$('propPal').onclick = e => { const b = e.target.closest('button'); if (!b) return; kind = b.dataset.k; select(null); palUI(); };
+// clic su un oggetto del pannello: lo sceglie; di nuovo sullo stesso: lo toglie (e si torna a spostare quelli sulla mappa)
+$('propPal').onclick = e => { const b = e.target.closest('button'); if (!b) return; kind = kind === b.dataset.k ? null : b.dataset.k; select(null); palUI(); };
+export function dropKind() { if (!kind) return false; kind = null; palUI(); ghost(lastEv); return true; }
+// tasto destro sulla mappa: toglie l'oggetto scelto
+vp.addEventListener('contextmenu', e => { if (editing() && kind) { e.preventDefault(); e.stopPropagation(); dropKind(); } }, true);
 function rotatePlacement(d) { rotP = ((rotP + d) % 360 + 360) % 360; palUI(); if (lastEv) ghost(lastEv); }
 $('ppRotL').onclick = () => rotatePlacement(-45);
 $('ppClose').onclick = () => setTool('move');       // chiude il pannello (sul telefono non c'è Esc)
@@ -270,8 +274,9 @@ function propDown(e) {
   // con un oggetto piccolo scelto nel pannello, il clic su un mobile ce lo appoggia sopra (invece di prendere il mobile)
   const onTop = hit && MOD[kind] && MOD[kind].sopra && !(MOD[hit.k] && MOD[hit.k].sopra) && hit.id !== selId;
   if (hit && !onTop) { select(hit.id); return startOp(e, { mode: 'move', o: hit, dx: hit.x - p.x, dy: hit.y - p.y }); }
-  // 3) casella vuota: il primo clic fuori deseleziona soltanto, poi si piazza
+  // 3) casella vuota: il primo clic fuori deseleziona soltanto, poi si piazza (se nel pannello è scelto un oggetto)
   if (selId) return select(null);
+  if (!kind) return;
   if (S.props.length >= MAX_OGGETTI) return toast('Troppi oggetti su questa mappa (massimo ' + MAX_OGGETTI + ')', true);
   const [x, y] = snapProp(kind, rotP, 1, p.x, p.y);
   const ref = doc(collection(db, ...sp('props')));
@@ -360,6 +365,7 @@ function migrateOld() {
 }
 export const refreshProps = () => renderProps();
 on('strumento', () => {
+  if (editing() && $('propPanel').hidden) { kind = null; palUI(); }      // si apre senza oggetto scelto
   $('propPanel').hidden = !editing();
   if (!editing()) { selId = null; ghost(null); vp.style.cursor = ''; }
   renderProps();

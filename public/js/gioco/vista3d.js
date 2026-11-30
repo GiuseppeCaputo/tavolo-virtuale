@@ -40,7 +40,8 @@ async function toggle3D() {
     vp.classList.add('mode3d');
     $('view3dBtn').textContent = '🗺 Torna al 2D';
     setTool('move');
-    v3.floorKey = ''; v3.wallsKey = ''; v3.propsKey = ''; v3.emaKey = '';
+    v3.floorKey = ''; v3.wallsKey = ''; v3.propsKey = ''; v3.emaKey = ''; v3.drawKey = '';
+    if (!isGm()) v3.fov = 95;                    // il giocatore entra con la visuale più larga (tutto «zoomato indietro»)
     resetViewer(true);
     update3D();
     resize3D();

@@ -61,14 +61,14 @@ for (const [file, pack, categoria, nome, op] of SCELTA) {
     foot: op.foot ? op.foot.map(r2) : [r2(Math.max(W, .2)), r2(Math.max(D, .2))],
     vis: [r2(W), r2(D)], h: r2(H + (op.y || 0)),
     tonda: op.tonda ? 1 : 0, fronte: op.fronte ? 1 : 0, pass: op.pass ? 1 : 0, sopra: op.sopra ? 1 : 0, y: op.y || 0,
-    muro: op.muro || (op.y && op.fronte) ? 1 : 0,
+    muro: op.muro || (op.y && op.fronte) ? 1 : 0, fine: op.fine ? 1 : 0,
   });
   console.log(id.padEnd(26), [W, H, D].map(v => v.toFixed(2)).join(' × '), 'm');
 }
 
 const intest = '// Catalogo dei modelli 3D: FILE GENERATO da strumenti/modelli3d/costruisci.mjs, non modificarlo a mano.\n' +
   '// foot = ingombro a terra [x, z] in metri · vis = misura vista dall\'alto · h = altezza · pass = non blocca il passaggio\n' +
-  '// sopra = oggetto piccolo che sale sui mobili · y = altezza da terra (oggetti appesi) · muro = si attacca al muro\n';
+  '// sopra = oggetto piccolo che sale sui mobili · y = altezza da terra (oggetti appesi) · muro = si attacca al muro · fine = aggancio a un quarto di casella\n';
 fs.writeFileSync(path.join(ROOT, 'public/js/gioco/catalogo3d.js'), intest +
   'export const MODELLI = [\n' + cat.map(c => '  ' + JSON.stringify(c)).join(',\n') + ',\n];\n' +
   '// vecchi oggetti fatti a mano sostituiti da un modello\nexport const SOSTITUTI = ' + JSON.stringify(SOSTITUTI) + ';\n');

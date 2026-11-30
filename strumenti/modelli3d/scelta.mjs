@@ -10,6 +10,7 @@
 //   tonda   ingombro rotondo
 //   fronte  ha un lato frontale (freccia in 2D, pallino di rotazione davanti)
 //   y       altezza da terra in metri (oggetti appesi: lanterne, mensole, lampadari)
+//   fine    1 = aggancio a un quarto di casella anche se blocca (sedie, sgabelli, panche: si accostano ai tavoli)
 //   muro    1 = si attacca al muro: il retro va sul bordo della casella (gli oggetti appesi lo fanno sempre)
 //   sopra   1 = oggetto piccolo che si appoggia sui mobili (se cade su un tavolo sale alla sua altezza)
 export const SCELTA = [
@@ -55,15 +56,15 @@ export const SCELTA = [
   ['RockPath_Square_Wide', 'sn', 'pietre', 'Lastricato', { w: 1.5, pass: 1 }],
   ['Vase_Rubble_Medium', 'fp', 'pietre', 'Cocci', { pass: 1, sopra: 1 }],
   // --- mobili
-  ['Bench', 'fp', 'mobili', 'Panca', {}],
+  ['Bench', 'fp', 'mobili', 'Panca', { fine: 1 }],
   ['Bed_Twin1', 'fp', 'mobili', 'Letto', { fronte: 1, muro: 1 }],
   ['Bed_Twin2', 'fp', 'mobili', 'Letto 2', { fronte: 1, muro: 1 }],
   ['Bookcase_2', 'fp', 'mobili', 'Libreria', { fronte: 1, muro: 1 }],
   ['Cabinet', 'fp', 'mobili', 'Credenza', { fronte: 1, muro: 1 }],
   ['Nightstand_Shelf', 'fp', 'mobili', 'Comodino', { fronte: 1, muro: 1 }],
   ['Table_Large', 'fp', 'mobili', 'Tavolo', {}],
-  ['Chair_1', 'fp', 'mobili', 'Sedia', { fronte: 1 }],
-  ['Stool', 'fp', 'mobili', 'Sgabello', { tonda: 1 }],
+  ['Chair_1', 'fp', 'mobili', 'Sedia', { fronte: 1, fine: 1 }],
+  ['Stool', 'fp', 'mobili', 'Sgabello', { tonda: 1, fine: 1 }],
   ['Workbench', 'fp', 'mobili', 'Banco da lavoro', { fronte: 1, muro: 1 }],
   ['Workbench_Drawers', 'fp', 'mobili', 'Cassettina', { pass: 1, sopra: 1, fronte: 1 }],
   ['BookStand', 'fp', 'mobili', 'Leggio', { fronte: 1 }],

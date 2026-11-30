@@ -87,13 +87,26 @@ with sync_playwright() as p:
     # oggetti piccoli: un quarto di casella, e sopra un mobile ci si appoggiano invece di prendere il mobile
     A.click('#toolBtn'); A.wait_for_timeout(100)
     if not A.is_visible('[data-tool=props]'): A.click('.mgrp[data-g=props] .mhead')
-    A.click('[data-tool=props]'); A.click('#propCats [data-c=mobili]'); A.click('#propPal [data-k=tavolo]'); x,y=scr(A,425,325); A.mouse.click(x,y); A.wait_for_timeout(400)
+    A.click('[data-tool=props]'); A.wait_for_timeout(200)
+    # aperto senza oggetto scelto: il clic sulla mappa non piazza niente
+    n0=len(props_db(A)); x,y=scr(A,775,525); A.mouse.click(x,y); A.wait_for_timeout(400)
+    print('appena aperto: scelti',A.locator('#propPal button.on').count(),'| piazzati',len(props_db(A))-n0); assert A.locator('#propPal button.on').count()==0 and len(props_db(A))==n0
+    # riclic sullo stesso oggetto o tasto destro: non è più scelto
+    A.click('#propCats [data-c=piante]'); A.click('#propPal [data-k=quercia]'); on1=A.locator('#propPal button.on').count(); A.click('#propPal [data-k=quercia]'); on2=A.locator('#propPal button.on').count()
+    A.click('#propPal [data-k=quercia]'); A.mouse.click(x,y,button='right'); A.wait_for_timeout(200); on3=A.locator('#propPal button.on').count()
+    sc=A.evaluate("(()=>{const p=document.getElementById('propPal'),w=document.getElementById('propPanel');return [p.scrollHeight<=p.clientHeight+1, w.scrollHeight<=w.clientHeight+1]})()")
+    print('scelta: dopo clic',on1,'riclic',on2,'tasto destro',on3,'| niente barre di scorrimento (29 piante):',sc); assert on1==1 and on2==0 and on3==0 and sc==[True,True]
+    # sedia: un quarto di casella (si accosta al tavolo)
+    A.click('#propCats [data-c=mobili]'); A.click('#propPal [data-k=sedia]'); x,y=scr(A,760,365); A.mouse.click(x,y); A.wait_for_timeout(400)
+    se=[p for p in props_db(A) if p[0]=='sedia']; print('sedia:',se); assert se and se[0][1:3]==[763,363]
+    A.keyboard.press('Delete'); A.wait_for_timeout(400)
+    A.click('#propPal [data-k=tavolo]'); print('scelto:',A.evaluate("[...document.querySelectorAll('#propPal button.on')].map(b=>b.dataset.k)"),A.is_visible('#toolMenu')); x,y=scr(A,675,325); A.mouse.click(x,y); A.wait_for_timeout(400)
     A.click('#propCats [data-c=oggetti]'); A.click('#propPal [data-k=calice]')
-    x,y=scr(A,440,310); A.mouse.click(x,y); A.wait_for_timeout(300); A.mouse.click(x,y); A.wait_for_timeout(400)
-    ca=[p for p in props_db(A) if p[0]=='calice']; print('calice sul tavolo:',ca,'| oggetti',[p[0] for p in props_db(A)]); assert len(ca)==1 and ca[0][1:3]==[438,313]
+    x,y=scr(A,690,310); A.mouse.click(x,y); A.wait_for_timeout(300); A.mouse.click(x,y); A.wait_for_timeout(400)
+    ca=[p for p in props_db(A) if p[0]=='calice']; print('calice sul tavolo:',ca,'| oggetti',[p[0] for p in props_db(A)]); assert len(ca)==1 and ca[0][1:3]==[688,313]
     # vicino al muro: angolo della casella (quarto in alto a sinistra)
-    x,y=scr(A,652,104); A.mouse.click(x,y); A.wait_for_timeout(300); A.mouse.click(x,y); A.wait_for_timeout(400)
-    ca=sorted(p[1:3] for p in props_db(A) if p[0]=='calice'); print('calici:',ca); assert [663,113] in ca
+    x,y=scr(A,902,104); A.mouse.click(x,y); A.wait_for_timeout(300); A.mouse.click(x,y); A.wait_for_timeout(400)
+    ca=sorted(p[1:3] for p in props_db(A) if p[0]=='calice'); print('calici:',ca); assert [913,113] in ca
     # lanterna appesa: il retro sul bordo alto della casella cliccata
     A.click('#propCats [data-c=luci]'); A.click('#propPal [data-k=lanterna]'); x,y=scr(A,825,330); A.mouse.click(x,y); A.wait_for_timeout(300); A.mouse.click(x,y); A.wait_for_timeout(400)
     la=[p for p in props_db(A) if p[0]=='lanterna']; print('lanterna:',la); assert la and la[0][1]==825 and la[0][2]==322   # 1,3 m di braccio: il retro sulla linea a 300
