@@ -91,7 +91,7 @@
         "EXT_meshopt_compression": {
           "buffer": 0,
           "byteOffset": 3848,
-          "byteLength": 3121,
+          "byteLength": 3120,
           "mode": "ATTRIBUTES",
           "byteStride": 8,
           "count": 533
@@ -107,7 +107,7 @@
       "extensions": {
         "EXT_meshopt_compression": {
           "buffer": 0,
-          "byteOffset": 6972,
+          "byteOffset": 6968,
           "byteLength": 1664,
           "mode": "ATTRIBUTES",
           "byteStride": 4,
@@ -170,7 +170,7 @@
   "buffers": [
     {
       "uri": "candeliere.bin",
-      "byteLength": 8636
+      "byteLength": 8632
     },
     {
       "byteLength": 15040,

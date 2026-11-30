@@ -50,7 +50,27 @@ async function toggle3D() {
     requestAnimationFrame(loop3D);
   } catch (e) { toast(e.message || 'Errore 3D', true); }
 }
+// telecamera libera: l'ultima posizione si ricorda per ogni scena (anche dopo aver ricaricato la pagina)
+const CAM_KEY = 'tv_cam3d';
+function camSaved() { try { return JSON.parse(localStorage.getItem(CAM_KEY) || '{}'); } catch (e) { return {}; } }
+function saveCam() {
+  if (v3.viewer || !v3.free || !S.scene) return;
+  const all = camSaved(), f = v3.free, r = n => Math.round(n * 1000) / 1000;
+  all[S.scene] = { x: r(f.x), y: r(f.y), z: r(f.z), yaw: r(v3.yaw), pitch: r(v3.pitch), fov: v3.fov };
+  try { localStorage.setItem(CAM_KEY, JSON.stringify(all)); } catch (e) { /* memoria del browser piena o bloccata */ }
+}
+window.addEventListener('pagehide', () => { if (v3.on) saveCam(); });
+const FLOOR_Y = 0.15;                          // la telecamera libera scende fin quasi al pavimento
+// zoom della telecamera libera: si avvicina (o allontana) lungo la direzione in cui guarda
+function dolly(amount) {
+  const f = v3.free; if (!f) return;
+  const step = amount * Math.max(0.25, Math.min(4, f.y * 0.35 + 0.2));
+  const cp = Math.cos(v3.pitch);
+  f.x += -Math.sin(v3.yaw) * cp * step; f.z += -Math.cos(v3.yaw) * cp * step;
+  f.y = Math.max(FLOOR_Y, Math.min(60, f.y + Math.sin(v3.pitch) * step));
+}
 function exit3D() {
+  saveCam();
   v3.on = false; S.mode3d = false;
   clearHover3D(); cancelHold3D();
   vp.classList.remove('mode3d');
@@ -120,9 +140,16 @@ function init3D(T) {
   });
   cv.addEventListener('pointercancel', () => { cancelHold3D(); dragL = null; });
   cv.addEventListener('pointerleave', e => { if (!dragL && e.pointerType !== 'touch') clearHover3D(); });
-  cv.addEventListener('wheel', e => { e.preventDefault(); if (B() && B().wheel(e)) return; v3.fov = Math.max(35, Math.min(95, v3.fov + (e.deltaY > 0 ? 4 : -4))); }, { passive: false });
-  // pizzico con due dita (camera.js): dita che si allontanano = zoom avanti (campo visivo più stretto)
-  hooks.zoom3d = f => { v3.fov = Math.max(35, Math.min(95, v3.fov / f)); };
+  cv.addEventListener('wheel', e => {
+    e.preventDefault(); if (B() && B().wheel(e)) return;
+    if (!v3.viewer && v3.free) dolly(e.deltaY > 0 ? -1 : 1);        // telecamera libera: si avvicina davvero, fino al pavimento
+    else v3.fov = Math.max(35, Math.min(95, v3.fov + (e.deltaY > 0 ? 4 : -4)));
+  }, { passive: false });
+  // pizzico con due dita (camera.js): dita che si allontanano = zoom avanti
+  hooks.zoom3d = f => {
+    if (!v3.viewer && v3.free) dolly(Math.log(f) * 6);
+    else v3.fov = Math.max(35, Math.min(95, v3.fov / f));
+  };
   hooks.cancel3dLook = () => { cancelHold3D(); dragL = null; };
   window.addEventListener('keydown', e => { if (v3.on && !e.target.closest('input,textarea,select')) v3.keys[e.key.toLowerCase()] = true; });
   window.addEventListener('keyup', e => { v3.keys[e.key.toLowerCase()] = false; });
@@ -362,9 +389,9 @@ function resetViewer(first) {
   const t = S.tokens.find(x => x.id === v3.viewer);
   if (!t) {
     v3.viewer = '';
-    const m = S.board, k = k3();
-    v3.free = { x: m.w * k / 2, y: 10, z: m.h * k * 0.95 };
-    v3.yaw = 0; v3.pitch = -0.5;
+    const m = S.board, k = k3(), c = first && camSaved()[S.scene];
+    if (c) { v3.free = { x: c.x, y: c.y, z: c.z }; v3.yaw = c.yaw; v3.pitch = c.pitch; if (c.fov) v3.fov = c.fov; }
+    else { v3.free = { x: m.w * k / 2, y: 10, z: m.h * k * 0.95 }; v3.yaw = 0; v3.pitch = -0.5; }
   } else v3.camPos = null;
   viewerOptions();
   syncTokens();
@@ -412,7 +439,7 @@ function loop3D(now) {
     if (kk['s'] || kk['arrowdown']) { f.x -= fx * sp; f.z -= fz * sp; }
     if (kk['a'] || kk['arrowleft']) { f.x += fz * sp; f.z -= fx * sp; }
     if (kk['d'] || kk['arrowright']) { f.x -= fz * sp; f.z += fx * sp; }
-    if (kk['e']) f.y += sp; if (kk['q']) f.y = Math.max(0.5, f.y - sp);
+    if (kk['e']) f.y += sp; if (kk['q']) f.y = Math.max(FLOOR_Y, f.y - sp);
     cam.position.set(f.x, f.y, f.z);
   }
   cam.rotation.set(v3.pitch, v3.yaw, 0);

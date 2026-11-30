@@ -1,10 +1,10 @@
 # Modelli 3D del tavolo
 
 I modelli arrivano dai pacchetti gratuiti di **Quaternius** (licenza CC0, uso libero anche commerciale):
-- Fantasy Props MegaKit (Standard)
+- Fantasy Props MegaKit (Pro, acquistata)
 - Stylized Nature MegaKit (Standard)
 
-I file originali (glTF) stanno nel deposito privato `modelli-3d`, cartelle `fantasy-props` e `stylized-nature`.
+I file originali (glTF) stanno nel deposito privato `modelli-3d`, cartelle `fantasy-props-pro` e `stylized-nature` (in `fantasy-props-pro/` serve anche `Firepit.bin`, copia di `FirePit.bin`: il glTF lo cerca con la «p» minuscola).
 Qui c'è solo quello che serve per prepararli per il sito.
 
 ## Aggiungere o cambiare un modello

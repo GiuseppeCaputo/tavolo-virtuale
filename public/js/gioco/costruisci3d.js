@@ -4,7 +4,7 @@
 // - Puntando un tavolo (o un mobile) gli oggetti piccoli ci vanno sopra.
 // - Aggancio come in 2D (casella, quarto di casella, retro sul muro); Ctrl tenuto premuto = posizione libera.
 // - Clic su un oggetto: selezionato (riquadro giallo e barra con ruota/grandezza/elimina); trascinalo per spostarlo.
-//   R / Maiusc+R ruota di 45°, Alt + rotella di 15°, Canc elimina, Esc deseleziona (di nuovo: esce).
+//   R / Maiusc+R ruota di 45°, Alt + rotella di 15°, Canc elimina, Ctrl+D (o ⧉) duplica, Esc deseleziona (di nuovo: esce).
 // I dati e il salvataggio (con annulla) sono quelli di oggetti.js; qui solo il puntatore e la grafica in 3D.
 import { $, S, isGm, grid, on, hooks, phone } from './stato.js';
 import { setTool } from './menu.js';
@@ -12,7 +12,7 @@ import { build, propCells, cellsOfProp } from './oggetti.js';
 import { v3, k3, buildProp, liftOf } from './modelli3d.js';
 
 const active = () => !!S.mode3d && S.tool === 'props' && isGm() && !phone();
-let drag = null, placing = null, lastE = null;
+let drag = null, placing = null, lastE = null, ctrl = false;
 let ghost = null, ghostKey = '', ghostMats = [], ghostBad = null;
 let helper = null, helperId = '', frame = 0;
 
@@ -41,16 +41,16 @@ function propHit(e) {
 const isSurface = id => { const o = S.props.find(p => p.id === id), m = o && build.model(o.k); return m && !m.pass && !m.sopra; };
 
 /* ---------- dove andrebbe l'oggetto scelto ---------- */
-function candidate(e) {
+function candidate(e, free = e.ctrlKey) {
   const k = build.kind(); if (!k) return null;
   const md = build.model(k);
   let p = null;
   if (md && md.sopra) { const h = propHit(e); if (h && isSurface(h.id)) p = h; }   // puntando un mobile: sul suo piano
   if (!p) p = floorAt(e);
   if (!p) return null;
-  const rot = build.rot();
-  const [x, y] = e.ctrlKey ? [Math.round(p.x), Math.round(p.y)] : build.snap(k, rot, 1, p.x, p.y);
-  return { k, x, y, rot, s: 1 };
+  const rot = build.rot(), s = build.scale();
+  const [x, y] = free ? [Math.round(p.x), Math.round(p.y)] : build.snap(k, rot, s, p.x, p.y);
+  return { k, x, y, rot, s };
 }
 // sbatte? (oggetti che bloccano: caselle già occupate, o un muro che attraversa l'ingombro)
 function blocked(o) {
@@ -90,6 +90,7 @@ function showGhost(c) {
   const k = k3();
   ghost.position.set(c.x * k, liftOf(Object.assign({ id: '' }, c), S.props), c.y * k);
   ghost.rotation.y = -(c.rot || 0) * Math.PI / 180;
+  ghost.scale.setScalar(c.s || 1);
   const bad = blocked(c);
   if (ghost.userData.styled && bad !== ghostBad) paintGhost(bad);
   ghost.userData.bad = bad;
@@ -183,7 +184,7 @@ hooks.build3d = {
   wheel(e) {
     if (!e.altKey) return false;
     const d = e.deltaY > 0 ? 15 : -15;
-    if (build.sel()) build.rotate(build.sel(), d); else { build.rotatePlacement(d); if (lastE) showGhost(candidate(lastE)); }
+    if (build.sel()) build.rotate(build.sel(), d); else { build.rotatePlacement(d); if (lastE) showGhost(candidate(lastE, ctrl)); }
     return true;
   },
   rebuilt() { if (helper) { v3.scene.remove(helper); helper = null; helperId = ''; } },
@@ -203,6 +204,16 @@ hooks.project3d = o => {
   if (v.z > 1 || v.z < -1) return null;
   return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height };
 };
+
+// Ctrl premuto o lasciato senza muovere il mouse: il fantasma passa subito tra libero e agganciato
+function ctrlKey(e) {
+  if (e.key !== 'Control' || e.repeat) return;
+  ctrl = e.type === 'keydown';
+  if (active() && lastE && build.kind() && !drag) showGhost(candidate(lastE, ctrl));
+}
+window.addEventListener('keydown', ctrlKey);
+window.addEventListener('keyup', ctrlKey);
+window.addEventListener('blur', () => { ctrl = false; });
 
 /* ---------- pulsanti ---------- */
 $('build3dBtn').onclick = () => setTool(S.tool === 'props' ? 'move' : 'props');

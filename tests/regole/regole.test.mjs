@@ -136,6 +136,14 @@ test('righello e «Termina turno»: solo i propri, solo nella scena in onda', as
   await assertSucceeds(deleteDoc(doc(db('gm'), T + '/scenes/S1/combatReq/p1')));
 });
 
+test('oggetti di scena: il Master li mette (con v = versione), i giocatori no', async () => {
+  const P = T + '/scenes/S1/props/o1';
+  await assertSucceeds(setDoc(doc(db('gm'), P), { k: 'sedia', x: 10, y: 20, rot: 0, s: 1, v: 2 }));
+  await assertSucceeds(setDoc(doc(db('gm'), T + '/scenes/S1/props/o2'), { k: 'tavolo', x: 10, y: 20, rot: 0, s: 1.25 }));
+  await assertFails(setDoc(doc(db('gm'), P), { k: 'sedia', x: 10, y: 20, rot: 0, s: 1, v: 'x' }));
+  await assertFails(setDoc(doc(db('gm'), P), { k: 'sedia', x: 10, y: 20, rot: 0, s: 1, z: 1 }));
+  await assertFails(setDoc(doc(db('p1'), P), { k: 'sedia', x: 10, y: 20, rot: 0, s: 1 }));
+});
 test('nebbia: la scrive e la cancella il Master (eliminare una scena con la nebbia)', async () => {
   await assertSucceeds(setDoc(doc(db('gm'), T + '/scenes/S1/fog/f'), { cells: ['1,1'] }));
   await assertFails(setDoc(doc(db('p1'), T + '/scenes/S1/fog/f'), { cells: [] }));

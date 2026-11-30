@@ -67,8 +67,9 @@ with sync_playwright() as p:
     ics=A.evaluate("[...document.querySelectorAll('#toolbar > *')].filter(b=>b.offsetParent).map(b=>b.id||b.dataset.ic)"); print('3D telefono, colonna:',ics)
     assert '🎥' in ics and 'bars3dBtn' in ics
     A.screenshot(path=OUT+'pinch_hud.png')
-    fov="(async()=>{const m=await import('/js/gioco/modelli3d.js');return [m.v3.fov,m.v3.yaw]})()"
-    f0=A.evaluate(fov); pinch(cx,cy,60,240); f1=A.evaluate(fov); print('3D: campo visivo',f0[0],'→',round(f1[0],1),'| rotazione invariata',round(f0[1],3)==round(f1[1],3)); assert f1[0]<f0[0]
+    # telecamera libera: il pizzico avvicina davvero la telecamera (prima stringeva il campo visivo)
+    fov="(async()=>{const m=await import('/js/gioco/modelli3d.js');return m.v3.viewer?[m.v3.fov,m.v3.yaw]:[m.v3.free.y,m.v3.yaw]})()"
+    f0=A.evaluate(fov); pinch(cx,cy,60,240); f1=A.evaluate(fov); print('3D: zoom',round(f0[0],2),'→',round(f1[0],2),'| rotazione invariata',round(f0[1],3)==round(f1[1],3)); assert f1[0]<f0[0] and round(f0[1],3)==round(f1[1],3)
     pinch_slow(cx,cy,80,160)
     pings=A.evaluate("Object.keys(JSON.parse(localStorage.fakeDb)).filter(k=>k.includes('/pings/')).length"); print('3D: ping dopo un pizzico lento:',pings); assert pings==0
     A.screenshot(path=OUT+'pinch_3d.png')

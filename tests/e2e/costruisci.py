@@ -34,7 +34,7 @@ with sync_playwright() as p:
     cats=A.locator('#propCats button').count(); A.click('#propCats [data-c=piante]'); pl=A.inner_text('#propCatName'),A.locator('#propPal button').count()
     A.click('#propPal [data-k=quercia]'); on1=A.locator('#propPal button.on').count(); A.click('#propPal [data-k=quercia]'); on2=A.locator('#propPal button.on').count()
     sc=A.evaluate("(()=>{const p=document.getElementById('propPal'),w=document.getElementById('propPanel');return [p.scrollHeight<=p.clientHeight+1, w.scrollHeight<=w.clientHeight+1]})()")
-    print('categorie:',cats,pl,'| scelta: clic',on1,'riclic',on2,'| niente barre (29 piante):',sc); assert cats==7 and pl[1]==29 and on1==1 and on2==0 and sc==[True,True]
+    print('categorie:',cats,pl,'| scelta: clic',on1,'riclic',on2,'| niente barre (29 piante):',sc); assert cats==10 and pl[1]==29 and on1==1 and on2==0 and sc==[True,True]
     # senza oggetto scelto il clic non piazza niente
     A.mouse.click(cx,cy); A.wait_for_timeout(400); assert props_db()==[]
     A.click('#propCats [data-c=mobili]'); A.click('#propPal [data-k=tavolo]')
@@ -61,6 +61,26 @@ with sync_playwright() as p:
     A.click('#psB'); A.wait_for_timeout(600); A.keyboard.press('r'); A.wait_for_timeout(600); print('＋ e R:',props_db()); assert any(p[0]=='tavolo' and p[3]==45 for p in props_db())
     A.keyboard.press('Delete'); A.wait_for_timeout(600); print('Canc:',props_db()); assert [p[0] for p in props_db()]==['calice']
     A.click('#propsClear'); A.click('#propsClear'); A.wait_for_timeout(700); print('cancella tutti:',props_db()); assert props_db()==[]
+    # Ctrl: posizione libera, e resta lì (prima la sedia tornava in griglia)
+    def full(): return A.evaluate("Object.entries(JSON.parse(localStorage.fakeDb)).filter(([k])=>k.includes('/props/')).map(([k,v])=>[v.k,v.x,v.y,v.rot||0,v.s,v.v])")
+    A.click('#propCats [data-c=mobili]'); A.click('#propPal [data-k=sedia]')
+    A.keyboard.down('Control'); A.mouse.move(cx+37,cy+23); A.mouse.move(cx+38,cy+23); A.wait_for_timeout(900); A.mouse.click(cx+38,cy+23); A.keyboard.up('Control'); A.wait_for_timeout(2000)
+    se=full(); snap=A.evaluate("([x,y])=>import('/js/gioco/oggetti.js').then(m=>m.build.snap('sedia',0,1,x,y))",[se[0][1],se[0][2]])
+    print('Ctrl libero:',se,'agganciato sarebbe',snap); assert len(se)==1 and se[0][5]==2 and [se[0][1],se[0][2]]!=snap
+    # duplica (Ctrl+D): la sedia passa in mano con la stessa rotazione, il clic piazza la copia
+    A.mouse.click(cx+300,cy+200,button='right'); A.wait_for_timeout(200)
+    A.mouse.click(cx+38,cy+23); A.wait_for_timeout(500); A.click('#psR'); A.wait_for_timeout(700)
+    A.mouse.click(cx+38,cy+23); A.wait_for_timeout(400); A.keyboard.press('Control+d'); A.wait_for_timeout(300)
+    kd=A.evaluate("import('/js/gioco/oggetti.js').then(m=>[m.build.kind(),m.build.rot(),m.build.sel()])"); print('duplica:',kd); assert kd==['sedia',45,None]
+    A.mouse.move(cx+150,cy+100); A.mouse.move(cx+151,cy+100); A.wait_for_timeout(500); A.mouse.click(cx+151,cy+100); A.wait_for_timeout(1200)
+    du=full(); print('copie:',du); assert len(du)==2 and all(d[0]=='sedia' and d[3]==45 for d in du)
     A.screenshot(path=OUT+'costruisci.png')
     A.keyboard.press('Escape'); A.keyboard.press('Escape'); A.wait_for_timeout(300); print('Esc: strumento',A.evaluate("import('/js/gioco/stato.js').then(m=>m.S.tool)"))
+    # telecamera libera: la rotella si avvicina fino quasi al pavimento; tornando al 3D riparte da lì
+    y0=A.evaluate("import('/js/gioco/modelli3d.js').then(m=>m.v3.free.y)")
+    for i in range(80): A.mouse.wheel(0,-100)
+    A.wait_for_timeout(500); y1=A.evaluate("import('/js/gioco/modelli3d.js').then(m=>m.v3.free.y)"); print('zoom:',round(y0,2),'→',round(y1,2)); assert y1<0.3
+    A.evaluate("import('/js/gioco/modelli3d.js').then(m=>{m.v3.free.x+=1.5;m.v3.yaw=.7})"); c0=A.evaluate("import('/js/gioco/modelli3d.js').then(m=>[m.v3.free.x,m.v3.free.y,m.v3.free.z,m.v3.yaw].map(v=>+v.toFixed(2)))")
+    A.click('#view3dBtn'); A.wait_for_timeout(500); A.click('#view3dBtn'); A.wait_for_timeout(1500)
+    c1=A.evaluate("import('/js/gioco/modelli3d.js').then(m=>[m.v3.free.x,m.v3.free.y,m.v3.free.z,m.v3.yaw].map(v=>+v.toFixed(2)))"); print('telecamera ricordata:',c0,c1); assert c0==c1
     print('errori',errs); assert not errs; b.close()

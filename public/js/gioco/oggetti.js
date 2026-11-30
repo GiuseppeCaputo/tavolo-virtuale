@@ -23,7 +23,8 @@ const icon = k => 'modelli/icone/' + k + '.webp';            // vista dall'alto 
 // categorie del pannello degli oggetti
 export const PROP_CATS = [
   ['piante', '🌳', 'Piante e alberi'], ['pietre', '🪨', 'Pietre e rocce'], ['mobili', '🪑', 'Mobili'], ['contenitori', '📦', 'Contenitori'],
-  ['statue', '🗿', 'Statue e monumenti'], ['luci', '🕯️', 'Luci'], ['oggetti', '💰', 'Tesori e oggetti'],
+  ['statue', '🗿', 'Statue e monumenti'], ['luci', '🕯️', 'Luci'], ['esterni', '🏪', 'Esterni e mercato'], ['armi', '⚔️', 'Armi e attrezzi'],
+  ['libri', '📜', 'Libri e carte'], ['oggetti', '💰', 'Tesori e oggetti'],
 ].map(([id, ic, nome]) => [id, ic, nome, MODELLI.filter(m => m.cat === id).map(m => m.id)]);
 [['piante', 'ceppo'], ['statue', 'statua'], ['statue', 'altare'], ['statue', 'sarcofago'], ['statue', 'colonna'], ['luci', 'braciere']]
   .forEach(([c, k]) => PROP_CATS.find(x => x[0] === c)[3].push(k));
@@ -114,7 +115,7 @@ export function propAt(p) {
 }
 // pallino di rotazione: davanti all'oggetto (lato frontale)
 let selId = null, lastKey = '';
-let kind = null, rotP = 0;                // oggetto scelto nel pannello (nessuno = non si piazza niente) e rotazione
+let kind = null, rotP = 0, sP = 1;       // oggetto scelto nel pannello (nessuno = non si piazza niente), rotazione e grandezza
 const editing = () => S.tool === 'props' && isGm() && !!S.mode3d;   // solo in 3D
 function propShape(parent, k, x, y, rot, s, ghost) {
   const g = grid(), u = g.size / 1.5 * s, f = PROP_FOOT[k] || [1, 1, 'r', 0];
@@ -171,7 +172,7 @@ function palUI() {
   $('propCats').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.c === cat));
   $('propCatName').textContent = c[2];
   $('propPal').innerHTML = c[3].map(k => '<button data-k="' + k + '" title="' + PROP_INFO[k][1] + '"' + (k === kind ? ' class="on"' : '') + '>' + (PROP_INFO[k][0] || '<img src="' + icon(k) + '" alt="" loading="lazy">') + '<span>' + PROP_INFO[k][1] + '</span></button>').join('');
-  $('propRotLbl').textContent = rotP + '°';
+  $('propRotLbl').textContent = rotP + '°' + (kind && sP !== 1 ? ' · ×' + sP : '');
 }
 $('propCats').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
@@ -179,8 +180,15 @@ $('propCats').onclick = e => {
   palUI();
 };
 // clic su un oggetto del pannello: lo sceglie; di nuovo sullo stesso: lo toglie (e si torna a spostare quelli sulla mappa)
-$('propPal').onclick = e => { const b = e.target.closest('button'); if (!b) return; kind = kind === b.dataset.k ? null : b.dataset.k; select(null); palUI(); };
-export function dropKind() { if (!kind) return false; kind = null; palUI(); return true; }
+$('propPal').onclick = e => { const b = e.target.closest('button'); if (!b) return; kind = kind === b.dataset.k ? null : b.dataset.k; sP = 1; select(null); palUI(); };
+export function dropKind() { if (!kind) return false; kind = null; sP = 1; palUI(); return true; }
+// duplica: l'oggetto selezionato passa «in mano» (stessa rotazione e grandezza), ogni clic ne piazza una copia
+function duplicate(id) {
+  const o = propsEff().find(x => x.id === id); if (!o) return;
+  kind = o.k; rotP = o.rot || 0; sP = o.s || 1;
+  const c = PROP_CATS.find(x => x[3].includes(o.k)); if (c) cat = c[0];
+  select(null); palUI(); toast('Copia di ' + pname(o) + ': clic per piazzarla (tasto destro per smettere)');
+}
 function rotatePlacement(d) { rotP = ((rotP + d) % 360 + 360) % 360; palUI(); }
 $('ppRotL').onclick = () => rotatePlacement(-45);
 $('ppClose').onclick = () => setTool('move');       // chiude il pannello (sul telefono non c'è Esc)
@@ -211,7 +219,10 @@ async function update(id, f) {
 }
 function rotate(id, d) {
   const o = propsEff().find(x => x.id === id); if (!o) return;
-  const rot = (((o.rot || 0) + d) % 360 + 360) % 360, [x, y] = snapProp(o.k, rot, o.s, o.x, o.y);
+  const rot = (((o.rot || 0) + d) % 360 + 360) % 360;
+  // se era agganciato si riaggancia con la nuova rotazione; se era stato messo a mano libera (Ctrl) resta dov'è
+  const [ax, ay] = snapProp(o.k, o.rot || 0, o.s, o.x, o.y), snapped = ax === o.x && ay === o.y;
+  const [x, y] = snapped ? snapProp(o.k, rot, o.s, o.x, o.y) : [o.x, o.y];
   update(id, { rot, x, y });
 }
 function resize(id, d) {
@@ -228,11 +239,13 @@ $('psR').onclick = () => rotate(selId, 45);
 $('psS').onclick = () => resize(selId, -.25);
 $('psB').onclick = () => resize(selId, .25);
 $('psD').onclick = () => remove(selId);
+$('psC').onclick = () => duplicate(selId);
 
 window.addEventListener('keydown', e => {
   if (!editing() || e.target.closest('input,textarea,select')) return;
   if (e.key === 'r' || e.key === 'R') { const d = e.shiftKey ? -45 : 45; selId ? rotate(selId, d) : rotatePlacement(d); }
   else if ((e.key === 'Delete' || e.key === 'Backspace') && selId) { e.preventDefault(); remove(selId); }
+  else if ((e.ctrlKey || e.metaKey) && (e.key === 'd' || e.key === 'D') && selId) { e.preventDefault(); duplicate(selId); }
   else if (e.key === 'Escape') { if (selId) select(null); else setTool('move'); }
 });
 $('propsClear').onclick = async e => {
@@ -259,9 +272,10 @@ function migrateOld() {
   if (!isGm()) return;
   // nomi cambiati, oppure stesso nome ma ingombro nuovo (il vecchio aggancio alla griglia non va più bene)
   const OLD = ['tavolo', 'sedia', 'libreria', 'letto', 'forziere', 'cassa', 'barile', 'pino', 'cespuglio', 'masso'];
-  const upd = (S.rawProps || []).filter(o => SOSTITUTI[o.k] || OLD.includes(o.k)).map(o => {
+  // solo gli oggetti senza «v» (messi prima dei modelli): quelli nuovi hanno v = 2 e restano dove li metti, anche a mano libera
+  const upd = (S.rawProps || []).filter(o => !o.v && (SOSTITUTI[o.k] || OLD.includes(o.k))).map(o => {
     const k = SOSTITUTI[o.k] || o.k, [x, y] = snapProp(k, o.rot || 0, o.s || 1, o.x, o.y);
-    return (k !== o.k || x !== o.x || y !== o.y) && !migrating.has(o.id) && [o.id, { k, x, y }];
+    return !migrating.has(o.id) && [o.id, { k, x, y, v: 2 }];
   }).filter(Boolean);
   if (!upd.length) return;
   upd.forEach(([id]) => migrating.add(id));
@@ -273,7 +287,7 @@ export const refreshProps = () => renderProps();
 
 /* ---------- per la costruzione in 3D (costruisci3d.js) ---------- */
 export const build = {
-  editing, kind: () => kind, rot: () => rotP, sel: () => selId, info: k => PROP_INFO[k], foot: k => PROP_FOOT[k], model: k => MOD[k],
+  editing, kind: () => kind, rot: () => rotP, scale: () => sP, duplicate, sel: () => selId, info: k => PROP_INFO[k], foot: k => PROP_FOOT[k], model: k => MOD[k],
   select, snap: snapProp, rotatePlacement, dropKind, setKind(k) { kind = k || null; palUI(); }, eff: () => propsEff(), placeSel,
   rotate: (id, d) => rotate(id, d),
   // piazza l'oggetto scelto in x, y (mappa); free = senza aggancio (Ctrl)
@@ -281,7 +295,7 @@ export const build = {
     if (!kind) return null;
     if (S.props.length >= MAX_OGGETTI) { toast('Troppi oggetti su questa mappa (massimo ' + MAX_OGGETTI + ')', true); return null; }
     const ref = doc(collection(db, ...sp('props'))), k = kind;
-    undoable('Aggiungi ' + pname({ k }), [ref], () => setDoc(ref, { k, x: Math.round(x), y: Math.round(y), rot: rotP, s: 1 })).catch(er => toast(errMsg(er), true));
+    undoable('Aggiungi ' + pname({ k }), [ref], () => setDoc(ref, { k, x: Math.round(x), y: Math.round(y), rot: rotP, s: sP, v: 2 })).catch(er => toast(errMsg(er), true));
     return ref.id;
   },
   move(id, x, y, rot) { const f = { x: Math.round(x), y: Math.round(y) }; if (rot !== undefined) f.rot = rot; update(id, f); },

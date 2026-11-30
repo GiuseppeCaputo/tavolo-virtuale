@@ -22,7 +22,7 @@ import { SCELTA, SOSTITUTI } from './scelta.mjs';
 const QUI = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(QUI, '../..');
 const SRC = process.argv[2];
 if (!SRC) { console.error('Uso: node costruisci.mjs /percorso/modelli-3d'); process.exit(1); }
-const DIR = { fp: 'fantasy-props', sn: 'stylized-nature' };
+const DIR = { fp: 'fantasy-props-pro', sn: 'stylized-nature' };
 const OUT = path.join(ROOT, 'public/modelli');
 fs.mkdirSync(path.join(OUT, 'tex'), { recursive: true });
 
@@ -38,6 +38,11 @@ for (const [file, pack, categoria, nome, op] of SCELTA) {
   seen.add(id);
   const doc = await io.read(path.join(SRC, DIR[pack], file + '.gltf'));
   const root = doc.getRoot(), scene = root.getDefaultScene() || root.listScenes()[0];
+  if (op.steso) {   // oggetto lungo (spada, attrezzo): lo sdraia, la punta verso -z
+    const g = doc.createNode('steso').setRotation([-Math.SQRT1_2, 0, 0, Math.SQRT1_2]);
+    scene.listChildren().forEach(n => { scene.removeChild(n); g.addChild(n); });
+    scene.addChild(g);
+  }
   // misura originale → scala voluta
   const b0 = getBounds(scene), sz = [0, 1, 2].map(i => b0.max[i] - b0.min[i]);
   const s = op.h ? op.h / sz[1] : op.w ? op.w / Math.max(sz[0], sz[2]) : 1;

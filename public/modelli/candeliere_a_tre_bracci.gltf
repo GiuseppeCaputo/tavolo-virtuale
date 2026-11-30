@@ -133,7 +133,7 @@
         "EXT_meshopt_compression": {
           "buffer": 0,
           "byteOffset": 9788,
-          "byteLength": 7710,
+          "byteLength": 7711,
           "mode": "ATTRIBUTES",
           "byteStride": 8,
           "count": 1374
@@ -184,7 +184,7 @@
         "EXT_meshopt_compression": {
           "buffer": 0,
           "byteOffset": 24052,
-          "byteLength": 2595,
+          "byteLength": 2598,
           "mode": "ATTRIBUTES",
           "byteStride": 8,
           "count": 476
@@ -200,7 +200,7 @@
       "extensions": {
         "EXT_meshopt_compression": {
           "buffer": 0,
-          "byteOffset": 26648,
+          "byteOffset": 26652,
           "byteLength": 1513,
           "mode": "ATTRIBUTES",
           "byteStride": 4,
@@ -302,7 +302,7 @@
   "buffers": [
     {
       "uri": "candeliere_a_tre_bracci.bin",
-      "byteLength": 28164
+      "byteLength": 28168
     },
     {
       "byteLength": 52168,
