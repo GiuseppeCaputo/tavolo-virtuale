@@ -12,6 +12,7 @@
 //   y       altezza da terra in metri (oggetti appesi: lanterne, mensole, lampadari)
 //   fine    1 = aggancio a un quarto di casella anche se blocca (sedie, sgabelli, panche: si accostano ai tavoli)
 //   muro    1 = si attacca al muro: il retro va sul bordo della casella (gli oggetti appesi lo fanno sempre)
+//   nocentro 1 = non centrare (pezzi componibili: l'origine è il centro della casella)
 //   steso   1 = oggetto lungo (spade, attrezzi) messo sdraiato invece che in piedi
 //   sopra   1 = oggetto piccolo che si appoggia sui mobili (se cade su un tavolo sale alla sua altezza)
 export const SCELTA = [
@@ -58,6 +59,12 @@ export const SCELTA = [
   ['Vase_Rubble_Medium', 'fp', 'pietre', 'Cocci', { pass: 1, sopra: 1 }],
   // --- mobili
   ['Table_Large', 'fp', 'mobili', 'Tavolo', {}],
+  // banconi del locandiere fatti da noi (creati.mjs) con le texture di Fantasy Props: pezzi da una casella che si uniscono
+  ['Bancone', 'cr', 'mobili', 'Bancone', { fronte: 1, nocentro: 1, foot: [3.1, .92] }],
+  ['Bancone_Prolunga', 'cr', 'mobili', 'Bancone, prolunga', { fronte: 1, nocentro: 1, foot: [1.5, .92] }],
+  ['Bancone_Fine_Sinistra', 'cr', 'mobili', 'Bancone, fine a sinistra', { fronte: 1, nocentro: 1, foot: [1.5, .92] }],
+  ['Bancone_Fine_Destra', 'cr', 'mobili', 'Bancone, fine a destra', { fronte: 1, nocentro: 1, foot: [1.5, .92] }],
+  ['Bancone_Angolo', 'cr', 'mobili', 'Bancone ad angolo', { fronte: 1, nocentro: 1, foot: [1.5, 1.5] }],
   ['Desk', 'fp', 'mobili', 'Scrivania', { fronte: 1, muro: 1 }],
   ['Chair_1', 'fp', 'mobili', 'Sedia', { fronte: 1, fine: 1 }],
   ['Chair_2', 'fp', 'mobili', 'Sedia 2', { fronte: 1, fine: 1 }],
