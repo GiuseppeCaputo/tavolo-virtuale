@@ -27,7 +27,7 @@ with sync_playwright() as p:
     A.click('#playLink'); A.wait_for_timeout(1200); B.click('#playLink'); B.wait_for_timeout(1200)
     def props_db(pg): return pg.evaluate("Object.entries(JSON.parse(localStorage.fakeDb)).filter(([k])=>/\\/props\\//.test(k)).map(([k,v])=>[v.k,v.x,v.y,v.rot,v.s])")
     # pedina di Marco in (2,2) — griglia 50 px
-    A.click('[data-pane=pTok]'); A.click('#addTok'); A.wait_for_timeout(500)
+    A.click('[data-pane=pTok]'); A.click('#addTok'); A.wait_for_timeout(500); A.click('#tlist .titem.off .tplay'); A.wait_for_timeout(500)
     A.fill('#eName','Marco il Nano');A.press('#eName','Tab');A.select_option('#eOwner',label='Marco');A.wait_for_timeout(300);A.uncheck('#eHid');A.wait_for_timeout(700)
     tid=A.evaluate("new URLSearchParams(location.search).get('t')")
     A.evaluate(f"(async()=>{{const db=JSON.parse(localStorage.fakeDb);for(const k in db) if(k.includes('/tokens/')){{db[k].x=12;db[k].y=2}};localStorage.fakeDb=JSON.stringify(db);}})()")

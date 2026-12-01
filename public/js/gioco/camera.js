@@ -76,7 +76,9 @@ vp.addEventListener('pointerdown', e => {
   if (S.pinching) return;
   if (S.mode3d || e.target.closest('#toolbar, #propPanel, #selBar')) return;     // pannelli sopra la mappa; in 3D comanda vista3d.js
   const tl = tools[S.tool];
-  if (tl && e.button !== 1) { e.preventDefault(); tl.down(e); return; }   // strumento attivo (il tasto centrale sposta sempre la vista)
+  // strumento attivo (il tasto centrale sposta sempre la vista; con Seleziona anche il destro su un punto libero)
+  const freeRight = tl && tl.panRight && e.button === 2 && !e.target.closest('.token');
+  if (tl && e.button !== 1 && !freeRight) { e.preventDefault(); tl.down(e); return; }
   if (e.target.closest('.token') && e.button !== 1) return;  // le pedine si trascinano da sole (pedine.js)
   pan = { sx: e.clientX, sy: e.clientY, cx: cam.x, cy: cam.y, moved: false };
   vp.classList.add('panning'); vp.setPointerCapture(e.pointerId);

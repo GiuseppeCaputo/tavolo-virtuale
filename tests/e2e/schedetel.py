@@ -24,7 +24,7 @@ with sync_playwright() as p:
     A=ctx.new_page(); A.on('pageerror',lambda e:errs.append('A '+str(e))); routes(A); A.goto('http://localhost:8123/'); A.evaluate("localStorage.clear()"); A.reload(); A.wait_for_timeout(500)
     reg(A,'Giuseppe','g@t.it'); A.fill('#newTableName','La Cripta');A.click('#newTableForm button');A.wait_for_timeout(700)
     A.click('#playLink'); A.wait_for_timeout(1500)
-    A.click('[data-pane=pTok]'); A.click('#addTok'); A.wait_for_timeout(600); A.fill('#eName','Brakkar'); A.press('#eName','Tab'); A.uncheck('#eHid'); A.wait_for_timeout(700)
+    A.click('[data-pane=pTok]'); A.click('#addTok'); A.wait_for_timeout(600); A.click('#tlist .titem.off .tplay'); A.wait_for_timeout(500); A.fill('#eName','Brakkar'); A.press('#eName','Tab'); A.uncheck('#eHid'); A.wait_for_timeout(700)
     def box(sel): r=A.locator(sel).bounding_box(); return [round(r['x']),round(r['y']),round(r['width']),round(r['height'])]
     A.evaluate("(async()=>{const m=await import('/js/gioco/stato.js');m.hooks.openCharSheet(m.S.tokens[0].id)})()"); A.wait_for_timeout(1200)
     s=box('#shWin'); print('scheda personaggio sul telefono:',s); assert s[0]==6 and s[2]==388 and s[3]>780

@@ -11,9 +11,10 @@ with sync_playwright() as p:
     pg.goto('http://localhost:8123/'); pg.wait_for_timeout(800)
     print('versione mostrata:',pg.evaluate("[...document.body.children].filter(e=>e.textContent.startsWith('v ')).map(e=>e.textContent)"))
     print('avviso prima:',pg.evaluate("document.body.innerText.includes('aggiornamento')"))
+    orig=open(PUB+'version.json').read()                       # alla fine si rimette com'era
     open(PUB+'version.json','w').write('{ "v": "2099-01-01.1" }\n')
     pg.evaluate("document.dispatchEvent(new Event('visibilitychange'))"); pg.wait_for_timeout(800)
     print('avviso dopo una nuova pubblicazione:',pg.evaluate("[...document.body.children].filter(e=>e.textContent.includes('aggiornamento')).map(e=>e.innerText)"))
     pg.screenshot(path=OUT+'ver.png')
-    open(PUB+'version.json','w').write('{ "v": "2026-11-25.3" }\n')
+    open(PUB+'version.json','w').write(orig)
     print('errori',errs); b.close()

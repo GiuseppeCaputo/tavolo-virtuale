@@ -4,7 +4,7 @@
 // Le porte segrete, per i giocatori, sono muri qualsiasi finché il Master non le apre.
 import { db, doc, collection, writeBatch } from '../firebase.js';
 import { undoable } from './annulla.js';
-import { $, S, sp, isGm, grid, on, emit, tools, toast, errMsg, confirmInline, svgEl, SVGNS } from './stato.js';
+import { $, S, sp, isGm, grid, on, emit, tools, hooks, toast, errMsg, confirmInline, svgEl, SVGNS } from './stato.js';
 import { toWorld } from './camera.js';
 import { setTool, closeMenu } from './menu.js';
 import { segVisible } from './nebbia.js';
@@ -118,21 +118,21 @@ function snapCorner(p) {
 const wallType = () => S.toolOpt.wt || 'wall';
 // stile scelto nel menu (prima di disegnare): uno per i muri (anche finestre e porte segrete) e uno per le porte
 const STILE_KEY = 'tv_stilemuri';
-let stile = { m: 'pietra', p: 'legno', f: 'pietra' };
+let stile = { m: 'pietra', p: 'legno' };
 try { Object.assign(stile, JSON.parse(localStorage.getItem(STILE_KEY) || '{}')); } catch (e) { /* niente */ }
 const opts = (list, cur) => list.map(([k, n]) => '<option value="' + k + '"' + (k === cur ? ' selected' : '') + '>' + n + '</option>').join('');
 function stileUI() {
   $('wallStM').innerHTML = opts(STILI_MURO, stile.m); $('wallStP').innerHTML = opts(STILI_PORTA, stile.p);
-  $('wallStF').innerHTML = opts(STILI_MURO.filter(([k]) => !['muretto', 'staccionata', 'grata', 'palizzata'].includes(k)), stile.f);
 }
 // la tendina sta dentro la voce del menu: toccarla non deve scegliere lo strumento
-const KEY_OF = { wallStM: 'm', wallStP: 'p', wallStF: 'f' };
-['wallStM', 'wallStP', 'wallStF'].forEach(id => {
+const KEY_OF = { wallStM: 'm', wallStP: 'p' };
+['wallStM', 'wallStP'].forEach(id => {
   $(id).onchange = e => { stile[KEY_OF[id]] = e.target.value; try { localStorage.setItem(STILE_KEY, JSON.stringify(stile)); } catch (er) { /* niente */ } };
   $(id).addEventListener('pointerdown', e => e.stopPropagation()); $(id).addEventListener('click', e => e.stopPropagation());
 });
 stileUI();
-const stileDi = t => (t === 'door' ? stile.p : t === 'window' ? stile.f : stile.m);
+// la finestra non ha uno stile suo: prende quello del muro accanto (in 3D)
+const stileDi = t => (t === 'door' ? stile.p : t === 'window' ? undefined : stile.m);
 function wallDown(e) {
   if (e.button === 2) return finishChain();
   if (e.button !== 0) return;
@@ -183,20 +183,28 @@ function distSeg(px, py, w) {
   const t = Math.max(0, Math.min(1, ((px - w.x1) * dx + (py - w.y1) * dy) / L2));
   return Math.hypot(px - (w.x1 + t * dx), py - (w.y1 + t * dy));
 }
-function editDown(e) {
-  if (e.button !== 0) return;
+// muro sotto il puntatore (entro 12 pixel dello schermo)
+function wallAt(e) {
   const p = toWorld(e);
   let best = null, bd = 12 / S.cam.z;
   S.walls.forEach(w => { const d = distSeg(p.x, p.y, w); if (d < bd) { bd = d; best = w; } });
+  return best;
+}
+function editDown(e) {
+  if (e.button !== 0) return;
+  const best = wallAt(e);
   if (!best) return hidePop();
   showPop(best, e.clientX, e.clientY);
 }
+// anche lo strumento Seleziona apre la finestrella dei muri (clic su un muro)
+hooks.wallAt = wallAt;
+hooks.wallPop = (w, x, y) => (w ? showPop(w, x, y) : hidePop());
 function showPop(w, x, y) {
   const pop = $('wallPop');
   const porta = w.t === 'door';
   pop.innerHTML = '<div class="row"><b>' + WALL_NAMES[w.t] + '</b></div>' +
     '<div class="row"><select id="wpT">' + Object.keys(WALL_NAMES).map(k => '<option value="' + k + '"' + (k === w.t ? ' selected' : '') + '>' + WALL_NAMES[k] + '</option>').join('') + '</select></div>' +
-    '<div class="row"><select id="wpS" title="Stile">' + opts(porta ? STILI_PORTA : STILI_MURO, porta ? stilePorta(w) : stileMuro(w)) + '</select></div>' +
+    (w.t === 'window' ? '' : '<div class="row"><select id="wpS" title="Stile">' + opts(porta ? STILI_PORTA : STILI_MURO, porta ? stilePorta(w) : stileMuro(w)) + '</select></div>') +
     (w.t === 'door' || w.t === 'secret' ? '<div class="row"><label style="min-width:0"><input type="checkbox" id="wpO"' + (w.open ? ' checked' : '') + '> Aperta</label>' +
       '<label style="min-width:0;margin-left:8px"><input type="checkbox" id="wpL"' + (w.locked ? ' checked' : '') + '> Chiusa a chiave</label></div>' : '') +
     '<div class="row"><button class="btn danger" id="wpDel" style="flex:1">Elimina</button><button class="btn" id="wpX">Chiudi</button></div>';
@@ -205,7 +213,7 @@ function showPop(w, x, y) {
   const cur = () => S.walls.find(o => o.id === w.id) || w;
   // cambiando tipo lo stile passa a quello scelto nel menu per quel tipo (una porta di «mattoni» non esiste)
   $('wpT').onchange = ev => { const c = cur(), t = ev.target.value; saveWall(Object.assign({}, c, { t, open: false, st: (t === 'door') === (c.t === 'door') ? c.st : stileDi(t) }), c.t === 'secret', 'Cambia muro'); hidePop(); };
-  $('wpS').onchange = ev => { const c = cur(); saveWall(Object.assign({}, c, { st: ev.target.value }), c.t === 'secret', 'Cambia stile'); hidePop(); };
+  if ($('wpS')) $('wpS').onchange = ev => { const c = cur(); saveWall(Object.assign({}, c, { st: ev.target.value }), c.t === 'secret', 'Cambia stile'); hidePop(); };
   if ($('wpO')) $('wpO').onchange = ev => { const c = cur(); saveWall(Object.assign({}, c, { open: ev.target.checked }), c.t === 'secret', 'Apri/chiudi porta'); };
   if ($('wpL')) $('wpL').onchange = ev => { const c = cur(); saveWall(Object.assign({}, c, { locked: ev.target.checked }), c.t === 'secret', 'Chiudi a chiave'); };
   $('wpDel').onclick = () => { delWall(cur()); hidePop(); };
@@ -238,6 +246,6 @@ window.addEventListener('keydown', e => {
   if (!$('wallPop').hidden) return hidePop();
   if (S.tool === 'wall' || S.tool === 'walledit') setTool('move');
 });
-on('strumento', () => { if (chain) finishChain(); if (S.tool !== 'walledit') hidePop(); renderWalls(); });
+on('strumento', () => { if (chain) finishChain(); if (S.tool !== 'walledit' && S.tool !== 'select') hidePop(); renderWalls(); });
 on('mappa', () => { lastKey = ''; renderWalls(); });
 on('nebbia', renderWalls);

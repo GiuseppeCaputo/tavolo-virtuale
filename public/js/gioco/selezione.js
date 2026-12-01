@@ -68,7 +68,8 @@ function down(e) {
     op = { mode: 'drag', sx: w.x, sy: w.y, hit, toggle: e.pointerType === 'touch' && has, moved: false, els: selEls() };
   } else {
     if (!add) { sel.tok.clear(); sel.prop.clear(); refresh(); }
-    op = { mode: 'rect', sx: w.x, sy: w.y, x: w.x, y: w.y };
+    // su un muro: se è un clic (senza trascinare) si apre la sua finestrella, come con «Modifica muri»
+    op = { mode: 'rect', sx: w.x, sy: w.y, x: w.x, y: w.y, wall: hooks.wallAt ? hooks.wallAt(e) : null, cx: e.clientX, cy: e.clientY };
   }
   vp.setPointerCapture(e.pointerId);
 }
@@ -97,7 +98,8 @@ async function up() {
   const o = op; op = null; layer.innerHTML = '';
   if (o.mode === 'rect') {
     const x1 = Math.min(o.sx, o.x), x2 = Math.max(o.sx, o.x), y1 = Math.min(o.sy, o.y), y2 = Math.max(o.sy, o.y);
-    if (x2 - x1 < 3 && y2 - y1 < 3) return;
+    if (x2 - x1 < 3 && y2 - y1 < 3) { if (hooks.wallPop) hooks.wallPop(o.wall, o.cx, o.cy); return; }
+    if (hooks.wallPop) hooks.wallPop(null);
     const g = grid();
     S.tokens.forEach(t => {
       const tx1 = g.ox + t.x * g.size, ty1 = g.oy + t.y * g.size, s = (t.size || 1) * g.size;
@@ -128,7 +130,7 @@ async function moveSel(dc, dr) {
   } catch (e) { toast(errMsg(e), true); }
   refresh();
 }
-tools.select = { down, move };
+tools.select = { down, move, panRight: true };       // tasto destro su un punto libero: sposta la mappa
 // strumento Sposta (per esempio dopo aver scelto con Alt): trascinando una pedina della selezione si sposta tutta la selezione.
 // click = cosa fare se non la si muove (aprire la sua scheda, come un clic normale)
 hooks.selDrag = (e, id, click) => {

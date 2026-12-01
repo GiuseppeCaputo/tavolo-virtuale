@@ -62,11 +62,10 @@
             <div class="mbody">
               <div class="mi mist" data-tool="wall" data-wt="wall" data-label="🧱 Muro"><span>Traccia muro</span><select id="wallStM" title="Stile dei muri (anche delle porte segrete)"></select></div>
               <div class="mi mist" data-tool="wall" data-wt="door" data-label="🚪 Porta"><span>Traccia porta</span><select id="wallStP" title="Stile delle porte"></select></div>
-              <div class="mi mist" data-tool="wall" data-wt="window" data-label="🪟 Finestra"><span>Traccia finestra</span><select id="wallStF" title="Stile del muro intorno alla finestra"></select></div>
+              <div class="mi" data-tool="wall" data-wt="window" data-label="🪟 Finestra">Traccia finestra</div>
               <div class="mi" data-tool="wall" data-wt="secret" data-label="🕳 Porta segreta">Traccia porta segreta</div>
               <div class="mi" data-tool="walledit" data-label="🧱 Modifica muri">Modifica / elimina muri</div>
               <div class="mi danger" id="wallsClear">Cancella tutti i muri</div>
-              <div class="mhint">Clic sugli angoli della griglia, uno dopo l'altro. Per finire: doppio clic, tasto destro o Esc. Le porte si aprono con un clic sul pulsante 🚪 (strumento Sposta). Lo stile si sceglie nella tendina accanto a ogni voce, prima di disegnare (e si cambia con «Modifica»); muretto e staccionata non fermano le pedine.</div>
             </div>
           </div>
           <div class="mgrp gmOnly" data-g="fog">
@@ -160,7 +159,7 @@
     <!-- PEDINE -->
     <div class="pane" id="pTok">
       <div id="editor" hidden></div>
-      <div class="gmOnly" hidden style="margin-bottom:10px"><button class="btn pri wide" id="addTok">＋ Nuova pedina (al centro, nascosta)</button></div>
+      <div class="gmOnly" hidden style="margin-bottom:10px"><button class="btn pri wide" id="addTok" title="La pedina va nell'elenco, pronta: la metti sulla mappa con «▶ In gioco»">＋ Nuova pedina</button></div>
       <div class="tlist" id="tlist"></div>
       <p class="small muted">Trascina le tue pedine sulla mappa. Rotellina: zoom · trascina lo sfondo o usa W A S D per spostarti.</p>
     </div>

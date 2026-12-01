@@ -23,7 +23,7 @@ with sync_playwright() as p:
     A=ctx.new_page(); A.on('pageerror',lambda e:errs.append('A '+str(e))); routes(A); A.goto('http://localhost:8123/'); A.evaluate("localStorage.clear()"); A.reload(); A.wait_for_timeout(500)
     reg(A,'Giuseppe','g@t.it'); A.fill('#newTableName','La Cripta');A.click('#newTableForm button');A.wait_for_timeout(700)
     A.click('#playLink'); A.wait_for_timeout(1500)
-    A.click('[data-pane=pTok]'); A.click('#addTok'); A.wait_for_timeout(600); A.fill('#eName','Marco'); A.press('#eName','Tab'); A.uncheck('#eHid'); A.wait_for_timeout(700)
+    A.click('[data-pane=pTok]'); A.click('#addTok'); A.wait_for_timeout(600); A.click('#tlist .titem.off .tplay'); A.wait_for_timeout(500); A.fill('#eName','Marco'); A.press('#eName','Tab'); A.uncheck('#eHid'); A.wait_for_timeout(700)
     print('2D: telecamera nascosta',not A.is_visible('#viewSel'),'| 📊',not A.is_visible('#bars3dBtn')); assert not A.is_visible('#viewSel') and not A.is_visible('#bars3dBtn')
     A.click('#view3dBtn'); A.wait_for_timeout(4000)
     vis=A.evaluate("[...document.querySelectorAll('#toolbar > *')].filter(b=>b.offsetParent).map(b=>[b.id||b.className,Math.round(b.getBoundingClientRect().top)])")

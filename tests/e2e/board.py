@@ -22,9 +22,9 @@ with sync_playwright() as p:
     A.click('[data-pane=pMap]'); A.set_input_files('#mapFile',QUI+'/mappa_prova.jpg'); A.wait_for_timeout(1500)
     print('mappa caricata:',A.inner_text('#mapState'),'| file caricati:',A.evaluate('window.__uploads'))
     A.fill('#gSize','100');A.press('#gSize','Tab');A.wait_for_timeout(400)
-    A.click('[data-pane=pTok]');A.click('#addTok');A.wait_for_timeout(500)
+    A.click('[data-pane=pTok]');A.click('#addTok'); A.wait_for_timeout(500); A.click('#tlist .titem.off .tplay'); A.wait_for_timeout(500)
     A.fill('#eName','Marco il Nano');A.press('#eName','Tab');A.select_option('#eOwner',label='Marco');A.wait_for_timeout(400);A.uncheck('#eHid');A.wait_for_timeout(700)
-    A.click('#addTok');A.wait_for_timeout(500);A.fill('#eName','Orco');A.press('#eName','Tab');A.wait_for_timeout(400);A.uncheck('#eHid');A.wait_for_timeout(700)
+    A.click('#addTok'); A.wait_for_timeout(500); A.click('#tlist .titem.off .tplay'); A.wait_for_timeout(500);A.fill('#eName','Orco');A.press('#eName','Tab');A.wait_for_timeout(400);A.uncheck('#eHid');A.wait_for_timeout(700)
     print('pedine del Master:',A.inner_text('#tlist').replace('\n',' | '))
     A.screenshot(path=OUT+'b_gm.png')
     # giocatore al tavolo

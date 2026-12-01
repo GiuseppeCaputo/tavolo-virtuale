@@ -33,7 +33,7 @@ with sync_playwright() as p:
         pg.click(sel); pg.wait_for_timeout(150)
     A.click('[data-pane=pTok]'); B.click('[data-pane=pTok]')
     # 1) pedina nuova: nasce nascosta
-    A.click('#addTok'); A.wait_for_timeout(600)
+    A.click('#addTok'); A.wait_for_timeout(600); A.click('#tlist .titem.off .tplay'); A.wait_for_timeout(500)
     print('nuova pedina, Master:',toks(A),'| giocatore:',toks(B),'| gmTokens:',len(col(A,'gmTokens')),'tokens:',len(col(A,'tokens')))
     A.fill('#eName','Orco'); A.press('#eName','Tab'); A.wait_for_timeout(600)
     A.fill('#eCa','13'); A.press('#eCa','Tab'); A.wait_for_timeout(600)
@@ -41,7 +41,7 @@ with sync_playwright() as p:
     print('Orco mostrato, il giocatore vede:',toks(B),'| pubblico:',[{k:v for k,v in t.items() if k not in ('_id',)} for t in col(A,'tokens')])
     print('riservato:',[{k:v for k,v in t.items() if k!='_id'} for t in col(A,'tokenPriv')])
     # 2) pedina di Marco
-    A.click('#addTok'); A.wait_for_timeout(600)
+    A.click('#addTok'); A.wait_for_timeout(600); A.click('#tlist .titem.off .tplay'); A.wait_for_timeout(500)
     A.fill('#eName','Marco il Nano'); A.press('#eName','Tab'); A.wait_for_timeout(500)
     A.select_option('#eOwner',label='Marco'); A.wait_for_timeout(500); A.uncheck('#eHid'); A.wait_for_timeout(800)
     print('il giocatore vede:',toks(B))

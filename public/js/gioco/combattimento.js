@@ -23,8 +23,6 @@ const C = { pub: null, gm: null, mode: '', unsub: [], lastPub: '', min: false, o
 const floatWin = $('cbWin'), dockBox = $('cbDock');
 let win = floatWin;                       // dove si disegna: la finestra fluttuante o il riquadro nel pannello
 const pubRef = () => doc(db, ...sp('combat', 'main'));
-// combattimento in corso (visto dai giocatori: il documento pubblico è acceso)
-export const combatOn = () => !!(C.pub && C.pub.on);
 const gmRef = () => doc(db, ...sp('combatGm', 'main'));
 const reqRef = uid => doc(db, ...sp('combatReq', uid));
 const d20 = () => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % 20 + 1; };

@@ -55,8 +55,14 @@ function merge() {
     if (!isGm() && t.owner !== S.user.uid && !areaVisible(t.x, t.y, t.size || 1)) return;
     list.push(t);
   });
-  Object.values(hid).filter(inScene).forEach(h => list.push(Object.assign({}, h, at(h), { hidden: true }, local[h.id] || {}, { id: h.id })));
-  S.tokens = list;
+  // pedine pronte ma non ancora in gioco (off): solo nell'elenco del Master, in qualsiasi scena; «hidden» qui vuol dire
+  // «entrerà nascosta» (vis = entrerà visibile)
+  const reserve = [];
+  Object.values(hid).forEach(h => {
+    if (h.off) reserve.push(Object.assign({}, h, { hidden: !h.vis }, local[h.id] || {}, { id: h.id, off: true }));
+    else if (inScene(h)) list.push(Object.assign({}, h, at(h), { hidden: true }, local[h.id] || {}, { id: h.id }));
+  });
+  S.tokens = list; S.reserve = reserve;
   emit('pedine');
   if (isGm() && loaded.pub && loaded.priv && loaded.hid && S.members.length && !merge.migrated) { merge.migrated = true; migrate(); }
   if (isGm()) fogSync();
@@ -104,7 +110,8 @@ const privForm = t => {
   if (Object.keys(sc).length) o.scond = sc;           // condizioni segrete del Master
   return o;
 };
-const fullForm = t => Object.assign(pubForm(t), privForm(t), { hidden: true }, t.fogHidden ? { fogHidden: true } : {});
+const fullForm = t => Object.assign(pubForm(t), privForm(t), { hidden: true }, t.fogHidden ? { fogHidden: true } : {}, t.off ? { off: true, vis: !t.hidden } : {});
+const anyTok = id => S.tokens.find(x => x.id === id) || (S.reserve || []).find(x => x.id === id);
 // i documenti di una pedina (per l'annulla: tutti, perché nascondere/mostrare la sposta da uno all'altro)
 export const tokRefs = id => ['tokens', 'tokenPriv', 'gmTokens'].map(c => ref(c, id));
 // salva la pedina dove deve stare: nascosta (solo Master) oppure visibile (dati pubblici + riservati)
@@ -112,7 +119,7 @@ export const tokRefs = id => ['tokens', 'tokenPriv', 'gmTokens'].map(c => ref(c,
 async function save(t, wasHidden, rec) {
   if (rec) return undoable(rec, tokRefs(t.id), () => save(t, wasHidden));
   const b = writeBatch(db);
-  if (isGm() && t.hidden) {
+  if (isGm() && (t.hidden || t.off)) {             // le pedine fuori gioco stanno sempre tra quelle del Master
     b.set(ref('gmTokens', t.id), fullForm(t)); b.delete(ref('tokens', t.id)); b.delete(ref('tokenPriv', t.id));
   } else {
     b.set(ref('tokens', t.id), pubForm(t)); b.set(ref('tokenPriv', t.id), privForm(t));
@@ -129,7 +136,7 @@ async function createTokens(list, label, given) {
       const b = writeBatch(db);
       list.slice(i, i + 150).forEach((t, j) => {
         const id = ids[i + j];
-        if (t.hidden) b.set(ref('gmTokens', id), fullForm(t));
+        if (t.hidden || t.off) b.set(ref('gmTokens', id), fullForm(t));
         else { b.set(ref('tokens', id), pubForm(t)); b.set(ref('tokenPriv', id), privForm(t)); }
       });
       await b.commit();
@@ -203,13 +210,13 @@ const timers = {};
 // auto: modifica automatica (nebbia), che non va tra le azioni da annullare
 const recFlag = {};
 export function change(id, f, auto) {
-  if (!S.tokens.some(x => x.id === id)) return;
+  if (!anyTok(id)) return;
   local[id] = Object.assign({}, local[id], f);
   if (!auto) recFlag[id] = true;
   merge();
   clearTimeout(timers[id]);
   timers[id] = setTimeout(async () => {
-    const mine = local[id], t = S.tokens.find(x => x.id === id), rec = recFlag[id];
+    const mine = local[id], t = anyTok(id), rec = recFlag[id];
     delete recFlag[id];
     if (!t) return;
     try { await save(t, !!hid[id], rec ? 'Modifica «' + t.name + '»' : ''); } catch (er) { toast(errMsg(er), true); }   // !!hid[id]: era nascosta, va tolta da gmTokens
@@ -417,25 +424,34 @@ function drawArrow(fx, fy, tx, ty, size, color) {
 /* ---------- elenco e scheda della pedina ---------- */
 function renderTokList() {
   const box = $('tlist'); box.innerHTML = '';
-  S.tokens.slice().sort((a, b) => (a.owner ? 0 : 1) - (b.owner ? 0 : 1) || shownName(a).localeCompare(shownName(b))).forEach(t => {
-    const d = document.createElement('div'); d.className = 'titem' + (S.selected === t.id ? ' sel' : '');
-    d.innerHTML = '<span class="sw"></span><span class="n"></span><span class="meta"></span>';
+  const sorted = list => list.slice().sort((a, b) => (a.owner ? 0 : 1) - (b.owner ? 0 : 1) || shownName(a).localeCompare(shownName(b)));
+  const item = t => {
+    const d = document.createElement('div'); d.className = 'titem' + (S.selected === t.id ? ' sel' : '') + (t.off ? ' off' : '');
+    d.innerHTML = '<span class="sw"></span><span class="n"></span>' + (t.off ? '<button class="btn small pri tplay" title="Metti la pedina sulla mappa, al centro della vista' + (t.hidden ? ' (nascosta ai giocatori)' : '') + '">▶ In gioco</button>' : '');
     d.querySelector('.sw').style.background = t.img ? 'center/cover url("' + t.img.replace(/"/g, '%22') + '")' : tokColor(t);
     d.querySelector('.n').textContent = shownName(t);
-    d.querySelector('.meta').textContent = [groupOf(t).length > 1 ? '🔗 gruppo' : '', t.hidden ? (t.fogHidden ? 'nella nebbia' : 'nascosta') : '', t.scene === '*' ? 'tutte le scene' : '', t.maxHp > 0 && t.hp !== undefined ? t.hp + '/' + t.maxHp + ' PF' : '', isGm() ? (t.owner ? memberName(t.owner) : 'Master') : ''].filter(Boolean).join(' · ');
-    d.onclick = () => { select(t.id); centerOn(t); };
+    d.onclick = () => select(t.id);                    // solo la scheda: la mappa resta dov'è
+    const pb = d.querySelector('.tplay'); if (pb) pb.onclick = e => { e.stopPropagation(); playTok(t); };
     box.appendChild(d);
-  });
-  if (!S.tokens.length) box.innerHTML = '<p class="small muted">' + (isGm() ? 'Nessuna pedina: creane una con il pulsante qui sopra.' : 'Il Master non ha ancora messo pedine.') + '</p>';
+  };
+  const res = isGm() ? S.reserve || [] : [];
+  if (res.length) { const h = document.createElement('div'); h.className = 'tsec'; h.textContent = 'Pronte (fuori gioco)'; box.appendChild(h); sorted(res).forEach(item); }
+  if (res.length && S.tokens.length) { const h = document.createElement('div'); h.className = 'tsec'; h.textContent = 'In gioco'; box.appendChild(h); }
+  sorted(S.tokens).forEach(item);
+  if (!S.tokens.length && !res.length) box.innerHTML = '<p class="small muted">' + (isGm() ? 'Nessuna pedina: creane una con il pulsante qui sopra.' : 'Il Master non ha ancora messo pedine.') + '</p>';
 }
+let editing = false;
 function renderEditor() {
-  const ed = $('editor'), t = S.tokens.find(x => x.id === S.selected);
+  const ed = $('editor'), t = anyTok(S.selected);
+  if (editing && t && ed.dataset.id === t.id) return;
   if (!t) { if (ed.dataset.id && ed.dataset.id === S.selected && !ed.hidden) return; ed.hidden = true; ed.dataset.id = ''; return; }   // sparita per un attimo: la scheda resta
   if (!isGm() && t.owner !== S.user.uid) { ed.hidden = true; ed.dataset.id = ''; return; }
   ed.hidden = false;
   if (ed.dataset.id === t.id && ed.contains(document.activeElement) && document.activeElement.tagName !== 'BUTTON') return;   // non disturbare mentre si scrive
   ed.dataset.id = t.id;
-  const set = f => change(t.id, f);
+  // modifica fatta dalla scheda stessa: la scheda già mostra il valore nuovo, non va ridisegnata (perderebbe il cursore,
+  // per esempio passando dal nome al campo dopo con Tab)
+  const set = f => { editing = true; try { change(t.id, f); } finally { editing = false; } };
   if (!isGm()) {
     ed.innerHTML = '<h3 style="margin-top:0"></h3><div id="barsEd"></div><p class="small muted">Condizioni: tasto destro sulla pedina.</p>';
     ed.querySelector('h3').textContent = t.name;
@@ -453,7 +469,7 @@ function renderEditor() {
       '<div class="row"><label>Controllata da</label><select id="eOwner">' + opts + '</select></div>' +
       (isPlayer(t.owner) ? '' : '<div class="row"><label style="min-width:0"><input type="checkbox" id="eNv"> Nome visibile ai giocatori</label></div>') +
       '<div class="row"><label style="min-width:0"><input type="checkbox" id="eAll"> Presente in tutte le scene (PG, compagni)</label></div>' +
-      '<div class="row"><label style="min-width:0"><input type="checkbox" id="eHid"> Nascosta ai giocatori' + (t.fogHidden ? ' (dalla nebbia)' : '') + '</label>' +
+      '<div class="row"><label style="min-width:0"><input type="checkbox" id="eHid"> ' + (t.off ? 'Entra in gioco nascosta' : 'Nascosta ai giocatori') + (t.fogHidden ? ' (dalla nebbia)' : '') + '</label>' +
       '<button class="btn danger" id="eDel" style="margin-left:auto">Elimina</button></div>' +
       '<div id="barsEd"></div>';
     ed.querySelector('#eName').value = t.name; ed.querySelector('#eColor').value = tokColor(t);
@@ -537,21 +553,28 @@ function dropImage(path, exceptId) {
   if (!used) deleteTokenImage(path);
 }
 
+// Nuova pedina: va nell'elenco, pronta ma fuori gioco; il Master la compila e poi la mette sulla mappa con «▶ In gioco»
 $('addTok').onclick = async () => {
+  try {
+    const [id] = await createTokens([{ name: 'Mostro', color: '', x: 0, y: 0, size: 1, owner: '', hp: 10, maxHp: 10, bars: [], scene: S.scene, hidden: true, off: true }], 'Nuova pedina');
+    select(id);
+  } catch (er) { toast(errMsg(er), true); }
+};
+// mette in gioco una pedina pronta: casella libera più vicina al centro della vista, nella scena che si sta guardando
+async function playTok(t) {
   const r = vp.getBoundingClientRect(), g = grid(), c = toWorld({ clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 });
   let x = Math.max(0, Math.floor((c.x - g.ox) / g.size)), y = Math.max(0, Math.floor((c.y - g.oy) / g.size));
   // casella libera più vicina al centro, così le pedine nuove non si sovrappongono
-  const busy = (cx, cy) => S.tokens.some(t => cx >= t.x && cx < t.x + (t.size || 1) && cy >= t.y && cy < t.y + (t.size || 1));
+  const sz = t.size >= 1 ? t.size : 1, busy = (cx, cy) => S.tokens.some(o => cx < o.x + (o.size || 1) && cx + sz > o.x && cy < o.y + (o.size || 1) && cy + sz > o.y);
   search: for (let rad = 0; rad < 30; rad++) for (let dy = -rad; dy <= rad; dy++) for (let dx = -rad; dx <= rad; dx++) {
     if (Math.max(Math.abs(dx), Math.abs(dy)) !== rad || x + dx < 0 || y + dy < 0) continue;
     if (!busy(x + dx, y + dy)) { x += dx; y += dy; break search; }
   }
-  // la pedina nuova nasce nascosta ai giocatori: il Master la prepara e poi la mostra
-  try {
-    const [id] = await createTokens([{ name: 'Mostro', color: '', x, y, size: 1, owner: '', hp: 10, maxHp: 10, bars: [], scene: S.scene, hidden: true }], 'Nuova pedina');
-    select(id);
-  } catch (er) { toast(errMsg(er), true); }
-};
+  const nt = Object.assign({}, t, { x, y, scene: t.scene === '*' ? '*' : S.scene, off: false });
+  delete local[t.id];
+  try { await save(nt, true, 'Metti in gioco «' + t.name + '»'); select(t.id); }
+  catch (er) { toast(errMsg(er), true); }
+}
 $('meBtn').onclick = () => { const t = S.tokens.find(x => x.owner === S.user.uid && !x.hidden); if (t) { centerOn(t); select(t.id); } };
 
 const renderAll = () => { renderTokens(); renderTokList(); renderEditor(); };

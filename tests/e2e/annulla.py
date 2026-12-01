@@ -30,7 +30,7 @@ with sync_playwright() as p:
         e=A.locator('#tokens .token:has-text("%s")'%name).first.bounding_box(); z=A.evaluate("(async()=>{const m=await import('/js/gioco/stato.js');return m.S.cam.z*m.grid().size})()")
         x=e['x']+e['width']/2; y=e['y']+e['height']/2; A.mouse.move(x,y); A.mouse.down(); A.mouse.move(x+dc*z/2,y+dr*z/2,steps=4); A.mouse.move(x+dc*z,y+dr*z,steps=4); A.mouse.up(); A.wait_for_timeout(1200)
     # nuova pedina → annulla → ripeti
-    A.click('[data-pane=pTok]'); A.click('#addTok'); A.wait_for_timeout(900); print('creata:',toks())
+    A.click('[data-pane=pTok]'); A.click('#addTok'); A.wait_for_timeout(900); A.click('#tlist .titem.off .tplay'); A.wait_for_timeout(500); print('creata:',toks())
     key('Control+z'); print('Ctrl+Z:',toks(),'|',A.inner_text('#toast')); assert toks()==[]
     key('Control+y'); print('Ctrl+Y:',toks()); assert len(toks())==1
     # nome, poi annulla
@@ -45,7 +45,7 @@ with sync_playwright() as p:
     key('Control+z'); print('annulla oggetto:',props()); assert props()==[]
     key('Control+y'); A.wait_for_timeout(300); A.keyboard.press('Escape'); A.keyboard.press('Escape'); A.wait_for_timeout(300)
     # seconda pedina
-    A.evaluate("(async()=>{const m=await import('/js/gioco/menu.js');m.setTool('move')})()"); A.click('#addTok'); A.wait_for_timeout(900)
+    A.evaluate("(async()=>{const m=await import('/js/gioco/menu.js');m.setTool('move')})()"); A.click('#addTok'); A.wait_for_timeout(900); A.click('#tlist .titem.off .tplay'); A.wait_for_timeout(500)
     print('pedine:',toks(),'oggetti',props())
     # strumento Seleziona: rettangolo su tutto
     A.click('#toolBtn'); A.click('#toolMenu [data-tool=select]'); A.wait_for_timeout(200)

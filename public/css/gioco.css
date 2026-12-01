@@ -736,3 +736,8 @@ html[data-theme=light] .roll.max .tot,html[data-theme=light] .rpop.max .rt{color
   #emptyMap .card{padding:6px 10px}
   #emptyMap h2{font-size:13px}#emptyMap p{font-size:11px}
 }
+
+/* elenco pedine: sezioni e pedine pronte (fuori gioco) con il pulsante per metterle sulla mappa */
+.tsec{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted,#b9a98a);margin:10px 2px 4px}
+.titem.off .n{opacity:.85;font-style:italic}
+.titem .tplay{margin-left:auto;flex:none;padding:3px 8px}
