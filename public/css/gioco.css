@@ -739,5 +739,15 @@ html[data-theme=light] .roll.max .tot,html[data-theme=light] .rpop.max .rt{color
 
 /* elenco pedine: sezioni e pedine pronte (fuori gioco) con il pulsante per metterle sulla mappa */
 .tsec{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted,#b9a98a);margin:10px 2px 4px}
-.titem.off .n{opacity:.85;font-style:italic}
+.titem.off{opacity:.62;cursor:grab}
+.titem.off:hover{opacity:.9}
+.titem .tpause{font-size:12px;flex:none}
+.thint{margin:0 2px 6px}
+/* pedina trascinata dall'elenco: segue il puntatore, verde sopra la mappa */
+.tghost{position:fixed;z-index:100;pointer-events:none;transform:translate(-50%,-50%);display:flex;gap:6px;align-items:center;padding:4px 10px 4px 4px;border-radius:999px;background:rgba(20,16,12,.92);border:2px solid #7a6a50;color:#fff;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.5)}
+.tghost.ok{border-color:#4ade80}
+.tghost .sw{width:24px;height:24px;border-radius:50%;flex:none}
+/* pedina della mappa portata sul pannello: rilasciando torna tra le pronte */
+#side.dropOut{outline:3px dashed #d4a24c;outline-offset:-6px}
+#side.dropOut::after{content:'Rilascia qui per togliere dal campo';position:absolute;left:50%;top:40%;transform:translateX(-50%);background:rgba(20,16,12,.95);color:#f3d58c;padding:10px 16px;border-radius:10px;font-weight:600;pointer-events:none;z-index:20}
 .titem .tplay{margin-left:auto;flex:none;padding:3px 8px}

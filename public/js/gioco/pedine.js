@@ -390,6 +390,7 @@ function dragMove(e) {
   const bad = (x, y, sz) => onProp(x, y, sz) || !areaClear(x, y, sz);
   const blocked = !isGm() && (bad(cx, cy, drag.size) || drag.others.some(o => bad(o.t.x + ddx, o.t.y + ddy, o.t.size || 1)));
   drag.el.classList.toggle('blocked', blocked);
+  if (isGm()) $('side').classList.toggle('dropOut', overSide(e));     // sopra il pannello: rilasciando torna tra le pronte
   drawArrow(drag.fx, drag.fy, cx, cy, drag.size, blocked ? '#e5534b' : drag.color);
 }
 // casella (o mezza casella per le minuscole) dove cade la pedina trascinata di dx, dy pixel
@@ -398,14 +399,22 @@ function snap(d, dx, dy) {
   if (d.step === 1 && d.size < 1) return [d.fx + Math.round(dx / g.size), d.fy + Math.round(dy / g.size)].map(v => Math.max(0, v));   // minuscola in un gruppo: a caselle intere
   return [q((d.left + dx - g.ox) / g.size), q((d.top + dy - g.oy) / g.size)];
 }
-async function dragEnd() {
+// il puntatore è sopra il pannello laterale (elenco delle pedine…)?
+const overSide = e => { const el = e && document.elementFromPoint(e.clientX, e.clientY); return !!(el && el.closest('#side')); };
+async function dragEnd(e) {
   window.removeEventListener('pointermove', dragMove); window.removeEventListener('pointerup', dragEnd); window.removeEventListener('pointercancel', dragEnd);
-  const d = drag; drag = null;
+  const d = drag; drag = null; $('side').classList.remove('dropOut');
   $('arrows').querySelectorAll('.live').forEach(x => x.remove());
   if (!d) return;
   d.el.classList.remove('dragging', 'blocked');
   d.others.forEach(o => o.el.classList.remove('dragging'));
   if (!d.moved) return renderTokens();
+  // Master: pedina lasciata sul pannello laterale = togli dal campo (con il suo gruppo, se si trascinava insieme)
+  if (isGm() && e && e.type === 'pointerup' && overSide(e)) {
+    renderTokens();
+    try { await retireTokens([d.id].concat(d.others.map(o => o.t.id))); toast('Tornata tra le pedine pronte (Ctrl+Z per annullare)'); } catch (er) { toast(errMsg(er), true); }
+    return;
+  }
   const [x, y] = snap(d, parseFloat(d.el.style.left) - d.left, parseFloat(d.el.style.top) - d.top);
   const t = S.tokens.find(k => k.id === d.id);
   if (t && !isGm()) {
@@ -446,15 +455,20 @@ function renderTokList() {
   const sorted = list => list.slice().sort((a, b) => (a.owner ? 0 : 1) - (b.owner ? 0 : 1) || shownName(a).localeCompare(shownName(b)));
   const item = t => {
     const d = document.createElement('div'); d.className = 'titem' + (S.selected === t.id ? ' sel' : '') + (t.off ? ' off' : '');
-    d.innerHTML = '<span class="sw"></span><span class="n"></span>' + (t.off ? '<button class="btn small pri tplay" title="Metti la pedina sulla mappa, al centro della vista' + (t.hidden ? ' (nascosta ai giocatori)' : '') + '">▶ In gioco</button>' : '');
+    d.innerHTML = (t.off ? '<span class="tpause" title="Fuori gioco">⏸</span>' : '') + '<span class="sw"></span><span class="n"></span>' + (t.off ? '<button class="btn small pri tplay" title="Metti la pedina sulla mappa, al centro della vista' + (t.hidden ? ' (nascosta ai giocatori)' : '') + '">▶ In gioco</button>' : '');
     d.querySelector('.sw').style.background = t.img ? 'center/cover url("' + t.img.replace(/"/g, '%22') + '")' : tokColor(t);
     d.querySelector('.n').textContent = shownName(t);
-    d.onclick = () => select(t.id);                    // solo la scheda: la mappa resta dov'è
+    d.onclick = () => { if (listDrag.justDropped) return; select(t.id); };   // solo la scheda: la mappa resta dov'è
+    if (t.off) d.addEventListener('pointerdown', e => listDown(e, t));
     const pb = d.querySelector('.tplay'); if (pb) pb.onclick = e => { e.stopPropagation(); playTok(t); };
     box.appendChild(d);
   };
   const res = isGm() ? S.reserve || [] : [];
-  if (res.length) { const h = document.createElement('div'); h.className = 'tsec'; h.textContent = 'Pronte (fuori gioco)'; box.appendChild(h); sorted(res).forEach(item); }
+  if (res.length) {
+    const h = document.createElement('div'); h.className = 'tsec'; h.textContent = 'Pronte (fuori gioco)'; box.appendChild(h);
+    const hint = document.createElement('p'); hint.className = 'small muted thint'; hint.textContent = 'Trascinale sulla mappa (o ▶) per metterle in gioco; trascina una pedina dalla mappa qui per toglierla dal campo.'; box.appendChild(hint);
+    sorted(res).forEach(item);
+  }
   if (res.length && S.tokens.length) { const h = document.createElement('div'); h.className = 'tsec'; h.textContent = 'In gioco'; box.appendChild(h); }
   sorted(S.tokens).forEach(item);
   if (!S.tokens.length && !res.length) box.innerHTML = '<p class="small muted">' + (isGm() ? 'Nessuna pedina: creane una con il pulsante qui sopra.' : 'Il Master non ha ancora messo pedine.') + '</p>';
@@ -583,12 +597,45 @@ $('addTok').onclick = async () => {
   } catch (er) { toast(errMsg(er), true); }
 };
 // mette in gioco una pedina pronta: casella libera più vicina al centro della vista, nella scena che si sta guardando
-async function playTok(t) {
+// trascinare una pedina pronta dall'elenco alla mappa: entra in gioco nella casella dove la lasci
+const listDrag = { justDropped: false };
+function listDown(e, t) {
+  if (e.button !== 0 || e.target.closest('.tplay') || S.mode3d) return;
+  const sx = e.clientX, sy = e.clientY;
+  let ghost = null;
+  const mv = ev => {
+    if (!ghost) {
+      if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return;
+      ghost = document.createElement('div'); ghost.className = 'tghost';
+      ghost.innerHTML = '<span class="sw"></span><span></span>';
+      ghost.querySelector('.sw').style.background = t.img ? 'center/cover url("' + t.img.replace(/"/g, '%22') + '")' : tokColor(t);
+      ghost.lastChild.textContent = shownName(t);
+      document.body.appendChild(ghost);
+    }
+    ghost.style.left = ev.clientX + 'px'; ghost.style.top = ev.clientY + 'px';
+    const el = document.elementFromPoint(ev.clientX, ev.clientY);
+    ghost.classList.toggle('ok', !!(el && el.closest('#viewport') && !el.closest('#side, #toolbar, #propPanel')));
+    ev.preventDefault();
+  };
+  const up = ev => {
+    window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
+    if (!ghost) return;
+    const ok = ghost.classList.contains('ok'); ghost.remove();
+    listDrag.justDropped = true; setTimeout(() => { listDrag.justDropped = false; }, 0);
+    if (!ok || ev.type !== 'pointerup') return;
+    const g = grid(), p = toWorld(ev), sz = t.size >= 1 ? t.size : 1;
+    playTok(t, { x: Math.max(0, Math.round((p.x - g.ox) / g.size - sz / 2)), y: Math.max(0, Math.round((p.y - g.oy) / g.size - sz / 2)) });
+  };
+  window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
+}
+// at = { x, y } casella scelta (trascinata sulla mappa); senza, la casella libera più vicina al centro della vista
+async function playTok(t, at) {
   const r = vp.getBoundingClientRect(), g = grid(), c = toWorld({ clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 });
   let x = Math.max(0, Math.floor((c.x - g.ox) / g.size)), y = Math.max(0, Math.floor((c.y - g.oy) / g.size));
+  if (at) { x = at.x; y = at.y; }
   // casella libera più vicina al centro, così le pedine nuove non si sovrappongono
   const sz = t.size >= 1 ? t.size : 1, busy = (cx, cy) => S.tokens.some(o => cx < o.x + (o.size || 1) && cx + sz > o.x && cy < o.y + (o.size || 1) && cy + sz > o.y);
-  search: for (let rad = 0; rad < 30; rad++) for (let dy = -rad; dy <= rad; dy++) for (let dx = -rad; dx <= rad; dx++) {
+  if (!at) search: for (let rad = 0; rad < 30; rad++) for (let dy = -rad; dy <= rad; dy++) for (let dx = -rad; dx <= rad; dx++) {
     if (Math.max(Math.abs(dx), Math.abs(dy)) !== rad || x + dx < 0 || y + dy < 0) continue;
     if (!busy(x + dx, y + dy)) { x += dx; y += dy; break search; }
   }

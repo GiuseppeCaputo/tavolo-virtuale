@@ -48,6 +48,8 @@ with sync_playwright() as p:
     print('tiro dall\'anteprima: gmRolls',len(col(A,'gmRolls')),'rolls',len(col(A,'rolls')),'| ultimo',[ (r['label'],r['formula']) for r in col(A,'gmRolls')][-1:])
     A.fill('#bQty','3'); A.select_option('#bHp','roll'); A.click('#bAdd'); A.wait_for_timeout(1500)
     pr=A.evaluate("import('/js/gioco/stato.js').then(m=>[(m.S.reserve||[]).length,m.S.tokens.length])"); print('Crea pedina: pronte, in gioco',pr); assert pr==[3,0] and 'Crea pedina' in A.inner_text('#bAdd')
+    A.fill('#bQty','1'); A.check('#bNow'); A.click('#bAdd'); A.wait_for_timeout(1200); pr2=A.evaluate("import('/js/gioco/stato.js').then(m=>[(m.S.reserve||[]).length,m.S.tokens.length])"); print('Metti subito in gioco:',pr2); assert pr2==[3,1]
+    A.evaluate("import('/js/gioco/pedine.js').then(m=>import('/js/gioco/stato.js').then(s=>m.deleteTokens(s.S.tokens.map(t=>t.id))))"); A.wait_for_timeout(800); A.uncheck('#bNow'); A.fill('#bQty','3')
     A.evaluate("(async()=>{for(let i=0;i<30;i++){const b=document.querySelector('#tlist .tplay');if(!b)break;b.click();await new Promise(r=>setTimeout(r,500))}})()")
     g=col(A,'gmTokens'); print('aggiunti 3 nascosti:',sorted((t['name'],t['hp'],t['mon'],t['size']) for t in g),'| giocatore vede',toks(B))
     A.fill('#bQty','1'); A.select_option('#bHp','avg'); A.uncheck('#bHid'); A.click('#bAdd'); A.wait_for_timeout(1500); A.evaluate("(async()=>{for(let i=0;i<30;i++){const b=document.querySelector('#tlist .tplay');if(!b)break;b.click();await new Promise(r=>setTimeout(r,500))}})()")

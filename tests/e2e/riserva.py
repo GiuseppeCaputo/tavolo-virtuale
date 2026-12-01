@@ -50,6 +50,15 @@ with sync_playwright() as p:
     A.click('#eRet'); A.wait_for_timeout(1000); r=A.evaluate("import('/js/gioco/stato.js').then(m=>(m.S.reserve||[]).map(t=>t.name).sort())"); print('tolta dal campo:',nm,'| pronte',r); assert nm in r and ntok(A)==n0
     A.click('#tlist .titem:has-text("Ogre") .n'); A.wait_for_timeout(300); A.click('#eDel'); A.click('#eDel'); A.wait_for_timeout(1000)
     r=A.evaluate("import('/js/gioco/stato.js').then(m=>(m.S.reserve||[]).map(t=>t.name))"); print('Ogre eliminato del tutto:',r); assert 'Ogre' not in r
+    # trascinare dall'elenco alla mappa: entra in gioco dove la lasci; dalla mappa al pannello: torna tra le pronte
+    A.click('#addTok'); A.wait_for_timeout(700); A.fill('#eName','Lupo'); A.press('#eName','Tab'); A.wait_for_timeout(700)
+    g=A.evaluate("import('/js/gioco/stato.js').then(s=>{const g=s.grid();return [g.ox,g.oy,g.size]})"); ox,oy,gs=g
+    A.locator('#tlist .titem.off:has-text("Lupo")').scroll_into_view_if_needed(); it=A.locator('#tlist .titem.off:has-text("Lupo") .n').bounding_box(); tx,ty=scr(A,ox+6.5*gs,oy+4.5*gs)
+    A.mouse.move(it['x']+10,it['y']+8); A.mouse.down(); A.mouse.move(it['x']-40,it['y']+8,steps=4); A.mouse.move(tx,ty,steps=10); A.mouse.up(); A.wait_for_timeout(1200)
+    lp=[t for t in A.evaluate("import('/js/gioco/stato.js').then(m=>m.S.tokens.map(t=>[t.name,t.x,t.y]))") if t[0]=='Lupo']; print('Lupo trascinato sulla mappa:',lp); assert lp==[['Lupo',6,4]]
+    el=A.locator('#tokens .token:has-text("Lupo")').bounding_box(); sd=A.locator('#side').bounding_box()
+    A.mouse.move(el['x']+el['width']/2,el['y']+el['height']/2); A.mouse.down(); A.mouse.move(sd['x']+80,sd['y']+300,steps=12); out=A.evaluate("document.getElementById('side').classList.contains('dropOut')"); A.mouse.up(); A.wait_for_timeout(1200)
+    r=A.evaluate("import('/js/gioco/stato.js').then(m=>[(m.S.reserve||[]).map(t=>t.name),m.S.tokens.map(t=>t.name)])"); print('Lupo portato sul pannello (evidenziato',out,'):',r); assert out and 'Lupo' in r[0] and 'Lupo' not in r[1]
     # Seleziona: tasto destro su un punto libero sposta la mappa; clic su un muro apre la sua finestrella
     A.evaluate("import('/js/gioco/menu.js').then(m=>m.setTool('select'))"); A.wait_for_timeout(200)
     c0=cam(); A.mouse.move(900,600); A.mouse.down(button='right'); A.mouse.move(800,550,steps=5); A.mouse.up(button='right'); A.wait_for_timeout(200)
