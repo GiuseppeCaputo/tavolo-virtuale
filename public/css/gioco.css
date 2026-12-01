@@ -13,6 +13,8 @@ button,input,select{font:inherit;color:inherit}
 #viewport{user-select:none;-webkit-user-select:none;position:relative;flex:1;overflow:hidden;background:radial-gradient(circle at 50% 40%,#2a251d 0,#14120e 70%);touch-action:none;cursor:grab}
 #viewport.panning{cursor:grabbing}
 #world{position:absolute;left:0;top:0;transform-origin:0 0}
+/* mentre la mappa si sposta o zooma è un livello della scheda video: niente ridisegno a ogni fotogramma */
+#world.moving{will-change:transform}
 #mapBg{position:absolute;left:0;top:0;background:#3b3428;
   background-image:linear-gradient(45deg,#3f382b 25%,transparent 25%,transparent 75%,#3f382b 75%),linear-gradient(45deg,#3f382b 25%,transparent 25%,transparent 75%,#3f382b 75%);
   background-size:40px 40px;background-position:0 0,20px 20px}
@@ -31,8 +33,7 @@ button,input,select{font:inherit;color:inherit}
 #propCatName{margin:0 0 4px 2px;font-weight:600}
 /* icone degli oggetti sulla mappa: un bordino scuro e uno chiaro le staccano da qualsiasi sfondo;
    le piccole e le basse (fiori, sentieri, oggetti) hanno un alone chiaro più marcato */
-#propsLayer .pimg{filter:drop-shadow(0 0 1px rgba(0,0,0,.95)) drop-shadow(0 1px 2px rgba(0,0,0,.6))}
-#propsLayer .pimg.pthin{filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 1.5px rgba(255,240,200,.9)) drop-shadow(0 1px 2px rgba(0,0,0,.8))}
+/* contorno delle icone: è già dentro l'immagine (i filtri drop-shadow rallentavano molto il telefono) */
 #propsClear{margin-left:auto;padding:3px 8px}
 #build3dBtn.on{background:rgba(212,175,55,.25);border-color:var(--gold)}
 /* la finestra cresce con gli oggetti della categoria (scorre solo se lo schermo è davvero basso) */

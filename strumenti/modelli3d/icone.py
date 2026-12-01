@@ -40,6 +40,25 @@ window.icona = async (id, W, D) => {
 window.pronto = true;
 </script></body></html>'''
 
+# Contorno scuro (e alone chiaro per gli oggetti sottili o piccoli) disegnato dentro l'icona: prima lo faceva il CSS
+# con drop-shadow, che sul telefono rallentava molto lo spostamento della mappa. Margine PAD per lato
+# (lo stesso ICON_PAD di oggetti.js, che allarga l'immagine della stessa quantità).
+PAD = .08
+def contorno(im, chiaro):
+    from PIL import ImageFilter
+    w, h = im.size; px, py = round(w * PAD), round(h * PAD)
+    tela = Image.new('RGBA', (w + 2 * px, h + 2 * py), (0, 0, 0, 0)); tela.paste(im, (px, py))
+    a = tela.getchannel('A'); r = max(2, round(max(w, h) * .012))
+    def strato(col, rad, blur, forza):
+        m = a.filter(ImageFilter.MaxFilter(rad * 2 + 1)).filter(ImageFilter.GaussianBlur(blur))
+        m = m.point(lambda v: min(255, int(v * forza)))
+        s = Image.new('RGBA', tela.size, col); s.putalpha(m); return s
+    base = Image.new('RGBA', tela.size, (0, 0, 0, 0))
+    base = Image.alpha_composite(base, strato((0, 0, 0, 255), r + 1, r * 1.2, .75))
+    if chiaro: base = Image.alpha_composite(base, strato((255, 244, 214, 255), r, r * .6, 1.0))
+    base = Image.alpha_composite(base, strato((0, 0, 0, 255), max(1, r // 2), .6, 1.0))
+    return Image.alpha_composite(base, tela)
+
 with sync_playwright() as p:
     b = p.chromium.launch(args=['--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist'])
     pg = b.new_page(); errs = []
@@ -51,7 +70,8 @@ with sync_playwright() as p:
     for m in MODELLI:
         W, D = max(m['vis'][0], .05), max(m['vis'][1], .05)
         url = pg.evaluate('([i,w,d])=>icona(i,w,d)', [m['id'], W, D])
-        im = Image.open(io.BytesIO(base64.b64decode(url.split(',')[1])))
+        im = Image.open(io.BytesIO(base64.b64decode(url.split(',')[1]))).convert('RGBA')
+        im = contorno(im, m.get('pass') or max(W, D) < .6)
         f = os.path.join(OUT, m['id'] + '.webp'); im.save(f, 'WEBP', quality=85, method=6); tot += os.path.getsize(f)
     print(len(MODELLI), 'icone,', round(tot / 1024), 'KB', '| errori', errs[:3])
     b.close()

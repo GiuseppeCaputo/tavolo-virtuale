@@ -3,7 +3,14 @@
 import { $, vp, world, S, grid, select, tools, emit, hooks } from './stato.js';
 
 const cam = S.cam;
-export function applyCam() { world.style.transform = `translate(${cam.x}px,${cam.y}px) scale(${cam.z})`; emit('camera'); }
+// durante il movimento la mappa diventa un livello della scheda video (fluido sul telefono); poco dopo l'ultimo
+// movimento torna normale e si ridisegna nitida alla nuova grandezza
+let stillT = 0;
+export function applyCam() {
+  world.style.transform = `translate(${cam.x}px,${cam.y}px) scale(${cam.z})`;
+  world.classList.add('moving'); clearTimeout(stillT); stillT = setTimeout(() => world.classList.remove('moving'), 250);
+  emit('camera');
+}
 export function fit() {
   const r = vp.getBoundingClientRect(), b = S.board;
   cam.z = Math.max(.1, Math.min(3, Math.min(r.width / b.w, r.height / b.h) * .95));

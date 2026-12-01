@@ -117,6 +117,7 @@ export function propAt(p) {
 let selId = null, lastKey = '';
 let kind = null, rotP = 0, sP = 1;       // oggetto scelto nel pannello (nessuno = non si piazza niente), rotazione e grandezza
 const editing = () => S.tool === 'props' && isGm() && !!S.mode3d;   // solo in 3D
+const ICON_PAD = .08;                         // margine per lato delle icone (contorno già disegnato dentro, vedi icone.py)
 function propShape(parent, k, x, y, rot, s, ghost) {
   const g = grid(), u = g.size / 1.5 * s, f = PROP_FOOT[k] || [1, 1, 'r', 0];
   const W = Math.max(f[0] * u, 10), D = Math.max(f[1] * u, 10);
@@ -128,7 +129,8 @@ function propShape(parent, k, x, y, rot, s, ghost) {
     const vw = Math.max(md.vis[0] * up * u, 8), vd = Math.max(md.vis[1] * up * u, 8);
     if (ghost) svgEl(grp, md.tonda ? 'ellipse' : 'rect', md.tonda ? { cx: 0, cy: 0, rx: W / 2, ry: D / 2, fill: 'rgba(212,162,76,.18)', stroke: '#d4a24c', 'stroke-dasharray': '4 3' }
       : { x: -W / 2, y: -D / 2, width: W, height: D, fill: 'rgba(212,162,76,.18)', stroke: '#d4a24c', 'stroke-dasharray': '4 3' });
-    const im = svgEl(grp, 'image', { x: -vw / 2, y: -vd / 2, width: vw, height: vd, preserveAspectRatio: 'none', class: 'pimg' + (up > 1 || md.pass ? ' pthin' : '') });
+    const pw = vw * (1 + 2 * ICON_PAD), pd = vd * (1 + 2 * ICON_PAD);
+    const im = svgEl(grp, 'image', { x: -pw / 2, y: -pd / 2, width: pw, height: pd, preserveAspectRatio: 'none', class: 'pimg' });
     im.setAttribute('href', icon(k));
     return grp;
   }
