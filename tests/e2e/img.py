@@ -38,7 +38,7 @@ with sync_playwright() as p:
     import base64; open(OUT+'prova.png','wb').write(base64.b64decode(png))
     def st(pg): return pg.evaluate("Object.keys(JSON.parse(localStorage.fakeSt||'{}')).filter(k=>/\\/tokens\\//.test(k))")
     def faces(pg): return pg.evaluate("[...document.querySelectorAll('#tokens .token')].map(e=>[e.querySelector('.nm').textContent, !e.querySelector('.face').hidden && !!e.querySelector('.face').getAttribute('src'), e.classList.contains('hasImg'), getComputedStyle(e.querySelector('.ini')).display])")
-    A.click('#addTok'); A.wait_for_timeout(600); A.click('#tlist .titem.off .tplay'); A.wait_for_timeout(500)
+    A.click('#addTok'); A.wait_for_timeout(600); A.click('#ePlay'); A.wait_for_timeout(500)
     A.fill('#eName','Orco'); A.press('#eName','Tab'); A.wait_for_timeout(600)
     print('riga immagine (Master):',A.is_visible('#eImg') or A.locator('#eImg').count()==1,'| ✕ visibile:',A.is_visible('#eImgDel'))
     A.set_input_files('#eImg',OUT+'prova.png'); A.wait_for_timeout(500)
@@ -62,7 +62,7 @@ with sync_playwright() as p:
     A.set_input_files('#eImg',OUT+'prova.png'); A.wait_for_timeout(400); A.click('#cropOk'); A.wait_for_timeout(1500)
     new=st(A); print('sostituita: file',len(new),'| vecchio eliminato',old[0] not in new)
     # il giocatore non ha la riga dell'immagine nella scheda della sua pedina
-    A.click('#addTok'); A.wait_for_timeout(600); A.click('#tlist .titem.off .tplay'); A.wait_for_timeout(500); A.fill('#eName','Marco il Nano'); A.press('#eName','Tab'); A.wait_for_timeout(400)
+    A.click('#addTok'); A.wait_for_timeout(600); A.click('#ePlay'); A.wait_for_timeout(500); A.fill('#eName','Marco il Nano'); A.press('#eName','Tab'); A.wait_for_timeout(400)
     A.select_option('#eOwner',label='Marco'); A.wait_for_timeout(400); A.uncheck('#eHid'); A.wait_for_timeout(900)
     B.click('#tokens .token:has-text("Marco il Nano")'); B.wait_for_timeout(400)
     print('scheda giocatore: riga immagine',B.locator('#editor #eImg').count(),'| barre',B.locator('#editor #barsEd').count())

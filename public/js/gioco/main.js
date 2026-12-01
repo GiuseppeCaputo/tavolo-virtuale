@@ -3,7 +3,7 @@
 // I dati di mappa, muri, oggetti, disegni, ping e nebbia appartengono a una SCENA: il Master guarda la scena
 // che sta preparando, i giocatori sempre quella «in onda» (tables/{id}.active). Cambiando scena ci si ricollega.
 import { auth, db, onAuthStateChanged, doc, collection, getDoc, onSnapshot, query, orderBy, limit, where } from '../firebase.js';
-import { $, S, tid, DEFAULT_BOARD, isGm, emit, toast, errMsg, hooks, sp } from './stato.js';
+import { $, S, tid, DEFAULT_BOARD, isGm, emit, toast, errMsg, hooks, sp, select } from './stato.js';
 import './camera.js';
 import './mappa.js';
 import { setPubTokens, setPrivTokens, setHidTokens } from './pedine.js';
@@ -132,4 +132,8 @@ export function showPane(id) {
   document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x.dataset.pane === id));
   document.querySelectorAll('.pane').forEach(p => p.classList.toggle('on', p.id === id));
 }
-document.querySelectorAll('.tab').forEach(t => t.onclick = () => showPane(t.dataset.pane));
+// aprendo la scheda Pedine (con un clic vero) si chiude la scheda dell'ultima pedina: si vede l'elenco intero
+document.querySelectorAll('.tab').forEach(t => t.onclick = e => {
+  if (e.isTrusted && t.dataset.pane === 'pTok' && !t.classList.contains('on') && S.selected) select(null);
+  showPane(t.dataset.pane);
+});

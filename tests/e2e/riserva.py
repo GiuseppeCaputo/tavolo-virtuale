@@ -34,16 +34,21 @@ with sync_playwright() as p:
     A.click('#addTok'); A.wait_for_timeout(700); A.fill('#eName','Goblin arciere'); A.press('#eName','Tab'); A.wait_for_timeout(300); A.uncheck('#eHid'); A.wait_for_timeout(700)
     A.click('#addTok'); A.wait_for_timeout(700); A.fill('#eName','Ogre'); A.press('#eName','Tab'); A.wait_for_timeout(700)
     off=[(t['name'],t.get('off'),t.get('vis')) for t in col(A,'gmTokens')]; print('pronte:',off,'| sulla mappa:',ntok(A)-n0); assert sorted(off)==[('Goblin arciere',True,True),('Ogre',True,False)] and ntok(A)==n0
-    print('elenco:',A.inner_text('#tlist').replace('\n',' | ')); assert 'PRONTE' in A.inner_text('#tlist').upper() and A.locator('#tlist .titem.off .tplay').count()==2
+    print('elenco:',A.inner_text('#tlist').replace('\n',' | ')); assert 'PRONTE' in A.inner_text('#tlist').upper() and A.locator('#tlist .titem.off').count()==2 and A.locator('#tlist .tplay').count()==0
     # clic nell'elenco: si apre la scheda, la mappa non si sposta
     c0=cam(); A.click('#tlist .titem:has-text("Ogre") .n'); A.wait_for_timeout(400); print('mappa ferma:',c0,cam()); assert c0==cam() and A.is_visible('#editor')
     # ▶ In gioco: sulla mappa, visibile ai giocatori se non era «nascosta»
-    A.click('#tlist .titem:has-text("Goblin arciere") .tplay'); A.wait_for_timeout(1200)
+    A.click('#tlist .titem:has-text("Goblin arciere") .n'); A.wait_for_timeout(300)
+    # la scheda si apre subito sotto la pedina scelta
+    pos=A.evaluate("(()=>{const l=[...document.getElementById('tlist').children];const i=l.findIndex(e=>e.classList.contains('sel'));return [i,l.indexOf(document.getElementById('editor'))]})()"); print('scheda sotto la pedina:',pos); assert pos[1]==pos[0]+1
+    A.click('#ePlay'); A.wait_for_timeout(1200)
     print('dopo In gioco: mappa',ntok(A)-n0,'| giocatore vede',ntok(B)-nb0); assert ntok(A)==n0+1 and ntok(B)==nb0+1
-    A.click('#tlist .titem:has-text("Ogre") .tplay'); A.wait_for_timeout(1200)
+    A.click('#tlist .titem:has-text("Ogre") .n'); A.wait_for_timeout(300); A.click('#ePlay'); A.wait_for_timeout(1200)
     og=[t for t in col(A,'gmTokens') if t['name']=='Ogre'][0]; print('Ogre in gioco nascosto:',og.get('off'),og.get('hidden')); assert not og.get('off') and og.get('hidden') and ntok(A)==n0+2
     # annulla: l'Ogre torna tra le pronte
     A.mouse.click(700,400); A.keyboard.press('Control+z'); A.wait_for_timeout(1200); og=[t for t in col(A,'gmTokens') if t['name']=='Ogre'][0]; print('annullato:',og.get('off')); assert og.get('off') and ntok(A)==n0+1
+    A.click('#tokens .token >> nth=0'); A.wait_for_timeout(300); A.click('.tab[data-pane=pMap]'); A.click('.tab[data-pane=pTok]'); A.wait_for_timeout(300)
+    print('scheda Pedine aperta: dettagli chiusi',not A.is_visible('#editor')); assert not A.is_visible('#editor')
     # togli dal campo (dalla scheda): il Goblin torna tra le pronte con i suoi dati; elimina del tutto: sparisce
     A.click('#tokens .token >> nth=0'); A.wait_for_timeout(300)
     nm=A.evaluate("import('/js/gioco/stato.js').then(m=>(m.S.tokens.find(t=>t.id===m.S.selected)||{}).name)")

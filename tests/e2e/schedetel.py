@@ -24,13 +24,13 @@ with sync_playwright() as p:
     A=ctx.new_page(); A.on('pageerror',lambda e:errs.append('A '+str(e))); routes(A); A.goto('http://localhost:8123/'); A.evaluate("localStorage.clear()"); A.reload(); A.wait_for_timeout(500)
     reg(A,'Giuseppe','g@t.it'); A.fill('#newTableName','La Cripta');A.click('#newTableForm button');A.wait_for_timeout(700)
     A.click('#playLink'); A.wait_for_timeout(1500)
-    A.click('[data-pane=pTok]'); A.click('#addTok'); A.wait_for_timeout(600); A.click('#tlist .titem.off .tplay'); A.wait_for_timeout(500); A.fill('#eName','Brakkar'); A.press('#eName','Tab'); A.uncheck('#eHid'); A.wait_for_timeout(700)
+    A.click('[data-pane=pTok]'); A.click('#addTok'); A.wait_for_timeout(600); A.click('#ePlay'); A.wait_for_timeout(500); A.fill('#eName','Brakkar'); A.press('#eName','Tab'); A.uncheck('#eHid'); A.wait_for_timeout(700)
     def box(sel): r=A.locator(sel).bounding_box(); return [round(r['x']),round(r['y']),round(r['width']),round(r['height'])]
     A.evaluate("(async()=>{const m=await import('/js/gioco/stato.js');m.hooks.openCharSheet(m.S.tokens[0].id)})()"); A.wait_for_timeout(1200)
     s=box('#shWin'); print('scheda personaggio sul telefono:',s); assert s[0]==6 and s[2]==388 and s[3]>780
     A.screenshot(path=OUT+'tel_scheda.png'); A.click('#shX'); A.wait_for_timeout(300)
     A.click('.tab[data-pane=pBest]'); A.wait_for_timeout(1500)
-    A.fill('#bSearch','goblin tirapiedi'); A.wait_for_timeout(300); A.click('#bList .bitem'); A.wait_for_timeout(200); A.uncheck('#bHid'); A.click('#bAdd'); A.wait_for_timeout(1200); A.evaluate("(async()=>{for(let i=0;i<30;i++){const b=document.querySelector('#tlist .tplay');if(!b)break;b.click();await new Promise(r=>setTimeout(r,500))}})()")
+    A.fill('#bSearch','goblin tirapiedi'); A.wait_for_timeout(300); A.click('#bList .bitem'); A.wait_for_timeout(200); A.uncheck('#bHid'); A.click('#bAdd'); A.wait_for_timeout(1200); A.evaluate("(async()=>{for(let i=0;i<30;i++){const it=document.querySelector('#tlist .titem.off');if(!it)break;if(!it.classList.contains('sel'))it.click();await new Promise(r=>setTimeout(r,250));const b=document.getElementById('ePlay');if(!b)break;b.click();await new Promise(r=>setTimeout(r,500))}})()")
     A.click('[data-pane=pTok]'); A.click('#tlist .titem:has-text("Goblin")'); A.wait_for_timeout(400); A.click('#eSheet'); A.wait_for_timeout(900)
     m=box('#mbWin'); print('scheda creatura sul telefono:',m); assert m[0]==6 and m[2]==388 and m[3]>780
     A.screenshot(path=OUT+'tel_creatura.png')

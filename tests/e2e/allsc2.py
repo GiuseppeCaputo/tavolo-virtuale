@@ -35,7 +35,7 @@ with sync_playwright() as p:
 
     def ttok(pg,name): pg.click('[data-pane=pTok]'); pg.click('#tlist .titem:has-text("%s")'%name); pg.wait_for_timeout(400)
     def newtok(name, owner=None):
-        A.click('[data-pane=pTok]'); A.click('#addTok'); A.wait_for_timeout(600); A.click('#tlist .titem.off .tplay'); A.wait_for_timeout(500); A.fill('#eName',name); A.press('#eName','Tab'); A.wait_for_timeout(300)
+        A.click('[data-pane=pTok]'); A.click('#addTok'); A.wait_for_timeout(600); A.click('#ePlay'); A.wait_for_timeout(500); A.fill('#eName',name); A.press('#eName','Tab'); A.wait_for_timeout(300)
         if owner: A.select_option('#eOwner',label=owner); A.wait_for_timeout(300)
         A.uncheck('#eHid'); A.wait_for_timeout(700)
 

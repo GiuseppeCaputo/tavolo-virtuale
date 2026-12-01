@@ -48,7 +48,7 @@ with sync_playwright() as p:
     print('conversione: scena in onda',bool(act),'| scene',[v['name'] for v in col(A,T+'/scenes').values()],'| muri spostati',len(col(A,T+'/scenes/'+act+'/walls')),'| muri vecchi rimasti',len(col(A,T+'/walls')),'| segreta',list(col(A,T+'/scenes/'+act+'/secretWalls')),'| orco scena',d[T+'/tokens/orco'].get('scene')==act)
     print('Master: selettore scene',A.evaluate("[...document.querySelectorAll('#sceneSel option')].map(o=>o.textContent)"),'|',A.inner_text('#showBtn'))
     # pedina di Marco, presente in tutte le scene
-    A.click('[data-pane=pTok]'); A.click('#addTok'); A.wait_for_timeout(500); A.click('#tlist .titem.off .tplay'); A.wait_for_timeout(500)
+    A.click('[data-pane=pTok]'); A.click('#addTok'); A.wait_for_timeout(500); A.click('#ePlay'); A.wait_for_timeout(500)
     A.fill('#eName','Marco il Nano');A.press('#eName','Tab');A.select_option('#eOwner',label='Marco');A.wait_for_timeout(300);A.uncheck('#eHid');A.wait_for_timeout(700)
     A.check('#eAll'); A.wait_for_timeout(700)
     B.click('#playLink'); B.wait_for_timeout(2000)
@@ -59,7 +59,7 @@ with sync_playwright() as p:
     tool(A,'[data-tool=wall][data-wt=door]','walls')
     for wx,wy in [(200,400),(300,400)]: x,y=scr(A,wx,wy); A.mouse.click(x,y); A.wait_for_timeout(80)
     A.keyboard.press('Escape'); A.wait_for_timeout(300); A.keyboard.press('Escape')
-    A.click('[data-pane=pTok]'); A.click('#addTok'); A.wait_for_timeout(500); A.click('#tlist .titem.off .tplay'); A.wait_for_timeout(500); A.fill('#eName','Scheletro'); A.press('#eName','Tab'); A.uncheck('#eHid'); A.wait_for_timeout(800)
+    A.click('[data-pane=pTok]'); A.click('#addTok'); A.wait_for_timeout(500); A.click('#ePlay'); A.wait_for_timeout(500); A.fill('#eName','Scheletro'); A.press('#eName','Tab'); A.uncheck('#eHid'); A.wait_for_timeout(800)
     print('il giocatore intanto vede ancora:',toks(B),'| porte',B.evaluate("document.querySelectorAll('#wallsLayer .doorbtn').length"))
     # in onda
     A.click('#showBtn'); A.wait_for_timeout(1500)

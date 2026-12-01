@@ -26,8 +26,8 @@ with sync_playwright() as p:
     url=A.inner_text('#invUrl')
     B=ctx.new_page(); B.on('pageerror',lambda e:errs.append('B '+str(e))); routes(B); B.goto(url); B.wait_for_timeout(500); reg(B,'Marco','m@t.it'); B.click('#joinBtn'); B.wait_for_timeout(700)
     A.click('#playLink'); A.wait_for_timeout(1200); B.click('#playLink'); B.wait_for_timeout(1200)
-    A.click('[data-pane=pTok]'); A.click('#addTok'); A.wait_for_timeout(600); A.click('#tlist .titem.off .tplay'); A.wait_for_timeout(500); A.fill('#eName','Marco il Nano'); A.press('#eName','Tab'); A.select_option('#eOwner',label='Marco'); A.wait_for_timeout(300); A.uncheck('#eHid'); A.wait_for_timeout(700)
-    A.click('#addTok'); A.wait_for_timeout(600); A.click('#tlist .titem.off .tplay'); A.wait_for_timeout(500); A.fill('#eName','Guardia'); A.press('#eName','Tab'); A.uncheck('#eHid'); A.wait_for_timeout(700)
+    A.click('[data-pane=pTok]'); A.click('#addTok'); A.wait_for_timeout(600); A.click('#ePlay'); A.wait_for_timeout(500); A.fill('#eName','Marco il Nano'); A.press('#eName','Tab'); A.select_option('#eOwner',label='Marco'); A.wait_for_timeout(300); A.uncheck('#eHid'); A.wait_for_timeout(700)
+    A.click('#addTok'); A.wait_for_timeout(600); A.click('#ePlay'); A.wait_for_timeout(500); A.fill('#eName','Guardia'); A.press('#eName','Tab'); A.uncheck('#eHid'); A.wait_for_timeout(700)
     cdp=ctx.new_cdp_session(A)
     def touch(kind, pts): cdp.send('Input.dispatchTouchEvent',{'type':kind,'touchPoints':[{'x':x,'y':y,'id':i} for i,(x,y) in enumerate(pts)]})
     # menu degli strumenti: sta dentro la mappa e si scorre col dito

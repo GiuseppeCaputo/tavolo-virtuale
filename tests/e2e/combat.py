@@ -35,14 +35,14 @@ with sync_playwright() as p:
 
     def ttok(pg,name): pg.click('[data-pane=pTok]'); pg.click('#tlist .titem:has-text("%s")'%name); pg.wait_for_timeout(400)
     def newtok(name, owner=None):
-        A.click('[data-pane=pTok]'); A.click('#addTok'); A.wait_for_timeout(600); A.click('#tlist .titem.off .tplay'); A.wait_for_timeout(500); A.fill('#eName',name); A.press('#eName','Tab'); A.wait_for_timeout(300)
+        A.click('[data-pane=pTok]'); A.click('#addTok'); A.wait_for_timeout(600); A.click('#ePlay'); A.wait_for_timeout(500); A.fill('#eName',name); A.press('#eName','Tab'); A.wait_for_timeout(300)
         if owner: A.select_option('#eOwner',label=owner); A.wait_for_timeout(300)
         A.uncheck('#eHid'); A.wait_for_timeout(700)
     newtok('Marco il Nano','Marco'); newtok('Guardia')
     A.click('.tab[data-pane=pBest]'); A.wait_for_timeout(1500)
     A.fill('#bSearch','goblin tirapiedi'); A.wait_for_timeout(300); A.click('#bList .bitem'); A.wait_for_timeout(200)
-    A.fill('#bQty','2'); A.uncheck('#bHid'); A.click('#bAdd'); A.wait_for_timeout(1200); A.evaluate("(async()=>{for(let i=0;i<30;i++){const b=document.querySelector('#tlist .tplay');if(!b)break;b.click();await new Promise(r=>setTimeout(r,500))}})()")
-    A.fill('#bSearch','ogre'); A.wait_for_timeout(300); A.click('#bList .bitem'); A.wait_for_timeout(200); A.fill('#bQty','1'); A.check('#bHid'); A.click('#bAdd'); A.wait_for_timeout(1200); A.evaluate("(async()=>{for(let i=0;i<30;i++){const b=document.querySelector('#tlist .tplay');if(!b)break;b.click();await new Promise(r=>setTimeout(r,500))}})()")
+    A.fill('#bQty','2'); A.uncheck('#bHid'); A.click('#bAdd'); A.wait_for_timeout(1200); A.evaluate("(async()=>{for(let i=0;i<30;i++){const it=document.querySelector('#tlist .titem.off');if(!it)break;if(!it.classList.contains('sel'))it.click();await new Promise(r=>setTimeout(r,250));const b=document.getElementById('ePlay');if(!b)break;b.click();await new Promise(r=>setTimeout(r,500))}})()")
+    A.fill('#bSearch','ogre'); A.wait_for_timeout(300); A.click('#bList .bitem'); A.wait_for_timeout(200); A.fill('#bQty','1'); A.check('#bHid'); A.click('#bAdd'); A.wait_for_timeout(1200); A.evaluate("(async()=>{for(let i=0;i<30;i++){const it=document.querySelector('#tlist .titem.off');if(!it)break;if(!it.classList.contains('sel'))it.click();await new Promise(r=>setTimeout(r,250));const b=document.getElementById('ePlay');if(!b)break;b.click();await new Promise(r=>setTimeout(r,500))}})()")
     def icons(pg): return pg.evaluate("Object.fromEntries([...document.querySelectorAll('#tokens .token')].map(e=>[e.querySelector('.nm').textContent,[...e.querySelectorAll('.conds .ci')].map(c=>c.title)]))")
     # ---- condizioni (menu con il tasto destro)
     def rmenu(pg,name): pg.click('#tokens .token:has-text("%s")'%name, button='right'); pg.wait_for_timeout(300); pg.click('#tokMenu .tmItem[data-cat=conds]'); pg.wait_for_timeout(200)

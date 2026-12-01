@@ -450,28 +450,36 @@ function drawArrow(fx, fy, tx, ty, size, color) {
 }
 
 /* ---------- elenco e scheda della pedina ---------- */
+// Elenco: pronte (fuori gioco) e in gioco. La scheda della pedina scelta (#editor) si apre subito sotto di lei:
+// l'elemento #editor resta fermo dentro l'elenco e le righe si mettono prima e dopo (spostarlo farebbe perdere il cursore)
 function renderTokList() {
-  const box = $('tlist'); box.innerHTML = '';
+  const box = $('tlist'), ed = $('editor');
+  if (ed.parentNode !== box) box.appendChild(ed);
+  [...box.children].forEach(c => { if (c !== ed) c.remove(); });
   const sorted = list => list.slice().sort((a, b) => (a.owner ? 0 : 1) - (b.owner ? 0 : 1) || shownName(a).localeCompare(shownName(b)));
+  const nodes = []; let selAt = -1;
   const item = t => {
     const d = document.createElement('div'); d.className = 'titem' + (S.selected === t.id ? ' sel' : '') + (t.off ? ' off' : '');
-    d.innerHTML = (t.off ? '<span class="tpause" title="Fuori gioco">⏸</span>' : '') + '<span class="sw"></span><span class="n"></span>' + (t.off ? '<button class="btn small pri tplay" title="Metti la pedina sulla mappa, al centro della vista' + (t.hidden ? ' (nascosta ai giocatori)' : '') + '">▶ In gioco</button>' : '');
+    d.innerHTML = (t.off ? '<span class="tpause" title="Fuori gioco">⏸</span>' : '') + '<span class="sw"></span><span class="n"></span>';
     d.querySelector('.sw').style.background = t.img ? 'center/cover url("' + t.img.replace(/"/g, '%22') + '")' : tokColor(t);
     d.querySelector('.n').textContent = shownName(t);
     d.onclick = () => { if (listDrag.justDropped) return; select(t.id); };   // solo la scheda: la mappa resta dov'è
     if (t.off) d.addEventListener('pointerdown', e => listDown(e, t));
-    const pb = d.querySelector('.tplay'); if (pb) pb.onclick = e => { e.stopPropagation(); playTok(t); };
-    box.appendChild(d);
+    if (S.selected === t.id) selAt = nodes.length;
+    nodes.push(d);
   };
+  const add = (cls, text, tag) => { const h = document.createElement(tag || 'div'); h.className = cls; h.textContent = text; nodes.push(h); };
   const res = isGm() ? S.reserve || [] : [];
   if (res.length) {
-    const h = document.createElement('div'); h.className = 'tsec'; h.textContent = 'Pronte (fuori gioco)'; box.appendChild(h);
-    const hint = document.createElement('p'); hint.className = 'small muted thint'; hint.textContent = 'Trascinale sulla mappa (o ▶) per metterle in gioco; trascina una pedina dalla mappa qui per toglierla dal campo.'; box.appendChild(hint);
+    add('tsec', 'Pronte (fuori gioco)');
+    add('small muted thint', 'Trascinale sulla mappa per metterle in gioco (o «▶ In gioco» nella loro scheda); trascina una pedina dalla mappa qui per toglierla dal campo.', 'p');
     sorted(res).forEach(item);
   }
-  if (res.length && S.tokens.length) { const h = document.createElement('div'); h.className = 'tsec'; h.textContent = 'In gioco'; box.appendChild(h); }
+  if (res.length && S.tokens.length) add('tsec', 'In gioco');
   sorted(S.tokens).forEach(item);
-  if (!S.tokens.length && !res.length) box.innerHTML = '<p class="small muted">' + (isGm() ? 'Nessuna pedina: creane una con il pulsante qui sopra.' : 'Il Master non ha ancora messo pedine.') + '</p>';
+  if (!S.tokens.length && !res.length) add('small muted', isGm() ? 'Nessuna pedina: creane una con il pulsante qui sopra.' : 'Il Master non ha ancora messo pedine.', 'p');
+  // righe fino alla pedina scelta prima della scheda, le altre dopo (senza scelta la scheda è nascosta, in fondo)
+  nodes.forEach((n, k) => { if (selAt >= 0 && k <= selAt) box.insertBefore(n, ed); else box.appendChild(n); });
 }
 let editing = false;
 function renderEditor() {
@@ -503,7 +511,7 @@ function renderEditor() {
       (isPlayer(t.owner) ? '' : '<div class="row"><label style="min-width:0"><input type="checkbox" id="eNv"> Nome visibile ai giocatori</label></div>') +
       '<div class="row"><label style="min-width:0"><input type="checkbox" id="eAll"> Presente in tutte le scene (PG, compagni)</label></div>' +
       '<div class="row"><label style="min-width:0"><input type="checkbox" id="eHid"> ' + (t.off ? 'Entra in gioco nascosta' : 'Nascosta ai giocatori') + (t.fogHidden ? ' (dalla nebbia)' : '') + '</label>' +
-      '</div><div class="row">' + (t.off ? '' : '<button class="btn" id="eRet" title="La pedina torna tra le pronte, con tutti i suoi dati (Canc)">⤓ Togli dal campo</button>') +
+      '</div><div class="row">' + (t.off ? '<button class="btn pri" id="ePlay" title="Mette la pedina sulla mappa, al centro della vista (puoi anche trascinarla dall\'elenco)">▶ In gioco</button>' : '<button class="btn" id="eRet" title="La pedina torna tra le pronte, con tutti i suoi dati (Canc)">⤓ Togli dal campo</button>') +
       '<button class="btn danger" id="eDel" style="margin-left:auto" title="Cancella la pedina del tutto">🗑 Elimina del tutto</button></div>' +
       '<div id="barsEd"></div>';
     ed.querySelector('#eName').value = t.name; ed.querySelector('#eColor').value = tokColor(t);
@@ -563,6 +571,7 @@ function renderEditor() {
         toast('«' + t.name + '» ora è solo nella scena in onda' + (sc ? ' «' + sc.name + '»' : '') + ', dove giocano i giocatori');
       } catch (er) { toast(errMsg(er), true); e.target.checked = true; }
     };
+    const pl = ed.querySelector('#ePlay'); if (pl) pl.onclick = () => playTok(t);
     const ret = ed.querySelector('#eRet');
     if (ret) ret.onclick = async () => { try { await retireTokens([t.id]); toast('«' + t.name + '» è tra le pedine pronte (Ctrl+Z per annullare)'); } catch (er) { toast(errMsg(er), true); } };
     ed.querySelector('#eDel').onclick = async e => {
@@ -622,8 +631,9 @@ function listDown(e, t) {
     const onMap = !!(el && el.closest('#viewport') && !el.closest('#side, #toolbar, #propPanel'));
     if (!onMap) { if (ghost) ghost.hidden = true; cell = null; return; }
     if (!ghost) ghost = mk();
-    const g = grid(); cell = cellAt(ev); ghost.hidden = false;
-    ghost.style.left = (g.ox + cell.x * g.size) + 'px'; ghost.style.top = (g.oy + cell.y * g.size) + 'px';
+    // la pedina sta sotto il cursore (centrata), senza scatti; rilasciando cade nella casella più vicina
+    const g = grid(), p = toWorld(ev), half = sz * g.size / 2; cell = cellAt(ev); ghost.hidden = false;
+    ghost.style.left = (p.x - half) + 'px'; ghost.style.top = (p.y - half) + 'px';
   };
   const up = ev => {
     window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);

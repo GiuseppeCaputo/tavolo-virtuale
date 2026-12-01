@@ -35,7 +35,7 @@ with sync_playwright() as p:
         for (a,b) in pts[1:]:
             x,y=scr(pg,a,b); pg.mouse.move(x,y,steps=steps); pg.wait_for_timeout(30)
     # pedina di Marco in (12,8)
-    A.click('[data-pane=pTok]'); A.click('#addTok'); A.wait_for_timeout(500); A.click('#tlist .titem.off .tplay'); A.wait_for_timeout(500)
+    A.click('[data-pane=pTok]'); A.click('#addTok'); A.wait_for_timeout(500); A.click('#ePlay'); A.wait_for_timeout(500)
     A.fill('#eName','Marco il Nano');A.press('#eName','Tab');A.select_option('#eOwner',label='Marco');A.wait_for_timeout(300);A.uncheck('#eHid');A.wait_for_timeout(700)
     A.evaluate("(()=>{const db=JSON.parse(localStorage.fakeDb);for(const k in db) if(k.includes('/tokens/')){db[k].x=12;db[k].y=8};localStorage.fakeDb=JSON.stringify(db);})()")
     A.reload(); B.reload(); A.wait_for_timeout(1200); B.wait_for_timeout(1200)
