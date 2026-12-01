@@ -152,6 +152,25 @@ export async function deleteTokens(ids) {
     for (let i = 0; i < refs.length; i += 400) { const b = writeBatch(db); refs.slice(i, i + 400).forEach(r => b.delete(r)); await b.commit(); }
   });
 }
+// toglie pedine dal campo: tornano tra le «Pronte (fuori gioco)» con tutti i loro dati, da rimettere in gioco con ▶
+// (entreranno come sono ora: nascoste o visibili). Un gruppo rimasto con una sola pedina si scioglie.
+export async function retireTokens(ids) {
+  const toks = ids.map(id => S.tokens.find(t => t.id === id)).filter(Boolean); if (!toks.length) return;
+  const gone = new Set(toks.map(t => t.id)), lone = [];
+  toks.forEach(t => { const rest = groupOf(t).filter(o => !gone.has(o.id)); if (rest.length === 1 && !lone.includes(rest[0].id)) lone.push(rest[0].id); });
+  await undoable(toks.length > 1 ? 'Togli dal campo ' + toks.length + ' pedine' : 'Togli dal campo «' + toks[0].name + '»', toks.flatMap(t => tokRefs(t.id)), async () => {
+    for (let i = 0; i < toks.length; i += 120) {
+      const b = writeBatch(db);
+      toks.slice(i, i + 120).forEach(t => {
+        const o = Object.assign({}, t, { off: true, grp: '' }); delete o.pos; delete local[t.id];
+        b.set(ref('gmTokens', t.id), fullForm(o)); b.delete(ref('tokens', t.id)); b.delete(ref('tokenPriv', t.id));
+      });
+      await b.commit();
+    }
+  });
+  lone.forEach(id => change(id, { grp: '' }));
+}
+hooks.retireTokens = retireTokens;
 export { createTokens, pubForm, fullForm, privForm };
 // sposta più pedine della stessa distanza in caselle (strumento Seleziona): scritture senza annulla, le registra chi chiama
 export function moveTokensBy(ids, dc, dr) {
@@ -470,7 +489,8 @@ function renderEditor() {
       (isPlayer(t.owner) ? '' : '<div class="row"><label style="min-width:0"><input type="checkbox" id="eNv"> Nome visibile ai giocatori</label></div>') +
       '<div class="row"><label style="min-width:0"><input type="checkbox" id="eAll"> Presente in tutte le scene (PG, compagni)</label></div>' +
       '<div class="row"><label style="min-width:0"><input type="checkbox" id="eHid"> ' + (t.off ? 'Entra in gioco nascosta' : 'Nascosta ai giocatori') + (t.fogHidden ? ' (dalla nebbia)' : '') + '</label>' +
-      '<button class="btn danger" id="eDel" style="margin-left:auto">Elimina</button></div>' +
+      '</div><div class="row">' + (t.off ? '' : '<button class="btn" id="eRet" title="La pedina torna tra le pronte, con tutti i suoi dati (Canc)">⤓ Togli dal campo</button>') +
+      '<button class="btn danger" id="eDel" style="margin-left:auto" title="Cancella la pedina del tutto">🗑 Elimina del tutto</button></div>' +
       '<div id="barsEd"></div>';
     ed.querySelector('#eName').value = t.name; ed.querySelector('#eColor').value = tokColor(t);
     ed.querySelector('#eCa').value = t.ca ?? ''; ed.querySelector('#eSize').value = String(t.size || 1);
@@ -529,6 +549,8 @@ function renderEditor() {
         toast('«' + t.name + '» ora è solo nella scena in onda' + (sc ? ' «' + sc.name + '»' : '') + ', dove giocano i giocatori');
       } catch (er) { toast(errMsg(er), true); e.target.checked = true; }
     };
+    const ret = ed.querySelector('#eRet');
+    if (ret) ret.onclick = async () => { try { await retireTokens([t.id]); toast('«' + t.name + '» è tra le pedine pronte (Ctrl+Z per annullare)'); } catch (er) { toast(errMsg(er), true); } };
     ed.querySelector('#eDel').onclick = async e => {
       if (!confirmInline(e.currentTarget)) return;
       try {

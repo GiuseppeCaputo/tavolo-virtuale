@@ -47,11 +47,13 @@ with sync_playwright() as p:
     A.click('#bPrev .rb >> nth=0'); A.wait_for_timeout(1200)
     print('tiro dall\'anteprima: gmRolls',len(col(A,'gmRolls')),'rolls',len(col(A,'rolls')),'| ultimo',[ (r['label'],r['formula']) for r in col(A,'gmRolls')][-1:])
     A.fill('#bQty','3'); A.select_option('#bHp','roll'); A.click('#bAdd'); A.wait_for_timeout(1500)
+    pr=A.evaluate("import('/js/gioco/stato.js').then(m=>[(m.S.reserve||[]).length,m.S.tokens.length])"); print('Crea pedina: pronte, in gioco',pr); assert pr==[3,0] and 'Crea pedina' in A.inner_text('#bAdd')
+    A.evaluate("(async()=>{for(let i=0;i<30;i++){const b=document.querySelector('#tlist .tplay');if(!b)break;b.click();await new Promise(r=>setTimeout(r,500))}})()")
     g=col(A,'gmTokens'); print('aggiunti 3 nascosti:',sorted((t['name'],t['hp'],t['mon'],t['size']) for t in g),'| giocatore vede',toks(B))
-    A.fill('#bQty','1'); A.select_option('#bHp','avg'); A.uncheck('#bHid'); A.click('#bAdd'); A.wait_for_timeout(1500)
+    A.fill('#bQty','1'); A.select_option('#bHp','avg'); A.uncheck('#bHid'); A.click('#bAdd'); A.wait_for_timeout(1500); A.evaluate("(async()=>{for(let i=0;i<30;i++){const b=document.querySelector('#tlist .tplay');if(!b)break;b.click();await new Promise(r=>setTimeout(r,500))}})()")
     print('aggiunto visibile: pubblico',[ (t['name'], 'mon' in t) for t in col(A,'tokens')],'| riservato mon',[t.get('mon') for t in col(A,'tokenPriv')],'| giocatore vede',toks(B))
     # orco grande
-    A.fill('#bSearch','ogre'); A.wait_for_timeout(300); A.click('#bList .bitem'); A.wait_for_timeout(200); A.click('#bAdd'); A.wait_for_timeout(1200)
+    A.fill('#bSearch','ogre'); A.wait_for_timeout(300); A.click('#bList .bitem'); A.wait_for_timeout(200); A.click('#bAdd'); A.wait_for_timeout(1200); A.evaluate("(async()=>{for(let i=0;i<30;i++){const b=document.querySelector('#tlist .tplay');if(!b)break;b.click();await new Promise(r=>setTimeout(r,500))}})()")
     print('ogre: taglia',[t['size'] for t in col(A,'gmTokens') if 'Ogre' in t['name'] or 'Orco' in t['name']], [t['name'] for t in col(A,'gmTokens')][-1:])
     print('sovrapposizioni:',A.evaluate("(()=>{const t=[...document.querySelectorAll('#tokens .token')].map(e=>e.getBoundingClientRect());let n=0;for(let i=0;i<t.length;i++)for(let j=i+1;j<t.length;j++){const a=t[i],b=t[j];if(a.left<b.right-2&&b.left<a.right-2&&a.top<b.bottom-2&&b.top<a.bottom-2)n++}return n})()"))
     # scheda dalla pedina
@@ -66,7 +68,7 @@ with sync_playwright() as p:
     A.set_input_files('#eImg',QUI+'/prova.png'); A.wait_for_timeout(400); A.click('#cropOk'); A.wait_for_timeout(2500)
     print('immagine per tipo: creatureImgs',[k for k in A.evaluate("Object.keys(JSON.parse(localStorage.fakeDb))") if 'creatureImgs' in k],'| file',[k for k in A.evaluate("Object.keys(JSON.parse(localStorage.fakeSt||'{}'))")])
     print('pedine con immagine (Master):',faces(A))
-    A.click('.tab[data-pane=pBest]'); A.fill('#bSearch','goblin tirapiedi'); A.wait_for_timeout(300); A.click('#bList .bitem'); A.wait_for_timeout(200); A.click('#bAdd'); A.wait_for_timeout(1300)
+    A.click('.tab[data-pane=pBest]'); A.fill('#bSearch','goblin tirapiedi'); A.wait_for_timeout(300); A.click('#bList .bitem'); A.wait_for_timeout(200); A.click('#bAdd'); A.wait_for_timeout(1300); A.evaluate("(async()=>{for(let i=0;i<30;i++){const b=document.querySelector('#tlist .tplay');if(!b)break;b.click();await new Promise(r=>setTimeout(r,500))}})()")
     print('goblin nuovo prende l\'immagine del tipo:',[f for f in faces(A) if f[0].endswith(' 5')])
     # creatura personalizzata
     A.click('#bNew'); A.wait_for_timeout(300)

@@ -8,8 +8,7 @@
 //   Storage users/{uid}/creatures/{file}     i file di quelle immagini
 // Sulla pedina la creatura è il campo «mon», nei dati riservati: i giocatori non sanno che mostro è.
 import { db, doc, collection, getDocs, setDoc, deleteDoc } from '../firebase.js';
-import { $, vp, S, tid, isGm, grid, on, toast, errMsg, esc, confirmInline, hooks, phone } from './stato.js';
-import { toWorld } from './camera.js';
+import { $, S, tid, isGm, on, toast, errMsg, esc, confirmInline, hooks, phone } from './stato.js';
 import { roll } from './dadi.js';
 import { nameHidden } from './pedine.js';
 
@@ -87,14 +86,14 @@ function renderPrev() {
     '<div class="bAddBox">' +
     '<div class="row"><label>Quantità</label><input type="number" id="bQty" value="1" min="1" max="20" style="width:70px;flex:none">' +
     '<select id="bHp"><option value="avg">PF medi (' + esc(m.pf) + ')</option><option value="roll">PF tirati (' + esc(m.dv || '—') + ')</option></select></div>' +
-    '<div class="row"><label style="min-width:0"><input type="checkbox" id="bHid" checked> Nascoste ai giocatori</label>' +
-    '<button class="btn pri" id="bAdd" style="margin-left:auto">＋ Aggiungi alla scena</button></div>' +
+    '<div class="row"><label style="min-width:0"><input type="checkbox" id="bHid" checked> Entrano in gioco nascoste</label>' +
+    '<button class="btn pri" id="bAdd" style="margin-left:auto" title="Le pedine vanno tra le «Pronte» nella scheda Pedine: da lì le metti in gioco con ▶">＋ Crea pedina</button></div>' +
     '<div class="row">' + (m.custom
       ? '<button class="btn" id="bEdit" style="flex:1">✎ Modifica</button><button class="btn danger" id="bDel">Elimina</button>'
       : '<button class="btn" id="bDup" style="flex:1">Duplica e modifica</button>') + '</div></div>' +
     '<p class="small muted">I tiri dalla scheda qui sotto sono segreti (li vedi solo tu).</p>' +
     statblockHTML(m, m.n);
-  $('bAdd').onclick = () => addToScene(m, Number($('bQty').value) || 1, $('bHp').value === 'roll', $('bHid').checked);
+  $('bAdd').onclick = () => createReady(m, Number($('bQty').value) || 1, $('bHp').value === 'roll', $('bHid').checked);
   if (m.custom) {
     $('bEdit').onclick = () => openCustomForm(m);
     $('bDel').onclick = async e => {
@@ -241,7 +240,7 @@ function mbDrag(h) {
 }
 hooks.openSheet = openSheet;
 
-/* ---------- aggiungere creature alla scena ---------- */
+/* ---------- creare le pedine delle creature ---------- */
 // tiro dei PF (dadi vita): lo fa il Master per sé, nel browser
 function rollHp(f) {
   const src = dice(String(f || '')); let total = 0, ok = false;
@@ -254,38 +253,23 @@ function rollHp(f) {
   }
   return ok ? Math.max(1, total) : null;
 }
-// caselle libere vicino al centro della vista, per n pedine di lato sz
-function freeSpots(n, sz) {
-  const r = vp.getBoundingClientRect(), g = grid(), c = toWorld({ clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 });
-  const x0 = Math.max(0, Math.floor((c.x - g.ox) / g.size)), y0 = Math.max(0, Math.floor((c.y - g.oy) / g.size));
-  const taken = S.tokens.map(t => [t.x, t.y, t.size || 1]), out = [];
-  const free = (x, y) => !taken.some(([tx, ty, ts]) => x < tx + ts && x + sz > tx && y < ty + ts && y + sz > ty);
-  for (let rad = 0; rad < 40 && out.length < n; rad++) for (let dy = -rad; dy <= rad && out.length < n; dy++) for (let dx = -rad; dx <= rad && out.length < n; dx++) {
-    if (Math.max(Math.abs(dx), Math.abs(dy)) !== rad) continue;
-    const x = x0 + dx * sz, y = y0 + dy * sz;
-    if (x < 0 || y < 0 || !free(x, y)) continue;
-    out.push([x, y]); taken.push([x, y, sz]);
-  }
-  while (out.length < n) out.push([x0, y0]);
-  return out;
-}
-async function addToScene(m, qty, rolled, hidden) {
+// Crea pedina: le creature vanno tra le «Pronte (fuori gioco)» della scheda Pedine; si mettono in gioco da lì con ▶
+async function createReady(m, qty, rolled, hidden) {
   qty = Math.max(1, Math.min(20, Math.round(qty)));
-  const sz = Math.max(1, Math.min(4, m.c || SIZE_CELLS[m.sz] || 1));
-  const spots = freeSpots(qty, sz), img = B.imgs[m.id];
-  // la numerazione continua quella delle creature uguali già nella scena
-  let n = S.tokens.filter(t => t.mon === m.id).length;
+  const sz = Math.max(1, Math.min(4, m.c || SIZE_CELLS[m.sz] || 1)), img = B.imgs[m.id];
+  // la numerazione continua quella delle creature uguali già create (in gioco e pronte)
+  let n = S.tokens.concat(S.reserve || []).filter(t => t.mon === m.id).length;
   const base = String(m.n).slice(0, 34) || 'Creatura';
-  const list = spots.map(([x, y]) => {
+  const list = Array.from({ length: qty }, () => {
     n++;
     const hp = (rolled && rollHp(m.dv)) || Number(m.pf) || 1;
-    const t = { name: (qty > 1 || n > 1) ? base + ' ' + n : base, color: '', x, y, size: sz, owner: '', hp, maxHp: hp, ca: Number(m.ca) || 0, mon: m.id, bars: [], hidden, scene: S.scene };
+    const t = { name: (qty > 1 || n > 1) ? base + ' ' + n : base, color: '', x: 0, y: 0, size: sz, owner: '', hp, maxHp: hp, ca: Number(m.ca) || 0, mon: m.id, bars: [], hidden, scene: S.scene, off: true };
     if (img) { t.img = img.img; t.imgPath = img.imgPath; }
     return t;
   });
   try {
     await hooks.createTokens(list);
-    toast(qty > 1 ? qty + ' pedine aggiunte al centro della vista' + (hidden ? ' (nascoste)' : '') : 'Pedina aggiunta al centro della vista' + (hidden ? ' (nascosta)' : ''));
+    toast((qty > 1 ? qty + ' pedine create' : 'Pedina creata') + ': sono tra le pronte nella scheda Pedine (▶ per metterle in gioco)');
   } catch (er) { toast(errMsg(er), true); }
 }
 

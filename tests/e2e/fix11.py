@@ -31,8 +31,8 @@ with sync_playwright() as p:
         A.uncheck('#eHid'); A.wait_for_timeout(700)
     newtok('Marco il Nano','Marco')
     A.click('.tab[data-pane=pBest]'); A.wait_for_timeout(1500)
-    A.fill('#bSearch','goblin tirapiedi'); A.wait_for_timeout(300); A.click('#bList .bitem'); A.wait_for_timeout(200); A.uncheck('#bHid'); A.click('#bAdd'); A.wait_for_timeout(1200)
-    A.fill('#bSearch','ogre'); A.wait_for_timeout(300); A.click('#bList .bitem'); A.wait_for_timeout(200); A.uncheck('#bHid'); A.click('#bAdd'); A.wait_for_timeout(1200)
+    A.fill('#bSearch','goblin tirapiedi'); A.wait_for_timeout(300); A.click('#bList .bitem'); A.wait_for_timeout(200); A.uncheck('#bHid'); A.click('#bAdd'); A.wait_for_timeout(1200); A.evaluate("(async()=>{for(let i=0;i<30;i++){const b=document.querySelector('#tlist .tplay');if(!b)break;b.click();await new Promise(r=>setTimeout(r,500))}})()")
+    A.fill('#bSearch','ogre'); A.wait_for_timeout(300); A.click('#bList .bitem'); A.wait_for_timeout(200); A.uncheck('#bHid'); A.click('#bAdd'); A.wait_for_timeout(1200); A.evaluate("(async()=>{for(let i=0;i<30;i++){const b=document.querySelector('#tlist .tplay');if(!b)break;b.click();await new Promise(r=>setTimeout(r,500))}})()")
 
     # ---- scheda della creatura
     A.click('[data-pane=pTok]'); A.click('#tokens .token:has-text("Goblin")'); A.wait_for_timeout(400); A.click('#eSheet'); A.wait_for_timeout(700)

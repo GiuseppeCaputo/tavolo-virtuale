@@ -34,7 +34,7 @@ with sync_playwright() as p:
     # pedine e bestiario nel pannello largo
     A.click('.tab[data-pane=pBest]'); A.wait_for_timeout(1500)
     for i in range(3):
-        A.fill('#bSearch','goblin tirapiedi'); A.wait_for_timeout(300); A.click('#bList .bitem'); A.wait_for_timeout(200); A.uncheck('#bHid'); A.click('#bAdd'); A.wait_for_timeout(900)
+        A.fill('#bSearch','goblin tirapiedi'); A.wait_for_timeout(300); A.click('#bList .bitem'); A.wait_for_timeout(200); A.uncheck('#bHid'); A.click('#bAdd'); A.wait_for_timeout(900); A.evaluate("(async()=>{for(let i=0;i<30;i++){const b=document.querySelector('#tlist .tplay');if(!b)break;b.click();await new Promise(r=>setTimeout(r,500))}})()")
     A.screenshot(path=OUT+'fix12_largo.png'); print('barra in alto alta',A.evaluate("document.getElementById('toolbar').offsetHeight"))
     A.click('#side .tab[data-pane=pTok]'); A.wait_for_timeout(300); A.click('#addTok'); A.wait_for_timeout(600); A.click('#tlist .titem.off .tplay'); A.wait_for_timeout(500); A.fill('#eName','Guardia'); A.press('#eName','Tab'); A.uncheck('#eHid'); A.wait_for_timeout(700)
     # combattimento solo con la guardia, poi aggiunge i 3 goblin senza raggrupparli

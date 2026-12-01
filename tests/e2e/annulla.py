@@ -64,10 +64,11 @@ with sync_playwright() as p:
     A.keyboard.press('Escape'); A.evaluate("(async()=>{const m=await import('/js/gioco/menu.js');m.setTool('move')})()"); A.wait_for_timeout(200)
     A.click('#tokens .token:has-text("Goblin")', button='right'); A.wait_for_timeout(300); A.click('#tokMenu .tmItem[data-cat=dup]'); A.wait_for_timeout(1500)
     print('duplicata dal menu:',[t[0] for t in toks()]); assert len(toks())==3
-    # elimina con Canc dopo una selezione, poi annulla (torna tutto, anche i dati riservati)
+    # Canc dopo una selezione: le pedine tornano tra le pronte; poi annulla (torna tutto, anche i dati riservati)
     A.click('#toolBtn'); A.click('#toolMenu [data-tool=select]'); A.wait_for_timeout(200)
     A.mouse.move(vr['x']+40,vr['y']+120); A.mouse.down(); A.mouse.move(vr['x']+vr['width']-40,vr['y']+vr['height']-40,steps=8); A.mouse.up(); A.wait_for_timeout(500)
-    before=toks(); key('Delete'); print('Canc:',toks(),props()); assert toks()==[] and len(props())==1
+    before=toks(); key('Delete'); res=A.evaluate("import('/js/gioco/stato.js').then(m=>(m.S.reserve||[]).length)")
+    print('Canc (togli dal campo):',toks(),props(),'| pronte',res); assert toks()==[] and len(props())==1 and res==len(before)
     key('Control+z'); A.wait_for_timeout(500); print('annulla eliminazione:',toks()==before,len(props())); assert toks()==before and len(props())==1
     # barra della selezione: i pulsanti funzionano (prima il clic arrivava alla mappa e svuotava la selezione)
     A.click('#toolBtn'); A.click('#toolMenu [data-tool=select]'); A.wait_for_timeout(200)

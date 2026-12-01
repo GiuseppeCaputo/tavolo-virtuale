@@ -44,6 +44,12 @@ with sync_playwright() as p:
     og=[t for t in col(A,'gmTokens') if t['name']=='Ogre'][0]; print('Ogre in gioco nascosto:',og.get('off'),og.get('hidden')); assert not og.get('off') and og.get('hidden') and ntok(A)==n0+2
     # annulla: l'Ogre torna tra le pronte
     A.mouse.click(700,400); A.keyboard.press('Control+z'); A.wait_for_timeout(1200); og=[t for t in col(A,'gmTokens') if t['name']=='Ogre'][0]; print('annullato:',og.get('off')); assert og.get('off') and ntok(A)==n0+1
+    # togli dal campo (dalla scheda): il Goblin torna tra le pronte con i suoi dati; elimina del tutto: sparisce
+    A.click('#tokens .token >> nth=0'); A.wait_for_timeout(300)
+    nm=A.evaluate("import('/js/gioco/stato.js').then(m=>(m.S.tokens.find(t=>t.id===m.S.selected)||{}).name)")
+    A.click('#eRet'); A.wait_for_timeout(1000); r=A.evaluate("import('/js/gioco/stato.js').then(m=>(m.S.reserve||[]).map(t=>t.name).sort())"); print('tolta dal campo:',nm,'| pronte',r); assert nm in r and ntok(A)==n0
+    A.click('#tlist .titem:has-text("Ogre") .n'); A.wait_for_timeout(300); A.click('#eDel'); A.click('#eDel'); A.wait_for_timeout(1000)
+    r=A.evaluate("import('/js/gioco/stato.js').then(m=>(m.S.reserve||[]).map(t=>t.name))"); print('Ogre eliminato del tutto:',r); assert 'Ogre' not in r
     # Seleziona: tasto destro su un punto libero sposta la mappa; clic su un muro apre la sua finestrella
     A.evaluate("import('/js/gioco/menu.js').then(m=>m.setTool('select'))"); A.wait_for_timeout(200)
     c0=cam(); A.mouse.move(900,600); A.mouse.down(button='right'); A.mouse.move(800,550,steps=5); A.mouse.up(button='right'); A.wait_for_timeout(200)
