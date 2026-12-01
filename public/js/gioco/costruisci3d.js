@@ -64,6 +64,7 @@ function wallSnap(k, s, px, py) {
   let best = null;
   (S.walls || []).forEach(w => {
     if (w.t === 'door' || w.t === 'secret') return;            // sulle porte niente mobili
+    if (['muretto', 'staccionata', 'grata'].includes(w.st)) return;   // né su muretti, staccionate e inferriate
     const dx = w.x2 - w.x1, dy = w.y2 - w.y1, L = Math.hypot(dx, dy); if (L < 1) return;
     const t = Math.max(0, Math.min(1, ((px - w.x1) * dx + (py - w.y1) * dy) / (L * L)));
     const d = Math.hypot(px - (w.x1 + dx * t), py - (w.y1 + dy * t));

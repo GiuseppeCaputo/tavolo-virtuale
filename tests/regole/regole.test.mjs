@@ -136,6 +136,14 @@ test('righello e «Termina turno»: solo i propri, solo nella scena in onda', as
   await assertSucceeds(deleteDoc(doc(db('gm'), T + '/scenes/S1/combatReq/p1')));
 });
 
+test('muri: lo stile (st) è una parola corta, facoltativa', async () => {
+  const P = T + '/scenes/S1/walls/m1', base = { x1: 0, y1: 0, x2: 50, y2: 0, t: 'wall', open: false, locked: false };
+  await assertSucceeds(setDoc(doc(db('gm'), P), base));
+  await assertSucceeds(setDoc(doc(db('gm'), P), { ...base, st: 'muretto' }));
+  await assertFails(setDoc(doc(db('gm'), P), { ...base, st: 3 }));
+  await assertFails(setDoc(doc(db('gm'), P), { ...base, st: 'x'.repeat(21) }));
+  await assertFails(setDoc(doc(db('p1'), P), { ...base, st: 'muretto' }));
+});
 test('oggetti di scena: il Master li mette (con v = versione), i giocatori no', async () => {
   const P = T + '/scenes/S1/props/o1';
   await assertSucceeds(setDoc(doc(db('gm'), P), { k: 'sedia', x: 10, y: 20, rot: 0, s: 1, v: 2 }));

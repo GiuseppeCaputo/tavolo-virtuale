@@ -47,7 +47,8 @@ public/                  le pagine pubblicate su Firebase Hosting
       barre.js           PF e barre extra con 👁/🙈, opzioni «Mostra / nascondi»
       dadi.js            formule, tiri, storico, riquadro del risultato
       menu.js            menu degli strumenti (Sposta, Muri e porte…)
-      muri.js            muri, porte, finestre, porte segrete
+      muri.js            muri, porte, finestre, porte segrete (con lo stile scelto prima di disegnare)
+      muristili.js       stili dei muri e delle porte: elenco, chi blocca, costruzione dei pezzi in 3D
       oggetti.js         oggetti di scena divisi in categorie (piazzare, spostare, ruotare; ostacoli per i giocatori)
       disegni.js         disegni a mano libera, aree degli incantesimi, gomma, ping
       vista3d.js         vista 3D: scena, telecamera, movimento a caselle, porte, ping

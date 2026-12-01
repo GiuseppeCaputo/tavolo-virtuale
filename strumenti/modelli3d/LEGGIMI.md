@@ -28,3 +28,7 @@ Qui c'è solo quello che serve per prepararli per il sito.
 
 Il nome italiano diventa l'identificativo dell'oggetto (`Rastrelliera d'armi` → `rastrelliera_d_armi`):
 se cambi un nome già usato nelle scene, aggiungi il vecchio identificativo in `SOSTITUTI`.
+
+## Texture dei muri
+
+`python3 muri.py /percorso/modelli-3d` scrive `public/modelli/tex/muri/` (stili dei muri e delle porte): mattoni, pietre, intonaco e legno dal Medieval Village; intonaco scrostato e assi vecchie ricomposti; roccia generata. Tutte ripetibili.

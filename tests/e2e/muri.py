@@ -67,4 +67,21 @@ with sync_playwright() as p:
     A.click('#toolBtn'); A.wait_for_timeout(100); A.click('#wallsClear'); A.click('#wallsClear'); A.wait_for_timeout(600)
     print('dopo "cancella tutti":',walls_db(A),secrets_db(A))
     # il Master con lo strumento muro non trascina le pedine e non sposta la vista
-    print('errori',errs); b.close()
+    # stili: si scelgono nel menu prima di disegnare; muretto e staccionata non bloccano le pedine
+    A.click('#toolBtn'); A.wait_for_timeout(100)
+    if not A.is_visible('#wallStM'): A.click('.mgrp[data-g=walls] .mhead')
+    A.select_option('#wallStM','muretto'); A.select_option('#wallStP','ferro'); A.click('[data-tool=wall][data-wt=wall]'); A.wait_for_timeout(100)
+    for wx,wy in [(100,400),(250,400)]: x,y=scr(A,wx,wy); A.mouse.click(x,y); A.wait_for_timeout(80)
+    A.keyboard.press('Escape'); A.wait_for_timeout(500)
+    tool(A,'[data-tool=wall][data-wt=door]')
+    for wx,wy in [(250,400),(300,400)]: x,y=scr(A,wx,wy); A.mouse.click(x,y); A.wait_for_timeout(80)
+    A.keyboard.press('Escape'); A.wait_for_timeout(500)
+    st=A.evaluate("Object.values(JSON.parse(localStorage.fakeDb)).filter(v=>v&&v.x1!==undefined&&v.y1===400).map(v=>[v.t,v.st]).sort()"); print('stili salvati:',st); assert st==[['door','ferro'],['wall','muretto']]
+    bl=A.evaluate("import('/js/gioco/muristili.js').then(m=>[m.wallBlocks({t:'wall',st:'muretto'}),m.wallBlocks({t:'wall',st:'staccionata'}),m.wallBlocks({t:'wall',st:'grata'}),m.wallBlocks({t:'wall'})])"); print('bloccano (muretto, staccionata, inferriata, pietra):',bl); assert bl==[False,False,True,True]
+    sel=A.evaluate("localStorage.tv_stilemuri"); print('stile ricordato:',sel); assert 'muretto' in sel
+    # modifica: si cambia lo stile dalla finestrella
+    tool(A,'[data-tool=walledit]'); x,y=scr(A,175,401); A.mouse.click(x,y); A.wait_for_timeout(200)
+    A.select_option('#wpS','roccia'); A.wait_for_timeout(500)
+    st2=A.evaluate("Object.values(JSON.parse(localStorage.fakeDb)).filter(v=>v&&v.t==='wall'&&v.y1===400).map(v=>v.st)"); print('dopo modifica:',st2); assert st2==['roccia']
+    A.keyboard.press('Escape')
+    print('errori',errs); assert not errs; b.close()

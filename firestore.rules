@@ -212,7 +212,8 @@ service cloud.firestore {
           allow read: if signedIn() && canSee(tid, sid);
           allow delete: if signedIn() && isGm(tid);
           allow create, update: if signedIn() && isGm(tid)
-            && request.resource.data.keys().hasOnly(['x1', 'y1', 'x2', 'y2', 't', 'open', 'locked'])
+            && request.resource.data.keys().hasOnly(['x1', 'y1', 'x2', 'y2', 't', 'open', 'locked', 'st'])
+            && (!('st' in request.resource.data) || (request.resource.data.st is string && request.resource.data.st.size() <= 20))
             && request.resource.data.x1 is int && request.resource.data.y1 is int
             && request.resource.data.x2 is int && request.resource.data.y2 is int
             && request.resource.data.t in ['wall', 'door', 'window']

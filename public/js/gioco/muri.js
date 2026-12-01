@@ -8,6 +8,7 @@ import { $, S, sp, isGm, grid, on, emit, tools, toast, errMsg, confirmInline, sv
 import { toWorld } from './camera.js';
 import { setTool, closeMenu } from './menu.js';
 import { segVisible } from './nebbia.js';
+import { STILI_MURO, STILI_PORTA, NOMI_STILE, COLORE_STILE, BASSI, stileMuro, stilePorta } from './muristili.js';
 
 export const WALL_NAMES = { wall: 'Muro', door: 'Porta', window: 'Finestra', secret: 'Porta segreta' };
 const WALL_COLORS = { wall: '#e8c170', door: '#4cc38a', window: '#5ab4e8', secret: '#b48cff' };
@@ -29,6 +30,7 @@ const secretRef = id => doc(db, ...sp('secretWalls', id));
 // come appare un muro nel database (quindi ai giocatori): una porta segreta chiusa è un muro, aperta è una porta
 function publicForm(w) {
   const base = { x1: w.x1, y1: w.y1, x2: w.x2, y2: w.y2 };
+  if (w.st) base.st = w.st;                 // stile (pietra, mattoni… legno, ferro…)
   if (w.t === 'secret') return Object.assign(base, { t: w.open ? 'door' : 'wall', open: !!w.open, locked: false });
   return Object.assign(base, { t: w.t, open: !!w.open, locked: !!w.locked });
 }
@@ -82,10 +84,11 @@ function renderWalls() {
     if (!isGm() && (w.t !== 'door' || !segVisible(w))) return;   // ai giocatori solo i pulsanti delle porte, e non nella nebbia
     const grp = svgEl(sv, 'g', { class: 'wl', 'data-id': w.id });
     if (isGm()) {
-      const col = WALL_COLORS[w.t] || '#ccc';
-      svgEl(grp, 'line', { x1: w.x1, y1: w.y1, x2: w.x2, y2: w.y2, stroke: '#000', 'stroke-opacity': .6, 'stroke-width': w0 + 3, 'stroke-linecap': 'round' });
-      svgEl(grp, 'line', { x1: w.x1, y1: w.y1, x2: w.x2, y2: w.y2, stroke: col, 'stroke-width': w0, 'stroke-linecap': 'round',
-        'stroke-dasharray': w.t === 'secret' ? (w0 * 2) + ' ' + w0 : w.t === 'window' ? (w0 * .8) + ' ' + (w0 * .8) : 'none', opacity: w.open ? .45 : 1 });
+      // muri: colore dello stile; muretti e staccionate più sottili e tratteggiati (non bloccano), inferriata a puntini
+      const low = w.t === 'wall' && BASSI.has(w.st), col = w.t === 'wall' ? COLORE_STILE[stileMuro(w)] : (WALL_COLORS[w.t] || '#ccc'), ww = low ? w0 * .6 : w0;
+      svgEl(grp, 'line', { x1: w.x1, y1: w.y1, x2: w.x2, y2: w.y2, stroke: '#000', 'stroke-opacity': .6, 'stroke-width': ww + 3, 'stroke-linecap': 'round' });
+      svgEl(grp, 'line', { x1: w.x1, y1: w.y1, x2: w.x2, y2: w.y2, stroke: col, 'stroke-width': ww, 'stroke-linecap': 'round',
+        'stroke-dasharray': w.t === 'secret' ? (w0 * 2) + ' ' + w0 : w.t === 'window' ? (w0 * .8) + ' ' + (w0 * .8) : low ? (w0 * 1.6) + ' ' + w0 : w.st === 'grata' ? '0 ' + (w0 * 1.4) : 'none', opacity: w.open ? .45 : 1 });
     }
     if (w.t === 'door' || w.t === 'secret') {          // pulsante della porta: apri / chiudi con un clic
       const mx = (w.x1 + w.x2) / 2, my = (w.y1 + w.y2) / 2, r = Math.max(8, g.size * .2);
@@ -113,11 +116,25 @@ function snapCorner(p) {
   return { x: g.ox + Math.round((p.x - g.ox) / g.size) * g.size, y: g.oy + Math.round((p.y - g.oy) / g.size) * g.size };
 }
 const wallType = () => S.toolOpt.wt || 'wall';
+// stile scelto nel menu (prima di disegnare): uno per i muri (anche finestre e porte segrete) e uno per le porte
+const STILE_KEY = 'tv_stilemuri';
+let stile = { m: 'pietra', p: 'legno' };
+try { Object.assign(stile, JSON.parse(localStorage.getItem(STILE_KEY) || '{}')); } catch (e) { /* niente */ }
+const opts = (list, cur) => list.map(([k, n]) => '<option value="' + k + '"' + (k === cur ? ' selected' : '') + '>' + n + '</option>').join('');
+function stileUI() {
+  $('wallStM').innerHTML = opts(STILI_MURO, stile.m); $('wallStP').innerHTML = opts(STILI_PORTA, stile.p);
+}
+['wallStM', 'wallStP'].forEach(id => {
+  $(id).onchange = e => { stile[id === 'wallStM' ? 'm' : 'p'] = e.target.value; try { localStorage.setItem(STILE_KEY, JSON.stringify(stile)); } catch (er) { /* niente */ } };
+  $(id).addEventListener('pointerdown', e => e.stopPropagation()); $(id).addEventListener('click', e => e.stopPropagation());
+});
+stileUI();
+const stileDi = t => (t === 'door' ? stile.p : stile.m);
 function wallDown(e) {
   if (e.button === 2) return finishChain();
   if (e.button !== 0) return;
   const p = snapCorner(toWorld(e));
-  if (!chain) chain = { pts: [[p.x, p.y]], cur: [p.x, p.y], t: wallType() };
+  if (!chain) chain = { pts: [[p.x, p.y]], cur: [p.x, p.y], t: wallType(), st: stileDi(wallType()) };
   else {
     const last = chain.pts[chain.pts.length - 1];
     if (last[0] === p.x && last[1] === p.y) return finishChain();
@@ -137,7 +154,7 @@ function drawChain() {
   if (!grp) grp = svgEl(sv, 'g', { 'data-k': 'wtmp' });
   grp.innerHTML = '';
   if (!chain) return;
-  const pts = chain.pts.concat([chain.cur]), col = WALL_COLORS[chain.t], w0 = Math.max(3, g.size * .08);
+  const pts = chain.pts.concat([chain.cur]), col = chain.t === 'wall' ? COLORE_STILE[chain.st] || WALL_COLORS.wall : WALL_COLORS[chain.t], w0 = Math.max(3, g.size * .08);
   svgEl(grp, 'polyline', { points: pts.map(p => p.join(',')).join(' '), fill: 'none', stroke: col, 'stroke-width': w0, 'stroke-dasharray': '6 4', 'stroke-linecap': 'round' });
   pts.forEach(p => svgEl(grp, 'circle', { cx: p[0], cy: p[1], r: w0 * 1.3, fill: col, stroke: '#000' }));
   const a = chain.pts[chain.pts.length - 1], b = chain.cur;
@@ -145,7 +162,7 @@ function drawChain() {
   if (len > 0) {
     const fs = Math.max(12, g.size * .28);
     svgEl(grp, 'text', { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 - fs * .6, 'text-anchor': 'middle', fill: '#fff', stroke: '#000', 'stroke-width': 3, 'paint-order': 'stroke', 'font-size': fs, 'font-weight': 700 })
-      .textContent = WALL_NAMES[chain.t] + ' ' + fmtM(Math.round(len * 10) / 10) + ' m';
+      .textContent = WALL_NAMES[chain.t] + ' · ' + (NOMI_STILE[chain.st] || '') + ' ' + fmtM(Math.round(len * 10) / 10) + ' m';
   }
 }
 function finishChain() {
@@ -153,7 +170,7 @@ function finishChain() {
   const tmp = $('wallsLayer').querySelector('[data-k="wtmp"]'); if (tmp) tmp.remove();
   if (!c || c.pts.length < 2) return;
   const list = [];
-  for (let i = 1; i < c.pts.length; i++) list.push({ x1: c.pts[i - 1][0], y1: c.pts[i - 1][1], x2: c.pts[i][0], y2: c.pts[i][1], t: c.t });
+  for (let i = 1; i < c.pts.length; i++) list.push({ x1: c.pts[i - 1][0], y1: c.pts[i - 1][1], x2: c.pts[i][0], y2: c.pts[i][1], t: c.t, st: c.st });
   addWalls(list);
 }
 
@@ -173,15 +190,19 @@ function editDown(e) {
 }
 function showPop(w, x, y) {
   const pop = $('wallPop');
+  const porta = w.t === 'door';
   pop.innerHTML = '<div class="row"><b>' + WALL_NAMES[w.t] + '</b></div>' +
     '<div class="row"><select id="wpT">' + Object.keys(WALL_NAMES).map(k => '<option value="' + k + '"' + (k === w.t ? ' selected' : '') + '>' + WALL_NAMES[k] + '</option>').join('') + '</select></div>' +
+    '<div class="row"><select id="wpS" title="Stile">' + opts(porta ? STILI_PORTA : STILI_MURO, porta ? stilePorta(w) : stileMuro(w)) + '</select></div>' +
     (w.t === 'door' || w.t === 'secret' ? '<div class="row"><label style="min-width:0"><input type="checkbox" id="wpO"' + (w.open ? ' checked' : '') + '> Aperta</label>' +
       '<label style="min-width:0;margin-left:8px"><input type="checkbox" id="wpL"' + (w.locked ? ' checked' : '') + '> Chiusa a chiave</label></div>' : '') +
     '<div class="row"><button class="btn danger" id="wpDel" style="flex:1">Elimina</button><button class="btn" id="wpX">Chiudi</button></div>';
   pop.style.left = Math.min(x + 10, window.innerWidth - 220) + 'px'; pop.style.top = Math.min(y + 10, window.innerHeight - 160) + 'px';
   pop.hidden = false;
   const cur = () => S.walls.find(o => o.id === w.id) || w;
-  $('wpT').onchange = ev => { const c = cur(); saveWall(Object.assign({}, c, { t: ev.target.value, open: false }), c.t === 'secret', 'Cambia muro'); hidePop(); };
+  // cambiando tipo lo stile passa a quello scelto nel menu per quel tipo (una porta di «mattoni» non esiste)
+  $('wpT').onchange = ev => { const c = cur(), t = ev.target.value; saveWall(Object.assign({}, c, { t, open: false, st: (t === 'door') === (c.t === 'door') ? c.st : stileDi(t) }), c.t === 'secret', 'Cambia muro'); hidePop(); };
+  $('wpS').onchange = ev => { const c = cur(); saveWall(Object.assign({}, c, { st: ev.target.value }), c.t === 'secret', 'Cambia stile'); hidePop(); };
   if ($('wpO')) $('wpO').onchange = ev => { const c = cur(); saveWall(Object.assign({}, c, { open: ev.target.checked }), c.t === 'secret', 'Apri/chiudi porta'); };
   if ($('wpL')) $('wpL').onchange = ev => { const c = cur(); saveWall(Object.assign({}, c, { locked: ev.target.checked }), c.t === 'secret', 'Chiudi a chiave'); };
   $('wpDel').onclick = () => { delWall(cur()); hidePop(); };

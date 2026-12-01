@@ -4,7 +4,9 @@
 // clic su una pedina per selezionarla, clic su una porta per aprirla o chiuderla. Tieni premuto: ping.
 // La libreria three.js si scarica dal web solo quando si apre la vista 3D.
 import { $, vp, S, isGm, grid, on, emit, select, toast, esc, initials, hooks } from './stato.js';
-import { v3, k3, WALL_H, WALL_T, EYE, cnv, stoneSet, mats, buildProp, liftOf } from './modelli3d.js';
+import { v3, k3, WALL_H, WALL_T, EYE, cnv, stoneSet, buildProp, liftOf } from './modelli3d.js';
+import { wallPiece, wallBlock, doorPanel, pillar, pesoStile, stileMuro, stilePorta, wallBlocks } from './muristili.js';
+const FORMA_PIENA = st => !['palizzata', 'grata', 'muretto', 'staccionata', 'roccia', 'graticcio'].includes(st);
 import { setTool } from './menu.js';
 import { toggleDoor } from './muri.js';
 import { onProp } from './oggetti.js';
@@ -250,52 +252,55 @@ function buildWalls() {
   v3.slidingDoors = [];
   const joints = {};
   const box = (len, h, t, mat) => new T.Mesh(new T.BoxGeometry(len, h, t), mat);
-  const stoneMat = len => {
-    const rx = Math.max(.5, len / 3), ry = WALL_H / 3;
-    const tx = v3.stoneSet.map.clone(); tx.needsUpdate = true; tx.repeat.set(rx, ry);
-    const nm = v3.stoneSet.normal.clone(); nm.needsUpdate = true; nm.repeat.set(rx, ry);
-    return new T.MeshStandardMaterial({ map: tx, normalMap: nm, normalScale: new T.Vector2(1.2, 1.2), roughness: .95 });
-  };
-  const woodMat = mats().door;
   const glassMat = new T.MeshStandardMaterial({ color: 0x9fd3ff, transparent: true, opacity: .25, roughness: .1 });
   const secretMat = new T.MeshStandardMaterial({ color: 0x8a6cc8, transparent: true, opacity: .55 });
+  // lo stile di un muro vicino (per l'architrave delle porte): il primo muro che tocca un'estremità
+  const near = w => { const o = (S.walls || []).find(o => o.id !== w.id && o.t === 'wall' && [[w.x1, w.y1], [w.x2, w.y2]].some(([px, py]) =>
+    (Math.abs(o.x1 - px) < 1 && Math.abs(o.y1 - py) < 1) || (Math.abs(o.x2 - px) < 1 && Math.abs(o.y2 - py) < 1))); return o ? stileMuro(o) : 'pietra'; };
+  const joint = (x, z, st) => {
+    const key = x.toFixed(2) + ',' + z.toFixed(2), j = joints[key];
+    if (!j || pesoStile(st) > pesoStile(j[2])) joints[key] = [x, z, st];
+  };
   walls.forEach(w => {
     const x1 = w.x1 * k, z1 = w.y1 * k, x2 = w.x2 * k, z2 = w.y2 * k;
     const len = Math.hypot(x2 - x1, z2 - z1); if (len < 0.01) return;
-    const grp = new T.Group();
+    const grp = new T.Group(), a = -Math.atan2(z2 - z1, x2 - x1);
     grp.position.set((x1 + x2) / 2, 0, (z1 + z2) / 2);
-    grp.rotation.y = -Math.atan2(z2 - z1, x2 - x1);
+    grp.rotation.y = a;
     const add = (mesh, y) => { mesh.position.y = y; grp.add(mesh); return mesh; };
+    const st = w.t === 'door' ? near(w) : stileMuro(w);
     // lunghezza esatta: niente sovrapposizioni tra pareti (causavano lo sfarfallio agli angoli)
-    if (w.t === 'wall') add(box(len, WALL_H, WALL_T, stoneMat(len)), WALL_H / 2);
+    if (w.t === 'wall') grp.add(wallPiece(T, v3, st, len, WALL_H, WALL_T, { x: (x1 + x2) / 2, z: (z1 + z2) / 2, a }));
     else if (w.t === 'window') {
-      add(box(len, 1, WALL_T, stoneMat(len)), 0.5);
-      add(box(len, WALL_H - 2.2, WALL_T, stoneMat(len)), 2.2 + (WALL_H - 2.2) / 2);
+      grp.add(wallBlock(T, v3, st, len, 1, WALL_T, 0.5));
+      grp.add(wallBlock(T, v3, st, len, WALL_H - 2.2, WALL_T, 2.2 + (WALL_H - 2.2) / 2));
       add(box(len, 1.2, 0.04, glassMat), 1.6);
     } else {   // porta scorrevole (o porta segreta vista dal Master): aperta, scorre dentro il muro accanto
-      const lintel = add(box(len, WALL_H - 2.4, WALL_T, stoneMat(len)), 2.4 + (WALL_H - 2.4) / 2);
-      const panel = box(len * 0.96, 2.4, 0.08, w.t === 'secret' ? secretMat : woodMat);
+      const lintel = wallBlock(T, v3, st, len, WALL_H - 2.4, WALL_T, 2.4 + (WALL_H - 2.4) / 2); grp.add(lintel);
+      let panel;
+      if (w.t === 'secret') panel = box(len * 0.96, 2.4, 0.08, secretMat), panel.position.y = 1.2;
+      else { panel = new T.Group(); const d = doorPanel(T, v3, stilePorta(w), len * 0.96, 2.4); panel.add(d); }
       // scorre verso il lato dove c'è un altro muro (così sparisce dentro); se non ce n'è, verso la fine
       const touches = (px, py) => (S.walls || []).some(o => o.id !== w.id && ((Math.abs(o.x1 - px) < 1 && Math.abs(o.y1 - py) < 1) || (Math.abs(o.x2 - px) < 1 && Math.abs(o.y2 - py) < 1)));
       const dir = touches(w.x2, w.y2) ? 1 : touches(w.x1, w.y1) ? -1 : 1;
       const target = w.open ? dir * len * 0.98 : 0;
       v3.doorPos = v3.doorPos || {};
-      panel.position.set(v3.doorPos[w.id] !== undefined ? v3.doorPos[w.id] : target, 1.2, 0);
+      panel.position.x = v3.doorPos[w.id] !== undefined ? v3.doorPos[w.id] : target;
       panel.userData = { wallId: w.id, slide: target };
       grp.add(panel);
       lintel.userData.wallId = w.id;               // l'architrave resta cliccabile anche a porta aperta
-      v3.doorMeshes.push(panel, lintel);
+      panel.traverse(o => { if (o.isMesh) { o.userData.wallId = w.id; v3.doorMeshes.push(o); } });
+      v3.doorMeshes.push(lintel);
       v3.slidingDoors.push(panel);
     }
     v3.wallGrp.add(grp);
-    joints[x1.toFixed(2) + ',' + z1.toFixed(2)] = [x1, z1];
-    joints[x2.toFixed(2) + ',' + z2.toFixed(2)] = [x2, z2];
+    const js = w.t === 'wall' ? st : (FORMA_PIENA(st) ? st : 'pietra');
+    joint(x1, z1, js); joint(x2, z2, js);
   });
-  // un pilastro su ogni giuntura e su ogni estremità: copre l'incastro tra le pareti
-  const pillarMat = stoneMat(0.4);
-  Object.values(joints).forEach(([x, z]) => {
-    const p = box(WALL_T * 1.3, WALL_H + 0.04, WALL_T * 1.3, pillarMat);
-    p.position.set(x, (WALL_H + 0.04) / 2, z);
+  // un pilastro su ogni giuntura e su ogni estremità: copre l'incastro tra le pareti (forma secondo lo stile)
+  Object.values(joints).forEach(([x, z, st]) => {
+    const p = pillar(T, v3, st, WALL_H, WALL_T); if (!p) return;
+    p.position.x = x; p.position.z = z;
     v3.wallGrp.add(p);
   });
 }
@@ -787,7 +792,6 @@ function segHit(ax, ay, bx, by, cx, cy, dx, dy) {        // i due segmenti si to
   return (o1 === 0 && on(ax, ay, bx, by, cx, cy)) || (o2 === 0 && on(ax, ay, bx, by, dx, dy)) ||
          (o3 === 0 && on(cx, cy, dx, dy, ax, ay)) || (o4 === 0 && on(cx, cy, dx, dy, bx, by));
 }
-const wallBlocks = w => w.t === 'wall' || w.t === 'window' || w.t === 'secret' || (w.t === 'door' && !w.open);
 
 // Calcola, a partire dalla pedina, la distanza in passi di ogni casella raggiungibile
 function moveField(t) {

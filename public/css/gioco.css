@@ -115,6 +115,9 @@ button,input,select{font:inherit;color:inherit}
 .mbody{display:none;padding:2px 0 4px 10px}
 .mgrp.open .mbody{display:block}
 .mhint{padding:6px 10px 2px;font-size:11px;color:var(--muted);white-space:normal;line-height:1.45}
+.mrow.mstile{display:flex;align-items:center;gap:8px;padding:4px 10px}
+.mrow.mstile span{font-size:12px;color:var(--muted,#b9a98a);min-width:70px}
+.mrow.mstile select{flex:1;min-width:0}
 .tb{background:rgba(31,28,23,.92);border:1px solid var(--line);border-radius:8px;padding:0 12px;height:34px;display:inline-flex;align-items:center;cursor:pointer;color:var(--text);text-decoration:none}
 .tb:hover{border-color:var(--gold)}
 #emptyMap{position:absolute;left:50%;top:58px;transform:translateX(-50%);pointer-events:none;z-index:4}
