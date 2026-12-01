@@ -21,7 +21,6 @@ import { startPresence } from './presenza.js';
 import { startNotes } from './note.js';
 import './combattimento.js';
 import './righello.js';
-import './passi.js';
 import './scheda.js';
 import './annulla.js';
 import './selezione.js';

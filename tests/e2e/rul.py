@@ -53,16 +53,19 @@ with sync_playwright() as p:
     B.wait_for_timeout(500); na=A.evaluate("document.querySelectorAll('#arrows g.rulers text').length")
     print('rilasciato: B',nb,'A',na,'db',len(col(A,'rulers'))); assert nb==0 and na==0 and len(col(A,'rulers'))==0
     pick(B,'#toolMenu [data-tool=move]','x')
-    # W A S D: il giocatore muove la sua pedina di una casella (fuori dal combattimento), i muri la fermano
+    # W A S D in 3D: un passo rispetto a dove si guarda (la visuale con il mouse); in 2D i tasti non fanno niente
     def pos(): t=[t for t in col(A,'tokens') if t['name']=='Marco il Nano'][0]; return [t['x'],t['y']]
-    p0=pos(); B.click('#tokens .token:has-text("Marco il Nano")'); B.wait_for_timeout(200)
-    B.keyboard.press('d'); B.wait_for_timeout(700); B.keyboard.press('s'); B.wait_for_timeout(700)
-    p1=pos(); print('WASD:',p0,'→',p1); assert p1==[p0[0]+1,p0[1]+1]
+    p0=pos(); B.keyboard.press('d'); B.wait_for_timeout(600); assert pos()==p0, '2D: i tasti non devono muovere'
+    B.click('#view3dBtn'); B.wait_for_timeout(2500); B.evaluate("import('/js/gioco/modelli3d.js').then(m=>{m.v3.yaw=0})")
+    B.keyboard.press('w'); B.wait_for_timeout(700); B.keyboard.press('d'); B.wait_for_timeout(700)
+    p1=pos(); print('WASD in 3D (guardando a nord):',p0,'→',p1); assert p1==[p0[0]+1,p0[1]-1]
+    B.evaluate("import('/js/gioco/modelli3d.js').then(m=>{m.v3.yaw=Math.PI/2})")              # ora guarda a ovest: avanti = x-1
+    B.keyboard.press('w'); B.wait_for_timeout(700); p2=pos(); print('guardando a ovest, W:',p2); assert p2==[p1[0]-1,p1[1]]
     g=A.evaluate("import('/js/gioco/stato.js').then(s=>{const g=s.grid();return [g.ox,g.oy,g.size]})"); ox,oy,gs=g
-    A.evaluate("([a,b,c,d])=>Promise.all([import('/js/firebase.js'),import('/js/gioco/stato.js')]).then(([f,s])=>f.setDoc(f.doc(f.db,...s.sp('walls','wasd')),{x1:a,y1:b,x2:c,y2:d,t:'wall',open:false,locked:false}))",[ox+(p1[0]+1)*gs,oy+(p1[1]-2)*gs,ox+(p1[0]+1)*gs,oy+(p1[1]+3)*gs]); B.wait_for_timeout(800)
-    B.keyboard.press('d'); B.wait_for_timeout(700); p2=pos(); print('contro il muro:',p2,B.inner_text('#toast')); assert p2==p1
+    A.evaluate("([a,b,c,d])=>Promise.all([import('/js/firebase.js'),import('/js/gioco/stato.js')]).then(([f,s])=>f.setDoc(f.doc(f.db,...s.sp('walls','wasd')),{x1:a,y1:b,x2:c,y2:d,t:'wall',open:false,locked:false}))",[ox+p2[0]*gs,oy+(p2[1]-2)*gs,ox+p2[0]*gs,oy+(p2[1]+3)*gs]); B.wait_for_timeout(800)
+    B.keyboard.press('w'); B.wait_for_timeout(700); p3=pos(); print('contro il muro:',p3,B.inner_text('#toast')); assert p3==p2
     A.evaluate("Promise.all([import('/js/firebase.js'),import('/js/gioco/stato.js')]).then(([f,s])=>f.deleteDoc(f.doc(f.db,...s.sp('walls','wasd'))))"); B.wait_for_timeout(500)
-    B.keyboard.press('a'); B.wait_for_timeout(700); p3=pos(); print('di nuovo libero:',p3); assert p3==[p1[0]-1,p1[1]]
+    B.click('#view3dBtn'); B.wait_for_timeout(800)
     # tiri contro la morte dal giocatore
     rmenu(B,'Marco il Nano'); print('menu B:',B.inner_text('#tokMenu').replace('\n',' | '))
     B.click('#tokMenu .tmItem[data-cat=ds]'); B.wait_for_timeout(200)

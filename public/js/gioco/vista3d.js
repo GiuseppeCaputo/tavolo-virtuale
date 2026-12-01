@@ -1,11 +1,14 @@
 // Vista 3D in prima persona (portata dal vecchio Tavolo D&D).
-// Giocatori: guardano dalla propria pedina e si spostano cliccando le caselle del pavimento; il percorso
-// gira intorno a muri, porte chiuse e (per i giocatori) oggetti. Master: telecamera libera (W A S D, Q/E),
+// Giocatori: guardano dalla propria pedina (visuale trascinando il mouse), si spostano con W A S D / frecce (una casella
+// alla volta, fuori dal combattimento) o cliccando le caselle del pavimento; il percorso gira intorno a muri, porte
+// chiuse e (per i giocatori) oggetti. Master: telecamera libera (W A S D, Q/E),
 // clic su una pedina per selezionarla, clic su una porta per aprirla o chiuderla. Tieni premuto: ping.
 // La libreria three.js si scarica dal web solo quando si apre la vista 3D.
 import { $, vp, S, isGm, grid, on, emit, select, toast, esc, initials, hooks } from './stato.js';
 import { v3, k3, WALL_H, WALL_T, EYE, cnv, stoneSet, buildProp, liftOf } from './modelli3d.js';
 import { wallPiece, wallBlock, doorPanel, pillar, pesoStile, stileMuro, stilePorta, wallBlocks } from './muristili.js';
+import { passo } from './passi.js';
+import { combatOn } from './combattimento.js';
 const FORMA_PIENA = st => !['palizzata', 'grata', 'muretto', 'staccionata', 'roccia', 'graticcio'].includes(st);
 import { setTool } from './menu.js';
 import { toggleDoor } from './muri.js';
@@ -35,7 +38,7 @@ async function loadThree() {
 async function toggle3D() {
   if (v3.on) return exit3D();
   try {
-    toast('Preparazione della vista 3D…');
+    toast(v3.viewer || !isGm() ? 'Preparazione della vista 3D… (W A S D per camminare, trascina per guardarti intorno)' : 'Preparazione della vista 3D…');
     const T = await loadThree();
     if (!v3.renderer) init3D(T);
     v3.on = true; S.mode3d = true;
@@ -153,7 +156,11 @@ function init3D(T) {
     else v3.fov = Math.max(35, Math.min(95, v3.fov / f));
   };
   hooks.cancel3dLook = () => { cancelHold3D(); dragL = null; };
-  window.addEventListener('keydown', e => { if (v3.on && !e.target.closest('input,textarea,select')) v3.keys[e.key.toLowerCase()] = true; });
+  window.addEventListener('keydown', e => {
+    if (!v3.on || e.target.closest('input,textarea,select')) return;
+    const k = e.key.toLowerCase(); v3.keys[k] = true;
+    if (WALK[k] && v3.viewer && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) { e.preventDefault(); walkT = 0; walkKeys(performance.now()); }   // anche un tocco veloce fa un passo
+  });
   window.addEventListener('keyup', e => { v3.keys[e.key.toLowerCase()] = false; });
   new ResizeObserver(() => { if (v3.on) resize3D(); }).observe(vp);
   $('viewSel').onchange = e => { v3.viewer = e.target.value; resetViewer(false); e.target.blur(); };
@@ -420,6 +427,24 @@ function update3D() {
   viewerOptions();
 }
 
+// W A S D / frecce guardando da una pedina: un passo di una casella (avanti, indietro, di lato rispetto a dove si
+// guarda, anche in diagonale); tenendo premuto continua a camminare. La visuale si gira trascinando il mouse.
+// In combattimento i giocatori si muovono cliccando la casella (niente passi per sbaglio).
+const WALK = { w: [0, 1], arrowup: [0, 1], s: [0, -1], arrowdown: [0, -1], a: [-1, 0], arrowleft: [-1, 0], d: [1, 0], arrowright: [1, 0] };
+let walkT = 0, walkWarn = 0;
+function walkKeys(now) {
+  let f = 0, r = 0;
+  for (const k in WALK) if (v3.keys[k]) { r += WALK[k][0]; f += WALK[k][1]; }
+  if (!f && !r) { walkT = 0; return; }
+  if (now < walkT) return;
+  const t = moverToken(); if (!t) return;
+  walkT = now + (walkT ? 230 : 320);                              // primo passo subito, poi uno ogni 0,23 s tenendo premuto
+  if (!isGm() && combatOn()) { if (now > walkWarn) { walkWarn = now + 4000; toast('In combattimento clicca la casella dove andare'); } return; }
+  // direzione sul pavimento: avanti = dove guarda la telecamera (yaw), destra = 90° in senso orario
+  const fx = -Math.sin(v3.yaw), fz = -Math.cos(v3.yaw), dx = fx * f - fz * r, dz = fz * f + fx * r;
+  const a = Math.round(Math.atan2(dz, dx) / (Math.PI / 4)) * (Math.PI / 4);   // 8 direzioni
+  passo(t, Math.round(Math.cos(a)), Math.round(Math.sin(a)));
+}
 function loop3D(now) {
   if (!v3.on) return;
   const dt = Math.min(0.1, (now - v3.lastT) / 1000); v3.lastT = now;
@@ -435,8 +460,7 @@ function loop3D(now) {
       v3.camPos[1] += (tz - v3.camPos[1]) * Math.min(1, dt * 6);
       cam.position.set(v3.camPos[0], eye, v3.camPos[1]);
     }
-    if (kk['arrowleft'] || kk['a']) v3.yaw += dt * 1.8;
-    if (kk['arrowright'] || kk['d']) v3.yaw -= dt * 1.8;
+    walkKeys(now);
   } else if (v3.free) {
     const sp = (kk['shift'] ? 16 : 7) * dt, f = v3.free;
     const fx = -Math.sin(v3.yaw), fz = -Math.cos(v3.yaw);
