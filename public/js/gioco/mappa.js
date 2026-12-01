@@ -100,25 +100,6 @@ $('mapFile').onchange = async e => {
 async function dropMap(old) {
   if (old && !(await mapUsedElsewhere(old, S.scene))) deleteObject(storageRef(storage, old)).catch(() => {});
 }
-// mappa da link: un'immagine https su un altro sito (non occupa spazio nello Storage)
-$('mapUrlBtn').onclick = async () => {
-  const url = $('mapUrl').value.trim();
-  if (!/^https:\/\/\S+$/i.test(url) || url.length > 1500) return toast('Incolla un link che inizi con https://', true);
-  toast('Apertura del link…');
-  try {
-    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('x')); i.src = url; });
-    let w = img.naturalWidth, h = img.naturalHeight;
-    if (!w || !h) throw new Error('x');
-    const k = Math.min(1, 8000 / Math.max(w, h)); w = Math.round(w * k); h = Math.round(h * k);
-    const old = S.board.mapPath;
-    await saveBoard({ mapUrl: url, mapPath: '', w, h });
-    dropMap(old);
-    $('mapUrl').value = '';
-    S.fitted = false; fit(); S.fitted = true;
-    toast('Mappa impostata dal link ✔ (in 3D si vede solo se il sito lo permette)');
-  } catch (er) { toast('Non riesco ad aprire quel link come immagine', true); }
-};
-$('mapUrl').addEventListener('keydown', e => { if (e.key === 'Enter') $('mapUrlBtn').click(); });
 // rimuovi mappa: la scena resta con la griglia vuota (stesse misure)
 $('mapDel').onclick = async e => {
   if (!confirmInline(e.currentTarget, 'Rimuovere la mappa?')) return;

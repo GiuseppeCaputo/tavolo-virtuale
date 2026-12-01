@@ -46,7 +46,7 @@ with sync_playwright() as p:
     print('anteprima:',A.inner_text('#bPrev .sb h2'),'| pulsanti di tiro:',A.locator('#bPrev .rb').count())
     A.click('#bPrev .rb >> nth=0'); A.wait_for_timeout(1200)
     print('tiro dall\'anteprima: gmRolls',len(col(A,'gmRolls')),'rolls',len(col(A,'rolls')),'| ultimo',[ (r['label'],r['formula']) for r in col(A,'gmRolls')][-1:])
-    A.fill('#bQty','3'); A.select_option('#bHp','roll'); A.click('#bAdd'); A.wait_for_timeout(1500)
+    assert A.is_checked('#bNow'); A.uncheck('#bNow'); A.fill('#bQty','3'); A.select_option('#bHp','roll'); A.click('#bAdd'); A.wait_for_timeout(1500)
     pr=A.evaluate("import('/js/gioco/stato.js').then(m=>[(m.S.reserve||[]).length,m.S.tokens.length])"); print('Crea pedina: pronte, in gioco',pr); assert pr==[3,0] and 'Crea pedina' in A.inner_text('#bAdd')
     A.fill('#bQty','1'); A.check('#bNow'); A.click('#bAdd'); A.wait_for_timeout(1200); pr2=A.evaluate("import('/js/gioco/stato.js').then(m=>[(m.S.reserve||[]).length,m.S.tokens.length])"); print('Metti subito in gioco:',pr2); assert pr2==[3,1]
     A.evaluate("import('/js/gioco/pedine.js').then(m=>import('/js/gioco/stato.js').then(s=>m.deleteTokens(s.S.tokens.map(t=>t.id))))"); A.wait_for_timeout(800); A.uncheck('#bNow'); A.fill('#bQty','3')

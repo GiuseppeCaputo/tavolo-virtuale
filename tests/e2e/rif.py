@@ -40,11 +40,9 @@ with sync_playwright() as p:
     A.click('.tab[data-pane=pNotes]'); A.fill('#notes','Il cultista nasconde la chiave nel sarcofago.'); A.wait_for_timeout(2200)
     print('note:',A.inner_text('#notesState'),'| db',[v.get('text') for k,v in A.evaluate("Object.entries(JSON.parse(localStorage.fakeDb))") if k.endswith('/gm/notes')])
     A.reload(); A.wait_for_timeout(2500); A.click('.tab[data-pane=pNotes]'); print('dopo ricarica:',A.input_value('#notes'))
-    # mappa da link e rimuovi
+    # niente mappa da link (tolta); carica e rimuovi
     A.click('.tab[data-pane=pMap]'); print('rimuovi visibile senza mappa:',A.is_visible('#mapDel'))
-    A.fill('#mapUrl','http://example.com/x.png'); A.click('#mapUrlBtn'); A.wait_for_timeout(300); print('http rifiutato:',A.inner_text('#toast'))
-    A.fill('#mapUrl','https://example.com/mappa.png'); A.click('#mapUrlBtn'); A.wait_for_timeout(1500)
-    print('da link:',A.inner_text('#mapState'),'| img',A.evaluate("document.getElementById('mapImg').getAttribute('src')"),'| giocatore img',B.evaluate("document.getElementById('mapImg').getAttribute('src')"))
+    assert A.locator('#mapUrl').count()==0, 'il campo del link non c\'è più'
     # carica un file, poi rimuovi: il file si cancella
     A.set_input_files('#mapFile',QUI+'/prova.png'); A.wait_for_timeout(2000)
     print('file caricato:',A.inner_text('#mapState'),'| file storage',[k for k in A.evaluate("Object.keys(JSON.parse(localStorage.fakeSt||'{}'))") if '/maps/' in k])

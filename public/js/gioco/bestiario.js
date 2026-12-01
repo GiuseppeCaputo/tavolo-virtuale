@@ -85,14 +85,14 @@ function renderPrev() {
   if (!m) { box.innerHTML = ''; return; }
   box.innerHTML =
     '<div class="bAddBox">' +
-    '<div class="row"><label>Quantità</label><input type="number" id="bQty" value="1" min="1" max="20" style="width:70px;flex:none">' +
-    '<select id="bHp"><option value="avg">PF medi (' + esc(m.pf) + ')</option><option value="roll">PF tirati (' + esc(m.dv || '—') + ')</option></select></div>' +
-    '<div class="row"><label style="min-width:0"><input type="checkbox" id="bHid" checked> Entrano in gioco nascoste</label>' +
-    '<label style="min-width:0" title="Per i mostri improvvisati: le pedine vanno subito sulla mappa, al centro della vista"><input type="checkbox" id="bNow"> Metti subito in gioco</label></div><div class="row">' +
-    '<button class="btn pri" id="bAdd" style="margin-left:auto" title="Le pedine vanno tra le «Pronte» nella scheda Pedine: da lì le metti in gioco con ▶">＋ Crea pedina</button></div>' +
-    '<div class="row">' + (m.custom
-      ? '<button class="btn" id="bEdit" style="flex:1">✎ Modifica</button><button class="btn danger" id="bDel">Elimina</button>'
-      : '<button class="btn" id="bDup" style="flex:1">Duplica e modifica</button>') + '</div></div>' +
+    '<div class="bAddGrid"><label class="bfl">Quantità<input type="number" id="bQty" value="1" min="1" max="20"></label>' +
+    '<label class="bfl">Punti ferita<select id="bHp"><option value="avg">Medi (' + esc(m.pf) + ')</option><option value="roll">Tirati (' + esc(m.dv || '—') + ')</option></select></label></div>' +
+    '<div class="bChecks"><label class="bchk" title="Per i mostri improvvisati: le pedine vanno subito sulla mappa, al centro della vista; senza spunta vanno tra le pronte nella scheda Pedine"><input type="checkbox" id="bNow" checked> Metti subito in gioco</label>' +
+    '<label class="bchk"><input type="checkbox" id="bHid" checked> Nascoste ai giocatori</label></div>' +
+    '<button class="btn pri wide" id="bAdd">＋ Crea pedina</button></div>' +
+    '<div class="bEditRow">' + (m.custom
+      ? '<button class="btn small" id="bEdit">✎ Modifica</button><button class="btn small danger" id="bDel">Elimina</button>'
+      : '<button class="btn small" id="bDup">Duplica e modifica</button>') + '</div>' +
     '<p class="small muted">I tiri dalla scheda qui sotto sono segreti (li vedi solo tu).</p>' +
     statblockHTML(m, m.n);
   $('bAdd').onclick = () => createReady(m, Number($('bQty').value) || 1, $('bHp').value === 'roll', $('bHid').checked, $('bNow').checked);

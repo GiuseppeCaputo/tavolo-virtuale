@@ -320,7 +320,13 @@ select.tb{width:auto;max-width:220px;padding:0 8px}
 .bitem .m{margin-left:auto;font-size:11px;color:var(--muted);white-space:nowrap}
 .bitem .p{font-size:10px;background:#244d2b;color:#a6f0b2;padding:0 5px;border-radius:6px}
 .bitem .pi{font-size:11px}
-.bAddBox{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 8px;margin-bottom:6px}
+.bAddBox{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:10px;margin-bottom:6px}
+.bAddGrid{display:grid;grid-template-columns:84px 1fr;gap:8px}
+.bfl{display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--muted,#b9a98a);min-width:0}
+.bfl input,.bfl select{width:100%;box-sizing:border-box}
+.bChecks{display:flex;flex-direction:column;gap:6px;margin:10px 0}
+.bchk{display:flex;align-items:center;gap:8px;font-size:13px;min-width:0;cursor:pointer}
+.bEditRow{display:flex;gap:6px;justify-content:flex-end;margin-bottom:8px}
 .srd{margin-top:14px;font-size:10.5px}
 .sb{background:#f4ead5;color:#2b2116;border-radius:8px;padding:12px 14px;font-size:13px;line-height:1.45;box-shadow:inset 0 0 0 2px #c9a86a}
 .sb h2{font-family:Cinzel,serif;color:#7a1f12;margin:0;font-size:20px}
@@ -743,10 +749,10 @@ html[data-theme=light] .roll.max .tot,html[data-theme=light] .rpop.max .rt{color
 .titem.off:hover{opacity:.9}
 .titem .tpause{font-size:12px;flex:none}
 .thint{margin:0 2px 6px}
-/* pedina trascinata dall'elenco: segue il puntatore, verde sopra la mappa */
-.tghost{position:fixed;z-index:100;pointer-events:none;transform:translate(-50%,-50%);display:flex;gap:6px;align-items:center;padding:4px 10px 4px 4px;border-radius:999px;background:rgba(20,16,12,.92);border:2px solid #7a6a50;color:#fff;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.5)}
-.tghost.ok{border-color:#4ade80}
-.tghost .sw{width:24px;height:24px;border-radius:50%;flex:none}
+/* pedina trascinata dall'elenco: la pedina vera, semitrasparente, nella casella dove cadrà */
+#tokens .listGhost{opacity:.75;pointer-events:none;z-index:50;box-shadow:0 0 0 3px rgba(74,222,128,.7)}
+/* durante un trascinamento niente testo selezionato */
+body.noSel, body.noSel *{user-select:none!important;-webkit-user-select:none!important}
 /* pedina della mappa portata sul pannello: rilasciando torna tra le pronte */
 #side.dropOut{outline:3px dashed #d4a24c;outline-offset:-6px}
 #side.dropOut::after{content:'Rilascia qui per togliere dal campo';position:absolute;left:50%;top:40%;transform:translateX(-50%);background:rgba(20,16,12,.95);color:#f3d58c;padding:10px 16px;border-radius:10px;font-weight:600;pointer-events:none;z-index:20}

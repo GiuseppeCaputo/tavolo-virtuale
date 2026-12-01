@@ -352,7 +352,7 @@ hooks.cancelTokDrag = () => {
   window.removeEventListener('pointermove', dragMove); window.removeEventListener('pointerup', dragEnd); window.removeEventListener('pointercancel', dragEnd);
   $('arrows').querySelectorAll('.live').forEach(x => x.remove());
   drag.el.classList.remove('dragging', 'blocked'); drag.others.forEach(o => o.el.classList.remove('dragging'));
-  drag = null; renderTokens();
+  drag = null; document.body.classList.remove('noSel'); renderTokens();
 };
 function tokenDown(e) {
   if (e.button !== 0 || S.tool !== 'move' || S.pinching) return;      // con gli altri strumenti il clic passa alla mappa
@@ -380,7 +380,7 @@ function dragMove(e) {
   if (!drag) return;
   if (e.pointerType === 'mouse' && (e.buttons & 1) === 0) return dragEnd();
   const p = toWorld(e), dx = p.x - drag.sx, dy = p.y - drag.sy;
-  if (!drag.moved) { if ((Math.abs(dx) + Math.abs(dy)) * S.cam.z < 5) return; drag.moved = true; drag.el.classList.add('dragging'); drag.others.forEach(o => o.el.classList.add('dragging')); }
+  if (!drag.moved) { if ((Math.abs(dx) + Math.abs(dy)) * S.cam.z < 5) return; drag.moved = true; document.body.classList.add('noSel'); drag.el.classList.add('dragging'); drag.others.forEach(o => o.el.classList.add('dragging')); }
   drag.el.style.left = (drag.left + dx) + 'px'; drag.el.style.top = (drag.top + dy) + 'px';
   const [cx, cy] = snap(drag, dx, dy);
   const ddx = cx - drag.fx, ddy = cy - drag.fy;
@@ -403,7 +403,7 @@ function snap(d, dx, dy) {
 const overSide = e => { const el = e && document.elementFromPoint(e.clientX, e.clientY); return !!(el && el.closest('#side')); };
 async function dragEnd(e) {
   window.removeEventListener('pointermove', dragMove); window.removeEventListener('pointerup', dragEnd); window.removeEventListener('pointercancel', dragEnd);
-  const d = drag; drag = null; $('side').classList.remove('dropOut');
+  const d = drag; drag = null; $('side').classList.remove('dropOut'); document.body.classList.remove('noSel');
   $('arrows').querySelectorAll('.live').forEach(x => x.remove());
   if (!d) return;
   d.el.classList.remove('dragging', 'blocked');
@@ -597,34 +597,41 @@ $('addTok').onclick = async () => {
   } catch (er) { toast(errMsg(er), true); }
 };
 // mette in gioco una pedina pronta: casella libera più vicina al centro della vista, nella scena che si sta guardando
-// trascinare una pedina pronta dall'elenco alla mappa: entra in gioco nella casella dove la lasci
+// trascinare una pedina pronta dall'elenco alla mappa: sopra la mappa si vede la pedina vera, nella casella dove cadrà
 const listDrag = { justDropped: false };
 function listDown(e, t) {
   if (e.button !== 0 || e.target.closest('.tplay') || S.mode3d) return;
-  const sx = e.clientX, sy = e.clientY;
-  let ghost = null;
+  e.preventDefault();                                   // niente selezione del testo del pannello mentre si trascina
+  const sx = e.clientX, sy = e.clientY, sz = t.size >= 1 ? t.size : 1;
+  let started = false, ghost = null, cell = null;
+  const cellAt = ev => { const g = grid(), p = toWorld(ev); return { x: Math.max(0, Math.round((p.x - g.ox) / g.size - sz / 2)), y: Math.max(0, Math.round((p.y - g.oy) / g.size - sz / 2)) }; };
+  const mk = () => {
+    const g = grid(), s = sz * g.size, el = document.createElement('div');
+    el.className = 'token listGhost' + (t.img ? ' hasImg' : '');
+    el.innerHTML = '<img class="face" alt="" draggable="false"' + (t.img ? '' : ' hidden') + '><span class="ini"></span><span class="nm"></span>';
+    if (t.img) el.querySelector('.face').src = t.img;
+    el.querySelector('.ini').textContent = t.name ? initials(t.name) : '?';
+    el.querySelector('.nm').textContent = t.name;
+    el.style.width = el.style.height = s + 'px'; el.style.borderColor = tokColor(t); el.style.fontSize = Math.max(10, s * .36) + 'px';
+    $('tokens').appendChild(el); return el;
+  };
   const mv = ev => {
-    if (!ghost) {
-      if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return;
-      ghost = document.createElement('div'); ghost.className = 'tghost';
-      ghost.innerHTML = '<span class="sw"></span><span></span>';
-      ghost.querySelector('.sw').style.background = t.img ? 'center/cover url("' + t.img.replace(/"/g, '%22') + '")' : tokColor(t);
-      ghost.lastChild.textContent = shownName(t);
-      document.body.appendChild(ghost);
-    }
-    ghost.style.left = ev.clientX + 'px'; ghost.style.top = ev.clientY + 'px';
-    const el = document.elementFromPoint(ev.clientX, ev.clientY);
-    ghost.classList.toggle('ok', !!(el && el.closest('#viewport') && !el.closest('#side, #toolbar, #propPanel')));
+    if (!started) { if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return; started = true; document.body.classList.add('noSel'); }
     ev.preventDefault();
+    const el = document.elementFromPoint(ev.clientX, ev.clientY);
+    const onMap = !!(el && el.closest('#viewport') && !el.closest('#side, #toolbar, #propPanel'));
+    if (!onMap) { if (ghost) ghost.hidden = true; cell = null; return; }
+    if (!ghost) ghost = mk();
+    const g = grid(); cell = cellAt(ev); ghost.hidden = false;
+    ghost.style.left = (g.ox + cell.x * g.size) + 'px'; ghost.style.top = (g.oy + cell.y * g.size) + 'px';
   };
   const up = ev => {
     window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
-    if (!ghost) return;
-    const ok = ghost.classList.contains('ok'); ghost.remove();
+    document.body.classList.remove('noSel');
+    if (ghost) ghost.remove();
+    if (!started) return;
     listDrag.justDropped = true; setTimeout(() => { listDrag.justDropped = false; }, 0);
-    if (!ok || ev.type !== 'pointerup') return;
-    const g = grid(), p = toWorld(ev), sz = t.size >= 1 ? t.size : 1;
-    playTok(t, { x: Math.max(0, Math.round((p.x - g.ox) / g.size - sz / 2)), y: Math.max(0, Math.round((p.y - g.oy) / g.size - sz / 2)) });
+    if (cell && ev.type === 'pointerup') playTok(t, cell);
   };
   window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
 }
