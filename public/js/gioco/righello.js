@@ -1,20 +1,19 @@
 // Righello condiviso: strumento «📏 Righello». Si trascina da una casella all'altra e compare la distanza
 // in metri e caselle (regola 2024: ogni casella 1,5 m, anche in diagonale). Mentre misuri, gli altri
-// vedono la tua linea nel tuo colore; quando rilasci resta un paio di secondi e poi sparisce.
+// vedono la tua linea nel tuo colore; quando rilasci sparisce subito (per te e per gli altri).
 // Dati: scenes/{sid}/rulers/{uid} = { a: [colonna, riga], b: [colonna, riga], ts } (uno per persona).
 import { db, doc, collection, setDoc, deleteDoc, onSnapshot } from '../firebase.js';
 import { $, S, sp, grid, on, tools, svgEl, userColor } from './stato.js';
 import { toWorld } from './camera.js';
 
-const KEEP = 2500, SEND = 120;
-let mine = null, others = {}, unsub = null, lastSend = 0, sendT = 0, clearT = 0;
+const SEND = 120;
+let mine = null, others = {}, unsub = null, lastSend = 0, sendT = 0;
 const myRef = () => doc(db, ...sp('rulers', S.user.uid));
 const cellOf = w => { const g = grid(); return [Math.max(0, Math.floor((w.x - g.ox) / g.size)), Math.max(0, Math.floor((w.y - g.oy) / g.size))]; };
 
 // strumento
 function down(e) {
   if (e.button !== 0) return;
-  clearTimeout(clearT);
   const c = cellOf(toWorld(e));
   mine = { a: c, b: c.slice() };
   draw(); send(true);
@@ -32,8 +31,8 @@ function move(e) {
 function up() {
   window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
   if (!mine) return;
-  send(true);
-  clearT = setTimeout(() => { mine = null; draw(); deleteDoc(myRef()).catch(() => {}); }, KEEP);
+  clearTimeout(sendT);                                     // un invio in attesa la farebbe ricomparire
+  mine = null; draw(); deleteDoc(myRef()).catch(() => {});
 }
 // invio agli altri al massimo ogni 120 ms
 function send(now) {

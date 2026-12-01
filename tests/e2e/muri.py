@@ -70,7 +70,7 @@ with sync_playwright() as p:
     # stili: si scelgono nel menu prima di disegnare; muretto e staccionata non bloccano le pedine
     A.click('#toolBtn'); A.wait_for_timeout(100)
     if not A.is_visible('#wallStM'): A.click('.mgrp[data-g=walls] .mhead')
-    A.select_option('#wallStM','muretto'); A.select_option('#wallStP','ferro'); A.click('[data-tool=wall][data-wt=wall]'); A.wait_for_timeout(100)
+    A.screenshot(path=OUT+'menu_muri.png'); A.select_option('#wallStM','muretto'); A.select_option('#wallStP','ferro'); A.click('[data-tool=wall][data-wt=wall]'); A.wait_for_timeout(100)
     for wx,wy in [(100,400),(250,400)]: x,y=scr(A,wx,wy); A.mouse.click(x,y); A.wait_for_timeout(80)
     A.keyboard.press('Escape'); A.wait_for_timeout(500)
     tool(A,'[data-tool=wall][data-wt=door]')

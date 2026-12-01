@@ -118,18 +118,21 @@ function snapCorner(p) {
 const wallType = () => S.toolOpt.wt || 'wall';
 // stile scelto nel menu (prima di disegnare): uno per i muri (anche finestre e porte segrete) e uno per le porte
 const STILE_KEY = 'tv_stilemuri';
-let stile = { m: 'pietra', p: 'legno' };
+let stile = { m: 'pietra', p: 'legno', f: 'pietra' };
 try { Object.assign(stile, JSON.parse(localStorage.getItem(STILE_KEY) || '{}')); } catch (e) { /* niente */ }
 const opts = (list, cur) => list.map(([k, n]) => '<option value="' + k + '"' + (k === cur ? ' selected' : '') + '>' + n + '</option>').join('');
 function stileUI() {
   $('wallStM').innerHTML = opts(STILI_MURO, stile.m); $('wallStP').innerHTML = opts(STILI_PORTA, stile.p);
+  $('wallStF').innerHTML = opts(STILI_MURO.filter(([k]) => !['muretto', 'staccionata', 'grata', 'palizzata'].includes(k)), stile.f);
 }
-['wallStM', 'wallStP'].forEach(id => {
-  $(id).onchange = e => { stile[id === 'wallStM' ? 'm' : 'p'] = e.target.value; try { localStorage.setItem(STILE_KEY, JSON.stringify(stile)); } catch (er) { /* niente */ } };
+// la tendina sta dentro la voce del menu: toccarla non deve scegliere lo strumento
+const KEY_OF = { wallStM: 'm', wallStP: 'p', wallStF: 'f' };
+['wallStM', 'wallStP', 'wallStF'].forEach(id => {
+  $(id).onchange = e => { stile[KEY_OF[id]] = e.target.value; try { localStorage.setItem(STILE_KEY, JSON.stringify(stile)); } catch (er) { /* niente */ } };
   $(id).addEventListener('pointerdown', e => e.stopPropagation()); $(id).addEventListener('click', e => e.stopPropagation());
 });
 stileUI();
-const stileDi = t => (t === 'door' ? stile.p : stile.m);
+const stileDi = t => (t === 'door' ? stile.p : t === 'window' ? stile.f : stile.m);
 function wallDown(e) {
   if (e.button === 2) return finishChain();
   if (e.button !== 0) return;

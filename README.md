@@ -38,6 +38,7 @@ public/                  le pagine pubblicate su Firebase Hosting
       condizioni.js      le 15 condizioni ufficiali: icone sulle pedine, riquadro per metterle e toglierle
       menupedina.js      menu della pedina con il tasto destro (2D e 3D): condizioni e tiri contro la morte
       tirimorte.js       contatore manuale dei tiri salvezza contro la morte (pallini su pedina, 3D, combattimento)
+      passi.js           W A S D (e frecce) per i giocatori, fuori dal combattimento
       righello.js        righello condiviso: distanza in metri, gli altri la vedono nel tuo colore
       incantesimi.js     scheda del personaggio, pagina 2: incantesimi (slot, concentrazione, lancio, danni ai livelli superiori)
       scheda.js          scheda del personaggio (pagina 1 come la scheda ufficiale + pagina 2 Incantesimi da sfogliare; Modifica/Gioca, cariche colorate, slot, concentrazione, tiri, riposi, tema; anche in 3D)

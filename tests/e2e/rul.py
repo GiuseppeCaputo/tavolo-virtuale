@@ -49,9 +49,20 @@ with sync_playwright() as p:
     print('B label:',B.evaluate("[...document.querySelectorAll('#arrows g.rulers text')].map(t=>t.textContent)"))
     print('A vede:',A.evaluate("[...document.querySelectorAll('#arrows g.rulers text')].map(t=>t.textContent)"), A.evaluate("[...document.querySelectorAll('#arrows g.rulers line')].map(l=>l.getAttribute('stroke'))"))
     A.screenshot(path=OUT+'ruler_gm.png')
-    B.mouse.up(); B.wait_for_timeout(1000); print('dopo 1s A:',A.evaluate("document.querySelectorAll('#arrows g.rulers text').length"))
-    B.wait_for_timeout(2500); print('dopo 3.5s A:',A.evaluate("document.querySelectorAll('#arrows g.rulers text').length"),'B:',B.evaluate("document.querySelectorAll('#arrows g.rulers text').length"), 'db:',len(col(A,'rulers')))
+    B.mouse.up(); B.wait_for_timeout(150); nb=B.evaluate("document.querySelectorAll('#arrows g.rulers text').length")
+    B.wait_for_timeout(500); na=A.evaluate("document.querySelectorAll('#arrows g.rulers text').length")
+    print('rilasciato: B',nb,'A',na,'db',len(col(A,'rulers'))); assert nb==0 and na==0 and len(col(A,'rulers'))==0
     pick(B,'#toolMenu [data-tool=move]','x')
+    # W A S D: il giocatore muove la sua pedina di una casella (fuori dal combattimento), i muri la fermano
+    def pos(): t=[t for t in col(A,'tokens') if t['name']=='Marco il Nano'][0]; return [t['x'],t['y']]
+    p0=pos(); B.click('#tokens .token:has-text("Marco il Nano")'); B.wait_for_timeout(200)
+    B.keyboard.press('d'); B.wait_for_timeout(700); B.keyboard.press('s'); B.wait_for_timeout(700)
+    p1=pos(); print('WASD:',p0,'→',p1); assert p1==[p0[0]+1,p0[1]+1]
+    g=A.evaluate("import('/js/gioco/stato.js').then(s=>{const g=s.grid();return [g.ox,g.oy,g.size]})"); ox,oy,gs=g
+    A.evaluate("([a,b,c,d])=>Promise.all([import('/js/firebase.js'),import('/js/gioco/stato.js')]).then(([f,s])=>f.setDoc(f.doc(f.db,...s.sp('walls','wasd')),{x1:a,y1:b,x2:c,y2:d,t:'wall',open:false,locked:false}))",[ox+(p1[0]+1)*gs,oy+(p1[1]-2)*gs,ox+(p1[0]+1)*gs,oy+(p1[1]+3)*gs]); B.wait_for_timeout(800)
+    B.keyboard.press('d'); B.wait_for_timeout(700); p2=pos(); print('contro il muro:',p2,B.inner_text('#toast')); assert p2==p1
+    A.evaluate("Promise.all([import('/js/firebase.js'),import('/js/gioco/stato.js')]).then(([f,s])=>f.deleteDoc(f.doc(f.db,...s.sp('walls','wasd'))))"); B.wait_for_timeout(500)
+    B.keyboard.press('a'); B.wait_for_timeout(700); p3=pos(); print('di nuovo libero:',p3); assert p3==[p1[0]-1,p1[1]]
     # tiri contro la morte dal giocatore
     rmenu(B,'Marco il Nano'); print('menu B:',B.inner_text('#tokMenu').replace('\n',' | '))
     B.click('#tokMenu .tmItem[data-cat=ds]'); B.wait_for_timeout(200)

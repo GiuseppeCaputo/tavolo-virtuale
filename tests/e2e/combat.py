@@ -85,6 +85,9 @@ with sync_playwright() as p:
     print('ordine Master:',[r.split(' ')[1] if False else r for r in rows(A)])
     A.click('#cbNext'); A.wait_for_timeout(900)
     print('Inizia → Master:',A.inner_text('#cbWin .cbTurn'),'| giocatore:',B.inner_text('#cbWin .cbTurn'))
+    # in combattimento W A S D non muovono (si trascina)
+    mp=lambda: [[t['x'],t['y']] for t in col(A,'tokens') if t['name']=='Marco il Nano'][0]
+    q0=mp(); B.click('#tokens .token:has-text("Marco il Nano")'); B.keyboard.press('d'); B.wait_for_timeout(700); q1=mp(); print('WASD in combattimento:',q0,q1,B.inner_text('#toast')); assert q0==q1
     A.click('#cbNext'); A.wait_for_timeout(900)
     print('Avanti → giocatore:',B.inner_text('#cbWin .cbTurn'),'| avviso',B.inner_text('#toast'))
     A.click('#cbNext'); A.wait_for_timeout(1000)
