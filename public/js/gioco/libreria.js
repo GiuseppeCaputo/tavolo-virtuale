@@ -68,7 +68,7 @@ async function placeCopy(e, cell) {
   const t = { name, color: e.color || '', x: cell.x, y: cell.y, size: e.size || 1, owner: '', hp, maxHp: hp, ca: e.ca ?? '', bars: [], hidden: e.hidden !== false, scene: S.scene, nv: !!e.nv };
   if (e.mon) t.mon = e.mon;
   if (e.img) { t.img = e.img; t.imgPath = e.imgPath || ''; }
-  try { const [id] = await hooks.createTokens([t], 'Metti «' + name + '» sulla mappa'); if (open) { open = null; renderLib(); } select(id); }   // la scheda della copia prende il posto di quella del modello
+  try { const [id] = await hooks.createTokens([t], 'Metti «' + name + '» sulla mappa'); select(id); }   // la scheda della copia prende il posto di quella del modello
   catch (er) { toast(errMsg(er), true); }
 }
 
@@ -127,7 +127,7 @@ function libItem(e) {
   const d = item(e, e.maxHp || e.hd ? (e.hd || e.maxHp) + ' PF' : '');
   d.dataset.id = e.id; if (open === e.id) d.classList.add('sel');
   d.onpointerdown = ev => { if (!ev.target.closest('.lplay')) dragOntoMap(ev, e, cell => placeCopy(e, cell)); };
-  d.onclick = ev => { if (ev.target.closest('.lplay') || listDrag.justDropped) return; open = open === e.id ? null : e.id; renderLib(); };
+  d.onclick = ev => { if (ev.target.closest('.lplay') || listDrag.justDropped) return; open = open === e.id ? null : e.id; if (open && S.selected) select(null); renderLib(); };
   d.querySelector('.lplay').onclick = () => placeCopy(e, freeCellNearCenter(e.size));
   return d;
 }
@@ -198,7 +198,7 @@ function renderLibEd() {
 $('addTok').onclick = async () => {
   try {
     const id = await addEntry({ name: 'Creatura', size: 1, maxHp: 10, hidden: true, folder: (lib.find(x => x.id === open) || {}).folder || '' }, true);
-    open = id; renderLib();
+    open = id; if (S.selected) select(null); renderLib();
     // il nome pronto da scrivere, ma non sul telefono (la tastiera aprirebbe il pannello a tutto schermo)
     if (matchMedia('(pointer: fine)').matches) setTimeout(() => { const n = $('lName'); if (n) { n.focus(); n.select(); } }, 50);
   } catch (er) { toast(errMsg(er), true); }
@@ -224,3 +224,4 @@ hooks.oldReady = async old => {
 
 on('membri', renderLib);
 on('scena', renderLib);
+on('selezione', () => { if (S.selected && open) { open = null; renderLib(); } });

@@ -73,6 +73,10 @@ with sync_playwright() as p:
     # copia nascosta assegnata a un giocatore: diventa visibile e lui può muoverla
     A.click('#llist .titem:has-text("Capo goblin") .n'); A.wait_for_timeout(300); A.check('#lHid'); A.wait_for_timeout(500); A.click('#lPlay'); A.wait_for_timeout(1200); A.select_option('#eOwner',uid); A.wait_for_timeout(1500)
     pc=[t for t in col(A,'tokens') if t.get('owner')==uid and t['_id']!='pg1']; print('assegnata al giocatore:',[(t['name'],t.get('hidden')) for t in pc],'| il giocatore la vede',B.locator('#tokens .token:has-text("Capo goblin")').count()); assert len(pc)==1 and not pc[0].get('hidden') and B.locator('#tokens .token:has-text("Capo goblin")').count()>=1
+    # una sola scheda aperta alla volta: pedina sulla mappa oppure modello della libreria
+    A.click('#llist .titem:has-text("Goblin arciere") .n'); A.wait_for_timeout(300); s1=(A.is_visible('#libEd'),A.is_visible('#editor'))
+    A.click('#tokens .token:has-text("Capo goblin") >> nth=0'); A.wait_for_timeout(300); s2=(A.is_visible('#libEd'),A.is_visible('#editor'))
+    print('una scheda alla volta: modello',s1,'| pedina',s2); assert s1==(True,False) and s2==(False,True)
     # Seleziona: tasto destro su un punto libero sposta la mappa; clic su un muro apre la sua finestrella
     A.evaluate("import('/js/gioco/menu.js').then(m=>m.setTool('select'))"); A.wait_for_timeout(200)
     c0=cam(); A.mouse.move(900,600); A.mouse.down(button='right'); A.mouse.move(800,550,steps=5); A.mouse.up(button='right'); A.wait_for_timeout(200)
