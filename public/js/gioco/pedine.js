@@ -450,22 +450,19 @@ function drawArrow(fx, fy, tx, ty, size, color) {
 }
 
 /* ---------- elenco e scheda della pedina ---------- */
-// Elenco: pronte (fuori gioco) e in gioco. La scheda della pedina scelta (#editor) si apre subito sotto di lei:
-// l'elemento #editor resta fermo dentro l'elenco e le righe si mettono prima e dopo (spostarlo farebbe perdere il cursore)
+// Elenco: pronte (fuori gioco) e in gioco. La scheda della pedina scelta (#editor) sta in cima, sopra l'elenco.
 function renderTokList() {
-  const box = $('tlist'), ed = $('editor');
-  if (ed.parentNode !== box) box.appendChild(ed);
-  [...box.children].forEach(c => { if (c !== ed) c.remove(); });
+  const box = $('tlist');
+  box.innerHTML = '';
   const sorted = list => list.slice().sort((a, b) => (a.owner ? 0 : 1) - (b.owner ? 0 : 1) || shownName(a).localeCompare(shownName(b)));
-  const nodes = []; let selAt = -1;
+  const nodes = [];
   const item = t => {
     const d = document.createElement('div'); d.className = 'titem' + (S.selected === t.id ? ' sel' : '') + (t.off ? ' off' : '');
     d.innerHTML = (t.off ? '<span class="tpause" title="Fuori gioco">⏸</span>' : '') + '<span class="sw"></span><span class="n"></span>';
     d.querySelector('.sw').style.background = t.img ? 'center/cover url("' + t.img.replace(/"/g, '%22') + '")' : tokColor(t);
     d.querySelector('.n').textContent = shownName(t);
-    d.onclick = () => { if (listDrag.justDropped) return; select(t.id); };   // solo la scheda: la mappa resta dov'è
+    d.onclick = () => { if (listDrag.justDropped) return; select(S.selected === t.id ? null : t.id); };   // clic apre la scheda, riclic la chiude (la mappa resta ferma)
     if (t.off) d.addEventListener('pointerdown', e => listDown(e, t));
-    if (S.selected === t.id) selAt = nodes.length;
     nodes.push(d);
   };
   const add = (cls, text, tag) => { const h = document.createElement(tag || 'div'); h.className = cls; h.textContent = text; nodes.push(h); };
@@ -478,8 +475,7 @@ function renderTokList() {
   if (res.length && S.tokens.length) add('tsec', 'In gioco');
   sorted(S.tokens).forEach(item);
   if (!S.tokens.length && !res.length) add('small muted', isGm() ? 'Nessuna pedina: creane una con il pulsante qui sopra.' : 'Il Master non ha ancora messo pedine.', 'p');
-  // righe fino alla pedina scelta prima della scheda, le altre dopo (senza scelta la scheda è nascosta, in fondo)
-  nodes.forEach((n, k) => { if (selAt >= 0 && k <= selAt) box.insertBefore(n, ed); else box.appendChild(n); });
+  nodes.forEach(n => box.appendChild(n));
 }
 let editing = false;
 function renderEditor() {

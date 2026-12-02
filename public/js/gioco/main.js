@@ -46,7 +46,6 @@ onAuthStateChanged(auth, async u => {
   document.querySelectorAll('.gmOnly').forEach(el => el.hidden = !isGm());
   $('secretWho').textContent = isGm() ? '(lo vedi solo tu)' : '(lo vedete tu e il Master)';   // casella 🔒 dei tiri
   $('viewport').classList.toggle('gmv', isGm());
-  $('who').textContent = (isGm() ? '👑 Master' : '🎲 Giocatore') + ' · ' + (u.displayName || u.email);
   listen();
   startPresence();
   startNotes();

@@ -36,11 +36,11 @@ with sync_playwright() as p:
     off=[(t['name'],t.get('off'),t.get('vis')) for t in col(A,'gmTokens')]; print('pronte:',off,'| sulla mappa:',ntok(A)-n0); assert sorted(off)==[('Goblin arciere',True,True),('Ogre',True,False)] and ntok(A)==n0
     print('elenco:',A.inner_text('#tlist').replace('\n',' | ')); assert 'PRONTE' in A.inner_text('#tlist').upper() and A.locator('#tlist .titem.off').count()==2 and A.locator('#tlist .tplay').count()==0
     # clic nell'elenco: si apre la scheda, la mappa non si sposta
-    c0=cam(); A.click('#tlist .titem:has-text("Ogre") .n'); A.wait_for_timeout(400); print('mappa ferma:',c0,cam()); assert c0==cam() and A.is_visible('#editor')
+    c0=cam(); A.click('#tlist .titem:has-text("Goblin arciere") .n'); A.wait_for_timeout(400); print('mappa ferma:',c0,cam()); assert c0==cam() and A.is_visible('#editor')
     # ▶ In gioco: sulla mappa, visibile ai giocatori se non era «nascosta»
-    A.click('#tlist .titem:has-text("Goblin arciere") .n'); A.wait_for_timeout(300)
-    # la scheda si apre subito sotto la pedina scelta
-    pos=A.evaluate("(()=>{const l=[...document.getElementById('tlist').children];const i=l.findIndex(e=>e.classList.contains('sel'));return [i,l.indexOf(document.getElementById('editor'))]})()"); print('scheda sotto la pedina:',pos); assert pos[1]==pos[0]+1
+    # riclic sulla stessa pedina: la scheda si chiude; di nuovo: si riapre
+    A.click('#tlist .titem:has-text("Goblin arciere") .n'); A.wait_for_timeout(300); chiusa=not A.is_visible('#editor')
+    A.click('#tlist .titem:has-text("Goblin arciere") .n'); A.wait_for_timeout(300); print('riclic chiude:',chiusa,'| riapre:',A.is_visible('#editor')); assert chiusa and A.is_visible('#editor')
     A.click('#ePlay'); A.wait_for_timeout(1200)
     print('dopo In gioco: mappa',ntok(A)-n0,'| giocatore vede',ntok(B)-nb0); assert ntok(A)==n0+1 and ntok(B)==nb0+1
     A.click('#tlist .titem:has-text("Ogre") .n'); A.wait_for_timeout(300); A.click('#ePlay'); A.wait_for_timeout(1200)

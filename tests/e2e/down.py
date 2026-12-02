@@ -33,7 +33,7 @@ with sync_playwright() as p:
         pg.click(sel); pg.wait_for_timeout(150)
 
 
-    def ttok(pg,name): pg.click('[data-pane=pTok]'); pg.click('#tlist .titem:has-text("%s")'%name); pg.wait_for_timeout(400)
+    def ttok(pg,name): pg.click('[data-pane=pTok]'); (pg.locator('#tlist .titem.sel:has-text("%s")'%name).count() or pg.click('#tlist .titem:has-text("%s")'%name)); pg.wait_for_timeout(400)
     def newtok(name, owner=None):
         A.click('[data-pane=pTok]'); A.click('#addTok'); A.wait_for_timeout(600); A.click('#ePlay'); A.wait_for_timeout(500); A.fill('#eName',name); A.press('#eName','Tab'); A.wait_for_timeout(300)
         if owner: A.select_option('#eOwner',label=owner); A.wait_for_timeout(300)
@@ -54,7 +54,7 @@ with sync_playwright() as p:
     A.click('#view3dBtn'); A.wait_for_timeout(4000)
     A.evaluate("""(async()=>{const m=await import('/js/gioco/modelli3d.js');const v3=m.v3;const ss=Object.values(v3.standees);const cx=ss.reduce((a,s)=>a+s.pos[0],0)/ss.length, cz=ss.reduce((a,s)=>a+s.pos[1],0)/ss.length;v3.free={x:cx+0.4,y:2.6,z:cz+3.4};v3.yaw=0.1;v3.pitch=-0.55;})()""")
     A.wait_for_timeout(1500); A.screenshot(path=OUT+'down3d.png')
-    A.click('[data-pane=pTok]'); A.click('#tlist .titem:has-text("Guardia")'); A.wait_for_timeout(300)
+    A.click('[data-pane=pTok]'); (A.locator('#tlist .titem.sel:has-text("Guardia")').count() or A.click('#tlist .titem:has-text("Guardia")')); A.wait_for_timeout(300)
     hp=A.locator('#barsEd input').first; hp.fill('6'); hp.press('Enter'); A.wait_for_timeout(2000); A.screenshot(path=OUT+'up3d.png')
     A.mouse.click(400,450,button='right'); A.wait_for_timeout(400)
     print('menu 3D:',A.is_visible('#tokMenu'), A.inner_text('#tokMenu') if A.is_visible('#tokMenu') else '')

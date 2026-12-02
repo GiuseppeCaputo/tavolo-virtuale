@@ -34,7 +34,8 @@ with sync_playwright() as p:
     key('Control+z'); print('Ctrl+Z:',toks(),'|',A.inner_text('#toast')); assert toks()==[]
     key('Control+y'); print('Ctrl+Y:',toks()); assert len(toks())==1
     # nome, poi annulla
-    A.click('#tlist .titem'); A.wait_for_timeout(300); A.fill('#eName','Goblin'); A.press('#eName','Tab'); A.wait_for_timeout(1300); A.uncheck('#eHid'); A.wait_for_timeout(1300)
+    if not A.is_visible('#eName'): A.click('#tlist .titem'); A.wait_for_timeout(300)
+    A.fill('#eName','Goblin'); A.press('#eName','Tab'); A.wait_for_timeout(1300); A.uncheck('#eHid'); A.wait_for_timeout(1300)
     print('nome e visibile:',toks()); key('Control+z'); print('annulla «mostra»:',toks()); assert toks()[0][5]==True
     key('Control+y'); A.wait_for_timeout(300)
     # sposta e annulla

@@ -31,7 +31,7 @@ with sync_playwright() as p:
     A.screenshot(path=OUT+'tel_scheda.png'); A.click('#shX'); A.wait_for_timeout(300)
     A.click('.tab[data-pane=pBest]'); A.wait_for_timeout(1500)
     A.fill('#bSearch','goblin tirapiedi'); A.wait_for_timeout(300); A.click('#bList .bitem'); A.wait_for_timeout(200); A.uncheck('#bHid'); A.click('#bAdd'); A.wait_for_timeout(1200); A.evaluate("(async()=>{for(let i=0;i<30;i++){const it=document.querySelector('#tlist .titem.off');if(!it)break;if(!it.classList.contains('sel'))it.click();await new Promise(r=>setTimeout(r,250));const b=document.getElementById('ePlay');if(!b)break;b.click();await new Promise(r=>setTimeout(r,500))}})()")
-    A.click('[data-pane=pTok]'); A.click('#tlist .titem:has-text("Goblin")'); A.wait_for_timeout(400); A.click('#eSheet'); A.wait_for_timeout(900)
+    A.click('[data-pane=pTok]'); (A.locator('#tlist .titem.sel:has-text("Goblin")').count() or A.click('#tlist .titem:has-text("Goblin")')); A.wait_for_timeout(400); A.click('#eSheet'); A.wait_for_timeout(900)
     m=box('#mbWin'); print('scheda creatura sul telefono:',m); assert m[0]==6 and m[2]==388 and m[3]>780
     A.screenshot(path=OUT+'tel_creatura.png')
     saved=A.evaluate("Object.keys(localStorage).filter(k=>/tv_(sh|mb)(pos|size)/.test(k))"); print('misure salvate dal telefono:',saved); assert not saved

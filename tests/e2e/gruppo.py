@@ -78,7 +78,7 @@ with sync_playwright() as p:
     print('sciolto:',repr(db('Gatto').get('grp')),repr(db('Marco il Nano').get('grp'))); assert not db('Gatto').get('grp') and not db('Marco il Nano').get('grp')
     n=xy('Marco il Nano'); drag(B,'Marco il Nano',1,0); print('dopo: il nano va da solo',xy('Marco il Nano'),'gatto',xy('Gatto')); assert xy('Gatto')==(n[0],n[1]+0.5)
     # colore scelto dal Master = colore del contorno; ↺ torna al predefinito
-    A.click('[data-pane=pTok]'); A.click('#tlist .titem:has-text("Gatto")'); A.wait_for_timeout(400)
+    A.click('[data-pane=pTok]'); (A.locator('#tlist .titem.sel:has-text("Gatto")').count() or A.click('#tlist .titem:has-text("Gatto")')); A.wait_for_timeout(400)
     A.evaluate("(()=>{const c=document.getElementById('eColor');c.value='#2266ff';c.dispatchEvent(new Event('change'))})()"); A.wait_for_timeout(900)
     print('contorno scelto:',bc('Gatto')); assert bc('Gatto')=='rgb(34, 102, 255)'
     A.click('#eColorDef'); A.wait_for_timeout(900); print('predefinito:',bc('Gatto')); assert bc('Gatto')=='rgb(210, 59, 59)'
@@ -103,5 +103,5 @@ with sync_playwright() as p:
     A.keyboard.press('Control+z'); A.wait_for_timeout(900); print('annulla: Lupo di nuovo nel gruppo',db('Lupo').get('grp')==db('Gatto').get('grp')); assert db('Lupo').get('grp')==db('Gatto').get('grp')
     A.click('#tokens .token:has-text("Lupo")', button='right'); A.wait_for_timeout(300); A.click('#tokMenu .tmItem[data-cat=grpOff]'); A.wait_for_timeout(1200)
     # taglia di nuovo normale: torna su una casella intera
-    A.click('[data-pane=pTok]'); A.click('#tlist .titem:has-text("Gatto")'); A.wait_for_timeout(400); A.select_option('#eSize','1'); A.wait_for_timeout(900); print('gatto taglia 1:',xy('Gatto'))
+    A.click('[data-pane=pTok]'); (A.locator('#tlist .titem.sel:has-text("Gatto")').count() or A.click('#tlist .titem:has-text("Gatto")')); A.wait_for_timeout(400); A.select_option('#eSize','1'); A.wait_for_timeout(900); print('gatto taglia 1:',xy('Gatto'))
     print('errori',errs); b.close()

@@ -41,19 +41,19 @@ with sync_playwright() as p:
     h=A.locator('#mbWin .mbHead').bounding_box(); x0=A.locator('#mbWin').bounding_box()['x']
     A.mouse.move(h['x']+40,h['y']+10); A.mouse.down(); A.mouse.move(h['x']-160,h['y']+60,steps=6); A.mouse.up(); A.wait_for_timeout(200)
     x1=A.locator('#mbWin').bounding_box()['x']; print('trascinata: x',round(x0),'→',round(x1)); assert x1 < x0-100
-    A.click('#tlist .titem:has-text("Ogre")'); A.wait_for_timeout(900)
+    (A.locator('#tlist .titem.sel:has-text("Ogre")').count() or A.click('#tlist .titem:has-text("Ogre")')); A.wait_for_timeout(900)
     n2=A.inner_text('#mbWin .mbName'); print('altra creatura scelta → scheda:',n2, '| statblock:',A.inner_text('#mbWin .sb h2'))
     assert n2!=n1 and A.is_visible('#mbWin')
-    A.click('#tlist .titem:has-text("Marco il Nano")'); A.wait_for_timeout(500)
+    (A.locator('#tlist .titem.sel:has-text("Marco il Nano")').count() or A.click('#tlist .titem:has-text("Marco il Nano")')); A.wait_for_timeout(500)
     print('scelto un personaggio: la scheda della creatura resta',A.inner_text('#mbWin .mbName'))
-    A.click('#tlist .titem:has-text("Goblin")'); A.wait_for_timeout(700); A.fill('#hpRow input.bv','2'); A.dispatch_event('#hpRow input.bv','change'); A.wait_for_timeout(1200)
+    (A.locator('#tlist .titem.sel:has-text("Goblin")').count() or A.click('#tlist .titem:has-text("Goblin")')); A.wait_for_timeout(700); A.fill('#hpRow input.bv','2'); A.dispatch_event('#hpRow input.bv','change'); A.wait_for_timeout(1200)
     print('PF nella scheda dopo la modifica:',A.inner_text('#mbWin .mbHp')); assert 'PF 2/' in A.inner_text('#mbWin .mbHp')
     A.screenshot(path=OUT+'fix11_mostro.png')
 
     # ---- barre: freccette nel campo (giocatore, il massimo non è un campo)
-    B.wait_for_timeout(500); B.click('[data-pane=pTok]'); B.click('#tlist .titem:has-text("Marco il Nano")'); B.wait_for_timeout(500)
+    B.wait_for_timeout(500); B.click('[data-pane=pTok]'); (B.locator('#tlist .titem.sel:has-text("Marco il Nano")').count() or B.click('#tlist .titem:has-text("Marco il Nano")')); B.wait_for_timeout(500)
     for pg,who in [(B,'giocatore'),(A,'Master')]:
-        if pg is A: A.click('[data-pane=pTok]'); A.click('#tlist .titem:has-text("Marco il Nano")'); A.wait_for_timeout(800)
+        if pg is A: A.click('[data-pane=pTok]'); (A.locator('#tlist .titem.sel:has-text("Marco il Nano")').count() or A.click('#tlist .titem:has-text("Marco il Nano")')); A.wait_for_timeout(800)
         inp=pg.locator('#hpRow input.bv'); inp.focus(); inp.press('ArrowDown'); inp.press('ArrowDown'); pg.wait_for_timeout(1500)
         w=pg.evaluate("document.querySelector('#hpRow .track i').style.width"); print(who,': freccette → valore',inp.input_value(),'| barra',w)
         assert w not in ('0%','') , 'la barra non deve azzerarsi'

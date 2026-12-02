@@ -45,7 +45,7 @@ with sync_playwright() as p:
     print('il giocatore non muove l\'orco:',B.evaluate(f"document.querySelector('.token[data-id=\"{oid}\"]').classList.contains('dragging')"),'| editor visibile per l\'orco:',B.evaluate("!document.getElementById('editor').hidden"))
     # PF del giocatore
     B.evaluate(f"document.querySelector('.titem')")
-    B.click('[data-pane=pTok]'); B.click('#tlist .titem:has-text("Marco il Nano")'); B.wait_for_timeout(300)   # aprendo la scheda Pedine i dettagli si chiudono: si sceglie dall'elenco
+    B.click('[data-pane=pTok]'); (B.locator('#tlist .titem.sel:has-text("Marco il Nano")').count() or B.click('#tlist .titem:has-text("Marco il Nano")')); B.wait_for_timeout(300)   # aprendo la scheda Pedine i dettagli si chiudono: si sceglie dall'elenco
     for i in range(3): B.click('#hpRow .bm');B.wait_for_timeout(60)
     B.wait_for_timeout(900);print('PF dopo 3 × − (visti dal Master):',A.inner_text('#tlist').replace('\n',' | '))
     # dadi
