@@ -50,7 +50,7 @@ function merge() {
     // la pedina resta dove l'ho lasciata finché il database non la mostra lì (niente salti indietro)
     if (mv && ((pp.x === mv.x && pp.y === mv.y) || Date.now() - mv.t > 15000)) delete moving[p.id];
     const t = Object.assign({}, p, pp, priv[p.id] || {}, local[p.id] || {}, moving[p.id] ? { x: moving[p.id].x, y: moving[p.id].y } : {});
-    t.id = p.id; t.owner = p.owner || '';
+    t.id = p.id; t.owner = (local[p.id] && local[p.id].owner !== undefined ? local[p.id].owner : p.owner) || '';   // (il cambio di proprietario non ancora salvato vale)
     // giocatori: le pedine altrui nella nebbia non si mostrano (il Master le nasconde anche nei dati, vedi fogSync)
     if (!isGm() && t.owner !== S.user.uid && !areaVisible(t.x, t.y, t.size || 1)) return;
     list.push(t);
@@ -521,7 +521,12 @@ function renderEditor() {
     ed.querySelector('#eCa').onchange = e => set({ ca: e.target.value === '' ? '' : Math.max(0, Math.min(50, Math.round(Number(e.target.value) || 0))) });
     // da minuscola a più grande: torna su una casella intera
     ed.querySelector('#eSize').onchange = e => { const v = Number(e.target.value); set(v >= 1 ? { size: v, x: Math.floor(t.x), y: Math.floor(t.y) } : { size: v }); };
-    ed.querySelector('#eOwner').onchange = e => set({ owner: e.target.value });
+    // assegnata a un giocatore: deve vederla per poterla muovere, quindi diventa visibile (anche il nome)
+    ed.querySelector('#eOwner').onchange = e => {
+      const f = { owner: e.target.value };
+      if (f.owner) { f.hidden = false; f.nv = true; ed.querySelector('#eHid').checked = false; const nv = ed.querySelector('#eNv'); if (nv) nv.checked = true; }
+      set(f);
+    };
     ed.querySelector('#eHid').onchange = e => set({ hidden: e.target.checked, fogHidden: false });
     // Togliendo la spunta, la pedina di un giocatore resta nella scena IN ONDA (dove giocano i giocatori),
     // anche se il Master ne sta guardando un'altra; le altre pedine restano nella scena che si sta guardando.
