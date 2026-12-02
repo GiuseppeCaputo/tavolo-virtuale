@@ -431,12 +431,27 @@ function drawArrow(fx, fy, tx, ty, size, color) {
 }
 
 /* ---------- elenco e scheda della pedina ---------- */
+// sezioni della scheda Pedine che si riducono con un clic sull'intestazione (si ricordano su questo dispositivo)
+const SEC_KEY = 'tv_secShut', shutSecs = new Set((() => { try { return JSON.parse(localStorage.getItem(SEC_KEY)) || []; } catch (e) { return []; } })());
+export const secShut = k => shutSecs.has(k);
+export function secToggle(k) {
+  if (shutSecs.has(k)) shutSecs.delete(k); else shutSecs.add(k);
+  try { localStorage.setItem(SEC_KEY, JSON.stringify([...shutSecs])); } catch (e) { /* niente */ }
+}
+export function secHead(k, label, redraw) {
+  const h = document.createElement('div'); h.className = 'tsec coll' + (secShut(k) ? ' shut' : ''); h.dataset.sec = k;
+  h.innerHTML = '<span class="car">▾</span><span class="lbl"></span>'; h.querySelector('.lbl').textContent = label;
+  h.title = secShut(k) ? 'Mostra' : 'Riduci';
+  h.onclick = () => { secToggle(k); redraw(); };
+  return h;
+}
 // Elenco delle pedine della scena che si guarda (sopra, per il Master, c'è la libreria: libreria.js)
 function renderTokList() {
   const box = $('tlist');
   box.innerHTML = '';
-  if (isGm()) { const h = document.createElement('div'); h.className = 'tsec'; h.textContent = 'In questa scena (' + S.tokens.length + ')'; box.appendChild(h); }
-  S.tokens.slice().sort((a, b) => (a.owner ? 0 : 1) - (b.owner ? 0 : 1) || shownName(a).localeCompare(shownName(b))).forEach(t => {
+  if (isGm()) box.appendChild(secHead('scene', 'In questa scena (' + S.tokens.length + ')', renderTokList));
+  const shut = isGm() && secShut('scene');
+  if (!shut) S.tokens.slice().sort((a, b) => (a.owner ? 0 : 1) - (b.owner ? 0 : 1) || shownName(a).localeCompare(shownName(b))).forEach(t => {
     const d = document.createElement('div'); d.className = 'titem' + (S.selected === t.id ? ' sel' : '');
     d.innerHTML = '<span class="sw"></span><span class="n"></span>';
     d.querySelector('.sw').style.background = t.img ? 'center/cover url("' + t.img.replace(/"/g, '%22') + '")' : tokColor(t);
@@ -444,7 +459,7 @@ function renderTokList() {
     d.onclick = () => select(S.selected === t.id ? null : t.id);   // clic apre la scheda, riclic la chiude (la mappa resta ferma)
     box.appendChild(d);
   });
-  if (!S.tokens.length) { const p = document.createElement('p'); p.className = 'small muted'; p.textContent = isGm() ? 'Nessuna pedina sulla mappa: trascinane una dalla libreria.' : 'Il Master non ha ancora messo pedine.'; box.appendChild(p); }
+  if (!S.tokens.length && !shut) { const p = document.createElement('p'); p.className = 'small muted'; p.textContent = isGm() ? 'Nessuna pedina sulla mappa: trascinane una dalla libreria.' : 'Il Master non ha ancora messo pedine.'; box.appendChild(p); }
   if (hooks.renderLib) hooks.renderLib();
 }
 let editing = false;

@@ -76,7 +76,7 @@ function projection(g) {
   g.entries.forEach(e => {
     const vis = e.toks.filter(id => { const t = tok(id); return t && !t.hidden; });
     if (!vis.length) return;                               // nascosto ai giocatori: non compare
-    out.entries.push({ id: e.id, toks: vis, name: pubName(e, vis), pc: !!e.pc, ini: e.pc ? e.ini ?? null : null, set: e.ini != null, dead: dead(e) });
+    out.entries.push({ id: e.id, toks: vis, name: pubName(e, vis), pc: !!e.pc, ini: e.ini ?? null, set: e.ini != null, dead: dead(e) });
   });
   if (g.turn) {
     const L = g.entries, i = L.findIndex(e => e.id === g.turn), cur = L[i];
@@ -297,12 +297,12 @@ function render() {
   if (!active || hiddenForMe || (!gm && !C.open)) { floatWin.hidden = true; dockBox.hidden = true; floatWin.innerHTML = dockBox.innerHTML = ''; $('cbBtn').classList.toggle('live', false); return; }
   $('cbBtn').classList.toggle('live', gm && !!g);
   win = docked ? dockBox : floatWin;
-  const other = docked ? floatWin : dockBox;
+  const other = docked ? floatWin : dockBox, fresh = win.hidden;
   other.hidden = true; other.innerHTML = '';                 // niente doppioni di pulsanti nascosti
   win.hidden = false;
-  if (!docked) { applySize(); placeWin(); }
+  if (!docked) applySize(fresh);
   win.classList.toggle('min', C.min);
-  if (C.min) return renderPill(gm, g, p, mine);
+  if (C.min) { if (!docked) placeWin(); return renderPill(gm, g, p, mine); }
   let h = '<div class="cbHead" id="cbHead"><span>⚔ Combattimento' + (!gm && !mine ? ' <span class="muted small">· non partecipi</span>' : '') + '</span>' +
     '<button class="cbIcon" id="cbDockBtn" title="' + (docked ? 'Sgancia: torna finestra fluttuante' : 'Aggancia al pannello di destra') + '">' + (docked ? '⇱' : '⇥') + '</button>' +
     '<button class="cbIcon" id="cbMin" title="Riduci">–</button></div>';
@@ -310,6 +310,7 @@ function render() {
   else if (gm) h += gmHTML(g);
   else h += playerHTML(p, mine);
   win.innerHTML = h;
+  if (!docked) placeWin();
   wire(gm);
 }
 function turnLine(list, turn, round, started, mine, gm, next) {
@@ -360,7 +361,7 @@ function playerHTML(p, mine) {
     const me = mine && e.id === mine.id;
     h += '<div class="cbRow' + (p.turn === e.id ? ' cur' : '') + (e.dead ? ' dead' : '') + (me ? ' mine' : '') + '" data-id="' + e.id + '">' + avatar(e.toks[0]) +
       '<span class="cbName"><span class="nmT">' + (e.dead ? '💀 ' : '') + esc(e.name) + (me ? ' (tu)' : '') + '</span><span class="cbConds">' + condsOf(e.toks) + '</span></span>' +
-      '<span class="cbIniV">' + (e.pc ? (e.ini ?? '…') : (e.set ? '—' : '…')) + '</span></div>';
+      '<span class="cbIniV">' + (e.ini ?? '…') + '</span></div>';
   });
   h += '</div>' + (waiting.length ? '<div class="cbWait">In attesa di iniziativa: ' + esc(waiting.join(', ')) + '</div>' : '');
   if (myTurn(p, mine)) h += '<div class="cbFoot">' + endBtn(p) + '</div>';
@@ -390,7 +391,7 @@ function setupHTML() {
       '<span class="cbName">' + (t.hidden ? '👁‍🗨 ' : '') + esc(t.name) + (isPlayerTok(t) ? ' <span class="muted small">· PG</span>' : t.mon ? ' <span class="muted small">· bestiario</span>' : '') + '</span></label>';
   });
   h += '</div>';
-  h += '<label class="cbOpt"><input type="checkbox" id="cbGroup"' + (!adding || C.gm.group ? ' checked' : '') + '> Raggruppa le creature uguali (un solo tiro)</label>';
+  h += '<label class="cbOpt"><input type="checkbox" id="cbGroup"' + (adding && C.gm.group ? ' checked' : '') + '> Raggruppa le creature uguali (un solo tiro)</label>';
   if (!adding) h += '<label class="cbOpt"><input type="checkbox" id="cbHideNew"> Nascondi il combattimento a chi non partecipa</label>';
   h += '<div class="cbFoot"><button class="btn" id="cbCancel">Annulla</button><button class="btn pri" id="cbGo">' + (adding ? 'Aggiungi' : '⚔ Inizia il combattimento') + '</button></div>';
   return h;
@@ -452,7 +453,9 @@ function placeWin() {
 }
 window.addEventListener('resize', () => { if (!floatWin.hidden) placeWin(); });
 // dimensioni scelte trascinando l'angolo in basso a destra (ognuno le sue, su questo dispositivo)
-function applySize() {
+// quando la finestra compare si adatta all'elenco (larga e alta quanto serve): le misure scelte prima si dimenticano
+function applySize(fresh) {
+  if (fresh) { ls(SIZE_KEY, ''); delete floatWin.dataset.user; }
   if (C.min || phone()) { floatWin.style.width = ''; floatWin.style.height = ''; return; }
   let sz = null; try { sz = JSON.parse(ls(SIZE_KEY)); } catch (e) { sz = null; }
   floatWin.style.width = sz && sz.w ? Math.min(sz.w, window.innerWidth - 8) + 'px' : '';

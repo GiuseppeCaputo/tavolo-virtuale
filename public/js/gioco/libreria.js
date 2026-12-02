@@ -7,7 +7,7 @@
 import { db, doc, collection, onSnapshot, setDoc, updateDoc, deleteDoc, writeBatch } from '../firebase.js';
 import { $, S, tid, isGm, on, toast, errMsg, esc, confirmInline, hooks, select } from './stato.js';
 import { openCrop, uploadTokenImage } from './immagini.js';
-import { tokColor, shownName, isPlayer, allRaw, bringHere, dragOntoMap, listDrag, freeCellNearCenter, nextNames, dropImage, imgInUse } from './pedine.js';
+import { tokColor, shownName, isPlayer, allRaw, secHead, secShut, secToggle, bringHere, dragOntoMap, listDrag, freeCellNearCenter, nextNames, dropImage, imgInUse } from './pedine.js';
 
 let lib = [], open = null, started = false;
 const closed = new Set();                 // cartelle chiuse (solo in questa sessione)
@@ -77,6 +77,26 @@ function renderLib() {
   const box = $('llist'); if (!box) return;
   if (!isGm()) { box.innerHTML = ''; return; }
   box.innerHTML = '';
+  const pbox = $('lpcs'); pbox.innerHTML = '';
+  // intestazione «Libreria» (nell'HTML, con «＋ Nuova creatura»): un clic la riduce
+  const head = $('libBox').querySelector('.lsec'), shut = secShut('lib');
+  head.classList.toggle('shut', shut); head.title = shut ? 'Mostra' : 'Riduci'; head.querySelector('.lbl').textContent = 'Libreria' + (lib.length ? ' (' + lib.length + ')' : '');
+  if (!shut) renderModels(box);
+  // personaggi dei giocatori che sono in altre scene: trascinandoli si spostano qui
+  const pcs = allRaw().filter(t => isPlayer(t.owner) && t.scene !== '*' && t.scene !== S.scene);
+  if (pcs.length) {
+    pbox.appendChild(secHead('pcs', 'Personaggi in altre scene (' + pcs.length + ')', renderLib));
+    if (!secShut('pcs')) pcs.sort((a, b) => shownName(a).localeCompare(shownName(b))).forEach(t => {
+      const d = item(t, ((S.scenes || []).find(s => s.id === t.scene) || {}).name || '');
+      d.classList.add('pc'); d.title = 'Trascinalo sulla mappa (o ▶) per portarlo in questa scena';
+      d.onpointerdown = ev => { if (!ev.target.closest('.lplay')) dragOntoMap(ev, t, cell => bring(t, cell)); };
+      d.querySelector('.lplay').onclick = () => bring(t, freeCellNearCenter(t.size));
+      pbox.appendChild(d);
+    });
+  }
+  renderLibEd();
+}
+function renderModels(box) {
   // libreria, per cartelle (prima quelle con un nome, in ordine alfabetico; poi i modelli senza cartella)
   const groups = {};
   lib.forEach(e => (groups[e.folder || ''] = groups[e.folder || ''] || []).push(e));
@@ -96,19 +116,6 @@ function renderLib() {
   });
   if (!lib.length) { const p = document.createElement('p'); p.className = 'small muted thint'; p.textContent = 'La libreria è vuota: crea una creatura qui sopra o aggiungila dal Bestiario.'; box.appendChild(p); }
   else { const p = document.createElement('p'); p.className = 'small muted thint'; p.textContent = 'Trascina un modello sulla mappa (o ▶) per metterne una copia; clic per modificarlo.'; box.appendChild(p); }
-  // personaggi dei giocatori che sono in altre scene: trascinandoli si spostano qui
-  const pcs = allRaw().filter(t => isPlayer(t.owner) && t.scene !== '*' && t.scene !== S.scene);
-  if (pcs.length) {
-    const h = document.createElement('div'); h.className = 'tsec'; h.textContent = 'Personaggi in altre scene'; box.appendChild(h);
-    pcs.sort((a, b) => shownName(a).localeCompare(shownName(b))).forEach(t => {
-      const d = item(t, ((S.scenes || []).find(s => s.id === t.scene) || {}).name || '');
-      d.classList.add('pc'); d.title = 'Trascinalo sulla mappa (o ▶) per portarlo in questa scena';
-      d.onpointerdown = ev => { if (!ev.target.closest('.lplay')) dragOntoMap(ev, t, cell => bring(t, cell)); };
-      d.querySelector('.lplay').onclick = () => bring(t, freeCellNearCenter(t.size));
-      box.appendChild(d);
-    });
-  }
-  renderLibEd();
 }
 hooks.renderLib = renderLib;
 async function bring(t, cell) {
@@ -134,7 +141,7 @@ function libItem(e) {
 
 /* ---------- modifica del modello ---------- */
 function renderLibEd() {
-  const ed = $('libEd'), e = lib.find(x => x.id === open);
+  const ed = $('libEd'), e = !secShut('lib') && lib.find(x => x.id === open);
   if (!e) { ed.hidden = true; ed.dataset.id = ''; return; }
   if (ed.dataset.id === e.id && !ed.hidden && ed.contains(document.activeElement) && document.activeElement.tagName !== 'BUTTON') return;   // non disturbare mentre si scrive
   ed.hidden = false; ed.dataset.id = e.id;
@@ -194,9 +201,12 @@ function renderLibEd() {
   };
 }
 
+$('libBox').querySelector('.lsec').onclick = e => { if (e.target.closest('button')) return; secToggle('lib'); renderLib(); };
+
 // ＋ Nuova creatura: un modello vuoto nella libreria, aperto per la modifica
 $('addTok').onclick = async () => {
   try {
+    if (secShut('lib')) secToggle('lib');
     const id = await addEntry({ name: 'Creatura', size: 1, maxHp: 10, hidden: true, folder: (lib.find(x => x.id === open) || {}).folder || '' }, true);
     open = id; if (S.selected) select(null); renderLib();
     // il nome pronto da scrivere, ma non sul telefono (la tastiera aprirebbe il pannello a tutto schermo)

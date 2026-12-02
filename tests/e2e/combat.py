@@ -67,7 +67,8 @@ with sync_playwright() as p:
     A.click('#cbBtn'); A.wait_for_timeout(400)
     pre=A.evaluate("[...document.querySelectorAll('#cbWin .cbPick')].map(l=>[l.innerText.trim(), l.querySelector('input').checked])")
     print('preparazione:',pre)
-    A.check('#cbWin .cbPick:has-text("Ogre") input'); A.click('#cbGo'); A.wait_for_timeout(1500)
+    print('raggruppa spenta di default:',not A.is_checked('#cbGroup')); assert not A.is_checked('#cbGroup')
+    A.check('#cbGroup'); A.check('#cbWin .cbPick:has-text("Ogre") input'); A.click('#cbGo'); A.wait_for_timeout(1500)
     gm=[d for d in col(A,'combatGm')][0]; pub=[d for d in col(A,'combat')][0]
     print('Master: voci',[(e['base'],len(e['toks']),e['ini'],e.get('bonus')) for e in gm['entries']])
     print('pubblico: voci',[(e['name'],e['ini'],e['set'],e['pc']) for e in pub['entries']],'| turno',repr(pub['turn']),'started',pub['started'])
@@ -85,6 +86,7 @@ with sync_playwright() as p:
     print('ordine Master:',[r.split(' ')[1] if False else r for r in rows(A)])
     A.click('#cbNext'); A.wait_for_timeout(900)
     print('Inizia → Master:',A.inner_text('#cbWin .cbTurn'),'| giocatore:',B.inner_text('#cbWin .cbTurn'))
+    rb=rows(B); print('il giocatore vede le iniziative delle creature:',rb); assert any(r.endswith('×2 🤢 18') for r in rb) and any(r.endswith('Creatura 5') for r in rb)
     A.click('#cbNext'); A.wait_for_timeout(900)
     print('Avanti → giocatore:',B.inner_text('#cbWin .cbTurn'),'| avviso',B.inner_text('#toast'))
     A.click('#cbNext'); A.wait_for_timeout(1000)

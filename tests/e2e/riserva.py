@@ -67,9 +67,9 @@ with sync_playwright() as p:
     # personaggio di un giocatore in un'altra scena: compare sotto la libreria; ▶ lo porta in questa scena
     uid=[m['_id'] for m in col(A,'members') if m.get('role')=='player'][0]
     A.evaluate("([u])=>Promise.all([import('/js/firebase.js'),import('/js/gioco/stato.js')]).then(([f,s])=>Promise.all([f.setDoc(f.doc(f.db,'tables',s.tid,'tokens','pg1'),{name:'Brakkar',color:'',x:1,y:1,size:1,owner:u,scene:'altrove'}),f.setDoc(f.doc(f.db,'tables',s.tid,'tokenPriv','pg1'),{owner:u,hp:20,maxHp:20,hpHide:false,bars:[]})]))",[uid]); A.wait_for_timeout(1200)
-    print('PG in altre scene:',A.inner_text('#llist').split('\n')[-3:]); assert A.locator('#llist .titem.pc:has-text("Brakkar")').count()==1
-    A.click('#llist .titem.pc:has-text("Brakkar") .lplay'); A.wait_for_timeout(1200)
-    print('PG portato qui:',[t[0] for t in tk()],'| ancora in elenco',A.locator('#llist .titem.pc').count()); assert 'Brakkar' in [t[0] for t in tk()] and A.locator('#llist .titem.pc').count()==0
+    print('PG in altre scene:',A.inner_text('#llist').split('\n')[-3:]); assert A.locator('#lpcs .titem.pc:has-text("Brakkar")').count()==1
+    A.click('#lpcs .titem.pc:has-text("Brakkar") .lplay'); A.wait_for_timeout(1200)
+    print('PG portato qui:',[t[0] for t in tk()],'| ancora in elenco',A.locator('#lpcs .titem.pc').count()); assert 'Brakkar' in [t[0] for t in tk()] and A.locator('#lpcs .titem.pc').count()==0
     # copia nascosta assegnata a un giocatore: diventa visibile e lui può muoverla
     A.click('#llist .titem:has-text("Capo goblin") .n'); A.wait_for_timeout(300); A.check('#lHid'); A.wait_for_timeout(500); A.click('#lPlay'); A.wait_for_timeout(1200); A.select_option('#eOwner',uid); A.wait_for_timeout(1500)
     pc=[t for t in col(A,'tokens') if t.get('owner')==uid and t['_id']!='pg1']; print('assegnata al giocatore:',[(t['name'],t.get('hidden')) for t in pc],'| il giocatore la vede',B.locator('#tokens .token:has-text("Capo goblin")').count()); assert len(pc)==1 and not pc[0].get('hidden') and B.locator('#tokens .token:has-text("Capo goblin")').count()>=1
@@ -77,6 +77,11 @@ with sync_playwright() as p:
     A.click('#llist .titem:has-text("Goblin arciere") .n'); A.wait_for_timeout(300); s1=(A.is_visible('#libEd'),A.is_visible('#editor'))
     A.click('#tokens .token:has-text("Capo goblin") >> nth=0'); A.wait_for_timeout(300); s2=(A.is_visible('#libEd'),A.is_visible('#editor'))
     print('una scheda alla volta: modello',s1,'| pedina',s2); assert s1==(True,False) and s2==(False,True)
+    # sezioni che si riducono: Libreria e In questa scena
+    n1=A.locator('#tlist .titem').count(); A.click('#tlist .tsec.coll'); A.wait_for_timeout(300); n2=A.locator('#tlist .titem').count()
+    A.click('#libBox .lsec .lbl'); A.wait_for_timeout(300); l2=A.locator('#llist .titem').count()
+    print('riduci: scena',n1,'→',n2,'| libreria →',l2); assert n1>0 and n2==0 and l2==0
+    A.click('#tlist .tsec.coll'); A.click('#libBox .lsec .lbl'); A.wait_for_timeout(300); assert A.locator('#tlist .titem').count()==n1 and A.locator('#llist .titem').count()>0
     # Seleziona: tasto destro su un punto libero sposta la mappa; clic su un muro apre la sua finestrella
     A.evaluate("import('/js/gioco/menu.js').then(m=>m.setTool('select'))"); A.wait_for_timeout(200)
     c0=cam(); A.mouse.move(900,600); A.mouse.down(button='right'); A.mouse.move(800,550,steps=5); A.mouse.up(button='right'); A.wait_for_timeout(200)

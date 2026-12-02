@@ -264,7 +264,8 @@ input[type=color]{width:42px;height:32px;padding:0;border:1px solid var(--line);
 .barRow .l2{margin-top:5px}
 .barRow input[type=color]{width:26px;height:24px;padding:0;border:none;background:none;flex:none}
 .barRow .bn{flex:1;min-width:0}
-.barRow .bv,.barRow .bx{width:54px;text-align:center}
+.barRow .bv,.barRow .bx{width:64px;text-align:center;padding-left:3px;padding-right:3px;-moz-appearance:textfield}
+.barRow .bv::-webkit-inner-spin-button,.barRow .bv::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}   /* 3 o 4 cifre devono vedersi */
 .barRow b.bx{display:inline-block}
 .barRow .btn{padding:2px 8px;min-width:0;flex:none}
 .barRow .bvis.off{opacity:.45}
@@ -342,7 +343,7 @@ select.tb{width:auto;max-width:220px;padding:0 8px}
 .sb .rb:hover{background:#a8342a}
 .sb .tag{font-size:11px;background:#7a1f12;color:#fff;padding:1px 6px;border-radius:8px;margin-left:6px;vertical-align:middle}
 /* scheda della creatura (finestra spostabile) */
-#mbWin{position:fixed;z-index:64;width:480px;height:600px;min-width:300px;min-height:200px;max-width:calc(100vw - 8px);max-height:calc(100vh - 8px);background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 34px rgba(0,0,0,.6);display:flex;flex-direction:column;resize:both;overflow:hidden}
+#mbWin{position:fixed;z-index:64;width:480px;height:600px;min-width:300px;min-height:200px;max-width:min(520px, calc(100vw - 8px));max-height:calc(100vh - 8px);background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 34px rgba(0,0,0,.6);display:flex;flex-direction:column;resize:both;overflow:hidden}
 #mbWin[hidden]{display:none}
 #mbWin .mbHead{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--line);cursor:move;flex-wrap:wrap}
 #mbWin .mbName{font-family:Cinzel,serif;color:var(--gold)}
@@ -388,9 +389,9 @@ select.tb{width:auto;max-width:220px;padding:0 8px}
 .exhRow .btn{padding:2px 10px}
 
 /* finestra del combattimento */
-#cbWin{position:fixed;z-index:60;width:370px;min-width:260px;min-height:120px;max-width:calc(100vw - 8px);max-height:calc(100vh - 8px);background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.55);font-size:13px;display:flex;flex-direction:column;resize:both;overflow:hidden}
+#cbWin{position:fixed;z-index:60;width:max-content;min-width:280px;min-height:120px;max-width:calc(100vw - 8px);max-height:calc(100vh - 8px);background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.55);font-size:13px;display:flex;flex-direction:column;resize:both;overflow:hidden}
 #cbWin>*{flex:none}
-#cbWin .cbList{flex:1 1 auto;max-height:none;min-height:40px}
+#cbWin .cbList{flex:0 1 auto;max-height:none;min-height:40px;overflow:auto}
 #cbDock{border-bottom:1px solid var(--line);font-size:13px;display:flex;flex-direction:column;max-height:48vh}
 #cbDock[hidden]{display:none}
 #cbDock .cbList{flex:1 1 auto;max-height:none;overflow:auto}
@@ -690,7 +691,8 @@ html[data-theme=light] .roll.max .tot,html[data-theme=light] .rpop.max .rt{color
   #sideFullBtn{display:inline-block;order:3;flex:none;font-size:19px;line-height:1}
   #head{display:flex;align-items:center;gap:8px;padding:6px 10px}
   #head h1{font-size:14px;margin:0;flex:none;max-width:38%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  #people{left:8px;bottom:18px;max-width:70vw;overflow-x:auto;gap:8px;scrollbar-width:none}
+  /* chi è in linea: in fondo alla mappa (sopra il pannello), sparisce col pannello a tutto schermo */
+  #people{left:8px;bottom:calc(46vh + 4px);max-width:62vw;overflow-x:auto;gap:8px;scrollbar-width:none}
   #people::-webkit-scrollbar{display:none}
   #people .pp{flex:none}
   #themeBtn{order:3;float:none !important;flex:none}
@@ -736,6 +738,7 @@ html[data-theme=light] .roll.max .tot,html[data-theme=light] .rpop.max .rt{color
   #propPanel .ppRot{margin:6px 0 2px}
   /* versione e tiri appena fatti: in fondo alla mappa, non sopra i comandi del pannello */
   #verBadge{bottom:calc(46vh + 4px) !important}
+  body.sideFull #people,body.kbFull #people,body.sideFull #verBadge,body.kbFull #verBadge{display:none !important}
   #rollPops{bottom:calc(46vh + 12px)}
   #emptyMap{top:auto;bottom:8px}
   #emptyMap .card{padding:6px 10px}
@@ -774,3 +777,8 @@ body.noSel, body.noSel *{user-select:none!important;-webkit-user-select:none!imp
 .lhead .btn{margin-left:auto;padding:1px 7px}
 #tlist{margin-top:6px}
 .bBtns{display:flex;gap:8px}.bBtns .btn{flex:1}
+/* sezioni della scheda Pedine che si riducono */
+.tsec.coll{cursor:pointer;user-select:none;display:flex;align-items:center;gap:6px}
+.tsec.coll:hover{color:var(--text)}
+.tsec.coll .car{font-size:9px;transition:transform .15s;display:inline-block}
+.tsec.coll.shut .car{transform:rotate(-90deg)}
