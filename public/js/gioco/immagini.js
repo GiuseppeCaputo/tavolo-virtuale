@@ -2,7 +2,7 @@
 // come JPEG 256×256, eliminazione delle immagini che non usa più nessuna pedina.
 // Le pedine tengono l'indirizzo dell'immagine (img) e il percorso del file (imgPath).
 import { storage, storageRef, uploadBytes, getDownloadURL, deleteObject } from '../firebase.js';
-import { $, S, tid, toast, errMsg } from './stato.js';
+import { $, S, tid, isGm, toast, errMsg } from './stato.js';
 
 const CROP = 600, OUT = 256;              // canvas interno 600 px (mostrato a 300 per nitidezza); file finale 256 px
 const crop = { img: null, z: 1, cx: 0, cy: 0, drag: null, done: null };
@@ -80,12 +80,14 @@ $('cropOk').onclick = () => {
 // Carica il JPEG ritagliato: restituisce { img: indirizzo, imgPath: percorso del file }
 // forType: immagine per tutte le creature di un tipo → nella cartella del Master (vale in tutti i suoi tavoli)
 export async function uploadTokenImage(blob, forType) {
-  const path = (forType ? 'users/' + S.user.uid + '/creatures/' : 'tables/' + tid + '/tokens/') + Date.now() + '-' + Math.random().toString(36).slice(2, 10) + '.jpg';
+  // i file caricati da un giocatore (per la sua pedina) portano il suo id nel nome: le regole gli lasciano toccare solo quelli
+  const mine = !isGm() ? 'u_' + S.user.uid + '_' : '';
+  const path = (forType ? 'users/' + S.user.uid + '/creatures/' : 'tables/' + tid + '/tokens/' + mine) + Date.now() + '-' + Math.random().toString(36).slice(2, 10) + '.jpg';
   const r = storageRef(storage, path);
   await uploadBytes(r, blob, { contentType: 'image/jpeg' });
   return { img: await getDownloadURL(r), imgPath: path };
 }
 // Elimina il file (se nessun'altra pedina lo usa: lo decide chi chiama)
 export function deleteTokenImage(path) {
-  if (path && path.startsWith('tables/' + tid + '/tokens/')) deleteObject(storageRef(storage, path)).catch(() => {});
+  if (path && path.startsWith('tables/' + tid + '/tokens/' + (isGm() ? '' : 'u_' + S.user.uid + '_'))) deleteObject(storageRef(storage, path)).catch(() => {});
 }

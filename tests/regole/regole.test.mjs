@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
 import { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, collection, addDoc, query, where } from 'firebase/firestore';
-import { ref, uploadBytes, getBytes } from 'firebase/storage';
+import { ref, uploadBytes, getBytes, deleteObject } from 'firebase/storage';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 let env;
@@ -82,7 +82,28 @@ test('pedine: il Master le crea, il giocatore cambia solo PF e simili della sua,
   await assertFails(updateDoc(doc(db('p1'), T + '/tokens/marco'), { ds: { s: 1, f: 0, x: 1 } }));
   await assertFails(updateDoc(doc(db('p2'), T + '/tokens/marco'), { hp: 1 }));
   await assertFails(updateDoc(doc(db('p1'), T + '/tokens/orco'), { hp: 1 }));
-  await assertFails(deleteDoc(doc(db('p1'), T + '/tokens/marco')));
+  await assertFails(deleteDoc(doc(db('p2'), T + '/tokens/marco')));
+});
+
+test('pedine dei giocatori: ognuno crea, cambia (nome, immagine, taglia) ed elimina le sue, nella scena in onda', async () => {
+  const mia = { name: 'Brakkar', color: '', x: 2, y: 2, size: 1, owner: 'p1', scene: 'S1', hp: 10, maxHp: 10, createdAt: 1 };
+  await assertSucceeds(setDoc(doc(db('p1'), T + '/tokens/b1'), mia));
+  await assertSucceeds(setDoc(doc(db('p1'), T + '/tokenPriv/b1'), { owner: 'p1', hp: 10, maxHp: 10, hpHide: false, bars: [] }));
+  await assertFails(setDoc(doc(db('p1'), T + '/tokens/b2'), Object.assign({}, mia, { owner: 'p2' })));         // a nome di un altro
+  await assertFails(setDoc(doc(db('p1'), T + '/tokens/b3'), Object.assign({}, mia, { scene: 'S2' })));         // scena non in onda
+  await assertFails(setDoc(doc(db('p1'), T + '/tokens/b4'), Object.assign({}, mia, { nv: true })));            // campo del Master
+  await assertFails(setDoc(doc(db('p1'), T + '/tokens/b5'), Object.assign({}, mia, { name: '' })));            // senza nome
+  await assertFails(setDoc(doc(db('p1'), T + '/tokenPriv/b6'), { owner: 'p1', hp: 1, maxHp: 1, hpHide: false, bars: [], mon: 'x' }));
+  await assertFails(setDoc(doc(db('x'), T + '/tokens/b7'), Object.assign({}, mia, { owner: 'x' })));           // estraneo
+  await assertSucceeds(updateDoc(doc(db('p1'), T + '/tokens/b1'), { name: 'Brakkar il Rosso', color: '#aa0000', img: 'https://x/y.jpg', imgPath: 'tables/T/tokens/u_p1_a.jpg', size: 2 }));
+  await assertFails(updateDoc(doc(db('p1'), T + '/tokens/b1'), { size: 7 }));
+  await assertFails(updateDoc(doc(db('p1'), T + '/tokens/b1'), { name: '' }));
+  await assertFails(updateDoc(doc(db('p1'), T + '/tokens/b1'), { owner: 'p2' }));
+  await assertFails(updateDoc(doc(db('p2'), T + '/tokens/b1'), { name: 'Rubata' }));
+  await assertFails(deleteDoc(doc(db('p2'), T + '/tokens/b1')));
+  await assertSucceeds(deleteDoc(doc(db('p1'), T + '/tokens/b1')));
+  await assertSucceeds(deleteDoc(doc(db('p1'), T + '/tokenPriv/b1')));
+  await assertFails(deleteDoc(doc(db('p2'), T + '/tokenPriv/marco')));
 });
 
 test('dati riservati della pedina (tokenPriv)', async () => {
@@ -120,7 +141,9 @@ test('scheda del personaggio: Master e proprietario', async () => {
   await assertSucceeds(getDoc(doc(db('gm'), T + '/sheets/marco')));
   await assertSucceeds(updateDoc(doc(db('gm'), T + '/sheets/marco'), { nome: 'Brakkar il Nano' }));
   await assertFails(updateDoc(doc(db('p1'), T + '/sheets/marco'), { owner: 'p2' }));
-  await assertFails(deleteDoc(doc(db('p1'), T + '/sheets/marco')));
+  await assertFails(deleteDoc(doc(db('p2'), T + '/sheets/marco')));
+  await assertSucceeds(deleteDoc(doc(db('p1'), T + '/sheets/marco')));                   // con la sua pedina
+  await assertSucceeds(deleteDoc(doc(db('p1'), T + '/sheets/maiaperta')));               // non c'è: niente da fare
 });
 
 test('righello e «Termina turno»: solo i propri, solo nella scena in onda', async () => {
@@ -245,4 +268,17 @@ test('Storage: immagini delle mappe solo per i membri, le carica il Master', asy
   await assertFails(uploadBytes(ref(st('gm'), 'tables/T/maps/m3.txt'), img, { contentType: 'text/plain' }));
   await assertSucceeds(getBytes(ref(st('p1'), 'tables/T/maps/m.png')));
   await assertFails(getBytes(ref(st('x'), 'tables/T/maps/m.png')));
+});
+
+test('Storage: immagini delle pedine, il giocatore solo i suoi file (u_<id>_…)', async () => {
+  const st = uid => env.authenticatedContext(uid).storage();
+  const img = new Uint8Array([255, 216, 255, 224]);
+  await assertSucceeds(uploadBytes(ref(st('gm'), 'tables/T/tokens/a.jpg'), img, { contentType: 'image/jpeg' }));
+  await assertSucceeds(uploadBytes(ref(st('p1'), 'tables/T/tokens/u_p1_b.jpg'), img, { contentType: 'image/jpeg' }));
+  await assertFails(uploadBytes(ref(st('p1'), 'tables/T/tokens/c.jpg'), img, { contentType: 'image/jpeg' }));
+  await assertFails(uploadBytes(ref(st('p1'), 'tables/T/tokens/u_p2_d.jpg'), img, { contentType: 'image/jpeg' }));
+  await assertFails(uploadBytes(ref(st('x'), 'tables/T/tokens/u_x_e.jpg'), img, { contentType: 'image/jpeg' }));
+  await assertFails(deleteObject(ref(st('p2'), 'tables/T/tokens/u_p1_b.jpg')));
+  await assertSucceeds(deleteObject(ref(st('p1'), 'tables/T/tokens/u_p1_b.jpg')));
+  await assertFails(deleteObject(ref(st('p1'), 'tables/T/tokens/a.jpg')));
 });

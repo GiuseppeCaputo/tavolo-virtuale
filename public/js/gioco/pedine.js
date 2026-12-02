@@ -88,7 +88,7 @@ function pubForm(t) {
   if (t.grp) o.grp = t.grp;                                    // gruppo: si muove insieme
   if (t.createdAt) o.createdAt = t.createdAt;
   if (!hideName && !isPlayer(t.owner)) o.nv = true;            // nome della creatura mostrato ai giocatori
-  if (t.img) { o.img = t.img; o.imgPath = t.imgPath || ''; }   // immagine: la cambia solo il Master
+  if (t.img) { o.img = t.img; o.imgPath = t.imgPath || ''; }   // immagine: il Master, o il giocatore sulla sua pedina
   if (isPlayer(t.owner) && t.maxHp > 0) {
     if (t.hpHide) o.hpHide = true; else { o.hp = t.hp ?? 0; o.maxHp = t.maxHp; }
   }
@@ -431,6 +431,48 @@ function drawArrow(fx, fy, tx, ty, size, color) {
 }
 
 /* ---------- elenco e scheda della pedina ---------- */
+// Giocatore: nella scheda Pedine vede e gestisce solo le sue pedine (personaggio, compagni), e può crearne di nuove
+const MAX_MINE = 4;
+function renderMyList(box) {
+  const mine = S.tokens.filter(t => t.owner === S.user.uid).sort((a, b) => shownName(a).localeCompare(shownName(b)));
+  const h = document.createElement('div'); h.className = 'tsec'; h.textContent = 'Le mie pedine'; box.appendChild(h);
+  mine.forEach(t => {
+    const d = document.createElement('div'); d.className = 'titem' + (S.selected === t.id ? ' sel' : '');
+    d.innerHTML = '<span class="sw"></span><span class="n"></span>';
+    d.querySelector('.sw').style.background = t.img ? 'center/cover url("' + t.img.replace(/"/g, '%22') + '")' : tokColor(t);
+    d.querySelector('.n').textContent = shownName(t);
+    d.onclick = () => select(S.selected === t.id ? null : t.id);
+    box.appendChild(d);
+  });
+  if (mine.length < MAX_MINE) {
+    const b = document.createElement('button'); b.className = 'btn pri wide'; b.id = 'addMine';
+    b.textContent = mine.length ? '＋ Crea un\'altra pedina (compagno, famiglio…)' : '＋ Crea la mia pedina';
+    b.onclick = () => createMine(mine.length);
+    box.appendChild(b);
+  }
+  const p = document.createElement('p'); p.className = 'small muted thint';
+  p.textContent = mine.length ? 'Clic su una pedina per cambiarne nome, immagine e barre o aprire la scheda del personaggio.' : 'Crea la pedina del tuo personaggio: comparirà al centro della mappa, poi la muovi tu.';
+  box.appendChild(p);
+}
+// pedina nuova del giocatore: nella scena in onda, nella casella libera più vicina al centro della sua vista
+async function createMine(n) {
+  const me = (S.members.find(m => m.id === S.user.uid) || {}).name || 'Personaggio', id = doc(collection(db, 'tables', tid, 'tokens')).id;
+  const c = freeCellNearCenter(1);
+  const t = { id, name: (n ? me + ' ' + (n + 1) : me).slice(0, 40), color: '', x: c.x, y: c.y, size: 1, owner: S.user.uid, scene: S.scene, hp: 10, maxHp: 10, hpHide: false, bars: [], createdAt: Date.now() };
+  try {
+    const b = writeBatch(db);
+    b.set(ref('tokens', id), pubForm(t)); b.set(ref('tokenPriv', id), privForm(t));
+    await b.commit();
+    select(id); toast('Pedina creata: dalle un nome e un\'immagine');
+  } catch (er) { toast(errMsg(er), true); }
+}
+// il giocatore elimina una sua pedina (con la scheda del personaggio)
+async function deleteMine(t) {
+  const b = writeBatch(db);
+  b.delete(ref('tokens', t.id)); b.delete(ref('tokenPriv', t.id)); b.delete(ref('sheets', t.id));
+  await b.commit();
+  dropImage(t.imgPath, t.id);
+}
 // sezioni della scheda Pedine che si riducono con un clic sull'intestazione (si ricordano su questo dispositivo)
 const SEC_KEY = 'tv_secShut', shutSecs = new Set((() => { try { return JSON.parse(localStorage.getItem(SEC_KEY)) || []; } catch (e) { return []; } })());
 export const secShut = k => shutSecs.has(k);
@@ -449,6 +491,7 @@ export function secHead(k, label, redraw) {
 function renderTokList() {
   const box = $('tlist');
   box.innerHTML = '';
+  if (!isGm()) return renderMyList(box);
   if (isGm()) box.appendChild(secHead('scene', 'In questa scena (' + S.tokens.length + ')', renderTokList));
   const shut = isGm() && secShut('scene');
   if (!shut) S.tokens.slice().sort((a, b) => (a.owner ? 0 : 1) - (b.owner ? 0 : 1) || shownName(a).localeCompare(shownName(b))).forEach(t => {
@@ -475,8 +518,39 @@ function renderEditor() {
   // per esempio passando dal nome al campo dopo con Tab)
   const set = f => { editing = true; try { change(t.id, f); } finally { editing = false; } };
   if (!isGm()) {
-    ed.innerHTML = '<h3 style="margin-top:0"></h3><div id="barsEd"></div><p class="small muted">Condizioni: tasto destro sulla pedina.</p>';
-    ed.querySelector('h3').textContent = t.name;
+    // il giocatore gestisce la sua pedina: nome, colore, immagine, taglia, scheda del personaggio, barre; può eliminarla
+    ed.innerHTML =
+      '<div class="row"><label>Nome</label><input type="text" id="eName" maxlength="40"><input type="color" id="eColor" title="Colore del contorno"><button class="btn" id="eColorDef" title="Contorno predefinito (verde)">↺</button></div>' +
+      '<div class="row imgRow"><label>Immagine</label><img class="thumb" id="eThumb" alt="" hidden>' +
+      '<label class="btn" style="min-width:0;margin:0">🖼 Scegli…<input type="file" id="eImg" accept="image/*" hidden></label>' +
+      '<button class="btn danger" id="eImgDel" title="Togli l\'immagine">✕</button></div>' +
+      '<div class="row"><label>Taglia</label>' + sizeSelect('eSize') + '</div>' +
+      '<div class="row"><button class="btn wide" id="eChar">📜 Scheda del personaggio</button></div>' +
+      '<div id="barsEd"></div><p class="small muted">Condizioni: tasto destro sulla pedina.</p>' +
+      '<div class="row" style="margin-top:8px"><button class="btn danger" id="eDel" style="margin-left:auto">🗑 Elimina la mia pedina</button></div>';
+    const q = x => ed.querySelector(x);
+    q('#eName').value = t.name; q('#eColor').value = tokColor(t); q('#eSize').value = String(t.size || 1);
+    if (t.img) { q('#eThumb').src = t.img; q('#eThumb').hidden = false; }
+    q('#eImgDel').hidden = !t.img; q('#eColorDef').hidden = !(t.color && t.color !== OLD_COLOR);
+    q('#eName').onchange = e => set({ name: e.target.value.trim().slice(0, 40) || 'Personaggio' });
+    q('#eColor').onchange = e => { set({ color: e.target.value }); q('#eColorDef').hidden = false; };
+    q('#eColorDef').onclick = () => { set({ color: '' }); q('#eColorDef').hidden = true; q('#eColor').value = tokColor(Object.assign({}, t, { color: '' })); };
+    q('#eSize').onchange = e => set({ size: Number(e.target.value) });
+    q('#eChar').onclick = () => hooks.openCharSheet && hooks.openCharSheet(t.id);
+    q('#eImg').onchange = async e => {
+      const file = e.target.files[0]; e.target.value = '';
+      const blob = await openCrop(file); if (!blob) return;
+      try {
+        toast('Caricamento dell\'immagine…');
+        const old = (anyTok(t.id) || {}).imgPath, up = await uploadTokenImage(blob, false);
+        change(t.id, up); dropImage(old, t.id); toast('Immagine applicata ✔');
+      } catch (er) { toast(errMsg(er), true); }
+    };
+    q('#eImgDel').onclick = () => { const old = t.imgPath; change(t.id, { img: '', imgPath: '' }); dropImage(old, t.id); };
+    q('#eDel').onclick = async e => {
+      if (!confirmInline(e.currentTarget)) return;
+      try { await deleteMine(t); select(null); toast('Pedina eliminata'); } catch (er) { toast(errMsg(er), true); }
+    };
   } else {
     const opts = '<option value="">Master (PNG o mostro)</option>' + S.members.filter(m => m.role === 'player').map(m => '<option value="' + esc(m.id) + '">' + esc(m.name) + '</option>').join('');
     ed.innerHTML =

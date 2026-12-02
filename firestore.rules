@@ -16,6 +16,19 @@ service cloud.firestore {
     function okTokName(n) { return n is string && n.size() <= 40; }
     function activeScene(t) { return get(/databases/$(database)/documents/tables/$(t)).data.get('active', ''); }
     function canSee(t, s) { return isGm(t) || (isMember(t) && activeScene(t) == s); }
+    // aspetto di una pedina scelto dal giocatore: nome non vuoto, colore, immagine (indirizzo), taglia
+    function okLook(d) {
+      return okName(d.name, 40)
+        && (!('color' in d) || (d.color is string && d.color.size() <= 20))
+        && (!('img' in d) || (d.img is string && d.img.size() < 2000))
+        && (!('imgPath' in d) || (d.imgPath is string && d.imgPath.size() < 300))
+        && (!('size' in d) || d.size in [0.5, 1, 2, 3, 4]);
+    }
+    // pedina nuova creata da un giocatore: sua, nella scena in onda, senza campi del Master
+    function myNewTok(tid, d) {
+      return isMember(tid) && d.owner == me() && d.scene == activeScene(tid) && okLook(d)
+        && d.keys().hasOnly(['name', 'color', 'x', 'y', 'size', 'owner', 'scene', 'createdAt', 'img', 'imgPath', 'hp', 'maxHp', 'hpHide', 'bars', 'down']);
+    }
 
     // Profilo dell'utente e il suo elenco "I miei tavoli": solo lui.
     match /users/{uid} {
@@ -62,22 +75,28 @@ service cloud.firestore {
       match /tokens/{k} {
         allow read: if signedIn() && (isGm(tid) || (isMember(tid)
           && (resource.data.scene == '*' || resource.data.scene == activeScene(tid))));
-        allow create: if signedIn() && isGm(tid) && okTokName(request.resource.data.name)
-          && request.resource.data.x is number && request.resource.data.y is number;
-        allow delete: if signedIn() && isGm(tid);
-        // il proprietario aggiorna ciò che gli altri vedono dei suoi PF, delle sue barre e delle sue condizioni;
+        allow create: if signedIn() && okTokName(request.resource.data.name)
+          && request.resource.data.x is number && request.resource.data.y is number
+          && (isGm(tid) || myNewTok(tid, request.resource.data));
+        allow delete: if signedIn() && (isGm(tid) || resource.data.owner == me());
+        // il proprietario aggiorna ciò che gli altri vedono dei suoi PF, delle sue barre e delle sue condizioni,
+        // e l'aspetto della sua pedina (nome, colore, immagine, taglia);
         // la posizione invece la cambia solo il server (funzione «muovi»), che controlla gli ostacoli
         allow update: if signedIn() && (
           (isGm(tid) && okTokName(request.resource.data.name)) ||
           (resource.data.owner == me()
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hp', 'maxHp', 'hpHide', 'bars', 'conds', 'down', 'ds'])
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hp', 'maxHp', 'hpHide', 'bars', 'conds', 'down', 'ds', 'name', 'color', 'img', 'imgPath', 'size'])
+            && okLook(request.resource.data)
             && (!('ds' in request.resource.data) || (request.resource.data.ds is map && request.resource.data.ds.keys().hasOnly(['s', 'f'])))
             && (!('bars' in request.resource.data) || (request.resource.data.bars is list && request.resource.data.bars.size() <= 6))
             && (!('conds' in request.resource.data) || (request.resource.data.conds is map && request.resource.data.conds.size() <= 15))));
       }
       match /tokenPriv/{k} {
         allow read: if signedIn() && (isGm(tid) || resource.data.owner == me());
-        allow create, delete: if signedIn() && isGm(tid);
+        allow create: if signedIn() && (isGm(tid) || (isMember(tid) && request.resource.data.owner == me()
+          && request.resource.data.keys().hasOnly(['owner', 'hp', 'maxHp', 'hpHide', 'bars'])
+          && request.resource.data.bars is list && request.resource.data.bars.size() <= 6));
+        allow delete: if signedIn() && (isGm(tid) || resource.data.owner == me());
         allow update: if signedIn() && (isGm(tid) ||
           (resource.data.owner == me()
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hp', 'maxHp', 'hpHide', 'bars'])
@@ -92,7 +111,8 @@ service cloud.firestore {
         allow create: if signedIn() && (isGm(tid) || (request.resource.data.owner == me()
           && get(/databases/$(database)/documents/tables/$(tid)/tokenPriv/$(k)).data.owner == me()));
         allow update: if signedIn() && (isGm(tid) || (resource.data.owner == me() && request.resource.data.owner == me()));
-        allow delete: if signedIn() && isGm(tid);
+        // il proprietario la elimina insieme alla sua pedina (se non l'ha mai aperta non c'è: niente da eliminare)
+        allow delete: if signedIn() && (isGm(tid) || (isMember(tid) && (resource == null || resource.data.owner == me())));
       }
       match /gmTokens/{k} {
         allow read, write: if signedIn() && isGm(tid);

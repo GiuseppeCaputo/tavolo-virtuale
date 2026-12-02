@@ -1,6 +1,7 @@
 rules_version = '2';
 
-// Immagini delle mappe e delle pedine: le vedono solo i membri del tavolo, le carica e le elimina il Master.
+// Immagini delle mappe e delle pedine: le vedono solo i membri del tavolo, le carica e le elimina il Master
+// (il giocatore solo l'immagine della sua pedina).
 // (Le regole leggono Firestore per sapere chi è membro e chi è Master.)
 service firebase.storage {
   match /b/{bucket}/o {
@@ -15,13 +16,14 @@ service firebase.storage {
         && request.resource.contentType.matches('image/.*');
       allow delete: if isGm(tid);
     }
-    // immagini delle pedine: JPEG 256×256 ritagliati nel browser (massimo 1 MB)
+    // immagini delle pedine: JPEG 256×256 ritagliati nel browser (massimo 1 MB). Il giocatore carica l'immagine
+    // della sua pedina con il suo id nel nome del file (u_<id>_…) e può toccare solo quei file
     match /tables/{tid}/tokens/{file} {
       allow read: if isMember(tid);
-      allow create, update: if isGm(tid)
+      allow create, update: if (isGm(tid) || (isMember(tid) && file.matches('u_' + request.auth.uid + '_.*')))
         && request.resource.size < 1024 * 1024
         && request.resource.contentType.matches('image/.*');
-      allow delete: if isGm(tid);
+      allow delete: if isGm(tid) || (isMember(tid) && file.matches('u_' + request.auth.uid + '_.*'));
     }
     // immagini delle dispense: le carica il Master (ridotte nel browser, massimo 4 MB)
     match /tables/{tid}/handouts/{file} {
