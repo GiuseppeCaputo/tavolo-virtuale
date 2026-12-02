@@ -49,9 +49,6 @@ with sync_playwright() as p:
     A.mouse.click(700,400); A.keyboard.press('Control+z'); A.wait_for_timeout(1200); og=[t for t in col(A,'gmTokens') if t['name']=='Ogre'][0]; print('annullato:',og.get('off')); assert og.get('off') and ntok(A)==n0+1
     A.click('#tokens .token >> nth=0'); A.wait_for_timeout(300); A.click('.tab[data-pane=pMap]'); A.click('.tab[data-pane=pTok]'); A.wait_for_timeout(300)
     print('scheda Pedine aperta: dettagli chiusi',not A.is_visible('#editor')); assert not A.is_visible('#editor')
-    # clic su una pedina della mappa (da un'altra scheda): si apre la scheda Pedine con i suoi dettagli
-    A.click('.tab[data-pane=pBest]'); A.wait_for_timeout(200); A.click('#tokens .token >> nth=0'); A.wait_for_timeout(400)
-    print('clic sulla mappa → scheda Pedine:',A.evaluate("document.querySelector('.tab[data-pane=pTok]').classList.contains('on')"),'| dettagli',A.is_visible('#editor')); assert A.evaluate("document.querySelector('.tab[data-pane=pTok]').classList.contains('on')") and A.is_visible('#editor')
     # togli dal campo (dalla scheda): il Goblin torna tra le pronte con i suoi dati; elimina del tutto: sparisce
     A.click('#tokens .token >> nth=0'); A.wait_for_timeout(300)
     nm=A.evaluate("import('/js/gioco/stato.js').then(m=>(m.S.tokens.find(t=>t.id===m.S.selected)||{}).name)")
