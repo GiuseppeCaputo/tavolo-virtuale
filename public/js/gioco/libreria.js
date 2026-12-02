@@ -68,7 +68,7 @@ async function placeCopy(e, cell) {
   const t = { name, color: e.color || '', x: cell.x, y: cell.y, size: e.size || 1, owner: '', hp, maxHp: hp, ca: e.ca ?? '', bars: [], hidden: e.hidden !== false, scene: S.scene, nv: !!e.nv };
   if (e.mon) t.mon = e.mon;
   if (e.img) { t.img = e.img; t.imgPath = e.imgPath || ''; }
-  try { const [id] = await hooks.createTokens([t], 'Metti «' + name + '» sulla mappa'); select(id); }
+  try { const [id] = await hooks.createTokens([t], 'Metti «' + name + '» sulla mappa'); if (open) { open = null; renderLib(); } select(id); }   // la scheda della copia prende il posto di quella del modello
   catch (er) { toast(errMsg(er), true); }
 }
 
@@ -197,9 +197,10 @@ function renderLibEd() {
 // ＋ Nuova creatura: un modello vuoto nella libreria, aperto per la modifica
 $('addTok').onclick = async () => {
   try {
-    const id = await addEntry({ name: 'Creatura', size: 1, hidden: true, folder: (lib.find(x => x.id === open) || {}).folder || '' }, true);
+    const id = await addEntry({ name: 'Creatura', size: 1, maxHp: 10, hidden: true, folder: (lib.find(x => x.id === open) || {}).folder || '' }, true);
     open = id; renderLib();
-    setTimeout(() => { const n = $('lName'); if (n) { n.focus(); n.select(); } }, 50);
+    // il nome pronto da scrivere, ma non sul telefono (la tastiera aprirebbe il pannello a tutto schermo)
+    if (matchMedia('(pointer: fine)').matches) setTimeout(() => { const n = $('lName'); if (n) { n.focus(); n.select(); } }, 50);
   } catch (er) { toast(errMsg(er), true); }
 };
 
