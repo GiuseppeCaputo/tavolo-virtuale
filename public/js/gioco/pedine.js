@@ -568,7 +568,8 @@ function renderEditor() {
       } catch (er) { toast(errMsg(er), true); }
     };
   }
-  renderBarsEd(ed.querySelector('#barsEd'), t, set);
+  // barre: la scheda si ridisegna subito a ogni clic (− / ＋ partono dal valore aggiornato); i campi in cui si scrive non vengono toccati
+  renderBarsEd(ed.querySelector('#barsEd'), t, f => change(t.id, f));
 }
 
 // pedina di un'altra scena (non in S.tokens): si aggiorna direttamente l'immagine nel database
