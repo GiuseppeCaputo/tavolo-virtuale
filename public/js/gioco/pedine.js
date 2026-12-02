@@ -354,6 +354,12 @@ hooks.cancelTokDrag = () => {
   drag.el.classList.remove('dragging', 'blocked'); drag.others.forEach(o => o.el.classList.remove('dragging'));
   drag = null; document.body.classList.remove('noSel'); renderTokens();
 };
+// clic su una pedina della mappa: si apre la scheda Pedine con i suoi dettagli (se chi clicca può vederli)
+function showTokPane(t) {
+  if (!isGm() && t.owner !== S.user.uid) return;
+  const tab = document.querySelector('.tab[data-pane="pTok"]');
+  if (tab && !tab.classList.contains('on')) tab.click();          // clic «finto»: non chiude i dettagli
+}
 function tokenDown(e) {
   if (e.button !== 0 || S.tool !== 'move' || S.pinching) return;      // con gli altri strumenti il clic passa alla mappa
   e.preventDefault(); e.stopPropagation();
@@ -361,8 +367,8 @@ function tokenDown(e) {
   if (!t) return;
   const solo = isGm() && (e.ctrlKey || e.metaKey);
   // pedina che fa parte di una selezione multipla: si trascina tutta la selezione
-  if (!solo && hooks.selDrag && hooks.selDrag(e, t.id, () => select(t.id))) return;
-  select(t.id);
+  if (!solo && hooks.selDrag && hooks.selDrag(e, t.id, () => { select(t.id); showTokPane(t); })) return;
+  select(t.id); showTokPane(t);
   if (!canMove(t)) return;
   const w = toWorld(e);
   // il gruppo si trascina insieme (Ctrl per il Master: solo questa pedina)

@@ -749,7 +749,7 @@ html[data-theme=light] .roll.max .tot,html[data-theme=light] .rpop.max .rt{color
 .titem .tpause{font-size:12px;flex:none}
 .thint{margin:0 2px 6px}
 /* pedina trascinata dall'elenco: la pedina vera, semitrasparente, nella casella dove cadrà */
-#tokens .listGhost{opacity:.75;pointer-events:none;z-index:50;box-shadow:0 0 0 3px rgba(74,222,128,.7)}
+#tokens .listGhost{opacity:.75;pointer-events:none;z-index:50;box-shadow:0 0 0 3px rgba(74,222,128,.7);transition:none}   /* niente animazione: sta attaccata al cursore */
 /* durante un trascinamento niente testo selezionato */
 body.noSel, body.noSel *{user-select:none!important;-webkit-user-select:none!important}
 /* pedina della mappa portata sul pannello: rilasciando torna tra le pronte */

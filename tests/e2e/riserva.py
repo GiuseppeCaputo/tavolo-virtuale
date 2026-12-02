@@ -49,6 +49,9 @@ with sync_playwright() as p:
     A.mouse.click(700,400); A.keyboard.press('Control+z'); A.wait_for_timeout(1200); og=[t for t in col(A,'gmTokens') if t['name']=='Ogre'][0]; print('annullato:',og.get('off')); assert og.get('off') and ntok(A)==n0+1
     A.click('#tokens .token >> nth=0'); A.wait_for_timeout(300); A.click('.tab[data-pane=pMap]'); A.click('.tab[data-pane=pTok]'); A.wait_for_timeout(300)
     print('scheda Pedine aperta: dettagli chiusi',not A.is_visible('#editor')); assert not A.is_visible('#editor')
+    # clic su una pedina della mappa (da un'altra scheda): si apre la scheda Pedine con i suoi dettagli
+    A.click('.tab[data-pane=pBest]'); A.wait_for_timeout(200); A.click('#tokens .token >> nth=0'); A.wait_for_timeout(400)
+    print('clic sulla mappa → scheda Pedine:',A.evaluate("document.querySelector('.tab[data-pane=pTok]').classList.contains('on')"),'| dettagli',A.is_visible('#editor')); assert A.evaluate("document.querySelector('.tab[data-pane=pTok]').classList.contains('on')") and A.is_visible('#editor')
     # togli dal campo (dalla scheda): il Goblin torna tra le pronte con i suoi dati; elimina del tutto: sparisce
     A.click('#tokens .token >> nth=0'); A.wait_for_timeout(300)
     nm=A.evaluate("import('/js/gioco/stato.js').then(m=>(m.S.tokens.find(t=>t.id===m.S.selected)||{}).name)")
@@ -59,7 +62,7 @@ with sync_playwright() as p:
     A.click('#addTok'); A.wait_for_timeout(700); A.fill('#eName','Lupo'); A.press('#eName','Tab'); A.wait_for_timeout(700)
     g=A.evaluate("import('/js/gioco/stato.js').then(s=>{const g=s.grid();return [g.ox,g.oy,g.size]})"); ox,oy,gs=g
     A.locator('#tlist .titem.off:has-text("Lupo")').scroll_into_view_if_needed(); it=A.locator('#tlist .titem.off:has-text("Lupo") .n').bounding_box(); tx,ty=scr(A,ox+6.5*gs,oy+4.5*gs)
-    A.mouse.move(it['x']+10,it['y']+8); A.mouse.down(); A.mouse.move(it['x']-40,it['y']+8,steps=4); A.mouse.move(tx,ty,steps=10); A.mouse.up(); A.wait_for_timeout(1200)
+    A.mouse.move(it['x']+10,it['y']+8); A.mouse.down(); A.mouse.move(it['x']-40,it['y']+8,steps=4); A.mouse.move(tx,ty,steps=10); tr=A.evaluate("getComputedStyle(document.querySelector('#tokens .listGhost')).transitionDuration"); print('fantasma senza animazione:',tr); assert tr in ('0s','0s, 0s'); A.mouse.up(); A.wait_for_timeout(1200)
     lp=[t for t in A.evaluate("import('/js/gioco/stato.js').then(m=>m.S.tokens.map(t=>[t.name,t.x,t.y]))") if t[0]=='Lupo']; print('Lupo trascinato sulla mappa:',lp); assert lp==[['Lupo',6,4]]
     el=A.locator('#tokens .token:has-text("Lupo")').bounding_box(); sd=A.locator('#side').bounding_box()
     A.mouse.move(el['x']+el['width']/2,el['y']+el['height']/2); A.mouse.down(); A.mouse.move(sd['x']+80,sd['y']+300,steps=12); out=A.evaluate("document.getElementById('side').classList.contains('dropOut')"); A.mouse.up(); A.wait_for_timeout(1200)
