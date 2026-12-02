@@ -7,7 +7,7 @@
 import { db, doc, collection, onSnapshot, setDoc, updateDoc, deleteDoc, writeBatch } from '../firebase.js';
 import { $, S, tid, isGm, on, toast, errMsg, esc, confirmInline, hooks, select } from './stato.js';
 import { openCrop, uploadTokenImage } from './immagini.js';
-import { tokColor, shownName, isPlayer, allRaw, secHead, secShut, secToggle, bringHere, dragOntoMap, listDrag, freeCellNearCenter, nextNames, dropImage, imgInUse } from './pedine.js';
+import { tokColor, shownName, isPlayer, allRaw, secHead, secShut, secToggle, bringHere, dragOntoMap, listDrag, freeCellNearCenter, nextNames, dropImage, imgInUse, rollHd, sizeSelect } from './pedine.js';
 
 let lib = [], open = null, started = false;
 const closed = new Set();                 // cartelle chiuse (solo in questa sessione)
@@ -50,18 +50,6 @@ hooks.libFromTok = async t => {
   catch (er) { toast(errMsg(er), true); }
 };
 
-// PF di una copia: tirati con i dadi vita del modello, altrimenti i PF massimi
-function rollHd(f) {
-  let total = 0, ok = false;
-  for (const m of String(f || '').replace(/\s/g, '').replace(/−/g, '-').matchAll(/([+-]?)(\d*d\d+|\d+)/g)) {
-    const sign = m[1] === '-' ? -1 : 1, t = m[2];
-    if (t.includes('d')) {
-      const [n, sd] = t.split('d').map(Number), arr = new Uint32Array(Math.min(100, n || 1));
-      crypto.getRandomValues(arr); total += sign * arr.reduce((a, v) => a + (v % (sd || 1)) + 1, 0); ok = true;
-    } else total += sign * Number(t);
-  }
-  return ok ? Math.max(1, total) : 0;
-}
 // crea sulla mappa una copia del modello nella casella data
 async function placeCopy(e, cell) {
   const name = nextNames(e.name, 1)[0], hp = rollHd(e.hd) || e.maxHp || 0;
@@ -152,7 +140,7 @@ function renderLibEd() {
     '<div class="row imgRow"><label>Immagine</label><img class="thumb" id="lThumb" alt="" hidden>' +
     '<label class="btn" style="min-width:0;margin:0">🖼 Scegli…<input type="file" id="lImg" accept="image/*" hidden></label>' +
     '<button class="btn danger" id="lImgDel" title="Togli l\'immagine">✕</button></div>' +
-    '<div class="row"><label>Taglia</label><select id="lSize"><option value="0.5">Minuscola (¼ di casella)</option><option value="1">Media/Piccola (1)</option><option value="2">Grande (2×2)</option><option value="3">Enorme (3×3)</option><option value="4">Mastodontica (4×4)</option></select></div>' +
+    '<div class="row"><label>Taglia</label>' + sizeSelect('lSize') + '</div>' +
     '<div class="row"><label>CA</label><input type="number" id="lCa" style="width:70px;flex:none"><label style="min-width:0">PF</label><input type="number" id="lHp" min="0" style="width:70px;flex:none"></div>' +
     '<div class="row"><label>Dadi vita</label><input type="text" id="lHd" maxlength="30" placeholder="es. 2d6 (vuoto: PF fissi)" title="Se compilato, i PF di ogni copia si tirano con questi dadi"></div>' +
     '<div class="row"><label>Cartella</label><input type="text" id="lFolder" maxlength="30" list="lFolders" placeholder="es. Cripta, PNG del villaggio"><datalist id="lFolders">' + folders.map(f => '<option value="' + esc(f) + '">').join('') + '</datalist></div>' +

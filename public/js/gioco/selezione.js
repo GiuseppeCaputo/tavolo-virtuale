@@ -13,7 +13,7 @@ import { $, vp, S, sp, tid, isGm, grid, on, tools, hooks, toast, errMsg, typing 
 import { toWorld } from './camera.js';
 import { setTool } from './menu.js';
 import { propSize, propRef, refreshProps } from './oggetti.js';
-import { createTokens, deleteTokens, tokRefs, moveTokensBy, tokPosRef, change, renderTokens, groupTokens, ungroupToken, dissolveGroup } from './pedine.js';
+import { createTokens, deleteTokens, nextNames, tokRefs, moveTokensBy, tokPosRef, change, renderTokens, groupTokens, ungroupToken, dissolveGroup } from './pedine.js';
 import { undoable } from './annulla.js';
 
 const sel = { tok: new Set(), prop: new Set() };
@@ -184,22 +184,19 @@ function copy(silent, only) {
   if (!silent) toast('Copiat' + (toks.length + props.length > 1 ? 'i ' + (toks.length + props.length) + ' elementi' : 'o') + ': Ctrl+V per incollare');
   return clip;
 }
-// nome della copia: «Goblin» → «Goblin 2», «Goblin 3» → il primo numero libero dopo il più alto della scena
-function copyName(name, used) {
-  const base = String(name || 'Pedina').replace(/\s+\d+$/, '');
-  let n = 1;
-  S.tokens.concat(used).forEach(t => { const m = String(t.name || '').match(new RegExp('^' + base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?:\\s+(\\d+))?$')); if (m) n = Math.max(n, Number(m[1] || 1)); });
-  return base + ' ' + (n + 1);
-}
 async function paste(at, keepSel) {
   if (!clip) return toast('Niente da incollare: prima copia (Ctrl+C)', true);
   const g = grid(), p0 = at || lastW || { x: clip.ax + g.size, y: clip.ay + g.size };
   // l'angolo in alto a sinistra va sulla casella sotto il mouse
   const ax = g.ox + Math.floor((p0.x - g.ox) / g.size) * g.size, ay = g.oy + Math.floor((p0.y - g.oy) / g.size) * g.size;
-  const used = [], toks = clip.toks.map(({ t, dx, dy }) => {
+  // mostri e PNG: numerati dopo quelli con lo stesso nome in tutte le scene (stessa regola della libreria: nextNames)
+  const bases = {};
+  clip.toks.forEach(({ t }) => { if (!t.owner) { const k = String(t.name || 'Pedina').replace(/\s+\d+$/, ''); bases[k] = (bases[k] || 0) + 1; } });
+  const names = {}; Object.keys(bases).forEach(k => { names[k] = nextNames(k, bases[k]); });
+  const toks = clip.toks.map(({ t, dx, dy }) => {
     const c = Object.assign({}, t);
     ['id', 'carriedBy', 'pos', 'grp', 'cond', 'scond', 'ds', 'fogHidden', 'conc'].forEach(k => delete c[k]);
-    if (!c.owner) { c.name = copyName(t.name, used); used.push(c); }         // mostri e PNG: numerati
+    if (!c.owner) c.name = names[String(t.name || 'Pedina').replace(/\s+\d+$/, '')].shift();
     if (c.maxHp) c.hp = c.maxHp;
     c.scene = S.scene;
     c.x = Math.max(0, Math.round((ax + dx - g.ox) / g.size)); c.y = Math.max(0, Math.round((ay + dy - g.oy) / g.size));

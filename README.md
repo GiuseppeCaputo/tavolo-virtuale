@@ -22,13 +22,14 @@ public/                  le pagine pubblicate su Firebase Hosting
     gioco/               il tavolo da gioco, un file per argomento
       main.js            avvio: accesso, ruolo, ascolto dei dati su Firestore
       stato.js           dati condivisi, avvisi tra moduli (on/emit), utilità
-      camera.js          spostamento della vista, zoom, W A S D
-      mappa.js           immagine della mappa (file o link), rimuovi mappa, griglia, scheda «Mappa» del Master
+      camera.js          spostamento della vista e zoom (anche col tasto destro con Seleziona)
+      mappa.js           immagine della mappa (file), rimuovi mappa, griglia, scheda «Mappa» del Master
       scene.js           più scene (mappe) per tavolo, scena «in onda», conversione dei tavoli vecchi
       nebbia.js          nebbia di guerra: pennello svela/copri, cosa vedono i giocatori
-      pedine.js          pedine (dati pubblici, riservati e nascosti), trascinamento, elenco, scheda
+      pedine.js          pedine (dati pubblici, riservati e nascosti), trascinamento, elenco «In questa scena», scheda, numerazione delle copie
+      libreria.js        libreria del Master: modelli da cui creare copie sulla mappa, cartelle, personaggi in altre scene
       immagini.js        immagini delle pedine (solo Master): finestra di ritaglio, caricamento su Storage
-      bestiario.js       bestiario (solo Master): creature SRD e personali, scheda con tiri, aggiunta alla scena
+      bestiario.js       bestiario (solo Master): creature SRD e personali, scheda con tiri, «Sulla mappa» o «Nella libreria»
       presenza.js        chi è al tavolo e chi è in linea (pallino verde)
       note.js            note segrete del Master con salvataggio automatico
       annulla.js         annulla e ripeti del Master (Ctrl+Z / Ctrl+Y, ↶ ↷ sul telefono)
@@ -51,7 +52,7 @@ public/                  le pagine pubblicate su Firebase Hosting
       muristili.js       stili dei muri e delle porte: elenco, chi blocca, costruzione dei pezzi in 3D
       oggetti.js         oggetti di scena divisi in categorie (piazzare, spostare, ruotare; ostacoli per i giocatori)
       disegni.js         disegni a mano libera, aree degli incantesimi, gomma, ping
-      vista3d.js         vista 3D: scena, telecamera, movimento a caselle, porte, ping
+      vista3d.js         vista 3D: scena, telecamera (si ricorda per scena), movimento a caselle, porte, ping
       costruisci3d.js    costruzione in 3D del Master: piazzare, spostare, ruotare gli oggetti (solo qui, non in 2D)
       modelli3d.js       caricamento dei modelli 3D dei pacchetti, oggetti fatti a mano (colonna, statua…), materiali
       catalogo3d.js      catalogo dei modelli 3D (GENERATO da strumenti/modelli3d)

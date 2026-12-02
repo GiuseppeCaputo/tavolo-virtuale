@@ -197,7 +197,6 @@ function flame(G, x, y, z, s) {      // fiamma a due strati che tremola (animata
 
 /* ---------- modelli 3D dei pacchetti (public/modelli, preparati da strumenti/modelli3d) ---------- */
 const MOD = Object.fromEntries(MODELLI.map(m => [m.id, m]));
-export const isModel = k => !!MOD[k];
 let loaderP = null, skClone = null;     // skClone: copia che tiene insieme ossa e mesh (es. il coperchio del forziere)
 const cacheMod = {};                    // id → Promise della scena caricata (si scarica una volta sola, poi si copia)
 function gltfLoader() {

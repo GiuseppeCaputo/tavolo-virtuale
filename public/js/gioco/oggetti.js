@@ -102,17 +102,6 @@ export function onProp(x, y, sz) {
   const busy = propCells();
   return cellsOf(x, y, sz).some(k => busy.has(k));
 }
-// l'oggetto sotto il punto (forma e rotazione comprese); vince quello disegnato sopra
-export function propAt(p) {
-  const list = propsEff(), pad = 4 / S.cam.z;
-  for (let i = list.length - 1; i >= 0; i--) {
-    const o = list[i], a = (o.rot || 0) * Math.PI / 180, [W, D] = propSize(o.k, o.s);
-    const dx = p.x - o.x, dy = p.y - o.y;
-    const lx = dx * Math.cos(a) + dy * Math.sin(a), ly = -dx * Math.sin(a) + dy * Math.cos(a);
-    if (Math.abs(lx) <= W / 2 + pad && Math.abs(ly) <= D / 2 + pad) return o;
-  }
-  return null;
-}
 // pallino di rotazione: davanti all'oggetto (lato frontale)
 let selId = null, lastKey = '';
 let kind = null, rotP = 0, sP = 1;       // oggetto scelto nel pannello (nessuno = non si piazza niente), rotazione e grandezza

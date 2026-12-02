@@ -17,7 +17,6 @@ export const BASSI = new Set(['muretto', 'staccionata']);
 const FORME = new Set(['palizzata', 'grata', 'muretto', 'staccionata', 'roccia', 'graticcio']);
 export const stileMuro = w => (w && OK_MURO.has(w.st) ? w.st : 'pietra');
 export const stilePorta = w => (w && OK_PORTA.has(w.st) ? w.st : 'legno');
-export const isBasso = w => w.t === 'wall' && BASSI.has(w.st);
 // blocca il passaggio delle pedine?
 export const wallBlocks = w => (w.t === 'wall' && !BASSI.has(w.st)) || w.t === 'window' || w.t === 'secret' || (w.t === 'door' && !w.open);
 // colore della linea in 2D (solo il Master la vede)
@@ -156,7 +155,6 @@ export function pillar(T, v3, st, H, Tk) {
 // quale pilastro vince su una giuntura con stili diversi
 const PESO = { roccia: 9, palizzata: 4, grata: 3, muretto: 2, staccionata: 1 };
 export const pesoStile = st => PESO[st] || 6;
-export const altezzaStile = (st, H) => (st === 'muretto' || st === 'staccionata' ? 1.1 : H);
 
 // Anta della porta (larga w, alta h), centrata in basso a y = 0. Group: si sposta tutto insieme quando scorre.
 export function doorPanel(T, v3, st, w, h) {

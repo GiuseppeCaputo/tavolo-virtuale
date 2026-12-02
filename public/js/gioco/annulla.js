@@ -69,7 +69,6 @@ function ui() {
   $('undoBtn').title = u.length ? 'Annulla: ' + u[u.length - 1].label + ' (Ctrl+Z)' : 'Niente da annullare';
   $('redoBtn').title = r.length ? 'Ripeti: ' + r[r.length - 1].label + ' (Ctrl+Y)' : 'Niente da ripetere';
 }
-hooks.undoUI = ui;
 on('scena', ui);
 
 window.addEventListener('keydown', e => {

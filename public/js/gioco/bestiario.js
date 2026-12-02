@@ -8,10 +8,9 @@
 //   Storage users/{uid}/creatures/{file}     i file di quelle immagini
 // Sulla pedina la creatura è il campo «mon», nei dati riservati: i giocatori non sanno che mostro è.
 import { db, doc, collection, getDocs, setDoc, deleteDoc } from '../firebase.js';
-import { $, vp, S, tid, isGm, grid, on, toast, errMsg, esc, confirmInline, hooks, phone } from './stato.js';
-import { toWorld } from './camera.js';
+import { $, S, tid, isGm, on, toast, errMsg, esc, confirmInline, hooks, phone } from './stato.js';
 import { roll } from './dadi.js';
-import { nameHidden } from './pedine.js';
+import { nameHidden, freeCells, rollHd, nextNames } from './pedine.js';
 
 const SIZE_CELLS = { 'Minuscola': 1, 'Piccola': 1, 'Media': 1, 'Media o Piccola': 1, 'Grande': 2, 'Enorme': 3, 'Mastodontica': 4 };
 const CR_LIST = ['0', '1/8', '1/4', '1/2'].concat(Array.from({ length: 30 }, (_, i) => String(i + 1)));
@@ -244,41 +243,14 @@ function mbDrag(h) {
 hooks.openSheet = openSheet;
 
 /* ---------- creare le pedine delle creature ---------- */
-// tiro dei PF (dadi vita): lo fa il Master per sé, nel browser
-function rollHp(f) {
-  const src = dice(String(f || '')); let total = 0, ok = false;
-  for (const m of src.matchAll(/([+-]?)(\d*d\d+|\d+)/g)) {
-    const sign = m[1] === '-' ? -1 : 1, t = m[2];
-    if (t.includes('d')) {
-      const [n, s] = t.split('d').map(Number), arr = new Uint32Array(Math.min(100, n || 1));
-      crypto.getRandomValues(arr); total += sign * arr.reduce((a, v) => a + (v % s) + 1, 0); ok = true;
-    } else total += sign * Number(t);
-  }
-  return ok ? Math.max(1, total) : null;
-}
-// caselle libere vicino al centro della vista, per n pedine di lato sz
-function freeSpots(n, sz) {
-  const r = vp.getBoundingClientRect(), g = grid(), c = toWorld({ clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 });
-  const x0 = Math.max(0, Math.floor((c.x - g.ox) / g.size)), y0 = Math.max(0, Math.floor((c.y - g.oy) / g.size));
-  const taken = S.tokens.map(t => [t.x, t.y, t.size || 1]), out = [];
-  const free = (x, y) => !taken.some(([tx, ty, ts]) => x < tx + ts && x + sz > tx && y < ty + ts && y + sz > ty);
-  for (let rad = 0; rad < 40 && out.length < n; rad++) for (let dy = -rad; dy <= rad && out.length < n; dy++) for (let dx = -rad; dx <= rad && out.length < n; dx++) {
-    if (Math.max(Math.abs(dx), Math.abs(dy)) !== rad) continue;
-    const x = x0 + dx * sz, y = y0 + dy * sz;
-    if (x < 0 || y < 0 || !free(x, y)) continue;
-    out.push([x, y]); taken.push([x, y, sz]);
-  }
-  while (out.length < n) out.push([x0, y0]);
-  return out;
-}
 // ▶ Sulla mappa: le pedine vanno subito sulla mappa, al centro della vista (numerate dopo quelle con lo stesso nome)
 async function createNow(m, qty, rolled, hidden) {
   qty = Math.max(1, Math.min(20, Math.round(qty)));
   const sz = Math.max(1, Math.min(4, m.c || SIZE_CELLS[m.sz] || 1)), img = B.imgs[m.id];
-  const names = hooks.nextNames(String(m.n).slice(0, 34) || 'Creatura', qty), spots = freeSpots(qty, sz);
+  const names = nextNames(String(m.n).slice(0, 34) || 'Creatura', qty), spots = freeCells(qty, sz);
   const list = names.map((name, i) => {
-    const hp = (rolled && rollHp(m.dv)) || Number(m.pf) || 1;
-    const t = { name, color: '', x: spots[i][0], y: spots[i][1], size: sz, owner: '', hp, maxHp: hp, ca: Number(m.ca) || 0, mon: m.id, bars: [], hidden, scene: S.scene };
+    const hp = (rolled && rollHd(m.dv)) || Number(m.pf) || 1;
+    const t = { name, color: '', x: spots[i].x, y: spots[i].y, size: sz, owner: '', hp, maxHp: hp, ca: Number(m.ca) || 0, mon: m.id, bars: [], hidden, scene: S.scene };
     if (img) { t.img = img.img; t.imgPath = img.imgPath; }
     return t;
   });

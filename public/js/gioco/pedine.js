@@ -487,7 +487,7 @@ function renderEditor() {
       '<button class="btn danger" id="eImgDel" title="Togli l\'immagine">✕</button></div>' +
       (t.mon ? '<div class="row"><label style="min-width:0"><input type="checkbox" id="eImgAll" checked> Usa l\'immagine per tutte le creature di questo tipo</label></div>' +
         '<div class="row"><button class="btn wide" id="eSheet">📖 Scheda della creatura e tiri</button></div>' : '') +
-      '<div class="row"><label>Taglia</label><select id="eSize"><option value="0.5">Minuscola (¼ di casella)</option><option value="1">Media/Piccola (1)</option><option value="2">Grande (2×2)</option><option value="3">Enorme (3×3)</option><option value="4">Mastodontica (4×4)</option></select></div>' +
+      '<div class="row"><label>Taglia</label>' + sizeSelect('eSize') + '</div>' +
       '<div class="row"><label>Controllata da</label><select id="eOwner">' + opts + '</select></div>' +
       (isPlayer(t.owner) ? '' : '<div class="row"><label style="min-width:0"><input type="checkbox" id="eNv"> Nome visibile ai giocatori</label></div>') +
       '<div class="row"><label style="min-width:0"><input type="checkbox" id="eAll"> Presente in tutte le scene (PG, compagni)</label></div>' +
@@ -593,7 +593,6 @@ export function nextNames(base, qty) {
   if (!any && qty === 1) return [base];
   return Array.from({ length: qty }, (_, i) => base + ' ' + (max + i + 1));
 }
-hooks.nextNames = nextNames;
 
 // Trascinare qualcosa dall'elenco (un modello della libreria, un personaggio) sulla mappa: sopra la mappa si vede la
 // pedina vera, centrata sotto il cursore; rilasciando, drop(casella) (la casella più vicina). look = { name, img, color, size }
@@ -635,16 +634,36 @@ export function dragOntoMap(e, look, drop) {
   window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
 }
 // casella libera più vicina al centro della vista (per «Sulla mappa» senza trascinare)
-export function freeCellNearCenter(size) {
+// caselle libere vicino al centro della vista, per n pedine di lato size (una accanto all'altra, senza sovrapporsi)
+export function freeCells(n, size) {
   const r = vp.getBoundingClientRect(), g = grid(), c = toWorld({ clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 });
-  let x = Math.max(0, Math.floor((c.x - g.ox) / g.size)), y = Math.max(0, Math.floor((c.y - g.oy) / g.size));
-  const sz = size >= 1 ? size : 1, busy = (cx, cy) => S.tokens.some(o => cx < o.x + (o.size || 1) && cx + sz > o.x && cy < o.y + (o.size || 1) && cy + sz > o.y);
-  for (let rad = 0; rad < 30; rad++) for (let dy = -rad; dy <= rad; dy++) for (let dx = -rad; dx <= rad; dx++) {
-    if (Math.max(Math.abs(dx), Math.abs(dy)) !== rad || x + dx < 0 || y + dy < 0) continue;
-    if (!busy(x + dx, y + dy)) return { x: x + dx, y: y + dy };
+  const sz = size >= 1 ? size : 1, x0 = Math.max(0, Math.floor((c.x - g.ox) / g.size)), y0 = Math.max(0, Math.floor((c.y - g.oy) / g.size));
+  const taken = S.tokens.map(t => [t.x, t.y, t.size >= 1 ? t.size : 1]), out = [];
+  const free = (x, y) => !taken.some(([tx, ty, ts]) => x < tx + ts && x + sz > tx && y < ty + ts && y + sz > ty);
+  for (let rad = 0; rad < 40 && out.length < n; rad++) for (let dy = -rad; dy <= rad && out.length < n; dy++) for (let dx = -rad; dx <= rad && out.length < n; dx++) {
+    if (Math.max(Math.abs(dx), Math.abs(dy)) !== rad) continue;
+    const x = x0 + dx * sz, y = y0 + dy * sz;
+    if (x < 0 || y < 0 || !free(x, y)) continue;
+    out.push({ x, y }); taken.push([x, y, sz]);
   }
-  return { x, y };
+  while (out.length < n) out.push({ x: x0, y: y0 });
+  return out;
 }
+export const freeCellNearCenter = size => freeCells(1, size)[0];
+// PF tirati con i dadi vita («2d8+2»): 0 se la formula non ha dadi
+export function rollHd(f) {
+  let total = 0, ok = false;
+  for (const m of String(f || '').replace(/\s/g, '').replace(/−/g, '-').matchAll(/([+-]?)(\d*d\d+|\d+)/g)) {
+    const sign = m[1] === '-' ? -1 : 1, t = m[2];
+    if (t.includes('d')) {
+      const [n, sd] = t.split('d').map(Number), arr = new Uint32Array(Math.min(100, n || 1));
+      crypto.getRandomValues(arr); total += sign * arr.reduce((a, v) => a + (v % (sd || 1)) + 1, 0); ok = true;
+    } else total += sign * Number(t);
+  }
+  return ok ? Math.max(1, total) : 0;
+}
+// tendina della taglia (scheda della pedina e scheda del modello della libreria)
+export const sizeSelect = id => '<select id="' + id + '"><option value="0.5">Minuscola (¼ di casella)</option><option value="1">Media/Piccola (1)</option><option value="2">Grande (2×2)</option><option value="3">Enorme (3×3)</option><option value="4">Mastodontica (4×4)</option></select>';
 $('meBtn').onclick = () => { const t = S.tokens.find(x => x.owner === S.user.uid && !x.hidden); if (t) { centerOn(t); select(t.id); } };
 
 const renderAll = () => { renderTokens(); renderTokList(); renderEditor(); };

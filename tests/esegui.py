@@ -34,6 +34,8 @@ def main():
             out, ok = (e.stdout or '') if isinstance(e.stdout, str) else '', False
             out += '\n(tempo scaduto)'
         print(('✓ ' if ok else '✗ ') + n + '  (%ds)' % (time.time() - t), flush=True)
+        if ok and 'REATTIVITÀ' in out:          # i tempi della prova di reattività si vedono sempre (anche su GitHub)
+            print('\n'.join('    ' + l for l in out[out.index('REATTIVITÀ'):].splitlines() if not l.startswith('127.0.0.1') and 'errori' not in l), flush=True)
         if not ok:
             falliti.append(n)
             print('\n'.join('    ' + l for l in out.strip().splitlines()[-60:]), flush=True)
