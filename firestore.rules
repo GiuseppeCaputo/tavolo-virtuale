@@ -97,6 +97,10 @@ service cloud.firestore {
       match /gmTokens/{k} {
         allow read, write: if signedIn() && isGm(tid);
       }
+      // Libreria delle pedine del Master (modelli da trascinare sulla mappa come copie): solo il Master
+      match /library/{k} {
+        allow read, write: if signedIn() && isGm(tid);
+      }
       // Segreti del Master (note): solo il Master.
       match /gm/{d} {
         allow read, write: if signedIn() && isGm(tid);

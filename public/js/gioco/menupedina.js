@@ -34,8 +34,7 @@ const CATS = [
   { id: 'ds', label: '💀 Tiri contro la morte', count: dsCount, fill: (box, t) => renderDsEd(box, t, f => hooks.changeTok(t.id, f), () => deathRoll(t)) },
   // Duplica / Elimina: se la pedina fa parte di una selezione di più pedine, valgono per tutta la selezione
   { id: 'dup', label: t => '⧉ Duplica' + selLabel(t), show: () => isGm(), act: t => hooks.dupTok && hooks.dupTok(t.id) },
-  { id: 'ret', label: t => '⤓ Togli dal campo' + selLabel(t), show: () => isGm(), act: t => hooks.retTok && hooks.retTok(t.id) },
-  { id: 'del', label: t => '🗑 Elimina del tutto' + selLabel(t), show: () => isGm(), act: t => hooks.delTok && hooks.delTok(t.id) },
+  { id: 'del', label: t => '🗑 Elimina' + selLabel(t), show: () => isGm(), act: t => hooks.delTok && hooks.delTok(t.id) },
   // gruppo: si scelgono le pedine con lo strumento «Seleziona», poi tasto destro su una di loro
   { id: 'grpMk', label: t => '🔗 Raggruppa le ' + selN(t) + ' pedine', show: t => isGm() && selN(t) >= 2 && !sameGroup(t), act: t => hooks.groupSel && hooks.groupSel(t.id) },
   { id: 'grpOut', label: '⛓️‍💥 Togli dal gruppo', show: t => isGm() && groupN(t) >= 3, act: t => hooks.ungroupTok && hooks.ungroupTok(t.id) },

@@ -43,7 +43,7 @@ with sync_playwright() as p:
     A.click('#rollGo'); A.wait_for_timeout(1000)
     side=A.locator('#side').bounding_box()['y']; vb=A.locator('#verBadge').bounding_box(); rp=A.locator('#rollPops').bounding_box()
     print('versione e tiri sopra il pannello:',round(vb['y']+vb['height']),round(rp['y']+rp['height']),'≤',round(side)); assert vb['y']+vb['height']<=side+1 and rp['y']+rp['height']<=side+1
-    A.click('[data-pane=pTok]'); A.click('#addTok'); A.wait_for_timeout(600); A.click('#ePlay'); A.wait_for_timeout(500); A.fill('#eName','Marco'); A.press('#eName','Tab'); A.uncheck('#eHid'); A.wait_for_timeout(700)
+    A.click('[data-pane=pTok]'); A.click('#addTok'); A.wait_for_timeout(600); A.click('#lPlay'); A.wait_for_timeout(500); A.fill('#eName','Marco'); A.press('#eName','Tab'); A.uncheck('#eHid'); A.wait_for_timeout(700)
     A.click('#view3dBtn'); A.wait_for_timeout(4000); A.screenshot(path=OUT+'tel_icone_3d.png')
     # 3D col dito: primo tocco = casella e metri, secondo tocco sulla stessa casella = la pedina ci va
     tid_=A.evaluate("(async()=>{const m=await import('/js/gioco/stato.js');return m.S.tokens[0].id})()")

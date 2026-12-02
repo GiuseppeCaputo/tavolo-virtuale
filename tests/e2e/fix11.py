@@ -26,13 +26,13 @@ with sync_playwright() as p:
     B=ctx.new_page(); B.on('pageerror',lambda e:errs.append('B '+str(e))); routes(B); B.goto(url); B.wait_for_timeout(500); reg(B,'Marco','m@t.it'); B.click('#joinBtn'); B.wait_for_timeout(700)
     A.click('#playLink'); A.wait_for_timeout(1200); B.click('#playLink'); B.wait_for_timeout(1200)
     def newtok(name, owner=None):
-        A.click('[data-pane=pTok]'); A.click('#addTok'); A.wait_for_timeout(600); A.click('#ePlay'); A.wait_for_timeout(500); A.fill('#eName',name); A.press('#eName','Tab'); A.wait_for_timeout(300)
+        A.click('[data-pane=pTok]'); A.click('#addTok'); A.wait_for_timeout(600); A.click('#lPlay'); A.wait_for_timeout(500); A.fill('#eName',name); A.press('#eName','Tab'); A.wait_for_timeout(300)
         if owner: A.select_option('#eOwner',label=owner); A.wait_for_timeout(300)
         A.uncheck('#eHid'); A.wait_for_timeout(700)
     newtok('Marco il Nano','Marco')
     A.click('.tab[data-pane=pBest]'); A.wait_for_timeout(1500)
-    A.fill('#bSearch','goblin tirapiedi'); A.wait_for_timeout(300); A.click('#bList .bitem'); A.wait_for_timeout(200); A.uncheck('#bHid'); A.click('#bAdd'); A.wait_for_timeout(1200); A.evaluate("(async()=>{for(let i=0;i<30;i++){const it=document.querySelector('#tlist .titem.off');if(!it)break;if(!it.classList.contains('sel'))it.click();await new Promise(r=>setTimeout(r,250));const b=document.getElementById('ePlay');if(!b)break;b.click();await new Promise(r=>setTimeout(r,500))}})()")
-    A.fill('#bSearch','ogre'); A.wait_for_timeout(300); A.click('#bList .bitem'); A.wait_for_timeout(200); A.uncheck('#bHid'); A.click('#bAdd'); A.wait_for_timeout(1200); A.evaluate("(async()=>{for(let i=0;i<30;i++){const it=document.querySelector('#tlist .titem.off');if(!it)break;if(!it.classList.contains('sel'))it.click();await new Promise(r=>setTimeout(r,250));const b=document.getElementById('ePlay');if(!b)break;b.click();await new Promise(r=>setTimeout(r,500))}})()")
+    A.fill('#bSearch','goblin tirapiedi'); A.wait_for_timeout(300); A.click('#bList .bitem'); A.wait_for_timeout(200); A.uncheck('#bHid'); A.click('#bAdd'); A.wait_for_timeout(1200);
+    A.fill('#bSearch','ogre'); A.wait_for_timeout(300); A.click('#bList .bitem'); A.wait_for_timeout(200); A.uncheck('#bHid'); A.click('#bAdd'); A.wait_for_timeout(1200);
 
     # ---- scheda della creatura
     A.click('[data-pane=pTok]'); A.click('#tokens .token:has-text("Goblin")'); A.wait_for_timeout(400); A.click('#eSheet'); A.wait_for_timeout(700)

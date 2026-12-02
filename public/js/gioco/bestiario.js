@@ -87,15 +87,16 @@ function renderPrev() {
     '<div class="bAddBox">' +
     '<div class="bAddGrid"><label class="bfl">Quantità<input type="number" id="bQty" value="1" min="1" max="20"></label>' +
     '<label class="bfl">Punti ferita<select id="bHp"><option value="avg">Medi (' + esc(m.pf) + ')</option><option value="roll">Tirati (' + esc(m.dv || '—') + ')</option></select></label></div>' +
-    '<div class="bChecks"><label class="bchk" title="Per i mostri improvvisati: le pedine vanno subito sulla mappa, al centro della vista; senza spunta vanno tra le pronte nella scheda Pedine"><input type="checkbox" id="bNow" checked> Metti subito in gioco</label>' +
-    '<label class="bchk"><input type="checkbox" id="bHid" checked> Nascoste ai giocatori</label></div>' +
-    '<button class="btn pri wide" id="bAdd">＋ Crea pedina</button></div>' +
+    '<div class="bChecks"><label class="bchk"><input type="checkbox" id="bHid" checked> Nascoste ai giocatori</label></div>' +
+    '<div class="bBtns"><button class="btn pri" id="bAdd" title="Mette le pedine sulla mappa, al centro della vista">▶ Sulla mappa</button>' +
+    '<button class="btn" id="bLib" title="Aggiunge la creatura alla libreria della scheda Pedine: poi la trascini sulla mappa quante volte vuoi">＋ Nella libreria</button></div></div>' +
     '<div class="bEditRow">' + (m.custom
       ? '<button class="btn small" id="bEdit">✎ Modifica</button><button class="btn small danger" id="bDel">Elimina</button>'
       : '<button class="btn small" id="bDup">Duplica e modifica</button>') + '</div>' +
     '<p class="small muted">I tiri dalla scheda qui sotto sono segreti (li vedi solo tu).</p>' +
     statblockHTML(m, m.n);
-  $('bAdd').onclick = () => createReady(m, Number($('bQty').value) || 1, $('bHp').value === 'roll', $('bHid').checked, $('bNow').checked);
+  $('bAdd').onclick = () => createNow(m, Number($('bQty').value) || 1, $('bHp').value === 'roll', $('bHid').checked);
+  $('bLib').onclick = () => toLibrary(m, $('bHp').value === 'roll', $('bHid').checked);
   if (m.custom) {
     $('bEdit').onclick = () => openCustomForm(m);
     $('bDel').onclick = async e => {
@@ -270,28 +271,28 @@ function freeSpots(n, sz) {
   while (out.length < n) out.push([x0, y0]);
   return out;
 }
-// Crea pedina: le creature vanno tra le «Pronte (fuori gioco)» della scheda Pedine (da lì in gioco trascinandole o con ▶);
-// con «Metti subito in gioco» vanno direttamente sulla mappa, al centro della vista
-async function createReady(m, qty, rolled, hidden, now) {
+// ▶ Sulla mappa: le pedine vanno subito sulla mappa, al centro della vista (numerate dopo quelle con lo stesso nome)
+async function createNow(m, qty, rolled, hidden) {
   qty = Math.max(1, Math.min(20, Math.round(qty)));
   const sz = Math.max(1, Math.min(4, m.c || SIZE_CELLS[m.sz] || 1)), img = B.imgs[m.id];
-  // la numerazione continua quella delle creature uguali già create (in gioco e pronte)
-  let n = S.tokens.concat(S.reserve || []).filter(t => t.mon === m.id).length;
-  const base = String(m.n).slice(0, 34) || 'Creatura';
-  const spots = now ? freeSpots(qty, sz) : null;
-  const list = Array.from({ length: qty }, (_, i) => {
-    n++;
+  const names = hooks.nextNames(String(m.n).slice(0, 34) || 'Creatura', qty), spots = freeSpots(qty, sz);
+  const list = names.map((name, i) => {
     const hp = (rolled && rollHp(m.dv)) || Number(m.pf) || 1;
-    const t = { name: (qty > 1 || n > 1) ? base + ' ' + n : base, color: '', x: spots ? spots[i][0] : 0, y: spots ? spots[i][1] : 0, size: sz, owner: '', hp, maxHp: hp, ca: Number(m.ca) || 0, mon: m.id, bars: [], hidden, scene: S.scene };
-    if (!now) t.off = true;
+    const t = { name, color: '', x: spots[i][0], y: spots[i][1], size: sz, owner: '', hp, maxHp: hp, ca: Number(m.ca) || 0, mon: m.id, bars: [], hidden, scene: S.scene };
     if (img) { t.img = img.img; t.imgPath = img.imgPath; }
     return t;
   });
   try {
     await hooks.createTokens(list);
-    toast(now ? (qty > 1 ? qty + ' pedine in gioco' : 'Pedina in gioco') + ' al centro della vista' + (hidden ? ' (nascoste ai giocatori)' : '')
-      : (qty > 1 ? qty + ' pedine create' : 'Pedina creata') + ': sono tra le pronte nella scheda Pedine (trascinale sulla mappa o ▶)');
+    toast((qty > 1 ? qty + ' pedine' : 'Pedina') + ' sulla mappa, al centro della vista' + (hidden ? ' (nascoste ai giocatori)' : ''));
   } catch (er) { toast(errMsg(er), true); }
+}
+// ＋ Nella libreria: un modello da cui creare copie (con «Tirati» i PF di ogni copia si tirano con i dadi vita)
+async function toLibrary(m, rolled, hidden) {
+  const img = B.imgs[m.id], e = { name: String(m.n).slice(0, 34) || 'Creatura', size: Math.max(1, Math.min(4, m.c || SIZE_CELLS[m.sz] || 1)),
+    ca: Number(m.ca) || 0, maxHp: Number(m.pf) || 1, hd: rolled && m.dv ? m.dv : '', mon: m.id, hidden };
+  if (img) { e.img = img.img; e.imgPath = img.imgPath; }
+  try { await hooks.libAdd(e); } catch (er) { toast(errMsg(er), true); }
 }
 
 /* ---------- immagine per tipo di creatura ---------- */

@@ -29,41 +29,47 @@ with sync_playwright() as p:
     def toks(pg): return pg.evaluate("[...document.querySelectorAll('#tokens .token')].map(e=>[e.querySelector('.nm').textContent, e.querySelector('.bars').innerText.replace(/\\n/g,' | '), e.classList.contains('hiddenTok')])")
     def cam(): return A.evaluate("import('/js/gioco/stato.js').then(s=>[Math.round(s.S.cam.x),Math.round(s.S.cam.y)])")
     ntok=lambda pg: pg.locator('#tokens .token').count()
-    # Nuova pedina: va nell'elenco, pronta e fuori gioco (non sulla mappa)
+    libn=lambda: sorted(e['name'] for e in col(A,'library'))
+    # ＋ Nuova creatura: un modello nella libreria (niente sulla mappa), aperto per la modifica
     A.click('[data-pane=pTok]'); n0=ntok(A); nb0=ntok(B)
-    A.click('#addTok'); A.wait_for_timeout(700); A.fill('#eName','Goblin arciere'); A.press('#eName','Tab'); A.wait_for_timeout(300); A.uncheck('#eHid'); A.wait_for_timeout(700)
-    A.click('#addTok'); A.wait_for_timeout(700); A.fill('#eName','Ogre'); A.press('#eName','Tab'); A.wait_for_timeout(700)
-    off=[(t['name'],t.get('off'),t.get('vis')) for t in col(A,'gmTokens')]; print('pronte:',off,'| sulla mappa:',ntok(A)-n0); assert sorted(off)==[('Goblin arciere',True,True),('Ogre',True,False)] and ntok(A)==n0
-    print('elenco:',A.inner_text('#tlist').replace('\n',' | ')); assert 'PRONTE' in A.inner_text('#tlist').upper() and A.locator('#tlist .titem.off').count()==2 and A.locator('#tlist .tplay').count()==0
-    # clic nell'elenco: si apre la scheda, la mappa non si sposta
-    c0=cam(); A.click('#tlist .titem:has-text("Goblin arciere") .n'); A.wait_for_timeout(400); print('mappa ferma:',c0,cam()); assert c0==cam() and A.is_visible('#editor')
-    # ▶ In gioco: sulla mappa, visibile ai giocatori se non era «nascosta»
-    # riclic sulla stessa pedina: la scheda si chiude; di nuovo: si riapre
-    A.click('#tlist .titem:has-text("Goblin arciere") .n'); A.wait_for_timeout(300); chiusa=not A.is_visible('#editor')
-    A.click('#tlist .titem:has-text("Goblin arciere") .n'); A.wait_for_timeout(300); print('riclic chiude:',chiusa,'| riapre:',A.is_visible('#editor')); assert chiusa and A.is_visible('#editor')
-    A.click('#ePlay'); A.wait_for_timeout(1200)
-    print('dopo In gioco: mappa',ntok(A)-n0,'| giocatore vede',ntok(B)-nb0); assert ntok(A)==n0+1 and ntok(B)==nb0+1
-    A.click('#tlist .titem:has-text("Ogre") .n'); A.wait_for_timeout(300); A.click('#ePlay'); A.wait_for_timeout(1200)
-    og=[t for t in col(A,'gmTokens') if t['name']=='Ogre'][0]; print('Ogre in gioco nascosto:',og.get('off'),og.get('hidden')); assert not og.get('off') and og.get('hidden') and ntok(A)==n0+2
-    # annulla: l'Ogre torna tra le pronte
-    A.mouse.click(700,400); A.keyboard.press('Control+z'); A.wait_for_timeout(1200); og=[t for t in col(A,'gmTokens') if t['name']=='Ogre'][0]; print('annullato:',og.get('off')); assert og.get('off') and ntok(A)==n0+1
+    A.click('#addTok'); A.wait_for_timeout(700); assert A.is_visible('#libEd'); A.fill('#lName','Goblin arciere'); A.press('#lName','Tab'); A.fill('#lHp','7'); A.press('#lHp','Tab'); A.uncheck('#lHid'); A.wait_for_timeout(600)
+    A.click('#addTok'); A.wait_for_timeout(700); A.fill('#lName','Ogre'); A.press('#lName','Tab'); A.fill('#lHd','2d4+10'); A.press('#lHd','Tab'); A.fill('#lFolder','Giganti'); A.press('#lFolder','Tab'); A.wait_for_timeout(700)
+    print('libreria:',libn(),'| sulla mappa:',ntok(A)-n0,'| elenco:',A.inner_text('#llist').replace('\n',' | ')); assert libn()==['Goblin arciere','Ogre'] and ntok(A)==n0 and A.locator('#llist .lfold').count()==1
+    # clic su un modello: apre/chiude la sua scheda, la mappa resta ferma
+    c0=cam(); A.click('#lClose'); A.wait_for_timeout(200); A.click('#llist .titem:has-text("Goblin arciere") .n'); A.wait_for_timeout(300); ap=A.is_visible('#libEd')
+    A.click('#llist .titem:has-text("Goblin arciere") .n'); A.wait_for_timeout(300); print('clic apre:',ap,'| riclic chiude:',not A.is_visible('#libEd'),'| mappa ferma',c0==cam()); assert ap and not A.is_visible('#libEd') and c0==cam()
+    # trascinare un modello sulla mappa: una copia dove la lasci (la pedina vera sotto il cursore); di nuovo: copia numerata
+    g=A.evaluate("import('/js/gioco/stato.js').then(s=>{const g=s.grid();return [g.ox,g.oy,g.size]})"); ox,oy,gs=g
+    def dragLib(name,cx,cy):
+        it=A.locator('#llist .titem:has-text("%s") .n'%name).bounding_box(); tx,ty=scr(A,ox+cx*gs,oy+cy*gs)
+        A.mouse.move(it['x']+10,it['y']+8); A.mouse.down(); A.mouse.move(it['x']-40,it['y']+8,steps=4); A.mouse.move(tx,ty,steps=10)
+        tr=A.evaluate("getComputedStyle(document.querySelector('#tokens .listGhost')).transitionDuration"); A.mouse.up(); A.wait_for_timeout(1200); return tr
+    tr=dragLib('Goblin arciere',6.5,4.5); print('fantasma senza animazione:',tr); assert tr in ('0s','0s, 0s')
+    dragLib('Goblin arciere',8.5,4.5)
+    tk=lambda: sorted(A.evaluate("import('/js/gioco/stato.js').then(m=>m.S.tokens.map(t=>[t.name,t.x,t.y,t.maxHp,!!t.hidden]))"))
+    print('copie:',tk(),'| giocatore vede',ntok(B)-nb0); assert [t[:3] for t in tk()]==[['Goblin arciere',6,4],['Goblin arciere 2',8,4]] and tk()[0][3]==7 and ntok(B)==nb0+2
+    # ▶ sul modello: copia al centro della vista; i PF si tirano con i dadi vita; nascosta ai giocatori
+    A.click('#llist .titem:has-text("Ogre") .lplay'); A.wait_for_timeout(1200)
+    og=[t for t in tk() if t[0]=='Ogre']; print('Ogre con ▶:',og); assert len(og)==1 and 12<=og[0][3]<=18 and og[0][4] and ntok(B)==nb0+2
+    # elimina una copia: il modello resta
+    A.click('#tokens .token:has-text("Goblin arciere 2")'); A.wait_for_timeout(300); A.click('#eDel'); A.click('#eDel'); A.wait_for_timeout(1000)
+    print('copia eliminata:',[t[0] for t in tk()],'| libreria',libn()); assert 'Goblin arciere 2' not in [t[0] for t in tk()] and libn()==['Goblin arciere','Ogre']
     A.click('#tokens .token >> nth=0'); A.wait_for_timeout(300); A.click('.tab[data-pane=pMap]'); A.click('.tab[data-pane=pTok]'); A.wait_for_timeout(300)
     print('scheda Pedine aperta: dettagli chiusi',not A.is_visible('#editor')); assert not A.is_visible('#editor')
-    # togli dal campo (dalla scheda): il Goblin torna tra le pronte con i suoi dati; elimina del tutto: sparisce
-    A.click('#tokens .token >> nth=0'); A.wait_for_timeout(300)
-    nm=A.evaluate("import('/js/gioco/stato.js').then(m=>(m.S.tokens.find(t=>t.id===m.S.selected)||{}).name)")
-    A.click('#eRet'); A.wait_for_timeout(1000); r=A.evaluate("import('/js/gioco/stato.js').then(m=>(m.S.reserve||[]).map(t=>t.name).sort())"); print('tolta dal campo:',nm,'| pronte',r); assert nm in r and ntok(A)==n0
-    A.click('#tlist .titem:has-text("Ogre") .n'); A.wait_for_timeout(300); A.click('#eDel'); A.click('#eDel'); A.wait_for_timeout(1000)
-    r=A.evaluate("import('/js/gioco/stato.js').then(m=>(m.S.reserve||[]).map(t=>t.name))"); print('Ogre eliminato del tutto:',r); assert 'Ogre' not in r
-    # trascinare dall'elenco alla mappa: entra in gioco dove la lasci; dalla mappa al pannello: torna tra le pronte
-    A.click('#addTok'); A.wait_for_timeout(700); A.fill('#eName','Lupo'); A.press('#eName','Tab'); A.wait_for_timeout(700)
-    g=A.evaluate("import('/js/gioco/stato.js').then(s=>{const g=s.grid();return [g.ox,g.oy,g.size]})"); ox,oy,gs=g
-    A.locator('#tlist .titem.off:has-text("Lupo")').scroll_into_view_if_needed(); it=A.locator('#tlist .titem.off:has-text("Lupo") .n').bounding_box(); tx,ty=scr(A,ox+6.5*gs,oy+4.5*gs)
-    A.mouse.move(it['x']+10,it['y']+8); A.mouse.down(); A.mouse.move(it['x']-40,it['y']+8,steps=4); A.mouse.move(tx,ty,steps=10); tr=A.evaluate("getComputedStyle(document.querySelector('#tokens .listGhost')).transitionDuration"); print('fantasma senza animazione:',tr); assert tr in ('0s','0s, 0s'); A.mouse.up(); A.wait_for_timeout(1200)
-    lp=[t for t in A.evaluate("import('/js/gioco/stato.js').then(m=>m.S.tokens.map(t=>[t.name,t.x,t.y]))") if t[0]=='Lupo']; print('Lupo trascinato sulla mappa:',lp); assert lp==[['Lupo',6,4]]
-    el=A.locator('#tokens .token:has-text("Lupo")').bounding_box(); sd=A.locator('#side').bounding_box()
-    A.mouse.move(el['x']+el['width']/2,el['y']+el['height']/2); A.mouse.down(); A.mouse.move(sd['x']+80,sd['y']+300,steps=12); out=A.evaluate("document.getElementById('side').classList.contains('dropOut')"); A.mouse.up(); A.wait_for_timeout(1200)
-    r=A.evaluate("import('/js/gioco/stato.js').then(m=>[(m.S.reserve||[]).map(t=>t.name),m.S.tokens.map(t=>t.name)])"); print('Lupo portato sul pannello (evidenziato',out,'):',r); assert out and 'Lupo' in r[0] and 'Lupo' not in r[1]
+    # Salva nella libreria (dalla scheda di una pedina) ed Elimina dalla libreria (le copie restano)
+    A.click('#tokens .token:has-text("Goblin arciere")'); A.wait_for_timeout(300); A.fill('#eName','Capo goblin'); A.press('#eName','Tab'); A.wait_for_timeout(500); A.click('#eLib'); A.wait_for_timeout(900)
+    print('salvata nella libreria:',libn()); assert libn()==['Capo goblin','Goblin arciere','Ogre']
+    A.click('#llist .titem:has-text("Ogre") .n'); A.wait_for_timeout(300); A.click('#lDel'); A.click('#lDel'); A.wait_for_timeout(900)
+    print('Ogre tolto dalla libreria:',libn(),'| copia resta',[t[0] for t in tk()]); assert libn()==['Capo goblin','Goblin arciere'] and 'Ogre' in [t[0] for t in tk()]
+    # le vecchie pedine «pronte» (off) diventano modelli della libreria
+    A.evaluate("Promise.all([import('/js/firebase.js'),import('/js/gioco/stato.js')]).then(([f,s])=>f.setDoc(f.doc(f.db,'tables',s.tid,'gmTokens','vecchia'),{name:'Scheletro 3',off:true,hidden:true,x:0,y:0,size:1,owner:'',scene:s.S.scene,hp:13,maxHp:13,bars:[]}))"); A.wait_for_timeout(1500)
+    print('migrata:',libn(),'| gmTokens vecchia',any(t['_id']=='vecchia' for t in col(A,'gmTokens'))); assert 'Scheletro' in libn() and not any(t['_id']=='vecchia' for t in col(A,'gmTokens'))
+    # personaggio di un giocatore in un'altra scena: compare sotto la libreria; ▶ lo porta in questa scena
+    uid=[m['_id'] for m in col(A,'members') if m.get('role')=='player'][0]
+    A.evaluate("([u])=>Promise.all([import('/js/firebase.js'),import('/js/gioco/stato.js')]).then(([f,s])=>Promise.all([f.setDoc(f.doc(f.db,'tables',s.tid,'tokens','pg1'),{name:'Brakkar',color:'',x:1,y:1,size:1,owner:u,scene:'altrove'}),f.setDoc(f.doc(f.db,'tables',s.tid,'tokenPriv','pg1'),{owner:u,hp:20,maxHp:20,hpHide:false,bars:[]})]))",[uid]); A.wait_for_timeout(1200)
+    print('PG in altre scene:',A.inner_text('#llist').split('\n')[-3:]); assert A.locator('#llist .titem.pc:has-text("Brakkar")').count()==1
+    A.click('#llist .titem.pc:has-text("Brakkar") .lplay'); A.wait_for_timeout(1200)
+    print('PG portato qui:',[t[0] for t in tk()],'| ancora in elenco',A.locator('#llist .titem.pc').count()); assert 'Brakkar' in [t[0] for t in tk()] and A.locator('#llist .titem.pc').count()==0
     # Seleziona: tasto destro su un punto libero sposta la mappa; clic su un muro apre la sua finestrella
     A.evaluate("import('/js/gioco/menu.js').then(m=>m.setTool('select'))"); A.wait_for_timeout(200)
     c0=cam(); A.mouse.move(900,600); A.mouse.down(button='right'); A.mouse.move(800,550,steps=5); A.mouse.up(button='right'); A.wait_for_timeout(200)

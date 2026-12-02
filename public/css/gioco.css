@@ -755,3 +755,22 @@ body.noSel, body.noSel *{user-select:none!important;-webkit-user-select:none!imp
 /* pedina della mappa portata sul pannello: rilasciando torna tra le pronte */
 #side.dropOut{outline:3px dashed #d4a24c;outline-offset:-6px}
 #side.dropOut::after{content:'Rilascia qui per togliere dal campo';position:absolute;left:50%;top:40%;transform:translateX(-50%);background:rgba(20,16,12,.95);color:#f3d58c;padding:10px 16px;border-radius:10px;font-weight:600;pointer-events:none;z-index:20}
+/* libreria delle pedine */
+.lsec{display:flex;align-items:center;gap:8px}
+.lsec .btn{margin-left:auto;text-transform:none;letter-spacing:0;font-size:12px;padding:3px 9px}
+.titem.lit{cursor:grab;user-select:none;-webkit-user-select:none;margin-bottom:3px}
+.titem.lit .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.titem.lit .meta{margin-left:0}
+.titem .lplay{flex:none;border:0;background:transparent;color:var(--gold,#d6b25e);cursor:pointer;font-size:12px;padding:2px 4px;border-radius:4px}
+.titem .lplay:hover{background:rgba(255,255,255,.08)}
+.titem.pc{opacity:.8}
+.lfold{display:flex;align-items:center;gap:6px;padding:5px 4px;cursor:pointer;font-size:13px;font-weight:600;user-select:none}
+.lfold .car{font-size:10px;transition:transform .15s}
+.lfold.shut .car{transform:rotate(-90deg)}
+.lfold .meta{margin-left:auto;font-size:11px;color:var(--muted);font-weight:400}
+.lin{padding-left:12px}
+.libEd{background:var(--panel2);border:1px solid var(--gold,#d6b25e);border-radius:8px;padding:8px 10px;margin:4px 0 8px}
+.lhead{display:flex;align-items:center;font-size:12px;color:var(--muted);margin-bottom:6px}
+.lhead .btn{margin-left:auto;padding:1px 7px}
+#tlist{margin-top:6px}
+.bBtns{display:flex;gap:8px}.bBtns .btn{flex:1}

@@ -17,6 +17,7 @@ import { migrate, savedScene, saveScene } from './scene.js';
 import './vista3d.js';
 import './costruisci3d.js';
 import './bestiario.js';
+import { startLibrary } from './libreria.js';
 import { startPresence } from './presenza.js';
 import { startNotes } from './note.js';
 import './combattimento.js';
@@ -87,6 +88,7 @@ function listen() {
     onSnapshot(collection(db, ...T('tokens')), s => setPubTokens(docs(s)), fail);
     onSnapshot(collection(db, ...T('tokenPriv')), s => setPrivTokens(docs(s)), fail);
     onSnapshot(collection(db, ...T('gmTokens')), s => setHidTokens(docs(s)), fail);
+    startLibrary();
   } else onSnapshot(query(collection(db, ...T('tokenPriv')), where('owner', '==', S.user.uid)), s => setPrivTokens(docs(s)), fail);
   // tiri: quelli di tutti, più quelli segreti (il Master li vede tutti, il giocatore solo i suoi;
   // per lui niente ordinamento nella richiesta, così non serve un indice apposta: li ordina dadi.js)

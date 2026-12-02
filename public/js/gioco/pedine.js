@@ -26,7 +26,7 @@ const STEP = t => (t.size || 1) < 1 ? 0.5 : 1;            // le minuscole si fer
 // a terra: PF a 0 (chi conosce i PF) oppure segnato nei dati pubblici
 export const isDown = t => (t.maxHp > 0 && t.hp !== undefined && t.hp <= 0) || (!!t.down && !(t.maxHp > 0 && t.hp > 0));
 const ref = (col, id) => doc(db, 'tables', tid, col, id);
-const isPlayer = uid => !!uid && S.members.some(m => m.id === uid && m.role === 'player');
+export const isPlayer = uid => !!uid && S.members.some(m => m.id === uid && m.role === 'player');
 // Nome delle creature (mostri e PNG): nascosto ai giocatori finché il Master non spunta «Nome visibile ai
 // giocatori» (nv). Il nome vero sta nei dati riservati; in quelli pubblici il nome è vuoto.
 // colore del contorno: quello scelto dal Master, altrimenti verde per le pedine dei giocatori e rosso per le creature
@@ -55,14 +55,14 @@ function merge() {
     if (!isGm() && t.owner !== S.user.uid && !areaVisible(t.x, t.y, t.size || 1)) return;
     list.push(t);
   });
-  // pedine pronte ma non ancora in gioco (off): solo nell'elenco del Master, in qualsiasi scena; «hidden» qui vuol dire
-  // «entrerà nascosta» (vis = entrerà visibile)
-  const reserve = [];
+  // h.off = vecchie pedine «pronte» (versione di prova): libreria.js le trasforma in modelli della libreria
+  const old = [];
   Object.values(hid).forEach(h => {
-    if (h.off) reserve.push(Object.assign({}, h, { hidden: !h.vis }, local[h.id] || {}, { id: h.id, off: true }));
+    if (h.off) old.push(Object.assign({}, h, { id: h.id }));
     else if (inScene(h)) list.push(Object.assign({}, h, at(h), { hidden: true }, local[h.id] || {}, { id: h.id }));
   });
-  S.tokens = list; S.reserve = reserve;
+  S.tokens = list;
+  if (old.length && hooks.oldReady) hooks.oldReady(old);
   emit('pedine');
   if (isGm() && loaded.pub && loaded.priv && loaded.hid && S.members.length && !merge.migrated) { merge.migrated = true; migrate(); }
   if (isGm()) fogSync();
@@ -110,8 +110,8 @@ const privForm = t => {
   if (Object.keys(sc).length) o.scond = sc;           // condizioni segrete del Master
   return o;
 };
-const fullForm = t => Object.assign(pubForm(t), privForm(t), { hidden: true }, t.fogHidden ? { fogHidden: true } : {}, t.off ? { off: true, vis: !t.hidden } : {});
-const anyTok = id => S.tokens.find(x => x.id === id) || (S.reserve || []).find(x => x.id === id);
+const fullForm = t => Object.assign(pubForm(t), privForm(t), { hidden: true }, t.fogHidden ? { fogHidden: true } : {});
+const anyTok = id => S.tokens.find(x => x.id === id);
 // i documenti di una pedina (per l'annulla: tutti, perché nascondere/mostrare la sposta da uno all'altro)
 export const tokRefs = id => ['tokens', 'tokenPriv', 'gmTokens'].map(c => ref(c, id));
 // salva la pedina dove deve stare: nascosta (solo Master) oppure visibile (dati pubblici + riservati)
@@ -119,7 +119,7 @@ export const tokRefs = id => ['tokens', 'tokenPriv', 'gmTokens'].map(c => ref(c,
 async function save(t, wasHidden, rec) {
   if (rec) return undoable(rec, tokRefs(t.id), () => save(t, wasHidden));
   const b = writeBatch(db);
-  if (isGm() && (t.hidden || t.off)) {             // le pedine fuori gioco stanno sempre tra quelle del Master
+  if (isGm() && t.hidden) {
     b.set(ref('gmTokens', t.id), fullForm(t)); b.delete(ref('tokens', t.id)); b.delete(ref('tokenPriv', t.id));
   } else {
     b.set(ref('tokens', t.id), pubForm(t)); b.set(ref('tokenPriv', t.id), privForm(t));
@@ -136,7 +136,7 @@ async function createTokens(list, label, given) {
       const b = writeBatch(db);
       list.slice(i, i + 150).forEach((t, j) => {
         const id = ids[i + j];
-        if (t.hidden || t.off) b.set(ref('gmTokens', id), fullForm(t));
+        if (t.hidden) b.set(ref('gmTokens', id), fullForm(t));
         else { b.set(ref('tokens', id), pubForm(t)); b.set(ref('tokenPriv', id), privForm(t)); }
       });
       await b.commit();
@@ -152,25 +152,15 @@ export async function deleteTokens(ids) {
     for (let i = 0; i < refs.length; i += 400) { const b = writeBatch(db); refs.slice(i, i + 400).forEach(r => b.delete(r)); await b.commit(); }
   });
 }
-// toglie pedine dal campo: tornano tra le «Pronte (fuori gioco)» con tutti i loro dati, da rimettere in gioco con ▶
-// (entreranno come sono ora: nascoste o visibili). Un gruppo rimasto con una sola pedina si scioglie.
-export async function retireTokens(ids) {
-  const toks = ids.map(id => S.tokens.find(t => t.id === id)).filter(Boolean); if (!toks.length) return;
-  const gone = new Set(toks.map(t => t.id)), lone = [];
-  toks.forEach(t => { const rest = groupOf(t).filter(o => !gone.has(o.id)); if (rest.length === 1 && !lone.includes(rest[0].id)) lone.push(rest[0].id); });
-  await undoable(toks.length > 1 ? 'Togli dal campo ' + toks.length + ' pedine' : 'Togli dal campo «' + toks[0].name + '»', toks.flatMap(t => tokRefs(t.id)), async () => {
-    for (let i = 0; i < toks.length; i += 120) {
-      const b = writeBatch(db);
-      toks.slice(i, i + 120).forEach(t => {
-        const o = Object.assign({}, t, { off: true, grp: '' }); delete o.pos; delete local[t.id];
-        b.set(ref('gmTokens', t.id), fullForm(o)); b.delete(ref('tokens', t.id)); b.delete(ref('tokenPriv', t.id));
-      });
-      await b.commit();
-    }
-  });
-  lone.forEach(id => change(id, { grp: '' }));
+// una pedina di qualsiasi scena (dati completi, per il Master): serve a portare un personaggio nella scena che si guarda
+export function rawTok(id) { const p = pub[id] || hid[id]; return p ? Object.assign({}, p, priv[id] || {}, { id }) : null; }
+export const allRaw = () => Object.keys(Object.assign({}, pub, hid)).map(rawTok).filter(t => t && !t.off);
+// porta una pedina (un personaggio) nella scena che si guarda, nella casella x, y
+export async function bringHere(t, x, y) {
+  const nt = Object.assign({}, t, { x, y, scene: t.scene === '*' ? '*' : S.scene });
+  if (nt.scene === '*') nt.pos = Object.assign({}, t.pos, { [S.scene]: { x, y } });
+  await save(nt, !!hid[t.id], 'Porta «' + t.name + '» in questa scena');
 }
-hooks.retireTokens = retireTokens;
 export { createTokens, pubForm, fullForm, privForm };
 // sposta più pedine della stessa distanza in caselle (strumento Seleziona): scritture senza annulla, le registra chi chiama
 export function moveTokensBy(ids, dc, dr) {
@@ -390,7 +380,6 @@ function dragMove(e) {
   const bad = (x, y, sz) => onProp(x, y, sz) || !areaClear(x, y, sz);
   const blocked = !isGm() && (bad(cx, cy, drag.size) || drag.others.some(o => bad(o.t.x + ddx, o.t.y + ddy, o.t.size || 1)));
   drag.el.classList.toggle('blocked', blocked);
-  if (isGm()) $('side').classList.toggle('dropOut', overSide(e));     // sopra il pannello: rilasciando torna tra le pronte
   drawArrow(drag.fx, drag.fy, cx, cy, drag.size, blocked ? '#e5534b' : drag.color);
 }
 // casella (o mezza casella per le minuscole) dove cade la pedina trascinata di dx, dy pixel
@@ -399,22 +388,14 @@ function snap(d, dx, dy) {
   if (d.step === 1 && d.size < 1) return [d.fx + Math.round(dx / g.size), d.fy + Math.round(dy / g.size)].map(v => Math.max(0, v));   // minuscola in un gruppo: a caselle intere
   return [q((d.left + dx - g.ox) / g.size), q((d.top + dy - g.oy) / g.size)];
 }
-// il puntatore è sopra il pannello laterale (elenco delle pedine…)?
-const overSide = e => { const el = e && document.elementFromPoint(e.clientX, e.clientY); return !!(el && el.closest('#side')); };
 async function dragEnd(e) {
   window.removeEventListener('pointermove', dragMove); window.removeEventListener('pointerup', dragEnd); window.removeEventListener('pointercancel', dragEnd);
-  const d = drag; drag = null; $('side').classList.remove('dropOut'); document.body.classList.remove('noSel');
+  const d = drag; drag = null; document.body.classList.remove('noSel');
   $('arrows').querySelectorAll('.live').forEach(x => x.remove());
   if (!d) return;
   d.el.classList.remove('dragging', 'blocked');
   d.others.forEach(o => o.el.classList.remove('dragging'));
   if (!d.moved) return renderTokens();
-  // Master: pedina lasciata sul pannello laterale = togli dal campo (con il suo gruppo, se si trascinava insieme)
-  if (isGm() && e && e.type === 'pointerup' && overSide(e)) {
-    renderTokens();
-    try { await retireTokens([d.id].concat(d.others.map(o => o.t.id))); toast('Tornata tra le pedine pronte (Ctrl+Z per annullare)'); } catch (er) { toast(errMsg(er), true); }
-    return;
-  }
   const [x, y] = snap(d, parseFloat(d.el.style.left) - d.left, parseFloat(d.el.style.top) - d.top);
   const t = S.tokens.find(k => k.id === d.id);
   if (t && !isGm()) {
@@ -450,32 +431,21 @@ function drawArrow(fx, fy, tx, ty, size, color) {
 }
 
 /* ---------- elenco e scheda della pedina ---------- */
-// Elenco: pronte (fuori gioco) e in gioco. La scheda della pedina scelta (#editor) sta in cima, sopra l'elenco.
+// Elenco delle pedine della scena che si guarda (sopra, per il Master, c'è la libreria: libreria.js)
 function renderTokList() {
   const box = $('tlist');
   box.innerHTML = '';
-  const sorted = list => list.slice().sort((a, b) => (a.owner ? 0 : 1) - (b.owner ? 0 : 1) || shownName(a).localeCompare(shownName(b)));
-  const nodes = [];
-  const item = t => {
-    const d = document.createElement('div'); d.className = 'titem' + (S.selected === t.id ? ' sel' : '') + (t.off ? ' off' : '');
-    d.innerHTML = (t.off ? '<span class="tpause" title="Fuori gioco">⏸</span>' : '') + '<span class="sw"></span><span class="n"></span>';
+  if (isGm()) { const h = document.createElement('div'); h.className = 'tsec'; h.textContent = 'In questa scena (' + S.tokens.length + ')'; box.appendChild(h); }
+  S.tokens.slice().sort((a, b) => (a.owner ? 0 : 1) - (b.owner ? 0 : 1) || shownName(a).localeCompare(shownName(b))).forEach(t => {
+    const d = document.createElement('div'); d.className = 'titem' + (S.selected === t.id ? ' sel' : '');
+    d.innerHTML = '<span class="sw"></span><span class="n"></span>';
     d.querySelector('.sw').style.background = t.img ? 'center/cover url("' + t.img.replace(/"/g, '%22') + '")' : tokColor(t);
     d.querySelector('.n').textContent = shownName(t);
-    d.onclick = () => { if (listDrag.justDropped) return; select(S.selected === t.id ? null : t.id); };   // clic apre la scheda, riclic la chiude (la mappa resta ferma)
-    if (t.off) d.addEventListener('pointerdown', e => listDown(e, t));
-    nodes.push(d);
-  };
-  const add = (cls, text, tag) => { const h = document.createElement(tag || 'div'); h.className = cls; h.textContent = text; nodes.push(h); };
-  const res = isGm() ? S.reserve || [] : [];
-  if (res.length) {
-    add('tsec', 'Pronte (fuori gioco)');
-    add('small muted thint', 'Trascinale sulla mappa per metterle in gioco (o «▶ In gioco» nella loro scheda); trascina una pedina dalla mappa qui per toglierla dal campo.', 'p');
-    sorted(res).forEach(item);
-  }
-  if (res.length && S.tokens.length) add('tsec', 'In gioco');
-  sorted(S.tokens).forEach(item);
-  if (!S.tokens.length && !res.length) add('small muted', isGm() ? 'Nessuna pedina: creane una con il pulsante qui sopra.' : 'Il Master non ha ancora messo pedine.', 'p');
-  nodes.forEach(n => box.appendChild(n));
+    d.onclick = () => select(S.selected === t.id ? null : t.id);   // clic apre la scheda, riclic la chiude (la mappa resta ferma)
+    box.appendChild(d);
+  });
+  if (!S.tokens.length) { const p = document.createElement('p'); p.className = 'small muted'; p.textContent = isGm() ? 'Nessuna pedina sulla mappa: trascinane una dalla libreria.' : 'Il Master non ha ancora messo pedine.'; box.appendChild(p); }
+  if (hooks.renderLib) hooks.renderLib();
 }
 let editing = false;
 function renderEditor() {
@@ -506,9 +476,9 @@ function renderEditor() {
       '<div class="row"><label>Controllata da</label><select id="eOwner">' + opts + '</select></div>' +
       (isPlayer(t.owner) ? '' : '<div class="row"><label style="min-width:0"><input type="checkbox" id="eNv"> Nome visibile ai giocatori</label></div>') +
       '<div class="row"><label style="min-width:0"><input type="checkbox" id="eAll"> Presente in tutte le scene (PG, compagni)</label></div>' +
-      '<div class="row"><label style="min-width:0"><input type="checkbox" id="eHid"> ' + (t.off ? 'Entra in gioco nascosta' : 'Nascosta ai giocatori') + (t.fogHidden ? ' (dalla nebbia)' : '') + '</label>' +
-      '</div><div class="row">' + (t.off ? '<button class="btn pri" id="ePlay" title="Mette la pedina sulla mappa, al centro della vista (puoi anche trascinarla dall\'elenco)">▶ In gioco</button>' : '<button class="btn" id="eRet" title="La pedina torna tra le pronte, con tutti i suoi dati (Canc)">⤓ Togli dal campo</button>') +
-      '<button class="btn danger" id="eDel" style="margin-left:auto" title="Cancella la pedina del tutto">🗑 Elimina del tutto</button></div>' +
+      '<div class="row"><label style="min-width:0"><input type="checkbox" id="eHid"> Nascosta ai giocatori' + (t.fogHidden ? ' (dalla nebbia)' : '') + '</label>' +
+      '</div><div class="row">' + (isPlayer(t.owner) ? '' : '<button class="btn" id="eLib" title="Crea nella libreria un modello uguale a questa pedina, da trascinare sulla mappa quando serve">⤒ Salva nella libreria</button>') +
+      '<button class="btn danger" id="eDel" style="margin-left:auto" title="Toglie la pedina dalla mappa (Canc); il modello nella libreria resta">🗑 Elimina</button></div>' +
       '<div id="barsEd"></div>';
     ed.querySelector('#eName').value = t.name; ed.querySelector('#eColor').value = tokColor(t);
     ed.querySelector('#eCa').value = t.ca ?? ''; ed.querySelector('#eSize').value = String(t.size || 1);
@@ -567,9 +537,7 @@ function renderEditor() {
         toast('«' + t.name + '» ora è solo nella scena in onda' + (sc ? ' «' + sc.name + '»' : '') + ', dove giocano i giocatori');
       } catch (er) { toast(errMsg(er), true); e.target.checked = true; }
     };
-    const pl = ed.querySelector('#ePlay'); if (pl) pl.onclick = () => playTok(t);
-    const ret = ed.querySelector('#eRet');
-    if (ret) ret.onclick = async () => { try { await retireTokens([t.id]); toast('«' + t.name + '» è tra le pedine pronte (Ctrl+Z per annullare)'); } catch (er) { toast(errMsg(er), true); } };
+    const lb = ed.querySelector('#eLib'); if (lb) lb.onclick = () => hooks.libFromTok && hooks.libFromTok(anyTok(t.id) || t);
     ed.querySelector('#eDel').onclick = async e => {
       if (!confirmInline(e.currentTarget)) return;
       try {
@@ -588,36 +556,41 @@ function saveImgOther(p, up) {
   updateDoc(ref(hid[p.id] ? 'gmTokens' : 'tokens', p.id), up).catch(() => {});
 }
 // il file dell'immagine si elimina solo se nessun'altra pedina (di nessuna scena) lo usa
-function dropImage(path, exceptId) {
-  if (!path) return;
-  const used = [...Object.values(pub), ...Object.values(hid)].some(p => p.id !== exceptId && p.imgPath === path);
-  if (!used) deleteTokenImage(path);
+// (anche i modelli della libreria usano gli stessi file: le copie sulla mappa condividono l'immagine del modello)
+export const imgInUse = (path, exceptId) => [...Object.values(pub), ...Object.values(hid)].some(p => p.id !== exceptId && p.imgPath === path)
+  || !!(hooks.libImgUsed && hooks.libImgUsed(path, exceptId));
+export function dropImage(path, exceptId) {
+  if (path && !imgInUse(path, exceptId)) deleteTokenImage(path);
 }
+// nomi delle copie nuove: la numerazione continua quella delle pedine con lo stesso nome (in tutte le scene)
+// «Goblin», poi «Goblin 2», «Goblin 3»…; se se ne creano più insieme e non ce n'è nessuna, partono da «Goblin 1»
+export function nextNames(base, qty) {
+  base = String(base || 'Creatura').replace(/\s+\d+$/, '').slice(0, 34) || 'Creatura';
+  const rx = new RegExp('^' + base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?: (\\d+))?$');
+  let max = 0, any = false;
+  allRaw().forEach(t => { const m = rx.exec(t.name || ''); if (m) { any = true; max = Math.max(max, m[1] ? Number(m[1]) : 1); } });
+  if (!any && qty === 1) return [base];
+  return Array.from({ length: qty }, (_, i) => base + ' ' + (max + i + 1));
+}
+hooks.nextNames = nextNames;
 
-// Nuova pedina: va nell'elenco, pronta ma fuori gioco; il Master la compila e poi la mette sulla mappa con «▶ In gioco»
-$('addTok').onclick = async () => {
-  try {
-    const [id] = await createTokens([{ name: 'Mostro', color: '', x: 0, y: 0, size: 1, owner: '', hp: 10, maxHp: 10, bars: [], scene: S.scene, hidden: true, off: true }], 'Nuova pedina');
-    select(id);
-  } catch (er) { toast(errMsg(er), true); }
-};
-// mette in gioco una pedina pronta: casella libera più vicina al centro della vista, nella scena che si sta guardando
-// trascinare una pedina pronta dall'elenco alla mappa: sopra la mappa si vede la pedina vera, nella casella dove cadrà
-const listDrag = { justDropped: false };
-function listDown(e, t) {
-  if (e.button !== 0 || e.target.closest('.tplay') || S.mode3d) return;
+// Trascinare qualcosa dall'elenco (un modello della libreria, un personaggio) sulla mappa: sopra la mappa si vede la
+// pedina vera, centrata sotto il cursore; rilasciando, drop(casella) (la casella più vicina). look = { name, img, color, size }
+export const listDrag = { justDropped: false };
+export function dragOntoMap(e, look, drop) {
+  if (e.button !== 0 || S.mode3d) return;
   e.preventDefault();                                   // niente selezione del testo del pannello mentre si trascina
-  const sx = e.clientX, sy = e.clientY, sz = t.size >= 1 ? t.size : 1;
+  const sx = e.clientX, sy = e.clientY, sz = look.size >= 1 ? look.size : 1;
   let started = false, ghost = null, cell = null;
   const cellAt = ev => { const g = grid(), p = toWorld(ev); return { x: Math.max(0, Math.round((p.x - g.ox) / g.size - sz / 2)), y: Math.max(0, Math.round((p.y - g.oy) / g.size - sz / 2)) }; };
   const mk = () => {
     const g = grid(), s = sz * g.size, el = document.createElement('div');
-    el.className = 'token listGhost' + (t.img ? ' hasImg' : '');
-    el.innerHTML = '<img class="face" alt="" draggable="false"' + (t.img ? '' : ' hidden') + '><span class="ini"></span><span class="nm"></span>';
-    if (t.img) el.querySelector('.face').src = t.img;
-    el.querySelector('.ini').textContent = t.name ? initials(t.name) : '?';
-    el.querySelector('.nm').textContent = t.name;
-    el.style.width = el.style.height = s + 'px'; el.style.borderColor = tokColor(t); el.style.fontSize = Math.max(10, s * .36) + 'px';
+    el.className = 'token listGhost' + (look.img ? ' hasImg' : '');
+    el.innerHTML = '<img class="face" alt="" draggable="false"' + (look.img ? '' : ' hidden') + '><span class="ini"></span><span class="nm"></span>';
+    if (look.img) el.querySelector('.face').src = look.img;
+    el.querySelector('.ini').textContent = look.name ? initials(look.name) : '?';
+    el.querySelector('.nm').textContent = look.name || '';
+    el.style.width = el.style.height = s + 'px'; el.style.borderColor = tokColor(look); el.style.fontSize = Math.max(10, s * .36) + 'px';
     $('tokens').appendChild(el); return el;
   };
   const mv = ev => {
@@ -627,7 +600,6 @@ function listDown(e, t) {
     const onMap = !!(el && el.closest('#viewport') && !el.closest('#side, #toolbar, #propPanel'));
     if (!onMap) { if (ghost) ghost.hidden = true; cell = null; return; }
     if (!ghost) ghost = mk();
-    // la pedina sta sotto il cursore (centrata), senza scatti; rilasciando cade nella casella più vicina
     const g = grid(), p = toWorld(ev), half = sz * g.size / 2; cell = cellAt(ev); ghost.hidden = false;
     ghost.style.left = (p.x - half) + 'px'; ghost.style.top = (p.y - half) + 'px';
   };
@@ -637,25 +609,20 @@ function listDown(e, t) {
     if (ghost) ghost.remove();
     if (!started) return;
     listDrag.justDropped = true; setTimeout(() => { listDrag.justDropped = false; }, 0);
-    if (cell && ev.type === 'pointerup') playTok(t, cell);
+    if (cell && ev.type === 'pointerup') drop(cell);
   };
   window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
 }
-// at = { x, y } casella scelta (trascinata sulla mappa); senza, la casella libera più vicina al centro della vista
-async function playTok(t, at) {
+// casella libera più vicina al centro della vista (per «Sulla mappa» senza trascinare)
+export function freeCellNearCenter(size) {
   const r = vp.getBoundingClientRect(), g = grid(), c = toWorld({ clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 });
   let x = Math.max(0, Math.floor((c.x - g.ox) / g.size)), y = Math.max(0, Math.floor((c.y - g.oy) / g.size));
-  if (at) { x = at.x; y = at.y; }
-  // casella libera più vicina al centro, così le pedine nuove non si sovrappongono
-  const sz = t.size >= 1 ? t.size : 1, busy = (cx, cy) => S.tokens.some(o => cx < o.x + (o.size || 1) && cx + sz > o.x && cy < o.y + (o.size || 1) && cy + sz > o.y);
-  if (!at) search: for (let rad = 0; rad < 30; rad++) for (let dy = -rad; dy <= rad; dy++) for (let dx = -rad; dx <= rad; dx++) {
+  const sz = size >= 1 ? size : 1, busy = (cx, cy) => S.tokens.some(o => cx < o.x + (o.size || 1) && cx + sz > o.x && cy < o.y + (o.size || 1) && cy + sz > o.y);
+  for (let rad = 0; rad < 30; rad++) for (let dy = -rad; dy <= rad; dy++) for (let dx = -rad; dx <= rad; dx++) {
     if (Math.max(Math.abs(dx), Math.abs(dy)) !== rad || x + dx < 0 || y + dy < 0) continue;
-    if (!busy(x + dx, y + dy)) { x += dx; y += dy; break search; }
+    if (!busy(x + dx, y + dy)) return { x: x + dx, y: y + dy };
   }
-  const nt = Object.assign({}, t, { x, y, scene: t.scene === '*' ? '*' : S.scene, off: false });
-  delete local[t.id];
-  try { await save(nt, true, 'Metti in gioco «' + t.name + '»'); select(t.id); }
-  catch (er) { toast(errMsg(er), true); }
+  return { x, y };
 }
 $('meBtn').onclick = () => { const t = S.tokens.find(x => x.owner === S.user.uid && !x.hidden); if (t) { centerOn(t); select(t.id); } };
 

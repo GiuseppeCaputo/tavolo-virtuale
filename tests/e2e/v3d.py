@@ -27,9 +27,9 @@ with sync_playwright() as p:
     A.click('#playLink'); A.wait_for_timeout(1200); B.click('#playLink'); B.wait_for_timeout(1200)
     def col(pg,c): return pg.evaluate("Object.entries(JSON.parse(localStorage.fakeDb)).filter(([k])=>k.split('/').slice(-2,-1)[0]==='%s').map(([k,v])=>Object.assign({_id:k.split('/').pop()},v))"%c)
     tid=A.evaluate("new URLSearchParams(location.search).get('t')")
-    A.click('[data-pane=pTok]'); A.click('#addTok'); A.wait_for_timeout(500); A.click('#ePlay'); A.wait_for_timeout(500)
+    A.click('[data-pane=pTok]'); A.click('#addTok'); A.wait_for_timeout(500); A.click('#lPlay'); A.wait_for_timeout(500)
     A.fill('#eName','Marco il Nano');A.press('#eName','Tab');A.select_option('#eOwner',label='Marco');A.wait_for_timeout(300);A.uncheck('#eHid');A.wait_for_timeout(700)
-    A.click('#addTok'); A.wait_for_timeout(500); A.click('#ePlay'); A.wait_for_timeout(500); A.fill('#eName','Orco');A.press('#eName','Tab');A.wait_for_timeout(300);A.uncheck('#eHid');A.wait_for_timeout(700)
+    A.click('#addTok'); A.wait_for_timeout(500); A.click('#lPlay'); A.wait_for_timeout(500); A.fill('#eName','Orco');A.press('#eName','Tab');A.wait_for_timeout(300);A.uncheck('#eHid');A.wait_for_timeout(700)
     A.evaluate("(t=>{const db=JSON.parse(localStorage.fakeDb);for(const k in db) if(k.includes('/tokens/')){ if(db[k].name==='Orco'){db[k].x=13;db[k].y=6} else {db[k].x=11;db[k].y=10} };localStorage.fakeDb=JSON.stringify(db);})()")
     # stanza: muri a U con una porta, un forziere, una colonna, la pedina di Marco e un orco
     A.evaluate("""(t=>{const db=JSON.parse(localStorage.fakeDb);const P='tables/'+t+'/';

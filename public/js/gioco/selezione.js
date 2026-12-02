@@ -9,11 +9,11 @@
 // Le copie dei mostri prendono il numero dopo («Goblin 3»), PF pieni, senza condizioni né gruppo.
 // Tutto passa dall'annulla (annulla.js): spostare, incollare, eliminare sono una sola azione ciascuno.
 import { db, doc, collection, writeBatch } from '../firebase.js';
-import { $, vp, S, sp, tid, isGm, grid, on, tools, hooks, toast, errMsg, typing, select } from './stato.js';
+import { $, vp, S, sp, tid, isGm, grid, on, tools, hooks, toast, errMsg, typing } from './stato.js';
 import { toWorld } from './camera.js';
 import { setTool } from './menu.js';
 import { propSize, propRef, refreshProps } from './oggetti.js';
-import { createTokens, deleteTokens, retireTokens, tokRefs, moveTokensBy, tokPosRef, change, renderTokens, groupTokens, ungroupToken, dissolveGroup } from './pedine.js';
+import { createTokens, deleteTokens, tokRefs, moveTokensBy, tokPosRef, change, renderTokens, groupTokens, ungroupToken, dissolveGroup } from './pedine.js';
 import { undoable } from './annulla.js';
 
 const sel = { tok: new Set(), prop: new Set() };
@@ -44,14 +44,12 @@ function bar() {
     '<button class="btn small" data-a="copy" title="Copia (Ctrl+C)">📋 Copia</button>' +
     '<button class="btn small" data-a="dup" title="Duplica (Ctrl+D)">⧉ Duplica</button>' +
     (tk ? '<button class="btn small" data-a="vis" title="Mostra o nascondi ai giocatori">' + (allHidden ? '👁 Mostra' : '🙈 Nascondi') + '</button>' : '') +
-    (tk ? '<button class="btn small" data-a="ret" title="Tornano tra le pedine pronte (Canc)">⤓ Togli dal campo</button>' : '') +
-    '<button class="btn small danger" data-a="del" title="Cancella del tutto">🗑 Elimina</button>' +
+    '<button class="btn small danger" data-a="del" title="Elimina dalla mappa (Canc)">🗑 Elimina</button>' +
     '<button class="cbIcon" data-a="none" title="Deseleziona (Esc)">✕</button>';
   b.querySelector('[data-a=copy]').onclick = () => copy();
   b.querySelector('[data-a=dup]').onclick = () => duplicate();
   const v = b.querySelector('[data-a=vis]'); if (v) v.onclick = () => toks.forEach(t => change(t.id, { hidden: !allHidden }));
   b.querySelector('[data-a=del]').onclick = () => removeSel();
-  const rb = b.querySelector('[data-a=ret]'); if (rb) rb.onclick = () => retireSel();
   b.querySelector('[data-a=none]').onclick = clearSel;
 }
 
@@ -245,23 +243,11 @@ async function removeSel(only) {
     toast(n > 1 ? n + ' elementi eliminati (Ctrl+Z per annullare)' : 'Eliminato (Ctrl+Z per annullare)');
   } catch (e) { toast(errMsg(e), true); }
 }
-// togli dal campo: le pedine tornano tra le pronte (gli oggetti di scena non c'entrano)
-async function retireSel(only) {
-  const { toks } = sources(only);
-  if (!toks.length) return;
-  try {
-    await retireTokens(toks.map(t => t.id));
-    if (only) sel.tok.delete(only); else { sel.tok.clear(); sel.prop.clear(); }
-    select(null); refresh();
-    toast(toks.length > 1 ? toks.length + ' pedine tornate tra le pronte (Ctrl+Z per annullare)' : 'Tornata tra le pedine pronte (Ctrl+Z per annullare)');
-  } catch (e) { toast(errMsg(e), true); }
-}
 // tasto destro su una pedina: se fa parte della selezione (2 o più) vale per tutta la selezione, altrimenti solo per lei
 // (e la selezione resta com'è)
 const inSel = id => sel.tok.has(id) && count() > 1;
 hooks.dupTok = id => inSel(id) ? duplicate() : duplicate(id);
 hooks.delTok = id => inSel(id) ? removeSel() : removeSel(id);
-hooks.retTok = id => inSel(id) ? retireSel() : retireSel(id);
 const grpErr = e => toast(errMsg(e), true);
 hooks.groupSel = id => {
   const ids = [...sel.tok]; if (!ids.includes(id) || ids.length < 2) return;
@@ -276,7 +262,7 @@ window.addEventListener('keydown', e => {
   if (ctrl && k === 'c') { if (copy()) e.preventDefault(); }
   else if (ctrl && k === 'v') { e.preventDefault(); paste(); }
   else if (ctrl && k === 'd') { e.preventDefault(); duplicate(); }
-  else if ((k === 'delete' || k === 'backspace') && !ctrl && (count() || (S.selected && S.tool === 'move'))) { e.preventDefault(); retireSel(); }   // Canc: togli dal campo (Elimina del tutto solo con il pulsante)
+  else if ((k === 'delete' || k === 'backspace') && !ctrl && (count() || (S.selected && S.tool === 'move'))) { e.preventDefault(); removeSel(); }
   else if (k === 'escape' && count()) { clearSel(); if (S.tool === 'select') setTool('move'); }
 });
 ['pedine', 'oggetti', 'scena', 'strumento'].forEach(ev => on(ev, () => { if (ev === 'scena') { sel.tok.clear(); sel.prop.clear(); } if (count() || ev !== 'pedine') bar(); }));

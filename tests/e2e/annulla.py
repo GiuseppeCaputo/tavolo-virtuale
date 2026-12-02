@@ -30,7 +30,7 @@ with sync_playwright() as p:
         e=A.locator('#tokens .token:has-text("%s")'%name).first.bounding_box(); z=A.evaluate("(async()=>{const m=await import('/js/gioco/stato.js');return m.S.cam.z*m.grid().size})()")
         x=e['x']+e['width']/2; y=e['y']+e['height']/2; A.mouse.move(x,y); A.mouse.down(); A.mouse.move(x+dc*z/2,y+dr*z/2,steps=4); A.mouse.move(x+dc*z,y+dr*z,steps=4); A.mouse.up(); A.wait_for_timeout(1200)
     # nuova pedina → annulla → ripeti
-    A.click('[data-pane=pTok]'); A.click('#addTok'); A.wait_for_timeout(900); A.click('#ePlay'); A.wait_for_timeout(500); print('creata:',toks())
+    A.click('[data-pane=pTok]'); A.click('#addTok'); A.wait_for_timeout(900); A.click('#lPlay'); A.wait_for_timeout(500); print('creata:',toks())
     key('Control+z'); print('Ctrl+Z:',toks(),'|',A.inner_text('#toast')); assert toks()==[]
     key('Control+y'); print('Ctrl+Y:',toks()); assert len(toks())==1
     # nome, poi annulla
@@ -46,7 +46,7 @@ with sync_playwright() as p:
     key('Control+z'); print('annulla oggetto:',props()); assert props()==[]
     key('Control+y'); A.wait_for_timeout(300); A.keyboard.press('Escape'); A.keyboard.press('Escape'); A.wait_for_timeout(300)
     # seconda pedina
-    A.evaluate("(async()=>{const m=await import('/js/gioco/menu.js');m.setTool('move')})()"); A.click('#addTok'); A.wait_for_timeout(900); A.click('#ePlay'); A.wait_for_timeout(500)
+    A.evaluate("(async()=>{const m=await import('/js/gioco/menu.js');m.setTool('move')})()"); A.click('#addTok'); A.wait_for_timeout(900); A.click('#lPlay'); A.wait_for_timeout(500)
     print('pedine:',toks(),'oggetti',props())
     # strumento Seleziona: rettangolo su tutto
     A.click('#toolBtn'); A.click('#toolMenu [data-tool=select]'); A.wait_for_timeout(200)
@@ -65,11 +65,11 @@ with sync_playwright() as p:
     A.keyboard.press('Escape'); A.evaluate("(async()=>{const m=await import('/js/gioco/menu.js');m.setTool('move')})()"); A.wait_for_timeout(200)
     A.click('#tokens .token:has-text("Goblin")', button='right'); A.wait_for_timeout(300); A.click('#tokMenu .tmItem[data-cat=dup]'); A.wait_for_timeout(1500)
     print('duplicata dal menu:',[t[0] for t in toks()]); assert len(toks())==3
-    # Canc dopo una selezione: le pedine tornano tra le pronte; poi annulla (torna tutto, anche i dati riservati)
+    # Canc dopo una selezione: elimina le pedine; poi annulla (torna tutto, anche i dati riservati)
     A.click('#toolBtn'); A.click('#toolMenu [data-tool=select]'); A.wait_for_timeout(200)
     A.mouse.move(vr['x']+40,vr['y']+120); A.mouse.down(); A.mouse.move(vr['x']+vr['width']-40,vr['y']+vr['height']-40,steps=8); A.mouse.up(); A.wait_for_timeout(500)
-    before=toks(); key('Delete'); res=A.evaluate("import('/js/gioco/stato.js').then(m=>(m.S.reserve||[]).length)")
-    print('Canc (togli dal campo):',toks(),props(),'| pronte',res); assert toks()==[] and len(props())==1 and res==len(before)
+    before=toks(); key('Delete')
+    print('Canc (elimina):',toks(),props()); assert toks()==[] and len(props())==1
     key('Control+z'); A.wait_for_timeout(500); print('annulla eliminazione:',toks()==before,len(props())); assert toks()==before and len(props())==1
     # barra della selezione: i pulsanti funzionano (prima il clic arrivava alla mappa e svuotava la selezione)
     A.click('#toolBtn'); A.click('#toolMenu [data-tool=select]'); A.wait_for_timeout(200)

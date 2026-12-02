@@ -41,6 +41,7 @@ beforeEach(async () => {
     await put(T + '/tokenPriv/orco', { owner: '', name: 'Orco', hp: 15, maxHp: 15, hpHide: true, bars: [] });
     await put(T + '/tokens/segreto', { name: 'Altro', x: 2, y: 2, size: 1, owner: '', scene: 'S2' });
     await put(T + '/gmTokens/nascosto', { name: 'Imboscata', x: 3, y: 3 });
+    await put(T + '/library/goblin', { name: 'Goblin', size: 1, maxHp: 7 });
     await put(T + '/gm/notes', { text: 'il drago è nella cripta' });
     await put(T + '/rolls/r1', { by: 'p1', total: 12 });
     await put(T + '/gmRolls/r2', { by: 'gm', total: 20 });
@@ -67,7 +68,7 @@ test('scene: i giocatori vedono solo quella in onda', async () => {
 });
 
 test('segreti del Master', async () => {
-  for (const p of ['/gmTokens/nascosto', '/gm/notes', '/gmRolls/r2', '/scenes/S1/combatGm/main', '/tokenPriv/orco']) {
+  for (const p of ['/gmTokens/nascosto', '/library/goblin', '/gm/notes', '/gmRolls/r2', '/scenes/S1/combatGm/main', '/tokenPriv/orco']) {
     await assertFails(getDoc(doc(db('p1'), T + p)));
     await assertSucceeds(getDoc(doc(db('gm'), T + p)));
   }
