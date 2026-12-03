@@ -15,12 +15,13 @@ export const hpColor = pct => pct > .5 ? '#3fb950' : pct > .25 ? '#d29922' : '#f
 /* ---------- opzioni personali (salvate nel browser) ---------- */
 const pref = (k, def) => { try { const v = localStorage.getItem(k); return v === null ? def : v === '1'; } catch (e) { return def; } };
 const setPref = (k, v) => { try { localStorage.setItem(k, v ? '1' : '0'); } catch (e) { } };
-export const view = { names: pref('tv_names', true), bars: pref('tv_bars', true), hidBars: pref('tv_hidbars', true) };
+export const view = { names: pref('tv_names', true), bars: pref('tv_bars', true), hidBars: pref('tv_hidbars', true), anim: pref('tv_anim', true) };
 function viewUI() {
   $('tokens').classList.toggle('nonames', !view.names);
-  [['namesBtn', view.names], ['bars2dBtn', view.bars], ['hidBars2dBtn', view.hidBars]].forEach(([id, on]) => $(id).classList.toggle('on', on));
+  $('tokens').classList.toggle('noanim', !view.anim);
+  [['namesBtn', view.names], ['bars2dBtn', view.bars], ['hidBars2dBtn', view.hidBars], ['animBtn', view.anim]].forEach(([id, on]) => $(id).classList.toggle('on', on));
 }
-[['namesBtn', 'names', 'tv_names'], ['bars2dBtn', 'bars', 'tv_bars'], ['hidBars2dBtn', 'hidBars', 'tv_hidbars']].forEach(([id, k, key]) => {
+[['namesBtn', 'names', 'tv_names'], ['bars2dBtn', 'bars', 'tv_bars'], ['hidBars2dBtn', 'hidBars', 'tv_hidbars'], ['animBtn', 'anim', 'tv_anim']].forEach(([id, k, key]) => {
   $(id).onclick = () => { view[k] = !view[k]; setPref(key, view[k]); viewUI(); emit('pedine'); };
 });
 viewUI();

@@ -11,3 +11,6 @@ PUB = os.path.join(ROOT, 'public') + os.sep
 os.makedirs(OUT, exist_ok=True)
 # Chrome di sistema se c'è (sessione di Claude), altrimenti il Chromium di Playwright (PC e GitHub)
 CHROME = {'executable_path': '/usr/bin/google-chrome'} if os.path.exists('/usr/bin/google-chrome') and not os.environ.get('CI') else {}
+# Le prove girano con le animazioni spente (le pedine sarebbero ancora in cammino quando la prova ne misura la posizione);
+# animazioni.py e reattivita.py le lasciano accese. Si usa con ctx.add_init_script(NOANIM).
+NOANIM = "if (localStorage.getItem('tv_anim') === null) localStorage.setItem('tv_anim', '0')"

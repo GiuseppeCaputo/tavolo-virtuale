@@ -19,6 +19,7 @@ import { openCrop, uploadTokenImage, deleteTokenImage } from './immagini.js';
 import { cleanConds, condIconsHTML } from './condizioni.js';
 import { cleanDs, dsHTML } from './tirimorte.js';
 import { openTokMenu, refreshTokMenu } from './menupedina.js';
+import { noteTokens, walk2D } from './animazioni.js';
 
 export const groupOf = t => t && t.grp ? S.tokens.filter(o => o.grp === t.grp) : (t ? [t] : []);
 export const canMove = t => isGm() || (!t.hidden && (t.owner === S.user.uid || (!!t.grp && groupOf(t).some(o => o.owner === S.user.uid && !o.hidden))));
@@ -63,6 +64,7 @@ function merge() {
   });
   S.tokens = list;
   if (old.length && hooks.oldReady) hooks.oldReady(old);
+  noteTokens(list, isDown);          // numeri dei danni (animazioni.js)
   emit('pedine');
   if (isGm() && loaded.pub && loaded.priv && loaded.hid && S.members.length && !merge.migrated) { merge.migrated = true; migrate(); }
   if (isGm()) fogSync();
@@ -285,7 +287,11 @@ export function renderTokens() {
     }
     if (el.classList.contains('dragging')) return;
     const s = (t.size || 1) * g.size;
+    // cambio di casella visto da qui: la pedina cammina fino alla casella nuova (non per chi l'ha appena lasciata lì)
+    const was = el.dataset.cx !== undefined && el.dataset.sc === S.scene ? [Number(el.dataset.cx), Number(el.dataset.cy)] : null;
+    el.dataset.cx = t.x; el.dataset.cy = t.y; el.dataset.sc = S.scene;
     el.style.left = (g.ox + t.x * g.size) + 'px'; el.style.top = (g.oy + t.y * g.size) + 'px';
+    if (was && (was[0] !== t.x || was[1] !== t.y)) walk2D(el, t, was, [t.x, t.y]);
     el.style.width = el.style.height = s + 'px';
     el.style.borderColor = tokColor(t);
     el.style.fontSize = Math.max(10, s * .36) + 'px';
@@ -358,7 +364,7 @@ function tokenDown(e) {
   // il gruppo si trascina insieme (Ctrl per il Master: solo questa pedina)
   const others = (solo ? [] : groupOf(t).filter(o => o.id !== t.id)).map(o => {
     const oe = $('tokens').querySelector('[data-id="' + o.id + '"]');
-    return oe && { t: o, el: oe, left: parseFloat(oe.style.left), top: parseFloat(oe.style.top) };
+    return oe && { t: o, el: oe, fx: o.x, fy: o.y, left: parseFloat(oe.style.left), top: parseFloat(oe.style.top) };
   }).filter(Boolean);
   drag = { id: t.id, el, sx: w.x, sy: w.y, left: parseFloat(el.style.left), top: parseFloat(el.style.top), moved: false, fx: t.x, fy: t.y, size: t.size || 1, color: tokColor(t), step: STEP(t), solo, others };
   if (others.some(o => (o.t.size || 1) >= 1)) drag.step = 1;
@@ -405,6 +411,9 @@ async function dragEnd(e) {
   }
   if (t && isGm()) { const ddx = x - d.fx, ddy = y - d.fy; d.others.forEach(o => { const ot = S.tokens.find(k => k.id === o.t.id); if (ot) { ot.x += ddx; ot.y += ddy; } }); }
   if (t) { t.x = x; t.y = y; }
+  // chi trascina non vede camminare la pedina: è già dove l'ha lasciata
+  d.el.dataset.cx = x; d.el.dataset.cy = y;
+  d.others.forEach(o => { o.el.dataset.cx = o.fx + x - d.fx; o.el.dataset.cy = o.fy + y - d.fy; });
   renderTokens();
   // Firestore mostra subito la modifica qui e la invia agli altri; se viene rifiutata, torna indietro da sola
   try { await moveTo(t || { id: d.id }, x, y, d.solo); }

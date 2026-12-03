@@ -10,7 +10,7 @@ def routes(pg):
 def reg(pg,name,email):
     pg.click('[data-auth=register]');pg.fill('#aName',name);pg.fill('#aEmail',email);pg.fill('#aPass','segreta1');pg.fill('#aPass2','segreta1');pg.click('#authSubmit');pg.wait_for_timeout(1000)
 with sync_playwright() as p:
-    b=p.chromium.launch(**CHROME); ctx=b.new_context(viewport={'width':1000,'height':900}); errs=[]
+    b=p.chromium.launch(**CHROME); ctx=b.new_context(viewport={'width':1000,'height':900}); ctx.add_init_script(NOANIM); errs=[]
     A=ctx.new_page(); A.on('pageerror',lambda e:errs.append(str(e))); routes(A); A.goto('http://localhost:8123/'); A.wait_for_timeout(600)
     A.evaluate("localStorage.clear()"); A.reload(); A.wait_for_timeout(600)
     reg(A,'Giuseppe','g@t.it'); A.fill('#newTableName','La Cripta');A.click('#newTableForm button');A.wait_for_timeout(700);A.click('#mkInv');A.wait_for_timeout(500)

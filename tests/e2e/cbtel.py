@@ -20,7 +20,7 @@ def walls_db(pg): return pg.evaluate("Object.entries(JSON.parse(localStorage.fak
 # Telefono: finestra del combattimento, riduci a icona e riapri (fluttuante e agganciata)
 with sync_playwright() as p:
     b=p.chromium.launch(**CHROME); errs=[]
-    ctx=b.new_context(viewport={'width':400,'height':820}, has_touch=True, is_mobile=True, device_scale_factor=2)
+    ctx=b.new_context(viewport={'width':400,'height':820}, has_touch=True, is_mobile=True, device_scale_factor=2); ctx.add_init_script(NOANIM)
     A=ctx.new_page(); A.on('pageerror',lambda e:errs.append('A '+str(e))); routes(A); A.goto('http://localhost:8123/'); A.evaluate("localStorage.clear()"); A.reload(); A.wait_for_timeout(500)
     reg(A,'Giuseppe','g@t.it'); A.fill('#newTableName','La Cripta');A.click('#newTableForm button');A.wait_for_timeout(700);A.click('#mkInv');A.wait_for_timeout(400)
     url=A.inner_text('#invUrl')

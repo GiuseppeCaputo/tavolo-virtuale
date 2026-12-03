@@ -5,12 +5,13 @@
 // La libreria three.js si scarica dal web solo quando si apre la vista 3D.
 import { $, vp, S, isGm, grid, on, emit, select, toast, esc, initials, hooks } from './stato.js';
 import { v3, k3, WALL_H, WALL_T, EYE, cnv, stoneSet, buildProp, liftOf } from './modelli3d.js';
-import { wallPiece, wallBlock, doorPanel, pillar, pesoStile, stileMuro, stilePorta, wallBlocks } from './muristili.js';
+import { wallPiece, wallBlock, doorPanel, pillar, pesoStile, stileMuro, stilePorta } from './muristili.js';
 const FORMA_PIENA = st => !['palizzata', 'grata', 'muretto', 'staccionata', 'roccia', 'graticcio'].includes(st);
 import { setTool } from './menu.js';
 import { toggleDoor } from './muri.js';
 import { onProp } from './oggetti.js';
 import { areaGeom, sendPing } from './disegni.js';
+import { stepField } from './percorso.js';
 import { canMove, moveTo, isDown, tokColor } from './pedine.js';
 import { view, barRows } from './barre.js';
 import { pointVisible, segVisible } from './nebbia.js';
@@ -475,6 +476,7 @@ function loop3D(now) {
   });
   selRing3D(now);
   ping3DTick(now);
+  pop3DTick(now);
   emaTick(now);
   if (v3.hl && v3.hl.on) {                       // la casella puntata pulsa
     const pulse = .5 + .5 * Math.sin(now / 180);
@@ -763,6 +765,31 @@ function showPing3D(p, pl) {
   v3.scene.add(grp);
   (v3.pings3 = v3.pings3 || []).push({ grp, beam, r1, r2, t0: performance.now() });
 }
+// numeri dei danni in 3D (animazioni.js): un cartellino che sale sopra la sagoma e svanisce
+const pops3D = [];
+hooks.pop3D = (id, d, fell) => {
+  const s = v3.on && v3.standees[id]; if (!s) return;
+  const T = v3.T, txt = fell ? (d ? (d > 0 ? '+' : '−') + Math.abs(d) + ' · ' : '') + 'A terra!' : (d > 0 ? '+' : '−') + Math.abs(d);
+  const [c, x] = cnv(512, 128);
+  x.font = '900 92px Inter, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 14; x.strokeStyle = '#000';
+  x.strokeText(txt, 256, 66); x.fillStyle = fell ? '#f2c14e' : d > 0 ? '#5fe08a' : '#ff5a4f'; x.fillText(txt, 256, 66);
+  const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace;
+  const spr = new T.Sprite(new T.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+  spr.renderOrder = 10; spr.scale.set(2, .5, 1);
+  const h = 0.06 + s.card.geometry.parameters.height + .5;
+  spr.position.set(s.pos[0], h, s.pos[1]); v3.scene.add(spr);
+  pops3D.filter(p => p.id === id && !fell).forEach(p => { p.t0 = -1e9; });     // il numero aggiornato sostituisce il vecchio
+  pops3D.push({ id, spr, h, t0: performance.now() });
+};
+function pop3DTick(now) {
+  for (let i = pops3D.length - 1; i >= 0; i--) {
+    const p = pops3D[i], k = (now - p.t0) / 1250;
+    if (k >= 1) { v3.scene.remove(p.spr); p.spr.material.map.dispose(); p.spr.material.dispose(); pops3D.splice(i, 1); continue; }
+    const s = v3.standees[p.id]; if (s) { p.spr.position.x = s.pos[0]; p.spr.position.z = s.pos[1]; }
+    p.spr.position.y = p.h + k * 1.1;
+    p.spr.material.opacity = k < .15 ? k / .15 : 1 - Math.max(0, (k - .5) / .5);
+  }
+}
 function ping3DTick(now) {
   if (!v3.pings3 || !v3.pings3.length) return;
   v3.pings3 = v3.pings3.filter(pg => {
@@ -782,15 +809,6 @@ function ping3DTick(now) {
 /* ---------- movimento a caselle in 3D ---------- */
 // Si punta il pavimento: la casella si illumina (oro = raggiungibile, rosso = no) con i metri da percorrere.
 // Il percorso gira intorno a muri, finestre e porte chiuse; ogni passo costa 1,5 m, anche in diagonale (regole 2024).
-function segHit(ax, ay, bx, by, cx, cy, dx, dy) {        // i due segmenti si toccano (estremi compresi)?
-  const o = (px, py, qx, qy, rx, ry) => Math.sign((qx - px) * (ry - py) - (qy - py) * (rx - px));
-  const on = (px, py, qx, qy, rx, ry) => Math.min(px, qx) - .01 <= rx && rx <= Math.max(px, qx) + .01 && Math.min(py, qy) - .01 <= ry && ry <= Math.max(py, qy) + .01;
-  const o1 = o(ax, ay, bx, by, cx, cy), o2 = o(ax, ay, bx, by, dx, dy), o3 = o(cx, cy, dx, dy, ax, ay), o4 = o(cx, cy, dx, dy, bx, by);
-  if (o1 !== o2 && o3 !== o4) return true;
-  return (o1 === 0 && on(ax, ay, bx, by, cx, cy)) || (o2 === 0 && on(ax, ay, bx, by, dx, dy)) ||
-         (o3 === 0 && on(cx, cy, dx, dy, ax, ay)) || (o4 === 0 && on(cx, cy, dx, dy, bx, by));
-}
-
 // Calcola, a partire dalla pedina, la distanza in passi di ogni casella raggiungibile
 function moveField(t) {
   const g = grid(), m = S.board, sz = t.size || 1;
@@ -799,43 +817,12 @@ function moveField(t) {
   const propsBlock = !isGm();          // per i giocatori gli oggetti di scena sono ostacoli
   const key = [t.id, t.x, t.y, sz, g.size, g.ox, g.oy, cols, rows, JSON.stringify(S.walls || []), fogOn ? S.fog.cells.length + S.fog.cells.join(';') : '', propsBlock ? JSON.stringify(S.props || []) : ''].join('|');
   if (v3.field && v3.field.key === key) return v3.field;
-  // muri divisi in "secchi" per controllare solo quelli vicini
-  const B = g.size * 2, buckets = {};
-  (S.walls || []).filter(wallBlocks).forEach(w => {
-    for (let bx = Math.floor(Math.min(w.x1, w.x2) / B); bx <= Math.floor(Math.max(w.x1, w.x2) / B); bx++)
-      for (let by = Math.floor(Math.min(w.y1, w.y2) / B); by <= Math.floor(Math.max(w.y1, w.y2) / B); by++)
-        (buckets[bx + ',' + by] = buckets[bx + ',' + by] || []).push(w);
-  });
-  const ctr = (x, y) => [g.ox + (x + sz / 2) * g.size, g.oy + (y + sz / 2) * g.size];
-  const blocked = (x1, y1, x2, y2) => {
-    const [ax, ay] = ctr(x1, y1), [bx, by] = ctr(x2, y2), seen = new Set();
-    for (let i = Math.floor(Math.min(ax, bx) / B); i <= Math.floor(Math.max(ax, bx) / B); i++)
-      for (let j = Math.floor(Math.min(ay, by) / B); j <= Math.floor(Math.max(ay, by) / B); j++)
-        for (const w of (buckets[i + ',' + j] || [])) {
-          if (seen.has(w)) continue; seen.add(w);
-          if (segHit(ax, ay, bx, by, w.x1, w.y1, w.x2, w.y2)) return true;
-        }
-    return false;
-  };
   const visible = (x, y) => {
     if (!rev) return true;
     for (let a = 0; a < sz; a++) for (let b = 0; b < sz; b++) if (!rev.has((x + a) + ',' + (y + b))) return false;
     return true;
   };
-  const dist = new Map(), prev = new Map(), id = (x, y) => x + ',' + y;
-  dist.set(id(t.x, t.y), 0);
-  const q = [[t.x, t.y]];
-  for (let qi = 0; qi < q.length; qi++) {
-    const [x, y] = q[qi], d = dist.get(id(x, y));
-    if (d >= MOVE_MAX_STEPS) continue;
-    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
-      if (!dx && !dy) continue;
-      const nx = x + dx, ny = y + dy, nk = id(nx, ny);
-      if (nx < 0 || ny < 0 || nx + sz > cols || ny + sz > rows || dist.has(nk)) continue;
-      if (!visible(nx, ny) || blocked(x, y, nx, ny) || (propsBlock && onProp(nx, ny, sz))) continue;
-      dist.set(nk, d + 1); prev.set(nk, id(x, y)); q.push([nx, ny]);
-    }
-  }
+  const { dist, prev } = stepField(t.x, t.y, sz, MOVE_MAX_STEPS, (x, y) => visible(x, y) && !(propsBlock && onProp(x, y, sz)));
   v3.field = { key, dist, prev };
   return v3.field;
 }

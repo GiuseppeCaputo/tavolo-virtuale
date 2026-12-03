@@ -10,7 +10,7 @@ def routes(pg):
     pg.route('**/three@0.160.0/build/three.module.min.js', lambda route: route.fulfill(path=THREE, headers={'Content-Type':'application/javascript','Access-Control-Allow-Origin':'*'}))
     pg.route('**/fonts.googleapis.com/**', lambda route: route.fulfill(body='', headers={'Content-Type':'text/css'}))
 with sync_playwright() as p:
-    b=p.chromium.launch(**CHROME); ctx=b.new_context(viewport={'width':1100,'height':800})
+    b=p.chromium.launch(**CHROME); ctx=b.new_context(viewport={'width':1100,'height':800}); ctx.add_init_script(NOANIM)
     errs=[]
     A=ctx.new_page(); A.on('pageerror',lambda e:errs.append('A '+str(e))); routes(A)
     A.goto('http://localhost:8123/'); A.wait_for_timeout(800)
