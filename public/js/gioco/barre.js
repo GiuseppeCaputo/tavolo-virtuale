@@ -18,7 +18,7 @@ const setPref = (k, v) => { try { localStorage.setItem(k, v ? '1' : '0'); } catc
 export const view = { names: pref('tv_names', true), bars: pref('tv_bars', true), hidBars: pref('tv_hidbars', true), anim: pref('tv_anim', true) };
 function viewUI() {
   $('tokens').classList.toggle('nonames', !view.names);
-  $('tokens').classList.toggle('noanim', !view.anim);
+  document.body.classList.toggle('noanim', !view.anim);
   [['namesBtn', view.names], ['bars2dBtn', view.bars], ['hidBars2dBtn', view.hidBars], ['animBtn', view.anim]].forEach(([id, on]) => $(id).classList.toggle('on', on));
 }
 [['namesBtn', 'names', 'tv_names'], ['bars2dBtn', 'bars', 'tv_bars'], ['hidBars2dBtn', 'hidBars', 'tv_hidbars'], ['animBtn', 'anim', 'tv_anim']].forEach(([id, k, key]) => {

@@ -19,7 +19,7 @@ import { openCrop, uploadTokenImage, deleteTokenImage } from './immagini.js';
 import { cleanConds, condIconsHTML } from './condizioni.js';
 import { cleanDs, dsHTML } from './tirimorte.js';
 import { openTokMenu, refreshTokMenu } from './menupedina.js';
-import { noteTokens, walk2D } from './animazioni.js';
+import { walk2D, tokAppear, tokGone } from './animazioni.js';
 
 export const groupOf = t => t && t.grp ? S.tokens.filter(o => o.grp === t.grp) : (t ? [t] : []);
 export const canMove = t => isGm() || (!t.hidden && (t.owner === S.user.uid || (!!t.grp && groupOf(t).some(o => o.owner === S.user.uid && !o.hidden))));
@@ -64,7 +64,6 @@ function merge() {
   });
   S.tokens = list;
   if (old.length && hooks.oldReady) hooks.oldReady(old);
-  noteTokens(list, isDown);          // numeri dei danni (animazioni.js)
   emit('pedine');
   if (isGm() && loaded.pub && loaded.priv && loaded.hid && S.members.length && !merge.migrated) { merge.migrated = true; migrate(); }
   if (isGm()) fogSync();
@@ -283,8 +282,9 @@ export function renderTokens() {
       el.innerHTML = '<img class="face" alt="" hidden draggable="false"><span class="ini"></span><span class="nm"></span><span class="eye" title="Nascosta ai giocatori">👁‍🗨</span><span class="grpMark">🔗</span><span class="bars"></span><span class="conds"></span><span class="ds"></span>';
       el.addEventListener('pointerdown', tokenDown);
       el.addEventListener('contextmenu', e => { e.preventDefault(); e.stopPropagation(); openTokMenu(el.dataset.id, e.clientX, e.clientY); });
-      layer.appendChild(el);
+      layer.appendChild(el); tokAppear(el);
     }
+    el.classList.remove('gone');
     if (el.classList.contains('dragging')) return;
     const s = (t.size || 1) * g.size;
     // cambio di casella visto da qui: la pedina scivola fino alla casella nuova (non per chi l'ha appena lasciata lì)
@@ -335,7 +335,7 @@ export function renderTokens() {
     el.classList.toggle('mine', canMove(t));
     el.classList.toggle('sel', S.selected === t.id);
   });
-  layer.querySelectorAll('.token').forEach(el => { if (!ids.has(el.dataset.id)) el.remove(); });
+  layer.querySelectorAll('.token').forEach(el => { if (!ids.has(el.dataset.id)) tokGone(el); });
   // la selezione resta anche se la pedina sparisce per un attimo (per esempio mentre diventa nascosta);
   // se viene eliminata, la scheda si chiude da sola perché la pedina non c'è più
 }

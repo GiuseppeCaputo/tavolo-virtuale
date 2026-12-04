@@ -476,7 +476,6 @@ function loop3D(now) {
   });
   selRing3D(now);
   ping3DTick(now);
-  pop3DTick(now);
   emaTick(now);
   if (v3.hl && v3.hl.on) {                       // la casella puntata pulsa
     const pulse = .5 + .5 * Math.sin(now / 180);
@@ -764,31 +763,6 @@ function showPing3D(p, pl) {
   if (pl.name) grp.add(label);
   v3.scene.add(grp);
   (v3.pings3 = v3.pings3 || []).push({ grp, beam, r1, r2, t0: performance.now() });
-}
-// numeri dei danni in 3D (animazioni.js): un cartellino che sale sopra la sagoma e svanisce
-const pops3D = [];
-hooks.pop3D = (id, d, fell) => {
-  const s = v3.on && v3.standees[id]; if (!s) return;
-  const T = v3.T, txt = fell ? (d ? (d > 0 ? '+' : '−') + Math.abs(d) + ' · ' : '') + 'A terra!' : (d > 0 ? '+' : '−') + Math.abs(d);
-  const [c, x] = cnv(512, 128);
-  x.font = '900 92px Inter, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 14; x.strokeStyle = '#000';
-  x.strokeText(txt, 256, 66); x.fillStyle = fell ? '#f2c14e' : d > 0 ? '#5fe08a' : '#ff5a4f'; x.fillText(txt, 256, 66);
-  const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace;
-  const spr = new T.Sprite(new T.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
-  spr.renderOrder = 10; spr.scale.set(2, .5, 1);
-  const h = 0.06 + s.card.geometry.parameters.height + .5;
-  spr.position.set(s.pos[0], h, s.pos[1]); v3.scene.add(spr);
-  pops3D.filter(p => p.id === id && !fell).forEach(p => { p.t0 = -1e9; });     // il numero aggiornato sostituisce il vecchio
-  pops3D.push({ id, spr, h, t0: performance.now() });
-};
-function pop3DTick(now) {
-  for (let i = pops3D.length - 1; i >= 0; i--) {
-    const p = pops3D[i], k = (now - p.t0) / 1250;
-    if (k >= 1) { v3.scene.remove(p.spr); p.spr.material.map.dispose(); p.spr.material.dispose(); pops3D.splice(i, 1); continue; }
-    const s = v3.standees[p.id]; if (s) { p.spr.position.x = s.pos[0]; p.spr.position.z = s.pos[1]; }
-    p.spr.position.y = p.h + k * 1.1;
-    p.spr.material.opacity = k < .15 ? k / .15 : 1 - Math.max(0, (k - .5) / .5);
-  }
 }
 function ping3DTick(now) {
   if (!v3.pings3 || !v3.pings3.length) return;

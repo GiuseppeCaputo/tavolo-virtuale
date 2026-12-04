@@ -38,19 +38,6 @@ with sync_playwright() as p:
     A.evaluate("""([u])=>import('/js/gioco/stato.js').then(s=>s.hooks.createTokens([
        {name:'Orco',color:'',x:2,y:2,size:1,owner:'',hp:20,maxHp:20,ca:12,bars:[],hidden:false,scene:s.S.scene},
        {name:'Brakkar',color:'',x:8,y:8,size:1,owner:u,hp:30,maxHp:30,bars:[],hidden:false,scene:s.S.scene}]))""",[uid]); A.wait_for_timeout(1500)
-    nums=lambda P: P.evaluate("[...document.querySelectorAll('#tokens .dmgNum')].map(e=>e.textContent)")
-    # Master: 3 clic veloci su − dell'Orco → un solo numero «−3»
-    A.click('[data-pane=pTok]'); A.click('#tokens .token:has-text("Orco")'); A.wait_for_timeout(300)
-    A.evaluate("(async()=>{for(let i=0;i<3;i++){document.querySelector('#hpRow .bm').click();await new Promise(r=>setTimeout(r,180))}})()")
-    A.wait_for_timeout(200); na=nums(A); print('Master, 3 clic:',na); assert na==['−3']
-    A.wait_for_timeout(1500); nb=nums(B); print('giocatore (PF del mostro nascosti):',nb); assert nb==[]
-    # PF del personaggio del giocatore: lui vede il numero
-    A.evaluate("""import('/js/gioco/pedine.js').then(p=>import('/js/gioco/stato.js').then(s=>{const t=s.S.tokens.find(t=>t.name==='Brakkar');s.hooks.changeTok(t.id,{hp:22})}))"""); B.wait_for_timeout(900)
-    nb=nums(B); print('giocatore, danni al suo personaggio:',nb); assert '−8' in nb
-    # l'Orco va a terra: il giocatore vede «A terra!»
-    A.evaluate("""import('/js/gioco/stato.js').then(s=>{const t=s.S.tokens.find(t=>t.name==='Orco');s.hooks.changeTok(t.id,{hp:0})})"""); B.wait_for_timeout(900)
-    nb=nums(B); print('a terra:',nb); assert any('A terra' in n for n in nb)
-    B.wait_for_timeout(1500)
     # l'Orco si sposta dall'altra parte del muro: il giocatore lo vede scivolare in linea retta (3 tappe: partenza, metà, arrivo),
     # il Master che lo trascina no
     tid_of=lambda n: A.evaluate("(n)=>import('/js/gioco/stato.js').then(s=>s.S.tokens.find(t=>t.name===n).id)",n)
@@ -68,8 +55,35 @@ with sync_playwright() as p:
     A.evaluate("(()=>{const r=document.getElementById('zRange');r.value=100;r.dispatchEvent(new Event('input'))})()"); z3=z()
     print('zoom: +',round(z0,2),'→',round(z1,2),'| − −',round(z2,2),'| barra in cima',round(z3,2)); assert z1>z0 and z2<z0 and abs(z3-4)<.01
     A.evaluate("(()=>{const r=document.getElementById('zRange');r.value=60;r.dispatchEvent(new Event('input'))})()")
-    # animazioni spente (solo per il giocatore): niente cammino, niente numeri
+    # 1) comparsa e scomparsa: il giocatore vede la pedina nuova crescere e quella eliminata svanire
+    A.evaluate("""import('/js/gioco/stato.js').then(s=>s.hooks.createTokens([{name:'Lupo',color:'',x:10,y:4,size:1,owner:'',hp:11,maxHp:11,ca:13,bars:[],hidden:false,scene:s.S.scene}]))"""); B.wait_for_timeout(120)
+    ap=B.evaluate("[...document.querySelectorAll('#tokens .token')].filter(e=>e.getAnimations().some(a=>a.effect.getKeyframes().some(k=>k.opacity==='0'))).length")
+    print('comparsa (pedine che crescono):',ap); assert ap==1
+    B.wait_for_timeout(600)
+    A.evaluate("import('/js/gioco/pedine.js').then(p=>import('/js/gioco/stato.js').then(s=>p.deleteTokens([s.S.tokens.find(t=>t.name==='Lupo').id])))"); B.wait_for_timeout(300)
+    gone=B.locator('#tokens .token.gone').count(); B.wait_for_timeout(700); after=B.locator('#tokens .token.gone').count()
+    print('scomparsa: svanisce',gone,'→ poi tolta',after); assert gone==1 and after==0
+    # 2) inizio del turno: anello sotto la pedina di turno e «È il tuo turno!» al suo giocatore
+    pc=tid_of('Brakkar')
+    B.evaluate("(id)=>import('/js/gioco/stato.js').then(s=>{s.S.turnToks=new Set([id]);s.emit('turno')})",pc); B.wait_for_timeout(150)
+    print('turno: anello',B.locator('#tokens .turnRing').count(),'| avviso',B.locator('.turnBanner').count() and B.inner_text('.turnBanner')); assert B.locator('#tokens .turnRing').count()==1 and B.inner_text('.turnBanner')=='È il tuo turno!'
+    B.wait_for_timeout(2400); assert B.locator('.turnBanner').count()==0 and B.locator('.turnRing').count()==0
+    # 3) nebbia che sfuma quando il Master svela una zona
+    A.evaluate("Promise.all([import('/js/firebase.js'),import('/js/gioco/stato.js')]).then(([f,s])=>f.setDoc(f.doc(f.db,...s.sp('fog','main')),{on:true,cells:['8,8','9,8']}))"); B.wait_for_timeout(1200)
+    A.evaluate("Promise.all([import('/js/firebase.js'),import('/js/gioco/stato.js')]).then(([f,s])=>f.setDoc(f.doc(f.db,...s.sp('fog','main')),{on:true,cells:['8,8','9,8','10,8','11,8']}))"); B.wait_for_timeout(150)
+    ff=B.locator('#world .fogFade').count(); B.wait_for_timeout(800); print('nebbia che sfuma:',ff,'→',B.locator('#world .fogFade').count()); assert ff==1 and B.locator('#world .fogFade').count()==0
+    A.evaluate("Promise.all([import('/js/firebase.js'),import('/js/gioco/stato.js')]).then(([f,s])=>f.setDoc(f.doc(f.db,...s.sp('fog','main')),{on:false,cells:[]}))"); B.wait_for_timeout(900)
+    # 4) cambio di scena: il giocatore vede la dissolvenza
+    A.evaluate("Promise.all([import('/js/firebase.js'),import('/js/gioco/stato.js')]).then(async([f,s])=>{await f.setDoc(f.doc(f.db,'tables',s.tid,'scenes','sc2'),{name:'Scena 2',order:1,createdAt:2});await f.updateDoc(f.doc(f.db,'tables',s.tid),{active:'sc2'})})"); B.wait_for_timeout(250)
+    print('cambio di scena: dissolvenza',B.locator('#viewport .sceneFade').count()); assert B.locator('#viewport .sceneFade').count()==1
+    B.wait_for_timeout(1000); assert B.locator('#viewport .sceneFade').count()==0
+    # 5) critici: il riquadro del tiro con 20 naturale brilla d'oro, con 1 naturale trema rosso
+    cr=B.evaluate("(()=>{const out=[];for(const c of ['max','min']){const d=document.createElement('div');d.className='rpop '+c;document.body.appendChild(d);out.push(getComputedStyle(d).animationName);d.remove()}return out})()")
+    print('critici:',cr); assert cr==['critMax','critMin']
+    # animazioni spente (solo per il giocatore): niente scivolata, niente anello, niente dissolvenza
     B.click('#toolBtn'); B.click('.mgrp[data-g=view] .mhead'); B.click('#animBtn'); B.keyboard.press('Escape'); B.wait_for_timeout(200)
-    A.evaluate("import('/js/gioco/pedine.js').then(p=>import('/js/gioco/stato.js').then(s=>{const t=s.S.tokens.find(t=>t.name==='Brakkar');p.moveTo(t,9,8);s.hooks.changeTok(t.id,{hp:12})}))"); B.wait_for_timeout(200)
-    print('spente: tappe',walk(B,'Brakkar'),'numeri',nums(B)); assert walk(B,'Brakkar')==[] and nums(B)==[]
+    A.evaluate("Promise.all([import('/js/firebase.js'),import('/js/gioco/stato.js')]).then(([f,s])=>f.updateDoc(f.doc(f.db,'tables',s.tid),{active:s.S.scene}))"); B.wait_for_timeout(1500)
+    A.evaluate("import('/js/gioco/pedine.js').then(p=>import('/js/gioco/stato.js').then(s=>{const t=s.S.tokens.find(t=>t.name==='Brakkar');p.moveTo(t,9,8)}))"); B.wait_for_timeout(200)
+    B.evaluate("(id)=>import('/js/gioco/stato.js').then(s=>{s.S.turnToks=new Set();s.emit('turno');s.S.turnToks=new Set([id]);s.emit('turno')})",pc); B.wait_for_timeout(100)
+    print('spente: scivolata',walk(B,'Brakkar'),'| anello',B.locator('.turnRing').count()); assert walk(B,'Brakkar')==[] and B.locator('.turnRing').count()==0
     print('errori',errs); assert not errs; b.close()

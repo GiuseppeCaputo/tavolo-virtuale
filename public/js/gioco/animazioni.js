@@ -1,57 +1,83 @@
 // Animazioni del tavolo (blocco 17). Si spengono con «✨ Animazioni» nel menu Mostra/nascondi (vale solo per chi lo sceglie).
-//  - numeri dei danni: quando i PF di una pedina cambiano, sopra di lei compare «−7» (rosso) o «+5» (verde);
-//    se va a terra, una scossa e «A terra!». Dove i PF non si vedono (mostri per i giocatori) resta solo «A terra!».
-//  - pedine che si spostano (2D): quando una pedina cambia casella, gli altri la vedono scivolare in linea retta
-//    dalla casella di partenza a quella d'arrivo (chi la trascina no: è già lì).
-import { S, grid, hooks } from './stato.js';
+// Solo animazioni che vedono tutti e che dicono qualcosa al tavolo:
+//  - pedine che si spostano (2D): gli altri le vedono scivolare in linea retta (chi trascina no: è già lì);
+//  - pedine che compaiono (messe sulla mappa, rivelate) e che svaniscono (eliminate, nascoste);
+//  - inizio del turno: un anello che si allarga sotto la pedina di turno e «È il tuo turno!» a chi tocca;
+//  - nebbia che sfuma quando il Master svela o copre una zona;
+//  - cambio di scena in dissolvenza per i giocatori;
+//  - critici: il riquadro del tiro brilla d'oro con un 20 naturale, di rosso con un 1 (solo CSS, in dadi.js le classi).
+// Provata e tolta (4 dicembre): numeri dei danni e delle cure sopra le pedine.
+import { $, S, grid, on, isGm } from './stato.js';
 import { view } from './barre.js';
 import { areaVisible } from './nebbia.js';
 
 export const animOn = () => view.anim;
 
-/* ---------- numeri dei danni ---------- */
-// ultimo stato visto di ogni pedina della scena: PF e «a terra»
-let last = {}, lastScene = null;
-// chiamata dopo ogni aggiornamento delle pedine: confronta con lo stato di prima
-export function noteTokens(list, isDownFn) {
-  if (lastScene !== S.scene) { last = {}; lastScene = S.scene; }
-  const next = {};
-  list.forEach(t => {
-    const hp = t.hp === undefined ? null : Number(t.hp), dn = !!isDownFn(t), p = last[t.id];
-    next[t.id] = { hp, dn };
-    if (!p || !animOn()) return;
-    const d = hp !== null && p.hp !== null ? hp - p.hp : 0;
-    if (d || (dn && !p.dn)) pop(t, d, dn && !p.dn);
+/* ---------- pedine che compaiono e svaniscono ---------- */
+// niente animazioni mentre una scena si carica (le pedine arrivano tutte insieme)
+let sceneT = 0, sceneOf = null;
+export function sceneSettled() {
+  if (sceneOf !== S.scene) { sceneOf = S.scene; sceneT = Date.now(); }
+  return Date.now() - sceneT > 1500;
+}
+export function tokAppear(el) {
+  if (!animOn() || !sceneSettled()) return;
+  el.animate([{ opacity: 0, transform: 'scale(.55)' }, { opacity: 1, transform: 'scale(1.08)', offset: .7 }, { opacity: 1, transform: 'none' }],
+    { duration: 380, easing: 'ease-out' });
+}
+// la pedina non c'è più: svanisce. Se ricompare subito (per esempio mentre diventa nascosta) torna come prima.
+export function tokGone(el) {
+  if (!animOn() || !sceneSettled()) { el.remove(); return; }
+  if (el.classList.contains('gone')) return;
+  el.classList.add('gone');
+  setTimeout(() => { if (el.classList.contains('gone')) el.remove(); }, 600);
+}
+
+/* ---------- inizio del turno ---------- */
+let lastTurn = '';
+on('turno', () => {
+  const ids = S.turnToks ? [...S.turnToks] : [], key = ids.join(',');
+  if (!key || key === lastTurn) { lastTurn = key; return; }
+  lastTurn = key;
+  if (!animOn()) return;
+  const layer = $('tokens'), g = grid();
+  ids.forEach(id => {
+    const el = layer.querySelector('.token[data-id="' + id + '"]'); if (!el) return;
+    const s = parseFloat(el.style.width) || g.size, r = document.createElement('div');
+    r.className = 'turnRing';
+    r.style.left = (parseFloat(el.style.left) + s / 2) + 'px'; r.style.top = (parseFloat(el.style.top) + s / 2) + 'px';
+    r.style.width = r.style.height = s * 1.1 + 'px';
+    r.addEventListener('animationend', () => r.remove());
+    layer.appendChild(r);
   });
-  last = next;
-}
-// numeri in volo: un clic dopo l'altro sulla stessa pedina somma il numero invece di impilarne tanti
-const live = {};
-function pop(t, d, fell) {
-  const cur = live[t.id];
-  if (cur && Date.now() - cur.t < 900 && d && Math.sign(cur.d) === Math.sign(d) && !fell) {
-    cur.d += d; cur.t = Date.now(); cur.show(cur.d, false); return;
+  // a chi tocca: un avviso in alto per un momento
+  if (!isGm() && ids.some(id => { const t = S.tokens.find(k => k.id === id); return t && t.owner === S.user.uid; })) {
+    const b = document.createElement('div'); b.className = 'turnBanner'; b.textContent = 'È il tuo turno!';
+    b.addEventListener('animationend', () => b.remove());
+    $('viewport').appendChild(b);
   }
-  const rec = live[t.id] = { d, t: Date.now(), show: null };
-  rec.show = (dd, f) => { show2D(t.id, dd, f); if (hooks.pop3D) hooks.pop3D(t.id, dd, f); };
-  rec.show(d, fell);
+});
+
+/* ---------- nebbia che sfuma ---------- */
+// prima di ridisegnare la nebbia: una copia di com'era sopra la nuova, che svanisce in mezzo secondo
+export function fogFade(cv, sameScene) {
+  if (!animOn() || !sameScene || !cv.width || !cv.height) return;
+  const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; c.className = 'fogFade';
+  c.getContext('2d').drawImage(cv, 0, 0);
+  cv.after(c);
+  requestAnimationFrame(() => requestAnimationFrame(() => { c.style.opacity = '0'; }));
+  setTimeout(() => c.remove(), 700);
 }
-function show2D(id, d, fell) {
-  const layer = document.getElementById('tokens'), el = layer && layer.querySelector('.token[data-id="' + id + '"]');
-  if (!el || el.offsetParent === null) return;
-  const g = grid(), s = parseFloat(el.style.width) || g.size;
-  let n = layer.querySelector('.dmgNum[data-id="' + id + '"]');
-  if (n && !fell) n.remove();                                  // il numero aggiornato riparte da capo
-  n = document.createElement('div'); n.className = 'dmgNum' + (d > 0 ? ' heal' : '') + (fell ? ' fell' : ''); n.dataset.id = id;
-  n.textContent = fell ? (d ? (d > 0 ? '+' : '−') + Math.abs(d) + ' · ' : '') + 'A terra!' : (d > 0 ? '+' : '−') + Math.abs(d);
-  n.style.left = (parseFloat(el.style.left) + s / 2) + 'px'; n.style.top = parseFloat(el.style.top) + 'px';
-  n.style.fontSize = Math.max(12, g.size * (fell ? .3 : .42)) + 'px';
-  n.addEventListener('animationend', () => n.remove());
-  layer.appendChild(n);
-  el.classList.remove('hit', 'healed'); void el.offsetWidth;   // la scossa riparte anche se c'era già
-  el.classList.add(d > 0 ? 'healed' : 'hit');
-  setTimeout(() => el.classList.remove('hit', 'healed'), 600);
-}
+
+/* ---------- cambio di scena (giocatori) ---------- */
+let shownScene = null;
+on('scena', () => {
+  const prev = shownScene; shownScene = S.scene;
+  if (isGm() || !prev || prev === S.scene || !animOn()) return;
+  const f = document.createElement('div'); f.className = 'sceneFade';
+  f.addEventListener('animationend', () => f.remove());
+  $('viewport').appendChild(f);
+});
 
 /* ---------- pedine che si spostano (2D) ---------- */
 // In linea retta dal punto di partenza a quello d'arrivo (niente percorsi: in 2D si capisce meglio così).

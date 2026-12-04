@@ -7,6 +7,7 @@ import { undoable } from './annulla.js';
 import { $, vp, S, isGm, grid, on, emit, tools, toast, errMsg, confirmInline, sp } from './stato.js';
 import { toWorld } from './camera.js';
 import { setTool } from './menu.js';
+import { fogFade } from './animazioni.js';
 
 let rev = new Set(), revKey = null;
 const revealed = () => { const k = S.fog.cells; if (k !== revKey) { rev = new Set(k); revKey = k; } return rev; };
@@ -48,13 +49,16 @@ export function segVisible(w) {
 }
 
 /* ---------- disegno della nebbia ---------- */
-let lastKey = '';
+let lastKey = '', lastScene = null;
 function renderFog(force) {
   const b = S.board, g = grid(), f = S.fog;
   const key = [f.on, f.cells.length, f.cells.join(';'), b.w, b.h, g.size, g.ox, g.oy, isGm()].join('|');
   if (key === lastKey && !force) return;
-  lastKey = key;
-  const cv = $('fogCv'); cv.width = b.w; cv.height = b.h;
+  const sameScene = lastScene === S.scene && lastKey !== '';
+  lastKey = key; lastScene = S.scene;
+  const cv = $('fogCv');
+  fogFade(cv, sameScene);                                   // la nebbia di prima svanisce sopra la nuova (animazioni.js)
+  cv.width = b.w; cv.height = b.h;
   const x = cv.getContext('2d'); x.clearRect(0, 0, b.w, b.h);
   if (!f.on) return;
   x.fillStyle = isGm() ? 'rgba(10,10,30,.5)' : '#0b0a08';
