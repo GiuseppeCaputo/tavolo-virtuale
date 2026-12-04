@@ -1,11 +1,10 @@
 // Animazioni del tavolo (blocco 17). Si spengono con «✨ Animazioni» nel menu Mostra/nascondi (vale solo per chi lo sceglie).
 //  - numeri dei danni: quando i PF di una pedina cambiano, sopra di lei compare «−7» (rosso) o «+5» (verde);
 //    se va a terra, una scossa e «A terra!». Dove i PF non si vedono (mostri per i giocatori) resta solo «A terra!».
-//  - pedine che camminano (2D): quando una pedina cambia casella, gli altri la vedono fare la strada vera,
-//    casella per casella, girando intorno ai muri (stesso percorso del 3D); senza strada scivola dritta.
+//  - pedine che si spostano (2D): quando una pedina cambia casella, gli altri la vedono scivolare in linea retta
+//    dalla casella di partenza a quella d'arrivo (chi la trascina no: è già lì).
 import { S, grid, hooks } from './stato.js';
 import { view } from './barre.js';
-import { pathBetween } from './percorso.js';
 import { areaVisible } from './nebbia.js';
 
 export const animOn = () => view.anim;
@@ -54,30 +53,21 @@ function show2D(id, d, fell) {
   setTimeout(() => el.classList.remove('hit', 'healed'), 600);
 }
 
-/* ---------- pedine che camminano (2D) ---------- */
-const MAX_WALK = 30;          // oltre: salto diretto
+/* ---------- pedine che si spostano (2D) ---------- */
+// In linea retta dal punto di partenza a quello d'arrivo (niente percorsi: in 2D si capisce meglio così).
 // el: elemento della pedina, già messo nella casella nuova; from/to: caselle. Ritorna true se ha animato.
 export function walk2D(el, t, from, to) {
   el.getAnimations().forEach(a => a.cancel());
   if (!animOn()) return false;
-  const sz = t.size || 1, far = Math.max(Math.abs(to[0] - from[0]), Math.abs(to[1] - from[1]));
-  if (far > MAX_WALK) return false;
-  // da dove arriva non si vede (nebbia): niente animazione, non si rivela la strada
-  if (!areaVisible(from[0], from[1], sz)) return false;
-  const path = pathBetween(from, to, sz, Math.min(MAX_WALK + 10, far * 3 + 6));
-  const g = grid();
-  if (!path || path.length < 2) {                           // nessuna strada: scivola dritta
-    el.animate([{ transform: `translate(${(from[0] - to[0]) * g.size}px,${(from[1] - to[1]) * g.size}px)` }, { transform: 'none' }],
-      { duration: 250, easing: 'ease-out' });
-    return true;
-  }
-  const steps = path.length - 1, per = Math.max(45, Math.min(110, 900 / steps));
-  const frames = path.map(([x, y], i) => {
-    const lift = i === 0 || i === steps ? 1 : 1.08;
-    return { transform: `translate(${(x - to[0]) * g.size}px,${(y - to[1]) * g.size}px) scale(${lift})`, offset: i / steps };
-  });
+  // da dove arriva non si vede (nebbia): niente animazione, non si rivela da dove viene
+  if (!areaVisible(from[0], from[1], t.size || 1)) return false;
+  const g = grid(), cells = Math.hypot(to[0] - from[0], to[1] - from[1]);
+  const dur = Math.max(200, Math.min(700, 140 + cells * 70));
   el.classList.add('walking');
-  const a = el.animate(frames, { duration: per * steps, easing: 'linear' });
+  const a = el.animate([
+    { transform: `translate(${(from[0] - to[0]) * g.size}px,${(from[1] - to[1]) * g.size}px)` },
+    { transform: `translate(${(from[0] - to[0]) * g.size * .5}px,${(from[1] - to[1]) * g.size * .5}px) scale(1.06)`, offset: .5 },
+    { transform: 'none' }], { duration: dur, easing: 'ease-in-out' });
   const end = () => el.classList.remove('walking');
   a.onfinish = end; a.oncancel = end;
   return true;

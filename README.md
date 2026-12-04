@@ -26,8 +26,8 @@ public/                  le pagine pubblicate su Firebase Hosting
       mappa.js           immagine della mappa (file), rimuovi mappa, griglia, scheda «Mappa» del Master
       scene.js           più scene (mappe) per tavolo, scena «in onda», conversione dei tavoli vecchi
       nebbia.js          nebbia di guerra: pennello svela/copri, cosa vedono i giocatori
-      animazioni.js      animazioni (interruttore «✨ Animazioni»): numeri dei danni, pedine che camminano in 2D
-      percorso.js        percorsi sulla griglia attorno ai muri (movimento a caselle in 3D, cammino delle pedine in 2D)
+      animazioni.js      animazioni (interruttore «✨ Animazioni»): numeri dei danni, pedine che scivolano in 2D
+      percorso.js        percorsi sulla griglia attorno ai muri (movimento a caselle in 3D)
       pedine.js          pedine (dati pubblici, riservati e nascosti), trascinamento, elenco «In questa scena», scheda, numerazione delle copie
       libreria.js        libreria del Master: modelli da cui creare copie sulla mappa, cartelle, personaggi in altre scene
       immagini.js        immagini delle pedine (solo Master): finestra di ritaglio, caricamento su Storage

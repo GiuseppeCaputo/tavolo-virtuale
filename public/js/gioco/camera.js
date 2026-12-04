@@ -1,6 +1,6 @@
-// Camera della vista 2D: trascinare lo sfondo, rotellina per lo zoom, W A S D o frecce per scorrere.
+// Camera della vista 2D: trascinare lo sfondo, rotellina o barra laterale (+ / −) per lo zoom, W A S D o frecce per scorrere.
 // Sul telefono/tablet: un dito sposta la vista, due dita (pizzico) zoomano e spostano, in 2D e in 3D.
-import { $, vp, world, S, grid, select, tools, emit, hooks } from './stato.js';
+import { $, vp, world, S, grid, select, tools, emit, on, hooks } from './stato.js';
 
 const cam = S.cam;
 // durante il movimento la mappa diventa un livello della scheda video (fluido sul telefono); poco dopo l'ultimo
@@ -23,13 +23,29 @@ export function centerOn(t) {
 // da coordinate dello schermo a coordinate della mappa (pixel dell'immagine)
 export const toWorld = e => { const r = vp.getBoundingClientRect(); return { x: (e.clientX - r.left - cam.x) / cam.z, y: (e.clientY - r.top - cam.y) / cam.z }; };
 
+// zoom verso un punto della vista (di base il centro): quel punto resta fermo sullo schermo
+const Z_MIN = .1, Z_MAX = 4;
+export function zoomTo(nz, mx, my) {
+  const r = vp.getBoundingClientRect(); if (mx === undefined) { mx = r.width / 2; my = r.height / 2; }
+  nz = Math.max(Z_MIN, Math.min(Z_MAX, nz));
+  cam.x = mx - (mx - cam.x) * nz / cam.z; cam.y = my - (my - cam.y) * nz / cam.z; cam.z = nz; applyCam();
+}
 vp.addEventListener('wheel', e => {
   e.preventDefault();
   if (S.mode3d) return;                                       // in 3D la rotellina la usa vista3d.js
-  const r = vp.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
-  const nz = Math.max(.1, Math.min(4, cam.z * (e.deltaY < 0 ? 1.12 : 1 / 1.12)));
-  cam.x = mx - (mx - cam.x) * nz / cam.z; cam.y = my - (my - cam.y) * nz / cam.z; cam.z = nz; applyCam();
+  const r = vp.getBoundingClientRect();
+  zoomTo(cam.z * (e.deltaY < 0 ? 1.12 : 1 / 1.12), e.clientX - r.left, e.clientY - r.top);
 }, { passive: false });
+
+// barra dello zoom a lato della mappa (come in Roll20): + / − a scatti, il cursore in mezzo per scorrere.
+// La scala è logaritmica: ogni tratto della barra ingrandisce dello stesso fattore.
+const zr = $('zRange'), L0 = Math.log(Z_MIN), L1 = Math.log(Z_MAX);
+const zToR = z => Math.round((Math.log(z) - L0) / (L1 - L0) * 100), rToZ = v => Math.exp(L0 + (L1 - L0) * v / 100);
+zr.oninput = () => zoomTo(rToZ(Number(zr.value)));
+$('zIn').onclick = () => zoomTo(cam.z * 1.25);
+$('zOut').onclick = () => zoomTo(cam.z / 1.25);
+['pointerdown', 'wheel', 'dblclick'].forEach(ev => $('zoomBar').addEventListener(ev, e => e.stopPropagation(), { passive: true }));
+on('camera', () => { if (document.activeElement !== zr) zr.value = zToR(cam.z); });
 
 /* ---------- pizzico con due dita ---------- */
 // Si ascolta prima di tutto il resto (fase di cattura): il secondo dito annulla quello che stava facendo

@@ -51,22 +51,25 @@ with sync_playwright() as p:
     A.evaluate("""import('/js/gioco/stato.js').then(s=>{const t=s.S.tokens.find(t=>t.name==='Orco');s.hooks.changeTok(t.id,{hp:0})})"""); B.wait_for_timeout(900)
     nb=nums(B); print('a terra:',nb); assert any('A terra' in n for n in nb)
     B.wait_for_timeout(1500)
-    # l'Orco si sposta dall'altra parte del muro: il giocatore lo vede fare il giro (più di 2 tappe), il Master che lo trascina no
+    # l'Orco si sposta dall'altra parte del muro: il giocatore lo vede scivolare in linea retta (3 tappe: partenza, metà, arrivo),
+    # il Master che lo trascina no
     tid_of=lambda n: A.evaluate("(n)=>import('/js/gioco/stato.js').then(s=>s.S.tokens.find(t=>t.name===n).id)",n)
-    walk=lambda P,n: P.evaluate("(i)=>{const e=document.querySelector('#tokens .token[data-id=\"'+i+'\"]');const a=e.getAnimations().filter(a=>a.effect.getKeyframes().some(k=>k.transform&&k.transform.includes('translate')));return a.length?a[0].effect.getKeyframes().length:0}",tid_of(n))
+    walk=lambda P,n: P.evaluate("(i)=>{const e=[...document.querySelectorAll('#tokens .token')].find(e=>e.dataset.id===i);const a=e.getAnimations().filter(a=>a.effect.getKeyframes().some(k=>k.transform&&k.transform.includes('translate')));return a.length?a[0].effect.getKeyframes().map(k=>k.transform):[]}",tid_of(n))
     tok=A.locator('#tokens .token:has-text("Orco")').bounding_box(); tx,ty=scr(A,ox+6.5*gs,oy+2.5*gs)
     A.mouse.move(tok['x']+tok['width']/2,tok['y']+tok['height']/2); A.mouse.down(); A.mouse.move(tx,ty,steps=8); A.mouse.up(); A.wait_for_timeout(150)
-    wa=walk(A,'Orco'); B.wait_for_timeout(250); wb=walk(B,'Orco')
-    print('tappe viste: Master (che trascina)',wa,'| giocatore',wb); assert wa==0 and wb>=6
-    B.wait_for_timeout(1500)
+    wa=walk(A,'Orco'); B.wait_for_timeout(200); wb=walk(B,'Orco')
+    print('Master (che trascina):',wa,'| giocatore:',wb); assert wa==[] and len(wb)==3 and wb[0].startswith('translate(-') and wb[0].endswith(', 0px)')
+    assert wb[-1]=='none' and ', 0px)' in wb[1]          # dritta: nessuno spostamento in verticale
+    B.wait_for_timeout(1000)
     pos=A.evaluate("import('/js/gioco/stato.js').then(s=>{const t=s.S.tokens.find(t=>t.name==='Orco');return [t.x,t.y]})"); print('arrivato:',pos); assert pos==[6,2]
-    # senza strada (chiusa da muri): scivola dritta (2 tappe)
-    A.evaluate("""([ox,oy,gs])=>Promise.all([import('/js/firebase.js'),import('/js/gioco/stato.js')]).then(([f,s])=>f.setDoc(f.doc(f.db,...s.sp('walls','w2')),{t:'wall',x1:ox+4*gs,y1:oy+5*gs,x2:ox+4*gs,y2:oy+30*gs,open:false,locked:false}))""",[ox,oy,gs]); A.wait_for_timeout(800)
-    A.evaluate("import('/js/gioco/pedine.js').then(p=>import('/js/gioco/stato.js').then(s=>{const t=s.S.tokens.find(t=>t.name==='Orco');p.moveTo(t,1,2)}))"); B.wait_for_timeout(120)
-    wb=walk(B,'Orco'); print('senza strada, tappe:',wb); assert wb==2
-    B.wait_for_timeout(800)
+    # barra dello zoom (Master): + avvicina, − allontana, il cursore va dove si vuole
+    z=lambda: A.evaluate("import('/js/gioco/stato.js').then(s=>s.S.cam.z)")
+    z0=z(); A.click('#zIn'); z1=z(); A.click('#zOut'); A.click('#zOut'); z2=z()
+    A.evaluate("(()=>{const r=document.getElementById('zRange');r.value=100;r.dispatchEvent(new Event('input'))})()"); z3=z()
+    print('zoom: +',round(z0,2),'→',round(z1,2),'| − −',round(z2,2),'| barra in cima',round(z3,2)); assert z1>z0 and z2<z0 and abs(z3-4)<.01
+    A.evaluate("(()=>{const r=document.getElementById('zRange');r.value=60;r.dispatchEvent(new Event('input'))})()")
     # animazioni spente (solo per il giocatore): niente cammino, niente numeri
     B.click('#toolBtn'); B.click('.mgrp[data-g=view] .mhead'); B.click('#animBtn'); B.keyboard.press('Escape'); B.wait_for_timeout(200)
     A.evaluate("import('/js/gioco/pedine.js').then(p=>import('/js/gioco/stato.js').then(s=>{const t=s.S.tokens.find(t=>t.name==='Brakkar');p.moveTo(t,9,8);s.hooks.changeTok(t.id,{hp:12})}))"); B.wait_for_timeout(200)
-    print('spente: tappe',walk(B,'Brakkar'),'numeri',nums(B)); assert walk(B,'Brakkar')==0 and nums(B)==[]
+    print('spente: tappe',walk(B,'Brakkar'),'numeri',nums(B)); assert walk(B,'Brakkar')==[] and nums(B)==[]
     print('errori',errs); assert not errs; b.close()

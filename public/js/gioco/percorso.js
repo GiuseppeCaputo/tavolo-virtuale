@@ -1,6 +1,5 @@
 // Percorsi sulla griglia: da una casella alle altre girando intorno a muri, finestre e porte chiuse.
-// Ogni passo (anche in diagonale) vale una casella, come nelle regole 2024. Lo usano il movimento a caselle in 3D
-// e le pedine che «camminano» in 2D, così le due viste fanno sempre la stessa strada.
+// Ogni passo (anche in diagonale) vale una casella, come nelle regole 2024. Lo usa il movimento a caselle in 3D.
 import { S, grid } from './stato.js';
 import { wallBlocks } from './muristili.js';
 

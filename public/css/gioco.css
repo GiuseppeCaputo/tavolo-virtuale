@@ -791,3 +791,12 @@ body.noSel, body.noSel *{user-select:none!important;-webkit-user-select:none!imp
 .token.healed{animation:tokHeal .6s ease-out}
 @keyframes tokHit{0%,100%{translate:0 0}20%{translate:-6% 0;filter:brightness(1.6) saturate(1.4)}40%{translate:5% 0}60%{translate:-3% 0}80%{translate:2% 0}}
 @keyframes tokHeal{0%{box-shadow:0 0 0 0 rgba(95,224,138,.0)}40%{box-shadow:0 0 0 6px rgba(95,224,138,.55),0 0 18px 8px rgba(95,224,138,.45)}100%{box-shadow:0 2px 6px rgba(0,0,0,.6)}}
+/* barra dello zoom a lato della mappa (camera.js) */
+#zoomBar{position:absolute;right:10px;top:50%;transform:translateY(-50%);z-index:30;display:flex;flex-direction:column;align-items:center;gap:4px;
+  background:rgba(20,18,14,.82);border:1px solid var(--line);border-radius:10px;padding:5px 4px;box-shadow:0 2px 10px rgba(0,0,0,.4);cursor:default}
+#zoomBar button{width:26px;height:26px;border:0;border-radius:6px;background:transparent;color:var(--text);font-size:17px;line-height:1;cursor:pointer;padding:0}
+#zoomBar button:hover{background:rgba(255,255,255,.1)}
+#zRange{writing-mode:vertical-lr;direction:rtl;width:22px;height:130px;margin:0;accent-color:var(--gold,#d6b25e);cursor:pointer}
+html[data-theme=light] #zoomBar{background:rgba(250,246,236,.92)}
+#viewport.mode3d #zoomBar{display:none}
+@media (max-width:760px){#zoomBar{display:none}}

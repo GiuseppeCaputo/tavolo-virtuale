@@ -287,7 +287,7 @@ export function renderTokens() {
     }
     if (el.classList.contains('dragging')) return;
     const s = (t.size || 1) * g.size;
-    // cambio di casella visto da qui: la pedina cammina fino alla casella nuova (non per chi l'ha appena lasciata lì)
+    // cambio di casella visto da qui: la pedina scivola fino alla casella nuova (non per chi l'ha appena lasciata lì)
     const was = el.dataset.cx !== undefined && el.dataset.sc === S.scene ? [Number(el.dataset.cx), Number(el.dataset.cy)] : null;
     el.dataset.cx = t.x; el.dataset.cy = t.y; el.dataset.sc = S.scene;
     el.style.left = (g.ox + t.x * g.size) + 'px'; el.style.top = (g.oy + t.y * g.size) + 'px';
