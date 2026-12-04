@@ -808,3 +808,13 @@ body.noanim .turnBanner,body.noanim .sceneFade{display:none}
 html[data-theme=light] #zoomBar{background:rgba(250,246,236,.92)}
 #viewport.mode3d #zoomBar{display:none}
 @media (max-width:760px){#zoomBar{display:none}}
+/* ---------- luci (luci.js) ---------- */
+#lightCv{position:absolute;left:0;top:0;pointer-events:none}
+#lightsLayer{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
+#lightsLayer .lb,#lightsLayer .ld{fill:none;stroke:#f2c14e;stroke-width:1.5;vector-effect:non-scaling-stroke}
+#lightsLayer .lb{stroke-dasharray:6 4;opacity:.75}
+#lightsLayer .ld{stroke-dasharray:2 5;opacity:.5}
+#lightsLayer .lpt circle{fill:rgba(242,193,78,.25);stroke:#f2c14e;stroke-width:1.5;vector-effect:non-scaling-stroke}
+#lightPop{position:fixed;z-index:30;background:rgba(31,28,23,.98);border:1px solid var(--line);border-radius:10px;padding:8px;min-width:240px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+#lightPop .row{margin-bottom:6px;display:flex;align-items:center;gap:6px}
+html[data-theme=light] #lightPop{background:rgba(251,248,242,.97)}

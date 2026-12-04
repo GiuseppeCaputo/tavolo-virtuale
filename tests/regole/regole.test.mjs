@@ -85,6 +85,18 @@ test('pedine: il Master le crea, il giocatore cambia solo PF e simili della sua,
   await assertFails(deleteDoc(doc(db('p2'), T + '/tokens/marco')));
 });
 
+test('luci: punti luce del Master (li vedono tutti), luce sulla pedina del giocatore', async () => {
+  await assertSucceeds(setDoc(doc(db('gm'), T + '/scenes/S1/lights/l1'), { x: 100, y: 200, b: 6, d: 6 }));
+  await assertSucceeds(getDoc(doc(db('p1'), T + '/scenes/S1/lights/l1')));
+  await assertFails(getDoc(doc(db('x'), T + '/scenes/S1/lights/l1')));
+  await assertFails(setDoc(doc(db('p1'), T + '/scenes/S1/lights/l2'), { x: 1, y: 1, b: 6, d: 6 }));
+  await assertFails(setDoc(doc(db('gm'), T + '/scenes/S1/lights/l3'), { x: 1, y: 1, b: 6, d: 6, colore: 'rosso' }));
+  await assertSucceeds(updateDoc(doc(db('p1'), T + '/tokens/marco'), { luce: { b: 6, d: 6 } }));
+  await assertFails(updateDoc(doc(db('p1'), T + '/tokens/marco'), { luce: { b: 99, d: 6 } }));
+  await assertFails(updateDoc(doc(db('p1'), T + '/tokens/marco'), { luce: { b: 6, d: 6, x: 1 } }));
+  await assertFails(updateDoc(doc(db('p2'), T + '/tokens/marco'), { luce: { b: 6, d: 6 } }));
+});
+
 test('pedine dei giocatori: ognuno crea, cambia (nome, immagine, taglia) ed elimina le sue, nella scena in onda', async () => {
   const mia = { name: 'Brakkar', color: '', x: 2, y: 2, size: 1, owner: 'p1', scene: 'S1', hp: 10, maxHp: 10, createdAt: 1 };
   await assertSucceeds(setDoc(doc(db('p1'), T + '/tokens/b1'), mia));

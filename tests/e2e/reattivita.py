@@ -39,7 +39,10 @@ with sync_playwright() as p:
       for(let i=0;i<40;i++) b.set(f.doc(f.db,'tables',s.tid,'library','m'+i),{name:'Mostro '+i,size:1,maxHp:30,hd:'2d8',hidden:true,folder:i%3?'Cartella '+(i%4):'',createdAt:i,color:''});
       await b.commit();
       const l=[];for(let i=0;i<60;i++) l.push({name:(i<40?'Goblin ':'Scheletro ')+i,color:'',x:2+i%12,y:2+Math.floor(i/12)*2,size:1,owner:'',hp:150,maxHp:300,ca:12,bars:[{n:'Ki',c:'#3a7bd5',v:3,m:5,vis:true}],hidden:i%4===0,scene:s.S.scene});
-      await s.hooks.createTokens(l);})""")
+      await s.hooks.createTokens(l);
+      // scena buia con 6 punti luce (le luci si ridisegnano a ogni movimento e tremolano)
+      await f.setDoc(f.doc(f.db,...s.sp('board','main')),{luce:'buia'},{merge:true});
+      for(let i=0;i<6;i++) await f.setDoc(f.doc(f.db,...s.sp('lights','L'+i)),{x:100+i*220,y:300,b:6,d:6});})""")
     A.wait_for_timeout(3000)
     cdp=ctx.new_cdp_session(A); cdp.send('Emulation.setCPUThrottlingRate',{'rate':4})
     A.evaluate("""window.__t=async(act,cond,max)=>{max=max||5000;const t0=performance.now();await act();

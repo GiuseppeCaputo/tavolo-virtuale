@@ -10,6 +10,7 @@ import { setPubTokens, setPrivTokens, setHidTokens } from './pedine.js';
 import { setRolls, setGmRolls } from './dadi.js';
 import './menu.js';
 import { setWallsData, setSecretsData } from './muri.js';
+import { setLightsData } from './luci.js';
 import { setPropsData } from './oggetti.js';
 import { setDrawsData, setPingsData } from './disegni.js';
 import { setFogData } from './nebbia.js';
@@ -107,7 +108,7 @@ export function switchScene(sid) {
   if (isGm()) saveScene(sid);
   // svuota subito ciò che si vedeva della scena precedente
   S.board = Object.assign({}, DEFAULT_BOARD);
-  setWallsData([]); if (isGm()) setSecretsData({}); setPropsData([]); setDrawsData([]); setPingsData([], true);
+  setWallsData([]); if (isGm()) setSecretsData({}); setPropsData([]); setDrawsData([]); setPingsData([], true); setLightsData([]);
   emit('scena');
   // per i giocatori, un errore qui è quasi sempre la scena appena tolta dall'onda: ci si ricollega da soli
   const sub = (ref, fn) => unsub.push(onSnapshot(ref, fn, isGm() ? fail : () => {}));
@@ -123,6 +124,7 @@ export function switchScene(sid) {
   sub(collection(db, ...sp('props')), s => setPropsData(docs(s)));
   sub(collection(db, ...sp('draws')), s => setDrawsData(docs(s)));
   sub(collection(db, ...sp('pings')), s => setPingsData(docs(s)));
+  sub(collection(db, ...sp('lights')), s => setLightsData(docs(s)));
   // i giocatori ricevono solo le pedine della scena in onda e quelle presenti in tutte le scene
   if (!isGm()) sub(query(collection(db, ...T('tokens')), where('scene', 'in', [sid, '*'])), s => setPubTokens(docs(s)));
 }

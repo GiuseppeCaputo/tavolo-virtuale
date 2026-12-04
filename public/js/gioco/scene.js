@@ -6,7 +6,7 @@ import { db, doc, collection, getDocs, updateDoc, writeBatch, storage, storageRe
 import { $, S, tid, isGm, on, toast, errMsg, esc, confirmInline, hooks } from './stato.js';
 
 // raccolte che appartengono a una scena
-export const SCENE_COLS = ['board', 'fog', 'walls', 'secretWalls', 'props', 'draws', 'pings', 'combat', 'combatGm', 'combatReq', 'rulers'];
+export const SCENE_COLS = ['board', 'lights', 'fog', 'walls', 'secretWalls', 'props', 'draws', 'pings', 'combat', 'combatGm', 'combatReq', 'rulers'];
 const sref = (sid, ...p) => doc(db, 'tables', tid, 'scenes', sid, ...p);
 const key = 'tv_scene_' + tid;
 export const savedScene = () => { try { return sessionStorage.getItem(key); } catch (e) { return null; } };

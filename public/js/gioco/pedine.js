@@ -20,6 +20,7 @@ import { cleanConds, condIconsHTML } from './condizioni.js';
 import { cleanDs, dsHTML } from './tirimorte.js';
 import { openTokMenu, refreshTokMenu } from './menupedina.js';
 import { walk2D, tokAppear, tokGone } from './animazioni.js';
+import { lightRowHTML, bindLightRow } from './luci.js';
 
 export const groupOf = t => t && t.grp ? S.tokens.filter(o => o.grp === t.grp) : (t ? [t] : []);
 export const canMove = t => isGm() || (!t.hidden && (t.owner === S.user.uid || (!!t.grp && groupOf(t).some(o => o.owner === S.user.uid && !o.hidden))));
@@ -90,6 +91,7 @@ function pubForm(t) {
   if (t.createdAt) o.createdAt = t.createdAt;
   if (!hideName && !isPlayer(t.owner)) o.nv = true;            // nome della creatura mostrato ai giocatori
   if (t.img) { o.img = t.img; o.imgPath = t.imgPath || ''; }   // immagine: il Master, o il giocatore sulla sua pedina
+  if (t.luce && (t.luce.b > 0 || t.luce.d > 0)) o.luce = { b: t.luce.b, d: t.luce.d };   // luce che porta con sé (luci.js)
   if (isPlayer(t.owner) && t.maxHp > 0) {
     if (t.hpHide) o.hpHide = true; else { o.hp = t.hp ?? 0; o.maxHp = t.maxHp; }
   }
@@ -533,7 +535,7 @@ function renderEditor() {
       '<div class="row imgRow"><label>Immagine</label><img class="thumb" id="eThumb" alt="" hidden>' +
       '<label class="btn" style="min-width:0;margin:0">🖼 Scegli…<input type="file" id="eImg" accept="image/*" hidden></label>' +
       '<button class="btn danger" id="eImgDel" title="Togli l\'immagine">✕</button></div>' +
-      '<div class="row"><label>Taglia</label>' + sizeSelect('eSize') + '</div>' +
+      '<div class="row"><label>Taglia</label>' + sizeSelect('eSize') + '</div>' + lightRowHTML() +
       '<div class="row"><button class="btn wide" id="eChar">📜 Scheda del personaggio</button></div>' +
       '<div id="barsEd"></div><p class="small muted">Condizioni: tasto destro sulla pedina.</p>' +
       '<div class="row" style="margin-top:8px"><button class="btn danger" id="eDel" style="margin-left:auto">🗑 Elimina la mia pedina</button></div>';
@@ -545,6 +547,7 @@ function renderEditor() {
     q('#eColor').onchange = e => { set({ color: e.target.value }); q('#eColorDef').hidden = false; };
     q('#eColorDef').onclick = () => { set({ color: '' }); q('#eColorDef').hidden = true; q('#eColor').value = tokColor(Object.assign({}, t, { color: '' })); };
     q('#eSize').onchange = e => set({ size: Number(e.target.value) });
+    bindLightRow(ed, t, set);
     q('#eChar').onclick = () => hooks.openCharSheet && hooks.openCharSheet(t.id);
     q('#eImg').onchange = async e => {
       const file = e.target.files[0]; e.target.value = '';
@@ -570,7 +573,7 @@ function renderEditor() {
       '<button class="btn danger" id="eImgDel" title="Togli l\'immagine">✕</button></div>' +
       (t.mon ? '<div class="row"><label style="min-width:0"><input type="checkbox" id="eImgAll" checked> Usa l\'immagine per tutte le creature di questo tipo</label></div>' +
         '<div class="row"><button class="btn wide" id="eSheet">📖 Scheda della creatura e tiri</button></div>' : '') +
-      '<div class="row"><label>Taglia</label>' + sizeSelect('eSize') + '</div>' +
+      '<div class="row"><label>Taglia</label>' + sizeSelect('eSize') + '</div>' + lightRowHTML() +
       '<div class="row"><label>Controllata da</label><select id="eOwner">' + opts + '</select></div>' +
       (isPlayer(t.owner) ? '' : '<div class="row"><label style="min-width:0"><input type="checkbox" id="eNv"> Nome visibile ai giocatori</label></div>') +
       '<div class="row"><label style="min-width:0"><input type="checkbox" id="eAll"> Presente in tutte le scene (PG, compagni)</label></div>' +
@@ -619,6 +622,7 @@ function renderEditor() {
     ed.querySelector('#eCa').onchange = e => set({ ca: e.target.value === '' ? '' : Math.max(0, Math.min(50, Math.round(Number(e.target.value) || 0))) });
     // da minuscola a più grande: torna su una casella intera
     ed.querySelector('#eSize').onchange = e => { const v = Number(e.target.value); set(v >= 1 ? { size: v, x: Math.floor(t.x), y: Math.floor(t.y) } : { size: v }); };
+    bindLightRow(ed, t, set);
     // assegnata a un giocatore: deve vederla per poterla muovere, quindi diventa visibile (anche il nome)
     ed.querySelector('#eOwner').onchange = e => {
       const f = { owner: e.target.value };

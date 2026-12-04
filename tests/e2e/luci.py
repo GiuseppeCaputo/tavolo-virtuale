@@ -1,0 +1,64 @@
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from percorsi import *
+from playwright.sync_api import sync_playwright
+import json
+F=FAKE
+def routes(pg):
+    def mk(f): return lambda route: route.fulfill(path=F+f, headers={'Content-Type':'application/javascript'})
+    for name,f in [('firebase-app.js','fake-app.js'),('firebase-auth.js','fake-auth.js'),('firebase-firestore.js','fake-firestore.js'),('firebase-storage.js','fake-storage.js'),('firebase-functions.js','fake-functions.js')]: pg.route('**/firebasejs/*/'+name, mk(f))
+    pg.route('**/functions/*.js', lambda route: route.fulfill(path=FUNC+route.request.url.split('/')[-1], headers={'Content-Type':'application/javascript','Access-Control-Allow-Origin':'*'}))
+    pg.route('**/three@0.160.0/build/three.module.min.js', lambda route: route.fulfill(path=THREE, headers={'Content-Type':'application/javascript','Access-Control-Allow-Origin':'*'}))
+    pg.route('**/fonts.googleapis.com/**', lambda route: route.fulfill(body='', headers={'Content-Type':'text/css'}))
+def reg(pg,name,email):
+    pg.click('[data-auth=register]');pg.fill('#aName',name);pg.fill('#aEmail',email);pg.fill('#aPass','segreta1');pg.fill('#aPass2','segreta1');pg.click('#authSubmit');pg.wait_for_timeout(900)
+def scr(pg,wx,wy):   # punto della mappa -> schermo
+    return pg.evaluate(f"(()=>{{const r=document.getElementById('viewport').getBoundingClientRect();const m=document.getElementById('world').style.transform.match(/translate\\(([-\\d.]+)px, ?([-\\d.]+)px\\) scale\\(([\\d.]+)\\)/);return [r.left+ +m[1]+{wx}*m[3], r.top+ +m[2]+{wy}*m[3]]}})()")
+def tool(pg,sel):
+    pg.click('#toolBtn'); pg.wait_for_timeout(100)
+    if not pg.is_visible(sel): pg.click('.mgrp[data-g=walls] .mhead')
+    pg.click(sel); pg.wait_for_timeout(100)
+def walls_db(pg): return pg.evaluate("Object.entries(JSON.parse(localStorage.fakeDb)).filter(([k])=>/\\/walls\\//.test(k)).map(([k,v])=>[k.split('/').pop(),v.t,v.open,v.locked])")
+def secrets_db(pg): return pg.evaluate("Object.keys(JSON.parse(localStorage.fakeDb)).filter(k=>/secretWalls/.test(k)).length")
+with sync_playwright() as p:
+    b=p.chromium.launch(**CHROME); ctx=b.new_context(viewport={'width':1300,'height':800}); ctx.add_init_script(NOANIM); errs=[]
+    A=ctx.new_page(); A.on('pageerror',lambda e:errs.append('A '+str(e))); routes(A); A.goto('http://localhost:8123/'); A.evaluate("localStorage.clear()"); A.reload(); A.wait_for_timeout(500)
+    reg(A,'Giuseppe','g@t.it'); A.fill('#newTableName','La Cripta');A.click('#newTableForm button');A.wait_for_timeout(700);A.click('#mkInv');A.wait_for_timeout(400)
+    url=A.inner_text('#invUrl')
+    B=ctx.new_page(); B.on('pageerror',lambda e:errs.append('B '+str(e))); routes(B); B.goto(url); B.wait_for_timeout(500); reg(B,'Marco','m@t.it'); B.click('#joinBtn'); B.wait_for_timeout(700)
+    A.click('#playLink'); A.wait_for_timeout(1200); B.click('#playLink'); B.wait_for_timeout(1200)
+    def col(pg,c): return pg.evaluate("Object.entries(JSON.parse(localStorage.fakeDb)).filter(([k])=>k.split('/').slice(-2,-1)[0]==='%s').map(([k,v])=>Object.assign({_id:k.split('/').pop()},v))"%c)
+    def toks(pg): return pg.evaluate("[...document.querySelectorAll('#tokens .token')].map(e=>[e.querySelector('.nm').textContent, e.querySelector('.bars').innerText.replace(/\\n/g,' | '), e.classList.contains('hiddenTok')])")
+    def cam(): return A.evaluate("import('/js/gioco/stato.js').then(s=>[Math.round(s.S.cam.x),Math.round(s.S.cam.y)])")
+    ntok=lambda pg: pg.locator('#tokens .token').count()
+
+    # ---- Luci in 2D: illuminazione della scena, punti luce del Master, luce delle pedine, muri che fanno ombra
+    g=A.evaluate("import('/js/gioco/stato.js').then(s=>{const g=s.grid();return [g.ox,g.oy,g.size]})"); ox,oy,gs=g
+    uid=[m['_id'] for m in col(A,'members') if m.get('role')=='player'][0]
+    # alfa dell'oscurità (0–255) nel centro della casella (cx, cy)
+    dark=lambda P,cx,cy: P.evaluate("([x,y])=>{const c=document.getElementById('lightCv'),b=c.width/parseFloat(c.style.width);return c.getContext('2d').getImageData(Math.floor(x*b),Math.floor(y*b),1,1).data[3]}",[ox+(cx+.5)*gs,oy+(cy+.5)*gs])
+    print('scena luminosa: oscurità',dark(B,3,3)); assert dark(B,3,3)==0
+    A.click('[data-pane=pMap]'); A.select_option('#lightLevel','buia'); A.wait_for_timeout(900)
+    print('buia: giocatore',dark(B,3,3),'| Master',dark(A,3,3)); assert 200<=dark(B,3,3)<=230 and 90<=dark(A,3,3)<=120
+    # punto luce del Master (torcia: 6 m intensa + 6 m fioca = 4 + 4 caselle) al centro della casella (10,6)
+    tool(A,'[data-tool=light]'); x,y=scr(A,ox+10.5*gs,oy+6.5*gs); A.mouse.click(x,y); A.wait_for_timeout(1000)
+    print('punto luce:',[(round(l['x']),round(l['y']),l['b'],l['d']) for l in col(A,'lights')],'| finestra',A.is_visible('#lightPop')); assert len(col(A,'lights'))==1 and A.is_visible('#lightPop')
+    near,dim,far=dark(B,12,6),dark(B,16,6),dark(B,20,6)
+    print('dalla luce: 2 caselle',near,'| 6 caselle (fioca)',dim,'| 10 caselle',far); assert near<15 and 80<dim<140 and far>200
+    # un muro tra la luce e la casella (13,6): ombra dietro il muro, luce davanti
+    A.evaluate("""([ox,oy,gs])=>Promise.all([import('/js/firebase.js'),import('/js/gioco/stato.js')]).then(([f,s])=>f.setDoc(f.doc(f.db,...s.sp('walls','w1')),{t:'wall',x1:ox+12*gs,y1:oy+3*gs,x2:ox+12*gs,y2:oy+10*gs,open:false,locked:false}))""",[ox,oy,gs]); B.wait_for_timeout(900)
+    print('muro: davanti',dark(B,11,6),'| dietro',dark(B,13,6)); assert dark(B,11,6)<15 and dark(B,13,6)>200
+    # porta aperta nello stesso punto: la luce passa
+    A.evaluate("""([ox,oy,gs])=>Promise.all([import('/js/firebase.js'),import('/js/gioco/stato.js')]).then(([f,s])=>f.setDoc(f.doc(f.db,...s.sp('walls','w1')),{t:'door',x1:ox+12*gs,y1:oy+3*gs,x2:ox+12*gs,y2:oy+10*gs,open:true,locked:false}))""",[ox,oy,gs]); B.wait_for_timeout(900)
+    print('porta aperta: dietro',dark(B,13,6)); assert dark(B,13,6)<15
+    # cambiare il punto luce dalla sua finestra: lanterna (9 + 9 m)
+    A.select_option('#lpPre','lanterna'); A.wait_for_timeout(800); l=col(A,'lights')[0]; print('lanterna:',l['b'],l['d']); assert (l['b'],l['d'])==(9,9)
+    print('lanterna, 5 caselle:',dark(B,15,6)); assert dark(B,15,6)<15
+    A.click('#lpDel'); A.wait_for_timeout(800); assert col(A,'lights')==[] and dark(B,12,6)>200
+    A.keyboard.press('Escape')
+    # il giocatore accende una torcia sulla sua pedina: la luce la segue
+    A.evaluate("""([u])=>import('/js/gioco/stato.js').then(s=>s.hooks.createTokens([{name:'Brakkar',color:'',x:4,y:12,size:1,owner:u,hp:30,maxHp:30,bars:[],hidden:false,scene:s.S.scene}]))""",[uid]); A.wait_for_timeout(1200)
+    B.click('[data-pane=pTok]'); B.click('#tlist .titem:has-text("Brakkar")'); B.wait_for_timeout(300); B.select_option('#eLight','torcia'); B.wait_for_timeout(1200)
+    t=[t for t in col(A,'tokens') if t.get('owner')][0]; print('torcia sulla pedina:',t.get('luce'),'| intorno',dark(A,6,12),dark(B,6,12)); assert t.get('luce')=={'b':6,'d':6} and dark(B,6,12)<15
+    # scena fioca: dove non arriva luce è luce fioca (metà oscurità)
+    A.select_option('#lightLevel','fioca'); A.wait_for_timeout(900)
+    print('fioca: lontano',dark(B,20,2),'| vicino alla torcia',dark(B,5,12)); assert 90<dark(B,20,2)<130 and dark(B,5,12)<15
+    print('errori',errs); assert not errs; b.close()

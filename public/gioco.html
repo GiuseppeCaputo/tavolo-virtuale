@@ -20,6 +20,8 @@
       <canvas id="gridCv"></canvas>
       <canvas id="fogCv"></canvas>
       <svg id="propsLayer" xmlns="http://www.w3.org/2000/svg"></svg>
+      <canvas id="lightCv"></canvas>
+      <svg id="lightsLayer" xmlns="http://www.w3.org/2000/svg"></svg>
       <svg id="drawsLayer" xmlns="http://www.w3.org/2000/svg"></svg>
       <svg id="wallsLayer" xmlns="http://www.w3.org/2000/svg"></svg>
       <div id="tokens"></div>
@@ -66,6 +68,7 @@
               <div class="mi" data-tool="wall" data-wt="window" data-label="🪟 Finestra">Traccia finestra</div>
               <div class="mi" data-tool="wall" data-wt="secret" data-label="🕳 Porta segreta">Traccia porta segreta</div>
               <div class="mi" data-tool="walledit" data-label="🧱 Modifica muri">Modifica / elimina muri</div>
+              <div class="mi" data-tool="light" data-label="💡 Luce">💡 Punto luce (clic sulla mappa)</div>
               <div class="mi danger" id="wallsClear">Cancella tutti i muri</div>
             </div>
           </div>
@@ -189,6 +192,9 @@
       <h3>Senza immagine</h3>
       <div class="row"><label>Misure (px)</label><input type="number" id="gW" placeholder="larg."><input type="number" id="gH" placeholder="alt."><button class="btn" id="gWHBtn">OK</button></div>
       <p class="small muted">Una casella della griglia vale 1,5 m (regole 2024).</p>
+      <h3>Illuminazione</h3>
+      <div class="row"><select id="lightLevel" style="flex:1"></select></div>
+      <p class="small muted">Fioca o buia: si vede la luce di torce, candele e focolari (oggetti 3D), delle pedine con «Luce» nella loro scheda e dei punti luce (✋ ▾ → Muri e porte → 💡 Luce). I muri e le porte chiuse fermano la luce.</p>
       <h3>Nebbia di guerra</h3>
       <div class="row"><label style="min-width:0"><input type="checkbox" id="fogOn"> Attiva la nebbia in questa scena</label></div>
       <p class="small muted">Usa ☀️ Rivela e 🌑 Copri dal menu ✋ ▾ → Nebbia di guerra e trascina sulla mappa. Tu la vedi trasparente, i giocatori nera. Mostri e PNG coperti dalla nebbia vengono nascosti ai giocatori in automatico.</p>
@@ -239,6 +245,7 @@
   </aside>
 </div>
 <div id="wallPop" hidden></div>
+<div id="lightPop" hidden></div>
 <div id="propSel" hidden><span id="psName"></span><button class="btn" id="psL" title="Ruota a sinistra di 45°">↺</button><button class="btn" id="psR" title="Ruota a destra di 45°">↻</button><button class="btn" id="psS" title="Più piccolo">−</button><button class="btn" id="psB" title="Più grande">＋</button><button class="btn" id="psC" title="Duplica (Ctrl+D)">⧉</button><button class="btn danger" id="psD" title="Elimina (Canc)">🗑</button></div>
 <div id="rollPops"></div>
 <div id="toast"></div>
