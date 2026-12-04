@@ -63,15 +63,19 @@ with sync_playwright() as p:
     A.evaluate("import('/js/gioco/pedine.js').then(p=>import('/js/gioco/stato.js').then(s=>p.deleteTokens([s.S.tokens.find(t=>t.name==='Lupo').id])))"); B.wait_for_timeout(300)
     gone=B.locator('#tokens .token.gone').count(); B.wait_for_timeout(700); after=B.locator('#tokens .token.gone').count()
     print('scomparsa: svanisce',gone,'→ poi tolta',after); assert gone==1 and after==0
-    # 2) inizio del turno: anello sotto la pedina di turno e «È il tuo turno!» al suo giocatore
+    # 2) inizio del turno: «È il tuo turno!» al suo giocatore (l'anello sotto la pedina è stato tolto)
     pc=tid_of('Brakkar')
     B.evaluate("(id)=>import('/js/gioco/stato.js').then(s=>{s.S.turnToks=new Set([id]);s.emit('turno')})",pc); B.wait_for_timeout(150)
-    print('turno: anello',B.locator('#tokens .turnRing').count(),'| avviso',B.locator('.turnBanner').count() and B.inner_text('.turnBanner')); assert B.locator('#tokens .turnRing').count()==1 and B.inner_text('.turnBanner')=='È il tuo turno!'
-    B.wait_for_timeout(2400); assert B.locator('.turnBanner').count()==0 and B.locator('.turnRing').count()==0
-    # 3) nebbia che sfuma quando il Master svela una zona
+    print('turno: avviso',B.locator('.turnBanner').count() and B.inner_text('.turnBanner'),'| anelli',B.locator('.turnRing').count()); assert B.inner_text('.turnBanner')=='È il tuo turno!' and B.locator('.turnRing').count()==0
+    B.wait_for_timeout(2400); assert B.locator('.turnBanner').count()==0
+    # 3) nebbia che sfuma: la casella svelata passa da coperta a trasparente in mezzo secondo, sullo stesso disegno (nessuna copia sovrapposta)
+    fogA=lambda P,cx,cy: P.evaluate("([x,y])=>document.getElementById('fogCv').getContext('2d').getImageData(x,y,1,1).data[3]",[int(ox+(cx+.5)*gs),int(oy+(cy+.5)*gs)])
+    ncv=lambda P: P.locator('#world canvas').count()
     A.evaluate("Promise.all([import('/js/firebase.js'),import('/js/gioco/stato.js')]).then(([f,s])=>f.setDoc(f.doc(f.db,...s.sp('fog','main')),{on:true,cells:['8,8','9,8']}))"); B.wait_for_timeout(1200)
-    A.evaluate("Promise.all([import('/js/firebase.js'),import('/js/gioco/stato.js')]).then(([f,s])=>f.setDoc(f.doc(f.db,...s.sp('fog','main')),{on:true,cells:['8,8','9,8','10,8','11,8']}))"); B.wait_for_timeout(150)
-    ff=B.locator('#world .fogFade').count(); B.wait_for_timeout(800); print('nebbia che sfuma:',ff,'→',B.locator('#world .fogFade').count()); assert ff==1 and B.locator('#world .fogFade').count()==0
+    c0=ncv(B); a0=fogA(B,10,8)
+    A.evaluate("Promise.all([import('/js/firebase.js'),import('/js/gioco/stato.js')]).then(([f,s])=>f.setDoc(f.doc(f.db,...s.sp('fog','main')),{on:true,cells:['8,8','9,8','10,8','11,8']}))"); B.wait_for_timeout(230)
+    a1=fogA(B,10,8); c1=ncv(B); B.wait_for_timeout(700); a2=fogA(B,10,8)
+    print('nebbia sulla casella svelata (opacità 0–255): prima',a0,'| durante',a1,'| dopo',a2,'| disegni',c0,c1); assert a0==255 and 0<a1<255 and a2==0 and c0==c1
     A.evaluate("Promise.all([import('/js/firebase.js'),import('/js/gioco/stato.js')]).then(([f,s])=>f.setDoc(f.doc(f.db,...s.sp('fog','main')),{on:false,cells:[]}))"); B.wait_for_timeout(900)
     # 4) cambio di scena: il giocatore vede la dissolvenza
     A.evaluate("Promise.all([import('/js/firebase.js'),import('/js/gioco/stato.js')]).then(async([f,s])=>{await f.setDoc(f.doc(f.db,'tables',s.tid,'scenes','sc2'),{name:'Scena 2',order:1,createdAt:2});await f.updateDoc(f.doc(f.db,'tables',s.tid),{active:'sc2'})})"); B.wait_for_timeout(250)
@@ -85,5 +89,5 @@ with sync_playwright() as p:
     A.evaluate("Promise.all([import('/js/firebase.js'),import('/js/gioco/stato.js')]).then(([f,s])=>f.updateDoc(f.doc(f.db,'tables',s.tid),{active:s.S.scene}))"); B.wait_for_timeout(1500)
     A.evaluate("import('/js/gioco/pedine.js').then(p=>import('/js/gioco/stato.js').then(s=>{const t=s.S.tokens.find(t=>t.name==='Brakkar');p.moveTo(t,9,8)}))"); B.wait_for_timeout(200)
     B.evaluate("(id)=>import('/js/gioco/stato.js').then(s=>{s.S.turnToks=new Set();s.emit('turno');s.S.turnToks=new Set([id]);s.emit('turno')})",pc); B.wait_for_timeout(100)
-    print('spente: scivolata',walk(B,'Brakkar'),'| anello',B.locator('.turnRing').count()); assert walk(B,'Brakkar')==[] and B.locator('.turnRing').count()==0
+    print('spente: scivolata',walk(B,'Brakkar'),'| avviso',B.locator('.turnBanner').count()); assert walk(B,'Brakkar')==[] and B.locator('.turnBanner:visible').count()==0
     print('errori',errs); assert not errs; b.close()

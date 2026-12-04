@@ -7,7 +7,7 @@ import { undoable } from './annulla.js';
 import { $, vp, S, isGm, grid, on, emit, tools, toast, errMsg, confirmInline, sp } from './stato.js';
 import { toWorld } from './camera.js';
 import { setTool } from './menu.js';
-import { fogFade } from './animazioni.js';
+import { animOn } from './animazioni.js';
 
 let rev = new Set(), revKey = null;
 const revealed = () => { const k = S.fog.cells; if (k !== revKey) { rev = new Set(k); revKey = k; } return rev; };
@@ -49,21 +49,43 @@ export function segVisible(w) {
 }
 
 /* ---------- disegno della nebbia ---------- */
-let lastKey = '', lastScene = null;
+// Quando il Master svela o copre delle caselle, ognuna sfuma in mezzo secondo (se le animazioni sono accese):
+// tutto sullo stesso disegno, una casella alla volta, senza copie sovrapposte (che facevano lampeggiare la mappa).
+const FADE_MS = 500;
+let lastKey = '', lastScene = null, prevCells = null, prevOn = false, raf = 0;
+const fades = new Map();                                    // casella → { t0, rev: true se svelata, false se coperta }
 function renderFog(force) {
   const b = S.board, g = grid(), f = S.fog;
   const key = [f.on, f.cells.length, f.cells.join(';'), b.w, b.h, g.size, g.ox, g.oy, isGm()].join('|');
   if (key === lastKey && !force) return;
-  const sameScene = lastScene === S.scene && lastKey !== '';
+  const same = lastScene === S.scene && lastKey !== '' && prevOn && f.on && prevCells;
   lastKey = key; lastScene = S.scene;
-  const cv = $('fogCv');
-  fogFade(cv, sameScene);                                   // la nebbia di prima svanisce sopra la nuova (animazioni.js)
-  cv.width = b.w; cv.height = b.h;
+  const cur = new Set(f.cells), now = performance.now();
+  if (same && animOn()) {
+    cur.forEach(c => { if (!prevCells.has(c)) fades.set(c, { t0: now, rev: true }); });
+    prevCells.forEach(c => { if (!cur.has(c)) fades.set(c, { t0: now, rev: false }); });
+  } else fades.clear();
+  prevCells = cur; prevOn = f.on;
+  drawFog();
+}
+function drawFog() {
+  cancelAnimationFrame(raf); raf = 0;
+  const b = S.board, g = grid(), f = S.fog, cv = $('fogCv');
+  if (cv.width !== b.w || cv.height !== b.h) { cv.width = b.w; cv.height = b.h; }
   const x = cv.getContext('2d'); x.clearRect(0, 0, b.w, b.h);
   if (!f.on) return;
   x.fillStyle = isGm() ? 'rgba(10,10,30,.5)' : '#0b0a08';
   x.fillRect(0, 0, b.w, b.h);
-  f.cells.forEach(c => { const [cx, cy] = c.split(',').map(Number); x.clearRect(g.ox + cx * g.size, g.oy + cy * g.size, g.size, g.size); });
+  const cell = c => { const [cx, cy] = c.split(',').map(Number); return [g.ox + cx * g.size, g.oy + cy * g.size, g.size, g.size]; };
+  f.cells.forEach(c => x.clearRect(...cell(c)));
+  const now = performance.now();
+  fades.forEach((d, c) => {
+    const k = (now - d.t0) / FADE_MS;
+    if (k >= 1) { fades.delete(c); return; }
+    const r = cell(c); x.clearRect(...r);
+    x.globalAlpha = d.rev ? 1 - k : k; x.fillRect(...r); x.globalAlpha = 1;
+  });
+  if (fades.size) raf = requestAnimationFrame(drawFog);
 }
 export function setFogData(f) {
   S.fog = { on: !!(f && f.on), cells: Array.isArray(f && f.cells) ? f.cells : [] };

@@ -2,11 +2,11 @@
 // Solo animazioni che vedono tutti e che dicono qualcosa al tavolo:
 //  - pedine che si spostano (2D): gli altri le vedono scivolare in linea retta (chi trascina no: è già lì);
 //  - pedine che compaiono (messe sulla mappa, rivelate) e che svaniscono (eliminate, nascoste);
-//  - inizio del turno: un anello che si allarga sotto la pedina di turno e «È il tuo turno!» a chi tocca;
-//  - nebbia che sfuma quando il Master svela o copre una zona;
+//  - inizio del turno: «È il tuo turno!» in alto a chi tocca;
+//  - nebbia che sfuma quando il Master svela o copre una zona (disegnata in nebbia.js);
 //  - cambio di scena in dissolvenza per i giocatori;
 //  - critici: il riquadro del tiro brilla d'oro con un 20 naturale, di rosso con un 1 (solo CSS, in dadi.js le classi).
-// Provata e tolta (4 dicembre): numeri dei danni e delle cure sopra le pedine.
+// Provati e tolti (4 dicembre): numeri dei danni e delle cure sopra le pedine, anello sotto la pedina di turno.
 import { $, S, grid, on, isGm } from './stato.js';
 import { view } from './barre.js';
 import { areaVisible } from './nebbia.js';
@@ -40,16 +40,6 @@ on('turno', () => {
   if (!key || key === lastTurn) { lastTurn = key; return; }
   lastTurn = key;
   if (!animOn()) return;
-  const layer = $('tokens'), g = grid();
-  ids.forEach(id => {
-    const el = layer.querySelector('.token[data-id="' + id + '"]'); if (!el) return;
-    const s = parseFloat(el.style.width) || g.size, r = document.createElement('div');
-    r.className = 'turnRing';
-    r.style.left = (parseFloat(el.style.left) + s / 2) + 'px'; r.style.top = (parseFloat(el.style.top) + s / 2) + 'px';
-    r.style.width = r.style.height = s * 1.1 + 'px';
-    r.addEventListener('animationend', () => r.remove());
-    layer.appendChild(r);
-  });
   // a chi tocca: un avviso in alto per un momento
   if (!isGm() && ids.some(id => { const t = S.tokens.find(k => k.id === id); return t && t.owner === S.user.uid; })) {
     const b = document.createElement('div'); b.className = 'turnBanner'; b.textContent = 'È il tuo turno!';
@@ -58,16 +48,7 @@ on('turno', () => {
   }
 });
 
-/* ---------- nebbia che sfuma ---------- */
-// prima di ridisegnare la nebbia: una copia di com'era sopra la nuova, che svanisce in mezzo secondo
-export function fogFade(cv, sameScene) {
-  if (!animOn() || !sameScene || !cv.width || !cv.height) return;
-  const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; c.className = 'fogFade';
-  c.getContext('2d').drawImage(cv, 0, 0);
-  cv.after(c);
-  requestAnimationFrame(() => requestAnimationFrame(() => { c.style.opacity = '0'; }));
-  setTimeout(() => c.remove(), 700);
-}
+/* ---------- nebbia che sfuma: in nebbia.js (ogni casella svelata o coperta sfuma da sola) ---------- */
 
 /* ---------- cambio di scena (giocatori) ---------- */
 let shownScene = null;
