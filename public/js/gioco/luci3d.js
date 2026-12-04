@@ -6,7 +6,7 @@
 // Si ricalcola solo quando serve (luci, muri, oggetti spostati, telecamera che si allontana): niente scatti.
 import { S, hooks, isGm, grid } from './stato.js';
 import { v3, k3 } from './modelli3d.js';
-import { level, sources, lightAt, PROP_LUCE } from './luci.js';
+import { level, sources, seenAt, dynOn, PROP_LUCE } from './luci.js';
 
 const POOL = 5, SHADOWS = 2;                       // luci vere al massimo (le più vicine alla telecamera), di cui con ombra
 const phone = () => matchMedia('(pointer: coarse)').matches;
@@ -102,7 +102,7 @@ export function applyLights3D(force) {
   Object.entries(v3.standees || {}).forEach(([id, st]) => {
     const t = S.tokens.find(x => x.id === id); if (!t) return;
     const s = (t.size || 1) * g.size, mine = !!t.owner && (S.members || []).some(mm => mm.id === t.owner && mm.role !== 'gm');
-    st.grp.visible = isGm() || !dark || mine || lightAt(g.ox + t.x * g.size + s / 2, g.oy + t.y * g.size + s / 2) >= .25;
+    st.grp.visible = isGm() || !dynOn() || mine || seenAt(g.ox + t.x * g.size + s / 2, g.oy + t.y * g.size + s / 2);
   });
 }
 hooks.lights3D = () => { v3.lightTexDirty = true; applyLights3D(true); };

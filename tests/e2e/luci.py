@@ -36,7 +36,8 @@ with sync_playwright() as p:
     # alfa dell'oscurità (0–255) nel centro della casella (cx, cy)
     dark=lambda P,cx,cy: P.evaluate("([x,y])=>{const c=document.getElementById('lightCv');if(!c.style.width)return 0;const b=c.width/parseFloat(c.style.width);return c.getContext('2d').getImageData(Math.floor(x*b),Math.floor(y*b),1,1).data[3]}",[ox+(cx+.5)*gs,oy+(cy+.5)*gs])
     print('scena luminosa: oscurità',dark(B,3,3)); assert dark(B,3,3)==0
-    A.click('[data-pane=pMap]'); A.select_option('#lightLevel','buia'); A.wait_for_timeout(900)
+    A.click('[data-pane=pMap]'); print('livello disattivato con la luce dinamica spenta:',A.is_disabled('#lightLevel')); assert A.is_disabled('#lightLevel')
+    A.check('#dynOn'); A.wait_for_timeout(500); A.select_option('#lightLevel','buia'); A.wait_for_timeout(900)
     print('buia: giocatore',dark(B,3,3),'| Master',dark(A,3,3)); assert dark(B,3,3)==255 and 90<=dark(A,3,3)<=120
     # punto luce del Master (torcia: 6 m intensa + 6 m fioca = 4 + 4 caselle) al centro della casella (10,6)
     tool(A,'[data-tool=light]'); x,y=scr(A,ox+10.5*gs,oy+6.5*gs); A.mouse.click(x,y); A.wait_for_timeout(1000)
@@ -93,4 +94,14 @@ with sync_playwright() as p:
     # scena fioca: dove non arriva luce è luce fioca (metà oscurità)
     A.click('[data-pane=pMap]'); A.select_option('#lightLevel','fioca'); A.wait_for_timeout(900)
     print('fioca: lontano',dark(B,20,2),'| vicino alla torcia',dark(B,5,12)); assert 115<dark(B,20,2)<140 and dark(B,5,12)<15
+    # linea di vista: la porta chiusa ferma la vista di Brakkar; l'Orco dietro la porta non si vede
+    A.evaluate("import('/js/gioco/stato.js').then(s=>{const t=s.S.tokens.find(t=>t.name==='Orco');s.hooks.changeTok(t.id,{x:14,y:6})})"); A.wait_for_timeout(600)
+    A.evaluate("Promise.all([import('/js/firebase.js'),import('/js/gioco/stato.js')]).then(([f,s])=>f.setDoc(f.doc(f.db,...s.sp('walls','w1')),{open:false},{merge:true}))"); B.wait_for_timeout(1000)
+    print('porta chiusa: dietro',dark(B,14,6),'| davanti',dark(B,8,9),'| pedine visibili',vis('x'),'| Master',dark(A,14,6)); assert dark(B,14,6)==255 and dark(B,8,9)<200 and vis('x')==1 and dark(A,14,6)<200
+    A.evaluate("Promise.all([import('/js/firebase.js'),import('/js/gioco/stato.js')]).then(([f,s])=>f.setDoc(f.doc(f.db,...s.sp('walls','w1')),{open:true},{merge:true}))"); B.wait_for_timeout(1000)
+    print('porta aperta: dietro',dark(B,14,6),'| pedine visibili',vis('x')); assert dark(B,14,6)<200 and vis('x')==2
+    # luce dinamica spenta: tutto come prima, niente buio e niente linea di vista
+    A.evaluate("Promise.all([import('/js/firebase.js'),import('/js/gioco/stato.js')]).then(([f,s])=>f.setDoc(f.doc(f.db,...s.sp('walls','w1')),{open:false},{merge:true}))"); A.wait_for_timeout(600)
+    A.click('[data-pane=pMap]'); A.uncheck('#dynOn'); A.wait_for_timeout(1000)
+    print('spenta: dietro la porta',dark(B,14,6),'| pedine visibili',vis('x')); assert dark(B,14,6)==0 and vis('x')==2
     print('errori',errs); assert not errs; b.close()

@@ -30,7 +30,9 @@ export const LIVELLI = { luminosa: 'Luminosa (giorno, all\'aperto)', fioca: 'Fio
 S.lights = [];
 export function setLightsData(list) { S.lights = list; emit('luci'); }
 const lref = id => doc(db, ...sp('lights', id));
-export const level = () => (S.board && LIVELLI[S.board.luce]) ? S.board.luce : 'luminosa';
+// «Luce dinamica e linea di vista» (scheda Mappa, per scena): spenta = tutto come prima (il Master usa la nebbia)
+export const dynOn = () => !!(S.board && S.board.dinamica);
+export const level = () => (dynOn() && LIVELLI[S.board.luce]) ? S.board.luce : 'luminosa';
 
 /* ---------- le sorgenti della scena ---------- */
 export function sources() {
@@ -118,11 +120,29 @@ function darkSources() {
     return { x: g.ox + t.x * g.size + s / 2, y: g.oy + t.y * g.size + s / 2, b: 0, d: t.scuro * m, dv: true };
   });
 }
-// i giocatori non vedono mostri e PNG al buio (le pedine dei personaggi sì)
+/* ---------- linea di vista (giocatori, con la luce dinamica accesa): solo ciò che vede la propria pedina ---------- */
+// i muri, le porte chiuse e le porte segrete fermano la vista; finestre, porte aperte, muretti e staccionate no
+function losPolys() {
+  if (isGm() || !dynOn()) return null;
+  const g = grid(), R = Math.hypot(S.board.w || 1, S.board.h || 1);
+  const mine = S.tokens.filter(t => t.owner === S.user.uid);
+  if (!mine.length) return null;                       // giocatore senza pedina in scena: nessun limite di vista
+  return mine.map(t => {
+    const s = (t.size || 1) * g.size;
+    return visPoly(g.ox + t.x * g.size + s / 2, g.oy + t.y * g.size + s / 2, R);
+  });
+}
+export function inSight(px, py) {
+  const P = losPolys();
+  return !P || P.some(p => inPoly(p, px, py));
+}
+// si vede (giocatori): in linea di vista e almeno in luce fioca
+export const seenAt = (px, py) => inSight(px, py) && lightAt(px, py) >= .25;
+// i giocatori non vedono mostri e PNG al buio o fuori dalla vista della loro pedina (le pedine dei personaggi sì)
 export function darkTok(el, t) {
-  const hide = !isGm() && level() !== 'luminosa' && !isPlayerTok(t) && (() => {
+  const hide = !isGm() && dynOn() && !isPlayerTok(t) && (() => {
     const g = grid(), s = (t.size || 1) * g.size;
-    return lightAt(g.ox + t.x * g.size + s / 2, g.oy + t.y * g.size + s / 2) < .25;
+    return !seenAt(g.ox + t.x * g.size + s / 2, g.oy + t.y * g.size + s / 2);
   })();
   el.classList.toggle('inDark', hide);
 }
@@ -146,12 +166,13 @@ function draw() {
   cv.style.width = b.w + 'px'; cv.style.height = b.h + 'px';
   const x = cv.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, W, H);
   drawMarks([]);
-  if (lv === 'luminosa') { darkTokens(); return; }
-  const A = DARK(), base = lv === 'fioca' ? .5 : 1;                       // quanto è scuro dove non arriva nessuna luce
+  const los = losPolys();
+  if (lv === 'luminosa' && !los) { darkTokens(); if (hooks.lights3D) hooks.lights3D(); return; }
+  const A = DARK(), base = lv === 'luminosa' ? 0 : lv === 'fioca' ? .5 : 1;   // quanto è scuro dove non arriva nessuna luce
   x.fillStyle = 'rgba(4,5,10,' + (A * base) + ')'; x.fillRect(0, 0, W, H);
   x.setTransform(k, 0, 0, k, 0, 0);
   x.globalCompositeOperation = 'destination-out';
-  const src = sources();
+  const src = lv === 'luminosa' ? [] : sources();
   src.forEach(s => {
     const R = s.b + s.d, rb = s.b, soft = Math.min(R * .12, grid().size * .4);
     const dimCut = lv === 'fioca' ? 0 : .5;                                 // nella luce fioca: quanto «toglie» di oscurità
@@ -164,7 +185,7 @@ function draw() {
     x.fillStyle = gr; x.fillRect(s.x - R, s.y - R, R * 2, R * 2); x.restore();
   });
   // scurovisione delle mie pedine (giocatori): fino a quella distanza il buio è luce fioca, la fioca è intensa
-  darkSources().forEach(s => {
+  (lv === 'luminosa' ? [] : darkSources()).forEach(s => {
     const R = s.d, P = visPoly(s.x, s.y, R + 2), cut = lv === 'fioca' ? 1 : .5;
     const gr = x.createRadialGradient(s.x, s.y, 0, s.x, s.y, R);
     gr.addColorStop(0, 'rgba(0,0,0,' + cut + ')'); gr.addColorStop(.92, 'rgba(0,0,0,' + cut + ')'); gr.addColorStop(1, 'rgba(0,0,0,0)');
@@ -172,6 +193,14 @@ function draw() {
     x.fillStyle = gr; x.fillRect(s.x - R, s.y - R, R * 2, R * 2); x.restore();
   });
   x.globalCompositeOperation = 'source-over';
+  // fuori dalla linea di vista della propria pedina: nero
+  if (los) {
+    const mk = document.createElement('canvas'); mk.width = W; mk.height = H;
+    const mx = mk.getContext('2d'); mx.fillStyle = '#04050a'; mx.fillRect(0, 0, W, H);
+    mx.setTransform(k, 0, 0, k, 0, 0); mx.globalCompositeOperation = 'destination-out'; mx.fillStyle = '#000';
+    los.forEach(P => { mx.beginPath(); P.forEach(([, px, py], i) => (i ? mx.lineTo(px, py) : mx.moveTo(px, py))); mx.closePath(); mx.fill(); });
+    x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(mk, 0, 0);
+  }
   drawMarks(src);
   darkTokens();
   if (hooks.lights3D) hooks.lights3D();                     // la vista 3D usa lo stesso disegno per il pavimento
@@ -192,14 +221,16 @@ function drawMarks(src) {
 ['pedine', 'muri', 'oggetti', 'luci', 'mappa', 'scena'].forEach(ev => on(ev, renderLights));
 
 /* ---------- illuminazione della scena (scheda Mappa) ---------- */
-const lvSel = $('lightLevel');
+const lvSel = $('lightLevel'), dynCb = $('dynOn');
 lvSel.innerHTML = Object.entries(LIVELLI).map(([k, n]) => '<option value="' + k + '">' + n + '</option>').join('');
-lvSel.onchange = async () => {
-  try { await setDoc(doc(db, ...sp('board', 'main')), { luce: lvSel.value }, { merge: true }); }
-  catch (er) { toast(errMsg(er), true); }
+const saveB = f => setDoc(doc(db, ...sp('board', 'main')), f, { merge: true }).catch(er => toast(errMsg(er), true));
+lvSel.onchange = () => saveB({ luce: lvSel.value });
+dynCb.onchange = () => saveB({ dinamica: dynCb.checked });
+const showLv = () => {
+  dynCb.checked = dynOn(); lvSel.disabled = !dynOn();
+  lvSel.value = (S.board && LIVELLI[S.board.luce]) ? S.board.luce : 'luminosa';
 };
-on('mappa', () => { lvSel.value = level(); });
-on('scena', () => { lvSel.value = level(); });
+on('mappa', showLv); on('scena', showLv);
 
 /* ---------- strumento «💡 Luce» del Master: clic per mettere un punto luce, clic su un punto per cambiarlo ---------- */
 const pop = $('lightPop');
