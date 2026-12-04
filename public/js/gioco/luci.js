@@ -3,7 +3,7 @@
 // candele, focolari…) e punti luce del Master (strumento «💡 Luce»). I muri, le porte segrete e le porte chiuse
 // fermano la luce; finestre, porte aperte, muretti e staccionate la lasciano passare.
 // Illuminazione della scena (scheda Mappa): luminosa (niente oscurità), fioca (tutto in luce fioca), buia.
-// I giocatori vedono l'oscurità nera; il Master la vede leggera, con i cerchi delle luci. In 3D: vista3d.js usa
+// I giocatori vedono l'oscurità nera; il Master la vede leggera. In 3D: vista3d.js usa
 // lo stesso disegno sul pavimento, lightAt() per le sagome e sources() per le luci vere.
 // Dati: board/main.luce della scena, lights/{id} {x, y, b, d} (pixel della mappa, metri), pedine: luce {b, d}.
 import { db, doc, collection, setDoc, deleteDoc } from '../firebase.js';
@@ -140,7 +140,7 @@ export function renderLights() { if (!raf) raf = setTimeout(draw, 16); }
 function draw() {
   raf = 0;
   const cv = $('lightCv'), b = S.board, lv = level();
-  const k = Math.min(1, 1400 / Math.max(b.w || 1, b.h || 1));             // disegno a risoluzione ridotta: bordi morbidi, poco lavoro
+  const k = Math.min(1, 1024 / Math.max(b.w || 1, b.h || 1));             // disegno a risoluzione ridotta: bordi morbidi, poco lavoro
   const W = Math.max(1, Math.round(b.w * k)), H = Math.max(1, Math.round(b.h * k));
   if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
   cv.style.width = b.w + 'px'; cv.style.height = b.h + 'px';
@@ -176,17 +176,13 @@ function draw() {
   darkTokens();
   if (hooks.lights3D) hooks.lights3D();                     // la vista 3D usa lo stesso disegno per il pavimento
 }
-// Master: cerchi tratteggiati delle luci (intensa e fioca) e i punti luce, che si cliccano con lo strumento «💡 Luce»
+// Master: i punti luce (💡), che si cliccano con lo strumento «💡 Luce»
 function drawMarks(src) {
   const sv = $('lightsLayer'); if (!sv) return;
   sv.innerHTML = '';
   if (!isGm() || level() === 'luminosa') return;
   const b = S.board; sv.setAttribute('width', b.w); sv.setAttribute('height', b.h);
   const g = grid();
-  src.forEach(s => {
-    if (s.b > 0) svgEl(sv, 'circle', { cx: s.x, cy: s.y, r: s.b, class: 'lb' });
-    svgEl(sv, 'circle', { cx: s.x, cy: s.y, r: s.b + s.d, class: 'ld' });
-  });
   S.lights.forEach(l => {
     const gg = svgEl(sv, 'g', { class: 'lpt', 'data-id': l.id, transform: 'translate(' + l.x + ',' + l.y + ')' });
     svgEl(gg, 'circle', { r: g.size * .28 });
@@ -242,43 +238,32 @@ on('strumento', () => { if (S.tool !== 'light') closePop(); });
 on('scena', closePop);
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !pop.hidden) { closePop(); if (S.tool === 'light') setTool('move'); } });
 
-/* ---------- «Luce» nella scheda della pedina ---------- */
+/* ---------- «Luce» nella scheda della pedina e nel menu del tasto destro (solo il Master): luce e scurovisione insieme ---------- */
 export function lightRowHTML() {
   const opts = Object.entries(LUCI).map(([k, v]) => '<option value="' + k + '">' + v[0] + ' (' + v[1] + ' + ' + v[2] + ' m)</option>').join('');
-  return '<div class="row"><label>Luce</label><select id="eLight"><option value="">Nessuna</option>' + opts + '<option value="custom">Personalizzata…</option></select></div>' +
-    '<div class="row" id="eLightC" hidden><label style="min-width:0">Intensa</label><input type="number" id="eLB" min="0" max="36" step="1.5" style="width:62px"> m' +
-    '<label style="min-width:0;margin-left:6px">Fioca</label><input type="number" id="eLD" min="0" max="36" step="1.5" style="width:62px"> m</div>';
+  return '<div class="row lrow"><label>Luce</label><div class="lcol">' +
+    '<select id="eLight" title="Luce che la pedina porta con sé"><option value="">💡 Nessuna luce</option>' + opts + '<option value="custom">Personalizzata…</option></select>' +
+    '<div class="lsub" id="eLightC" hidden><span>Intensa</span><input type="number" id="eLB" min="0" max="36" step="1.5"> m<span>Fioca</span><input type="number" id="eLD" min="0" max="36" step="1.5"> m</div>' +
+    '<select id="eDark" title="Scurovisione: il buio è luce fioca, la luce fioca è intensa"><option value="0">👁 Nessuna scurovisione</option><option value="18">👁 Scurovisione 18 m</option><option value="36">👁 Scurovisione 36 m</option><option value="custom">👁 Scurovisione personalizzata…</option></select>' +
+    '<div class="lsub" id="eDarkC" hidden><span>Scurovisione</span><input type="number" id="eDarkM" min="0" max="72" step="1.5"> m</div></div></div>';
 }
 export function bindLightRow(ed, t, set) {
-  const q = s => ed.querySelector(s), l = t.luce;
+  const q = s => ed.querySelector(s), l = t.luce, cl = (v, mx) => Math.max(0, Math.min(mx, Number(v) || 0));
   const pre = l ? Object.keys(LUCI).find(k => LUCI[k][1] === l.b && LUCI[k][2] === l.d) : '';
   q('#eLight').value = !l ? '' : (pre || 'custom');
   q('#eLightC').hidden = !(l && !pre);
   q('#eLB').value = l ? l.b : 6; q('#eLD').value = l ? l.d : 6;
-  const cl = v => Math.max(0, Math.min(36, Number(v) || 0));
+  const custom = () => set({ luce: { b: cl(q('#eLB').value, 36), d: cl(q('#eLD').value, 36) } });
   q('#eLight').onchange = e => {
     const v = e.target.value; q('#eLightC').hidden = v !== 'custom';
-    if (!v) set({ luce: null });
-    else if (v === 'custom') set({ luce: { b: cl(q('#eLB').value), d: cl(q('#eLD').value) } });
-    else set({ luce: { b: LUCI[v][1], d: LUCI[v][2] } });
+    if (!v) set({ luce: null }); else if (v === 'custom') custom(); else set({ luce: { b: LUCI[v][1], d: LUCI[v][2] } });
   };
-  q('#eLB').onchange = () => set({ luce: { b: cl(q('#eLB').value), d: cl(q('#eLD').value) } });
-  q('#eLD').onchange = () => set({ luce: { b: cl(q('#eLB').value), d: cl(q('#eLD').value) } });
-}
-
-/* ---------- «Scurovisione» nella scheda della pedina (solo il Master, come la luce) ---------- */
-export function darkRowHTML() {
-  return '<div class="row"><label>Scurovisione</label><select id="eDark"><option value="0">Nessuna</option><option value="18">18 m</option><option value="36">36 m</option><option value="custom">Personalizzata…</option></select>' +
-    '<input type="number" id="eDarkM" min="0" max="72" step="1.5" style="width:62px" hidden><span id="eDarkU" hidden>m</span></div>';
-}
-export function bindDarkRow(ed, t, set) {
-  const q = s => ed.querySelector(s), v = Number(t.scuro) || 0, pre = [0, 18, 36].includes(v);
-  q('#eDark').value = pre ? String(v) : 'custom'; q('#eDarkM').value = v || 18;
-  const show = c => { q('#eDarkM').hidden = !c; q('#eDarkU').hidden = !c; };
-  show(!pre);
+  q('#eLB').onchange = custom; q('#eLD').onchange = custom;
+  const dv = Number(t.scuro) || 0, dpre = [0, 18, 36].includes(dv);
+  q('#eDark').value = dpre ? String(dv) : 'custom'; q('#eDarkM').value = dv || 18; q('#eDarkC').hidden = dpre;
   q('#eDark').onchange = e => {
-    const c = e.target.value === 'custom'; show(c);
-    set({ scuro: c ? Math.max(0, Math.min(72, Number(q('#eDarkM').value) || 0)) : Number(e.target.value) });
+    const c = e.target.value === 'custom'; q('#eDarkC').hidden = !c;
+    set({ scuro: c ? cl(q('#eDarkM').value, 72) : Number(e.target.value) });
   };
-  q('#eDarkM').onchange = e => set({ scuro: Math.max(0, Math.min(72, Number(e.target.value) || 0)) });
+  q('#eDarkM').onchange = e => set({ scuro: cl(e.target.value, 72) });
 }

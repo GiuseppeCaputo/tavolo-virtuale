@@ -8,7 +8,7 @@ import { S, hooks, isGm, grid } from './stato.js';
 import { v3, k3 } from './modelli3d.js';
 import { level, sources, lightAt, PROP_LUCE } from './luci.js';
 
-const POOL = 6, SHADOWS = 3;                       // luci vere al massimo (le più vicine alla telecamera), di cui con ombra
+const POOL = 5, SHADOWS = 2;                       // luci vere al massimo (le più vicine alla telecamera), di cui con ombra
 const phone = () => matchMedia('(pointer: coarse)').matches;
 const baseOf = lv => lv === 'luminosa' ? 1 : lv === 'fioca' ? .38 : (isGm() ? .3 : 0);
 // altezza della fiamma sopra il pavimento (metri), per oggetto
@@ -17,12 +17,17 @@ const ALTEZZA = { candela: .3, candela_2: .3, candela_3: .3, candeliere: .35, ca
 
 export function initLights3D(T, sc, r, hemi, dl, dl2) {
   v3.amb = { hemi, dl, dl2, h0: hemi.intensity, d0: dl.intensity, d20: dl2.intensity };
-  r.shadowMap.enabled = false; r.shadowMap.type = T.PCFSoftShadowMap; r.shadowMap.autoUpdate = false;
+  // le ombre si accendono subito (sul PC): cambiarle dopo vorrebbe dire ricompilare tutti i materiali (lento)
+  r.shadowMap.enabled = !phone(); r.shadowMap.type = T.PCFShadowMap; r.shadowMap.autoUpdate = false;
   v3.pts = []; v3.fills = [];
+}
+// le luci vere si creano la prima volta che serve (scena fioca o buia): con la scena luminosa non costano niente
+function makePool() {
+  const T = v3.T, sc = v3.scene;
   for (let i = 0; i < POOL; i++) {
     const p = new T.PointLight(0xffb36b, 0, 10, 1.2);
     if (i < SHADOWS && !phone()) {
-      p.castShadow = true; p.shadow.mapSize.set(512, 512); p.shadow.bias = -0.002; p.shadow.normalBias = 0.03; p.shadow.camera.near = 0.1;
+      p.castShadow = true; p.shadow.mapSize.set(512, 512); p.shadow.bias = -0.002; p.shadow.normalBias = 0.03; p.shadow.camera.near = 0.1; p.shadow.radius = 3;
       const f = new T.PointLight(0xffb36b, 0, 10, 1.6); sc.add(f); v3.fills.push(f);       // rimbalzo, senza ombra
     }
     sc.add(p); v3.pts.push(p);
@@ -38,13 +43,8 @@ export function applyLights3D(force) {
   lastCam = [cam.x, cam.z];
   const T = v3.T, lv = level(), f = baseOf(lv), dark = lv !== 'luminosa', k = k3(), m = S.board;
   const a = v3.amb; a.hemi.intensity = a.h0 * f; a.dl.intensity = a.d0 * f; a.dl2.intensity = a.d20 * f;
-  // ombre: solo al buio o in penombra, sul PC
+  // ombre: solo al buio o in penombra, sul PC (con la scena luminosa le luci vere sono spente e le ombre non si rifanno)
   const wantSh = dark && !phone();
-  if (v3.renderer.shadowMap.enabled !== wantSh) {
-    v3.renderer.shadowMap.enabled = wantSh;
-    v3.scene.traverse(o => { if (o.material) [].concat(o.material).forEach(mm => { mm.needsUpdate = true; }); });
-    shKey = '';
-  }
   // chi fa ombra: muri e oggetti, tranne gli oggetti che fanno luce (la fiamma è dentro di loro); solo se cambiano
   const geoKey = wantSh + '|' + v3.wallsKey + '|' + v3.propsKey;
   if (wantSh && geoKey !== shKey) {
@@ -69,6 +69,7 @@ export function applyLights3D(force) {
   v3.darkMesh.visible = dark;
   if (dark && v3.lightTexDirty) { v3.darkMesh.material.map.needsUpdate = true; v3.lightTexDirty = false; }
   // luci vere sulle sorgenti più vicine alla telecamera
+  if (dark && !v3.pts.length) makePool();
   const props = S.props || [];
   const list = (dark ? sources() : []).map(s => {
     let y = 1.6;

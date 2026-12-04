@@ -20,7 +20,7 @@ import { cleanConds, condIconsHTML } from './condizioni.js';
 import { cleanDs, dsHTML } from './tirimorte.js';
 import { openTokMenu, refreshTokMenu } from './menupedina.js';
 import { walk2D, tokAppear, tokGone } from './animazioni.js';
-import { lightRowHTML, bindLightRow, darkRowHTML, bindDarkRow } from './luci.js';
+import { lightRowHTML, bindLightRow } from './luci.js';
 
 export const groupOf = t => t && t.grp ? S.tokens.filter(o => o.grp === t.grp) : (t ? [t] : []);
 export const canMove = t => isGm() || (!t.hidden && (t.owner === S.user.uid || (!!t.grp && groupOf(t).some(o => o.owner === S.user.uid && !o.hidden))));
@@ -574,7 +574,7 @@ function renderEditor() {
       '<button class="btn danger" id="eImgDel" title="Togli l\'immagine">✕</button></div>' +
       (t.mon ? '<div class="row"><label style="min-width:0"><input type="checkbox" id="eImgAll" checked> Usa l\'immagine per tutte le creature di questo tipo</label></div>' +
         '<div class="row"><button class="btn wide" id="eSheet">📖 Scheda della creatura e tiri</button></div>' : '') +
-      '<div class="row"><label>Taglia</label>' + sizeSelect('eSize') + '</div>' + lightRowHTML() + darkRowHTML() +
+      '<div class="row"><label>Taglia</label>' + sizeSelect('eSize') + '</div>' + lightRowHTML() +
       '<div class="row"><label>Controllata da</label><select id="eOwner">' + opts + '</select></div>' +
       (isPlayer(t.owner) ? '' : '<div class="row"><label style="min-width:0"><input type="checkbox" id="eNv"> Nome visibile ai giocatori</label></div>') +
       '<div class="row"><label style="min-width:0"><input type="checkbox" id="eAll"> Presente in tutte le scene (PG, compagni)</label></div>' +
@@ -623,7 +623,7 @@ function renderEditor() {
     ed.querySelector('#eCa').onchange = e => set({ ca: e.target.value === '' ? '' : Math.max(0, Math.min(50, Math.round(Number(e.target.value) || 0))) });
     // da minuscola a più grande: torna su una casella intera
     ed.querySelector('#eSize').onchange = e => { const v = Number(e.target.value); set(v >= 1 ? { size: v, x: Math.floor(t.x), y: Math.floor(t.y) } : { size: v }); };
-    bindLightRow(ed, t, set); bindDarkRow(ed, t, set);
+    bindLightRow(ed, t, set);
     // assegnata a un giocatore: deve vederla per poterla muovere, quindi diventa visibile (anche il nome)
     ed.querySelector('#eOwner').onchange = e => {
       const f = { owner: e.target.value };

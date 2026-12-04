@@ -6,6 +6,7 @@ import { $, S, isGm, hooks, toast } from './stato.js';
 import { renderCondEd, condList } from './condizioni.js';
 import { renderDsEd, dsCount, deathRollResult } from './tirimorte.js';
 import { roll } from './dadi.js';
+import { lightRowHTML, bindLightRow } from './luci.js';
 
 const menu = $('tokMenu'), sub = $('tokSub');
 let curId = null, curSub = '';
@@ -32,6 +33,8 @@ const CATS = [
   { id: 'sheet', label: '📜 Scheda del personaggio', show: t => !t.mon, act: t => hooks.openCharSheet && hooks.openCharSheet(t.id) },
   { id: 'conds', label: '🩹 Condizioni', count: t => condList(t).length, fill: (box, t) => renderCondEd(box, t, f => hooks.changeTok(t.id, f)) },
   { id: 'ds', label: '💀 Tiri contro la morte', count: dsCount, fill: (box, t) => renderDsEd(box, t, f => hooks.changeTok(t.id, f), () => deathRoll(t)) },
+  // luce e scurovisione (le sceglie il Master): come nella scheda della pedina
+  { id: 'luce', label: '💡 Luce e scurovisione', show: () => isGm(), count: t => (t.luce ? 1 : 0) + (t.scuro > 0 ? 1 : 0), fill: (box, t) => { box.innerHTML = lightRowHTML(); bindLightRow(box, t, f => hooks.changeTok(t.id, f)); } },
   // Duplica / Elimina: se la pedina fa parte di una selezione di più pedine, valgono per tutta la selezione
   { id: 'dup', label: t => '⧉ Duplica' + selLabel(t), show: () => isGm(), act: t => hooks.dupTok && hooks.dupTok(t.id) },
   { id: 'del', label: t => '🗑 Elimina' + selLabel(t), show: () => isGm(), act: t => hooks.delTok && hooks.delTok(t.id) },

@@ -79,6 +79,17 @@ with sync_playwright() as p:
     A.select_option('#eDark','18'); A.wait_for_timeout(1200)
     t=[t for t in col(A,'tokens') if t.get('owner')][0]; print('scurovisione:',t.get('scuro'),'| a 8 caselle',dark(B,12,12),'| a 16',dark(B,20,12),'| Master',dark(A,12,12)); assert t.get('scuro')==18 and 110<dark(B,12,12)<145 and dark(B,20,12)==255 and vis('x')==2
     A.select_option('#eLight','torcia'); A.wait_for_timeout(1000)
+    # luce e scurovisione anche dal menu del tasto destro sulla pedina
+    tb=A.locator('#tokens .token:has-text("Brakkar")').bounding_box(); A.mouse.click(tb['x']+tb['width']/2,tb['y']+tb['height']/2,button='right'); A.wait_for_timeout(300)
+    A.click('.tmItem[data-cat=luce]'); A.wait_for_timeout(300); A.locator('.tmSubBody #eDark').select_option('36'); A.wait_for_timeout(1000)
+    t=[t for t in col(A,'tokens') if t.get('owner')][0]; print('dal tasto destro: scurovisione',t.get('scuro')); assert t.get('scuro')==36
+    A.keyboard.press('Escape'); A.wait_for_timeout(200)
+    # niente cerchi tratteggiati delle luci per il Master
+    assert A.locator('#lightsLayer circle.lb, #lightsLayer circle.ld').count()==0
+    # scena fioca con la scurovisione di 36 m: per il giocatore la luce fioca diventa intensa
+    A.click('[data-pane=pMap]'); A.select_option('#lightLevel','fioca'); A.wait_for_timeout(900)
+    print('fioca + scurovisione: a 16 caselle',dark(B,20,12)); assert dark(B,20,12)<15
+    A.evaluate("import('/js/gioco/stato.js').then(s=>{const t=s.S.tokens.find(t=>t.name==='Brakkar');s.hooks.changeTok(t.id,{scuro:0})})"); A.wait_for_timeout(1200)
     # scena fioca: dove non arriva luce è luce fioca (metà oscurità)
     A.click('[data-pane=pMap]'); A.select_option('#lightLevel','fioca'); A.wait_for_timeout(900)
     print('fioca: lontano',dark(B,20,2),'| vicino alla torcia',dark(B,5,12)); assert 115<dark(B,20,2)<140 and dark(B,5,12)<15
