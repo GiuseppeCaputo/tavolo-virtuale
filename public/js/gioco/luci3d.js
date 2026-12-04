@@ -1,41 +1,63 @@
 // Luci in 3D: le stesse del 2D (luci.js). Pavimento, muri, oggetti e sagome sono illuminati da luci vere (calde)
 // poste sulle sorgenti; sul pavimento c'è anche lo stesso disegno della luce del 2D (buio dove la luce non arriva,
 // ombre dei muri comprese). L'illuminazione di base si abbassa con la scena: fioca = penombra, buia = nero ai giocatori.
-// Sul PC le luci più vicine alla telecamera fanno anche ombra (i muri le fermano); sul telefono niente ombre.
-import { S, hooks, isGm } from './stato.js';
+// Sul PC le luci più vicine alla telecamera fanno anche ombra (morbida); accanto a ognuna una luce più debole senza
+// ombra fa da «luce di rimbalzo», così le facce in ombra non sono nere. L'oggetto che fa luce non fa ombra a sé stesso.
+// Si ricalcola solo quando serve (luci, muri, oggetti spostati, telecamera che si allontana): niente scatti.
+import { S, hooks, isGm, grid } from './stato.js';
 import { v3, k3 } from './modelli3d.js';
-import { level, sources, lightAt } from './luci.js';
+import { level, sources, lightAt, PROP_LUCE } from './luci.js';
 
 const POOL = 6, SHADOWS = 3;                       // luci vere al massimo (le più vicine alla telecamera), di cui con ombra
 const phone = () => matchMedia('(pointer: coarse)').matches;
-// quanto resta dell'illuminazione di base: luminosa = tutta; fioca = penombra; buia = niente ai giocatori, poca al Master
 const baseOf = lv => lv === 'luminosa' ? 1 : lv === 'fioca' ? .38 : (isGm() ? .3 : 0);
+// altezza della fiamma sopra il pavimento (metri), per oggetto
+const ALTEZZA = { candela: .3, candela_2: .3, candela_3: .3, candeliere: .35, candeliere_a_tre_bracci: .6, candelabro: 1.5, lanterna: 1.1,
+  torcia: 1.9, lampadario: 2.6, lampadario_grande: 2.6, focolare: .9, fuoco_col_treppiede: 1, braciere: 1.45 };
 
 export function initLights3D(T, sc, r, hemi, dl, dl2) {
   v3.amb = { hemi, dl, dl2, h0: hemi.intensity, d0: dl.intensity, d20: dl2.intensity };
-  r.shadowMap.enabled = false; r.shadowMap.type = T.PCFShadowMap; r.shadowMap.autoUpdate = false;
-  v3.pts = [];
+  r.shadowMap.enabled = false; r.shadowMap.type = T.PCFSoftShadowMap; r.shadowMap.autoUpdate = false;
+  v3.pts = []; v3.fills = [];
   for (let i = 0; i < POOL; i++) {
     const p = new T.PointLight(0xffb36b, 0, 10, 1.2);
-    if (i < SHADOWS && !phone()) { p.castShadow = true; p.shadow.mapSize.set(512, 512); p.shadow.bias = -0.004; p.shadow.camera.near = 0.2; }
+    if (i < SHADOWS && !phone()) {
+      p.castShadow = true; p.shadow.mapSize.set(512, 512); p.shadow.bias = -0.002; p.shadow.normalBias = 0.03; p.shadow.camera.near = 0.1;
+      const f = new T.PointLight(0xffb36b, 0, 10, 1.6); sc.add(f); v3.fills.push(f);       // rimbalzo, senza ombra
+    }
     sc.add(p); v3.pts.push(p);
   }
 }
 
-// da richiamare quando cambia qualcosa (luci, muri, oggetti, pedine, illuminazione) e ogni tanto mentre ci si muove
-export function applyLights3D() {
+let lastKey = '', lastCam = null, shKey = '';
+// force: qualcosa è cambiato (luci, muri, oggetti, pedine, illuminazione); senza: controllo periodico della telecamera
+export function applyLights3D(force) {
   if (!v3.on || !v3.amb) return;
+  const cam = v3.camera.position;
+  if (!force && lastCam && Math.hypot(cam.x - lastCam[0], cam.z - lastCam[1]) < 2) return;    // ferma: niente da rifare
+  lastCam = [cam.x, cam.z];
   const T = v3.T, lv = level(), f = baseOf(lv), dark = lv !== 'luminosa', k = k3(), m = S.board;
   const a = v3.amb; a.hemi.intensity = a.h0 * f; a.dl.intensity = a.d0 * f; a.dl2.intensity = a.d20 * f;
-  // ombre: solo al buio o in penombra, sul PC; muri e oggetti le fanno
+  // ombre: solo al buio o in penombra, sul PC
   const wantSh = dark && !phone();
   if (v3.renderer.shadowMap.enabled !== wantSh) {
     v3.renderer.shadowMap.enabled = wantSh;
     v3.scene.traverse(o => { if (o.material) [].concat(o.material).forEach(mm => { mm.needsUpdate = true; }); });
+    shKey = '';
   }
-  if (wantSh) [v3.wallGrp, v3.propGrp].forEach(g => g && g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }));
-  // pavimento: illuminato dalle luci vere (la luce cala allontanandosi) e coperto dallo stesso disegno della luce
-  // del 2D, che mette il buio dove la luce non arriva (anche dietro i muri, come in 2D)
+  // chi fa ombra: muri e oggetti, tranne gli oggetti che fanno luce (la fiamma è dentro di loro); solo se cambiano
+  const geoKey = wantSh + '|' + v3.wallsKey + '|' + v3.propsKey;
+  if (wantSh && geoKey !== shKey) {
+    shKey = geoKey;
+    if (v3.wallGrp) v3.wallGrp.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    if (v3.propGrp) v3.propGrp.children.forEach(G => {
+      const o = (S.props || []).find(p => p.id === G.userData.propId), lit = o && PROP_LUCE[o.k];
+      G.traverse(x => { if (x.isMesh) { x.castShadow = !lit; x.receiveShadow = true; } });
+    });
+    if (v3.floorMesh) v3.floorMesh.receiveShadow = true;
+    v3.renderer.shadowMap.needsUpdate = true;           // muri o oggetti cambiati: le ombre si rifanno
+  }
+  // buio sul pavimento: lo stesso disegno della luce del 2D
   const W = m.w * k, H = m.h * k, cv = document.getElementById('lightCv');
   if (!v3.darkMesh || v3.darkMesh.userData.W !== W || v3.darkMesh.userData.H !== H) {
     if (v3.darkMesh) { v3.scene.remove(v3.darkMesh); v3.darkMesh.material.map.dispose(); v3.darkMesh.material.dispose(); v3.darkMesh.geometry.dispose(); }
@@ -47,24 +69,33 @@ export function applyLights3D() {
   v3.darkMesh.visible = dark;
   if (dark && v3.lightTexDirty) { v3.darkMesh.material.map.needsUpdate = true; v3.lightTexDirty = false; }
   // luci vere sulle sorgenti più vicine alla telecamera
-  const cam = v3.camera.position, src = dark ? sources() : [];
-  const list = src.map(s => {
-    const x = s.x * k, z = s.y * k, y = s.k[0] === 't' ? 1.6 : s.k[0] === 'l' ? 2.2 : 1.1;
+  const props = S.props || [];
+  const list = (dark ? sources() : []).map(s => {
+    let y = 1.6;
+    if (s.k[0] === 'l') y = 2.2;
+    else if (s.k[0] === 'p') { const o = props.find(p => 'p' + p.id === s.k); y = (o && ALTEZZA[o.k]) || 1.1; }
+    const x = s.x * k, z = s.y * k;
     return { x, y, z, R: (s.b + s.d) * k, b: s.b * k, dd: (x - cam.x) ** 2 + (z - cam.z) ** 2 };
   }).sort((p, q) => p.dd - q.dd).slice(0, POOL);
-  v3.pts.forEach((p, i) => {
-    const s = list[i];
-    if (!s) { p.intensity = 0; return; }
-    p.position.set(s.x, s.y, s.z); p.distance = s.R * 1.05;
-    p.intensity = 2.2 + s.b * 0.8 + (s.R - s.b) * 0.25;
-    if (p.castShadow) p.shadow.camera.far = s.R * 1.1;
-  });
-  if (wantSh) v3.renderer.shadowMap.needsUpdate = true;
-  // sagome: al buio completo i giocatori non le vedono
+  const key = JSON.stringify(list.map(s => [s.x.toFixed(2), s.y, s.z.toFixed(2), s.R.toFixed(2)]));
+  if (key !== lastKey || force) {
+    v3.pts.forEach((p, i) => {
+      const s = list[i], fl = v3.fills[i];
+      if (!s) { p.intensity = 0; if (fl) fl.intensity = 0; return; }
+      const I = 2.2 + s.b * 0.8 + (s.R - s.b) * 0.25;
+      p.position.set(s.x, s.y, s.z); p.distance = s.R * 1.05; p.intensity = fl ? I * .8 : I;
+      if (p.castShadow) p.shadow.camera.far = s.R * 1.1;
+      if (fl) { fl.position.set(s.x, s.y, s.z); fl.distance = s.R * .75; fl.intensity = I * .3; }
+    });
+    if (wantSh && key !== lastKey) v3.renderer.shadowMap.needsUpdate = true;
+    lastKey = key;
+  }
+  // sagome: al buio i giocatori non vedono mostri e PNG (come in 2D)
+  const g = grid();
   Object.entries(v3.standees || {}).forEach(([id, st]) => {
     const t = S.tokens.find(x => x.id === id); if (!t) return;
-    const g = S.board && t ? lightAt(st.pos[0] / k, st.pos[1] / k) : 1;
-    st.grp.visible = isGm() || !dark || g > .04;
+    const s = (t.size || 1) * g.size, mine = !!t.owner && (S.members || []).some(mm => mm.id === t.owner && mm.role !== 'gm');
+    st.grp.visible = isGm() || !dark || mine || lightAt(g.ox + t.x * g.size + s / 2, g.oy + t.y * g.size + s / 2) >= .25;
   });
 }
-hooks.lights3D = () => { v3.lightTexDirty = true; applyLights3D(); };
+hooks.lights3D = () => { v3.lightTexDirty = true; applyLights3D(true); };

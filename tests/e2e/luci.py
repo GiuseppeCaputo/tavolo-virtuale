@@ -58,11 +58,28 @@ with sync_playwright() as p:
     print('lanterna, 5 caselle:',dark(B,15,6)); assert dark(B,15,6)<15
     A.click('#lpDel'); A.wait_for_timeout(800); assert col(A,'lights')==[] and dark(B,12,6)==255
     A.keyboard.press('Escape')
-    # il giocatore accende una torcia sulla sua pedina: la luce la segue
-    A.evaluate("""([u])=>import('/js/gioco/stato.js').then(s=>s.hooks.createTokens([{name:'Brakkar',color:'',x:4,y:12,size:1,owner:u,hp:30,maxHp:30,bars:[],hidden:false,scene:s.S.scene}]))""",[uid]); A.wait_for_timeout(1200)
-    B.click('[data-pane=pTok]'); B.click('#tlist .titem:has-text("Brakkar")'); B.wait_for_timeout(300); B.select_option('#eLight','torcia'); B.wait_for_timeout(1200)
-    t=[t for t in col(A,'tokens') if t.get('owner')][0]; print('torcia sulla pedina:',t.get('luce'),'| intorno',dark(A,6,12),dark(B,6,12)); assert t.get('luce')=={'b':6,'d':6} and dark(B,6,12)<15
+    # nessuna «linea» di buio che esce dalla luce: tutto intorno, a 2,5 caselle, è luce intensa
+    A.evaluate("Promise.all([import('/js/firebase.js'),import('/js/gioco/stato.js')]).then(([f,s])=>f.setDoc(f.doc(f.db,...s.sp('lights','L9')),{x:%d,y:%d,b:6,d:6}))"%(ox+20.5*gs,oy+14.5*gs)); B.wait_for_timeout(900)
+    import math
+    ring=[dark(B,20+2.5*math.cos(a*math.pi/12),14+2.5*math.sin(a*math.pi/12)) for a in range(24)]; print('anello intorno alla luce:',ring); assert max(ring)<15
+    A.evaluate("Promise.all([import('/js/firebase.js'),import('/js/gioco/stato.js')]).then(([f,s])=>f.deleteDoc(f.doc(f.db,...s.sp('lights','L9'))))"); B.wait_for_timeout(600)
+    # la luce e la scurovisione delle pedine le sceglie solo il Master
+    A.evaluate("""([u])=>import('/js/gioco/stato.js').then(s=>s.hooks.createTokens([{name:'Brakkar',color:'',x:4,y:12,size:1,owner:u,hp:30,maxHp:30,bars:[],hidden:false,scene:s.S.scene},{name:'Orco',color:'',x:9,y:12,size:1,owner:'',hp:30,maxHp:30,bars:[],hidden:false,scene:s.S.scene}]))""",[uid]); A.wait_for_timeout(1200)
+    B.click('[data-pane=pTok]'); B.click('#tlist .titem:has-text("Brakkar")'); B.wait_for_timeout(300)
+    print('giocatore: campo Luce',B.locator('#eLight').count(),'| Scurovisione',B.locator('#eDark').count()); assert B.locator('#eLight').count()==0 and B.locator('#eDark').count()==0
+    # al buio il giocatore non vede l'Orco (il suo personaggio sì)
+    vis=lambda n: B.evaluate("(n)=>[...document.querySelectorAll('#tokens .token')].filter(e=>getComputedStyle(e).display!=='none').length",n)
+    print('al buio: pedine visibili al giocatore',vis('x'),'(solo la sua)'); assert vis('x')==1
+    # il Master dà una torcia a Brakkar: la luce lo segue e l'Orco (a 5 caselle, nella luce fioca) si vede
+    A.evaluate("import('/js/gioco/menu.js').then(m=>m.setTool('move'))")
+    A.click('[data-pane=pTok]'); A.click('#tokens .token:has-text("Brakkar")'); A.wait_for_timeout(300); A.select_option('#eLight','torcia'); A.wait_for_timeout(1200)
+    t=[t for t in col(A,'tokens') if t.get('owner')][0]; print('torcia su Brakkar:',t.get('luce'),'| intorno',dark(B,6,12),'| pedine visibili',vis('x')); assert t.get('luce')=={'b':6,'d':6} and dark(B,6,12)<15 and vis('x')==2
+    A.select_option('#eLight',''); A.wait_for_timeout(1000)
+    # scurovisione 18 m (12 caselle): il buio intorno a Brakkar diventa luce fioca, solo per il suo giocatore
+    A.select_option('#eDark','18'); A.wait_for_timeout(1200)
+    t=[t for t in col(A,'tokens') if t.get('owner')][0]; print('scurovisione:',t.get('scuro'),'| a 8 caselle',dark(B,12,12),'| a 16',dark(B,20,12),'| Master',dark(A,12,12)); assert t.get('scuro')==18 and 110<dark(B,12,12)<145 and dark(B,20,12)==255 and vis('x')==2
+    A.select_option('#eLight','torcia'); A.wait_for_timeout(1000)
     # scena fioca: dove non arriva luce è luce fioca (metà oscurità)
-    A.select_option('#lightLevel','fioca'); A.wait_for_timeout(900)
+    A.click('[data-pane=pMap]'); A.select_option('#lightLevel','fioca'); A.wait_for_timeout(900)
     print('fioca: lontano',dark(B,20,2),'| vicino alla torcia',dark(B,5,12)); assert 115<dark(B,20,2)<140 and dark(B,5,12)<15
     print('errori',errs); assert not errs; b.close()

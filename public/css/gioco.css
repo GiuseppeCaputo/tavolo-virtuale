@@ -818,3 +818,5 @@ html[data-theme=light] #zoomBar{background:rgba(250,246,236,.92)}
 #lightPop{position:fixed;z-index:30;background:rgba(31,28,23,.98);border:1px solid var(--line);border-radius:10px;padding:8px;min-width:240px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
 #lightPop .row{margin-bottom:6px;display:flex;align-items:center;gap:6px}
 html[data-theme=light] #lightPop{background:rgba(251,248,242,.97)}
+/* al buio i giocatori non vedono mostri e PNG (luci.js) */
+.token.inDark{display:none}

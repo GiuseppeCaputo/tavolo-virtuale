@@ -224,7 +224,7 @@ function drawFloor(img, fogAll) {
   const pl = new T.Mesh(new T.PlaneGeometry(W, H), new T.MeshStandardMaterial({ map: tex, roughness: 1 }));
   pl.rotation.x = -Math.PI / 2; pl.position.set(W / 2, 0, H / 2);
   v3.floorGrp.add(pl); v3.floorMesh = pl;
-  applyLights3D();
+  applyLights3D(true);
   // terreno scuro tutto intorno, per non "cadere nel vuoto"
   const ground = new T.Mesh(new T.PlaneGeometry(W + 400, H + 400), new T.MeshStandardMaterial({ color: 0x14110d, roughness: 1 }));
   ground.rotation.x = -Math.PI / 2; ground.position.set(W / 2, -0.02, H / 2);
@@ -422,13 +422,13 @@ function update3D() {
   if (!isGm() && !v3.viewer && S.tokens.some(t => t.owner === S.user.uid && !t.hidden)) resetViewer(true);
   syncTokens();
   viewerOptions();
-  step('luci', applyLights3D);
+  step('luci', () => applyLights3D(true));
 }
 
 function loop3D(now) {
   if (!v3.on) return;
   const dt = Math.min(0.1, (now - v3.lastT) / 1000); v3.lastT = now;
-  if (now - (v3.lightT || 0) > 600) { v3.lightT = now; applyLights3D(); }   // le luci vere seguono la telecamera
+  if (now - (v3.lightT || 0) > 500) { v3.lightT = now; applyLights3D(false); }   // le luci vere seguono la telecamera (solo se si è spostata)
   const cam = v3.camera, g = grid(), k = k3();
   const kk = v3.keys;
   if (v3.viewer) {

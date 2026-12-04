@@ -20,7 +20,7 @@ export const LUCI = {
   giorno: ['Luce diurna', 18, 18], fioca: ['Solo luce fioca', 0, 6],
 };
 // oggetti 3D che fanno luce da soli
-const PROP_LUCE = {
+export const PROP_LUCE = {
   candela: [1.5, 1.5], candela_2: [1.5, 1.5], candela_3: [1.5, 1.5], candeliere: [1.5, 1.5], candeliere_a_tre_bracci: [3, 3],
   candelabro: [3, 3], lanterna: [9, 9], torcia: [6, 6], lampadario: [6, 6], lampadario_grande: [9, 9],
   focolare: [6, 6], fuoco_col_treppiede: [6, 6], braciere: [6, 6],
@@ -60,7 +60,7 @@ function visPoly(cx, cy, R) {
   const hit = polyCache.get(key); if (hit) return hit;
   const segs = all.filter(([x1, y1, x2, y2]) => Math.max(x1, x2) >= cx - R && Math.min(x1, x2) <= cx + R && Math.max(y1, y2) >= cy - R && Math.min(y1, y2) <= cy + R);
   const angs = [];
-  for (let i = 0; i < 96; i++) angs.push(i / 96 * Math.PI * 2);              // il bordo del cerchio
+  for (let i = 0; i < 96; i++) angs.push(i / 96 * Math.PI * 2 - Math.PI);    // il bordo del cerchio (stessi angoli di atan2: −π…π)
   const addAng = (px, py) => { const a = Math.atan2(py - cy, px - cx); angs.push(a - 1e-4, a, a + 1e-4); };
   segs.forEach(([x1, y1, x2, y2]) => {
     [[x1, y1], [x2, y2]].forEach(([px, py]) => { if (Math.hypot(px - cx, py - cy) <= R * 1.01) addAng(px, py); });
@@ -88,19 +88,55 @@ function visPoly(cx, cy, R) {
 }
 
 /* ---------- disegno ---------- */
-// quanta luce c'è in un punto della mappa (1 = luce intensa o scena luminosa, 0 = buio completo per chi guarda)
-let drawn = 0, pixCache = { n: -1, data: null, w: 0, h: 0 };
+// quanta luce c'è in un punto della mappa per chi guarda: 1 = luce intensa (o scena luminosa), .5 = fioca, 0 = buio.
+// Calcolata dalle sorgenti (e dalla scurovisione delle proprie pedine), senza leggere il disegno.
+const inPoly = (P, x, y) => {
+  let inside = false;
+  for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
+    const xi = P[i][1], yi = P[i][2], xj = P[j][1], yj = P[j][2];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+};
 export function lightAt(px, py) {
-  if (level() === 'luminosa') return 1;
-  const cv = $('lightCv'); if (!cv.width) return 1;
-  if (pixCache.n !== drawn) pixCache = { n: drawn, data: cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data, w: cv.width, h: cv.height };
-  const k = pixCache.w / (S.board.w || 1), x = Math.max(0, Math.min(pixCache.w - 1, Math.floor(px * k))), y = Math.max(0, Math.min(pixCache.h - 1, Math.floor(py * k)));
-  return 1 - pixCache.data[(y * pixCache.w + x) * 4 + 3] / 255;
+  const lv = level(); if (lv === 'luminosa') return 1;
+  let v = lv === 'fioca' ? .5 : 0;
+  for (const s of sources().concat(darkSources())) {
+    const d = Math.hypot(px - s.x, py - s.y), R = s.b + s.d;
+    if (d > R || !inPoly(visPoly(s.x, s.y, R + 2), px, py)) continue;
+    v = Math.max(v, s.dv ? (lv === 'fioca' ? 1 : .5) : d <= s.b ? 1 : .5);
+    if (v >= 1) break;
+  }
+  return v;
 }
+// scurovisione delle pedine di chi guarda (giocatori): il buio diventa luce fioca, la luce fioca intensa
+function darkSources() {
+  if (isGm()) return [];
+  const g = grid(), m = g.size / 1.5;
+  return S.tokens.filter(t => t.owner === S.user.uid && t.scuro > 0).map(t => {
+    const s = (t.size || 1) * g.size;
+    return { x: g.ox + t.x * g.size + s / 2, y: g.oy + t.y * g.size + s / 2, b: 0, d: t.scuro * m, dv: true };
+  });
+}
+// i giocatori non vedono mostri e PNG al buio (le pedine dei personaggi sì)
+export function darkTok(el, t) {
+  const hide = !isGm() && level() !== 'luminosa' && !isPlayerTok(t) && (() => {
+    const g = grid(), s = (t.size || 1) * g.size;
+    return lightAt(g.ox + t.x * g.size + s / 2, g.oy + t.y * g.size + s / 2) < .25;
+  })();
+  el.classList.toggle('inDark', hide);
+}
+const isPlayerTok = t => !!t.owner && (S.members || []).some(m => m.id === t.owner && m.role !== 'gm');
+function darkTokens() {
+  const layer = $('tokens');
+  S.tokens.forEach(t => { const el = layer.querySelector('.token[data-id="' + t.id + '"]'); if (el) darkTok(el, t); });
+}
+hooks.darkTok = darkTok;
 // oscurità piena: per i giocatori nero completo; per il Master leggera, per lavorare sulla mappa
 const DARK = () => isGm() ? .42 : 1;
 let raf = 0;
-export function renderLights() { if (!raf) raf = requestAnimationFrame(draw); }
+// (un timer e non requestAnimationFrame: così il disegno parte anche se la finestra non è in primo piano)
+export function renderLights() { if (!raf) raf = setTimeout(draw, 16); }
 function draw() {
   raf = 0;
   const cv = $('lightCv'), b = S.board, lv = level();
@@ -110,7 +146,7 @@ function draw() {
   cv.style.width = b.w + 'px'; cv.style.height = b.h + 'px';
   const x = cv.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, W, H);
   drawMarks([]);
-  if (lv === 'luminosa') return;
+  if (lv === 'luminosa') { darkTokens(); return; }
   const A = DARK(), base = lv === 'fioca' ? .5 : 1;                       // quanto è scuro dove non arriva nessuna luce
   x.fillStyle = 'rgba(4,5,10,' + (A * base) + ')'; x.fillRect(0, 0, W, H);
   x.setTransform(k, 0, 0, k, 0, 0);
@@ -127,9 +163,17 @@ function draw() {
     x.save(); x.beginPath(); P.forEach(([, px, py], i) => (i ? x.lineTo(px, py) : x.moveTo(px, py))); x.closePath(); x.clip();
     x.fillStyle = gr; x.fillRect(s.x - R, s.y - R, R * 2, R * 2); x.restore();
   });
+  // scurovisione delle mie pedine (giocatori): fino a quella distanza il buio è luce fioca, la fioca è intensa
+  darkSources().forEach(s => {
+    const R = s.d, P = visPoly(s.x, s.y, R + 2), cut = lv === 'fioca' ? 1 : .5;
+    const gr = x.createRadialGradient(s.x, s.y, 0, s.x, s.y, R);
+    gr.addColorStop(0, 'rgba(0,0,0,' + cut + ')'); gr.addColorStop(.92, 'rgba(0,0,0,' + cut + ')'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    x.save(); x.beginPath(); P.forEach(([, px, py], i) => (i ? x.lineTo(px, py) : x.moveTo(px, py))); x.closePath(); x.clip();
+    x.fillStyle = gr; x.fillRect(s.x - R, s.y - R, R * 2, R * 2); x.restore();
+  });
   x.globalCompositeOperation = 'source-over';
   drawMarks(src);
-  drawn++;
+  darkTokens();
   if (hooks.lights3D) hooks.lights3D();                     // la vista 3D usa lo stesso disegno per il pavimento
 }
 // Master: cerchi tratteggiati delle luci (intensa e fioca) e i punti luce, che si cliccano con lo strumento «💡 Luce»
@@ -220,4 +264,21 @@ export function bindLightRow(ed, t, set) {
   };
   q('#eLB').onchange = () => set({ luce: { b: cl(q('#eLB').value), d: cl(q('#eLD').value) } });
   q('#eLD').onchange = () => set({ luce: { b: cl(q('#eLB').value), d: cl(q('#eLD').value) } });
+}
+
+/* ---------- «Scurovisione» nella scheda della pedina (solo il Master, come la luce) ---------- */
+export function darkRowHTML() {
+  return '<div class="row"><label>Scurovisione</label><select id="eDark"><option value="0">Nessuna</option><option value="18">18 m</option><option value="36">36 m</option><option value="custom">Personalizzata…</option></select>' +
+    '<input type="number" id="eDarkM" min="0" max="72" step="1.5" style="width:62px" hidden><span id="eDarkU" hidden>m</span></div>';
+}
+export function bindDarkRow(ed, t, set) {
+  const q = s => ed.querySelector(s), v = Number(t.scuro) || 0, pre = [0, 18, 36].includes(v);
+  q('#eDark').value = pre ? String(v) : 'custom'; q('#eDarkM').value = v || 18;
+  const show = c => { q('#eDarkM').hidden = !c; q('#eDarkU').hidden = !c; };
+  show(!pre);
+  q('#eDark').onchange = e => {
+    const c = e.target.value === 'custom'; show(c);
+    set({ scuro: c ? Math.max(0, Math.min(72, Number(q('#eDarkM').value) || 0)) : Number(e.target.value) });
+  };
+  q('#eDarkM').onchange = e => set({ scuro: Math.max(0, Math.min(72, Number(e.target.value) || 0)) });
 }
