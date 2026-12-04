@@ -12,6 +12,7 @@ import { toggleDoor } from './muri.js';
 import { onProp } from './oggetti.js';
 import { areaGeom, sendPing } from './disegni.js';
 import { stepField } from './percorso.js';
+import { initLights3D, applyLights3D } from './luci3d.js';
 import { canMove, moveTo, isDown, tokColor } from './pedine.js';
 import { view, barRows } from './barre.js';
 import { pointVisible, segVisible } from './nebbia.js';
@@ -94,10 +95,11 @@ function init3D(T) {
   v3.scene = sc;
   v3.camera = new T.PerspectiveCamera(v3.fov, 1, 0.05, 400);
   v3.camera.rotation.order = 'YXZ';
-  // illuminazione di base, uniforme (luci e scurovisione arriveranno più avanti)
-  sc.add(new T.HemisphereLight(0xfff2dd, 0x2a241c, 1.05));
+  // illuminazione di base (si abbassa con l'illuminazione della scena) e luci vere sulle sorgenti: luci3d.js
+  const hemi = new T.HemisphereLight(0xfff2dd, 0x2a241c, 1.05); sc.add(hemi);
   const dl = new T.DirectionalLight(0xfff4e6, 0.9); dl.position.set(18, 30, 12); sc.add(dl);
   const dl2 = new T.DirectionalLight(0xcfd8ff, 0.3); dl2.position.set(-15, 20, -18); sc.add(dl2);
+  initLights3D(T, sc, r, hemi, dl, dl2);
   v3.floorGrp = new T.Group(); v3.wallGrp = new T.Group(); v3.tokGrp = new T.Group(); v3.hlGrp = new T.Group();
   sc.add(v3.floorGrp, v3.wallGrp, v3.tokGrp, v3.hlGrp);
   v3.stoneSet = stoneSet(512, 8, 4);          // pietra dei muri, con rilievo
@@ -221,7 +223,8 @@ function drawFloor(img, fogAll) {
   v3.floorGrp.clear();
   const pl = new T.Mesh(new T.PlaneGeometry(W, H), new T.MeshStandardMaterial({ map: tex, roughness: 1 }));
   pl.rotation.x = -Math.PI / 2; pl.position.set(W / 2, 0, H / 2);
-  v3.floorGrp.add(pl);
+  v3.floorGrp.add(pl); v3.floorMesh = pl;
+  applyLights3D();
   // terreno scuro tutto intorno, per non "cadere nel vuoto"
   const ground = new T.Mesh(new T.PlaneGeometry(W + 400, H + 400), new T.MeshStandardMaterial({ color: 0x14110d, roughness: 1 }));
   ground.rotation.x = -Math.PI / 2; ground.position.set(W / 2, -0.02, H / 2);
@@ -419,11 +422,13 @@ function update3D() {
   if (!isGm() && !v3.viewer && S.tokens.some(t => t.owner === S.user.uid && !t.hidden)) resetViewer(true);
   syncTokens();
   viewerOptions();
+  step('luci', applyLights3D);
 }
 
 function loop3D(now) {
   if (!v3.on) return;
   const dt = Math.min(0.1, (now - v3.lastT) / 1000); v3.lastT = now;
+  if (now - (v3.lightT || 0) > 600) { v3.lightT = now; applyLights3D(); }   // le luci vere seguono la telecamera
   const cam = v3.camera, g = grid(), k = k3();
   const kk = v3.keys;
   if (v3.viewer) {

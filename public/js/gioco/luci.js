@@ -3,15 +3,15 @@
 // candele, focolari…) e punti luce del Master (strumento «💡 Luce»). I muri, le porte segrete e le porte chiuse
 // fermano la luce; finestre, porte aperte, muretti e staccionate la lasciano passare.
 // Illuminazione della scena (scheda Mappa): luminosa (niente oscurità), fioca (tutto in luce fioca), buia.
-// I giocatori vedono l'oscurità molto scura ma intuibile; il Master la vede leggera, con i cerchi delle luci.
+// I giocatori vedono l'oscurità nera; il Master la vede leggera, con i cerchi delle luci. In 3D: vista3d.js usa
+// lo stesso disegno sul pavimento, lightAt() per le sagome e sources() per le luci vere.
 // Dati: board/main.luce della scena, lights/{id} {x, y, b, d} (pixel della mappa, metri), pedine: luce {b, d}.
 import { db, doc, collection, setDoc, deleteDoc } from '../firebase.js';
 import { undoable } from './annulla.js';
-import { $, S, sp, isGm, grid, on, emit, tools, toast, errMsg, svgEl } from './stato.js';
+import { $, S, sp, isGm, grid, on, emit, tools, hooks, toast, errMsg, svgEl } from './stato.js';
 import { toWorld } from './camera.js';
 import { setTool } from './menu.js';
 import { BASSI } from './muristili.js';
-import { view } from './barre.js';
 
 // sorgenti già pronte (metri di luce intensa e di luce fioca in più), dal Manuale del giocatore 2024
 export const LUCI = {
@@ -30,10 +30,10 @@ export const LIVELLI = { luminosa: 'Luminosa (giorno, all\'aperto)', fioca: 'Fio
 S.lights = [];
 export function setLightsData(list) { S.lights = list; emit('luci'); }
 const lref = id => doc(db, ...sp('lights', id));
-const level = () => (S.board && LIVELLI[S.board.luce]) ? S.board.luce : 'luminosa';
+export const level = () => (S.board && LIVELLI[S.board.luce]) ? S.board.luce : 'luminosa';
 
 /* ---------- le sorgenti della scena ---------- */
-function sources() {
+export function sources() {
   const g = grid(), m = g.size / 1.5, out = [];             // metri → pixel della mappa
   S.tokens.forEach(t => {
     const l = t.luce; if (!l || !(l.b > 0 || l.d > 0)) return;
@@ -60,11 +60,18 @@ function visPoly(cx, cy, R) {
   const hit = polyCache.get(key); if (hit) return hit;
   const segs = all.filter(([x1, y1, x2, y2]) => Math.max(x1, x2) >= cx - R && Math.min(x1, x2) <= cx + R && Math.max(y1, y2) >= cy - R && Math.min(y1, y2) <= cy + R);
   const angs = [];
-  for (let i = 0; i < 48; i++) angs.push(i / 48 * Math.PI * 2);              // il bordo del cerchio
-  segs.forEach(([x1, y1, x2, y2]) => [[x1, y1], [x2, y2]].forEach(([px, py]) => {
-    if (Math.hypot(px - cx, py - cy) > R * 1.01) return;
-    const a = Math.atan2(py - cy, px - cx); angs.push(a - 1e-4, a, a + 1e-4);
-  }));
+  for (let i = 0; i < 96; i++) angs.push(i / 96 * Math.PI * 2);              // il bordo del cerchio
+  const addAng = (px, py) => { const a = Math.atan2(py - cy, px - cx); angs.push(a - 1e-4, a, a + 1e-4); };
+  segs.forEach(([x1, y1, x2, y2]) => {
+    [[x1, y1], [x2, y2]].forEach(([px, py]) => { if (Math.hypot(px - cx, py - cy) <= R * 1.01) addAng(px, py); });
+    // dove il muro taglia il bordo del cerchio: senza questi raggi la luce «scavalcava» i muri lunghi a spicchi
+    const dx = x2 - x1, dy = y2 - y1, fx = x1 - cx, fy = y1 - cy, A2 = dx * dx + dy * dy;
+    if (A2 < 1e-9) return;
+    const B2 = 2 * (fx * dx + fy * dy), C2 = fx * fx + fy * fy - R * R, disc = B2 * B2 - 4 * A2 * C2;
+    if (disc < 0) return;
+    const sq = Math.sqrt(disc);
+    [(-B2 - sq) / (2 * A2), (-B2 + sq) / (2 * A2)].forEach(u => { if (u > 0 && u < 1) addAng(x1 + u * dx, y1 + u * dy); });
+  });
   const pts = angs.map(a => {
     const dx = Math.cos(a), dy = Math.sin(a); let best = R;
     for (const [x1, y1, x2, y2] of segs) {
@@ -81,9 +88,18 @@ function visPoly(cx, cy, R) {
 }
 
 /* ---------- disegno ---------- */
-// oscurità piena (giocatori: molto scura ma intuibile; Master: leggera)
-const DARK = () => isGm() ? .42 : .86;
-let raf = 0, flickT = 0;
+// quanta luce c'è in un punto della mappa (1 = luce intensa o scena luminosa, 0 = buio completo per chi guarda)
+let drawn = 0, pixCache = { n: -1, data: null, w: 0, h: 0 };
+export function lightAt(px, py) {
+  if (level() === 'luminosa') return 1;
+  const cv = $('lightCv'); if (!cv.width) return 1;
+  if (pixCache.n !== drawn) pixCache = { n: drawn, data: cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data, w: cv.width, h: cv.height };
+  const k = pixCache.w / (S.board.w || 1), x = Math.max(0, Math.min(pixCache.w - 1, Math.floor(px * k))), y = Math.max(0, Math.min(pixCache.h - 1, Math.floor(py * k)));
+  return 1 - pixCache.data[(y * pixCache.w + x) * 4 + 3] / 255;
+}
+// oscurità piena: per i giocatori nero completo; per il Master leggera, per lavorare sulla mappa
+const DARK = () => isGm() ? .42 : 1;
+let raf = 0;
 export function renderLights() { if (!raf) raf = requestAnimationFrame(draw); }
 function draw() {
   raf = 0;
@@ -99,11 +115,9 @@ function draw() {
   x.fillStyle = 'rgba(4,5,10,' + (A * base) + ')'; x.fillRect(0, 0, W, H);
   x.setTransform(k, 0, 0, k, 0, 0);
   x.globalCompositeOperation = 'destination-out';
-  const now = performance.now(), flick = view.anim, src = sources();
+  const src = sources();
   src.forEach(s => {
-    // tremolio leggero della fiamma (stesso per tutti nello stesso momento)
-    const j = flick ? 1 + .025 * Math.sin(now / 130 + s.x * .7) + .015 * Math.sin(now / 57 + s.y) : 1;
-    const R = (s.b + s.d) * j, rb = s.b * j, soft = Math.min(R * .12, grid().size * .4);
+    const R = s.b + s.d, rb = s.b, soft = Math.min(R * .12, grid().size * .4);
     const dimCut = lv === 'fioca' ? 0 : .5;                                 // nella luce fioca: quanto «toglie» di oscurità
     const gr = x.createRadialGradient(s.x, s.y, 0, s.x, s.y, R), f = v => Math.max(0, Math.min(1, v / R));
     if (rb > 0) { gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(f(rb - soft / 2), 'rgba(0,0,0,1)'); gr.addColorStop(f(rb + soft / 2), 'rgba(0,0,0,' + dimCut + ')'); }
@@ -115,9 +129,8 @@ function draw() {
   });
   x.globalCompositeOperation = 'source-over';
   drawMarks(src);
-  // la fiamma tremola: si ridisegna qualche volta al secondo (solo se ci sono luci e le animazioni sono accese)
-  clearTimeout(flickT);
-  if (flick && src.length) flickT = setTimeout(renderLights, 110);
+  drawn++;
+  if (hooks.lights3D) hooks.lights3D();                     // la vista 3D usa lo stesso disegno per il pavimento
 }
 // Master: cerchi tratteggiati delle luci (intensa e fioca) e i punti luce, che si cliccano con lo strumento «💡 Luce»
 function drawMarks(src) {

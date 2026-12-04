@@ -27,6 +27,7 @@ public/                  le pagine pubblicate su Firebase Hosting
       scene.js           più scene (mappe) per tavolo, scena «in onda», conversione dei tavoli vecchi
       nebbia.js          nebbia di guerra: pennello svela/copri, cosa vedono i giocatori
       luci.js            luci in 2D: illuminazione della scena, luce intensa/fioca/oscurità, punti luce, luce delle pedine, ombre dei muri
+      luci3d.js          luci in 3D: illuminazione di base secondo la scena, luci vere sulle sorgenti (ombre sul PC), buio sul pavimento
       animazioni.js      animazioni (interruttore «✨ Animazioni»): pedine che scivolano, compaiono e svaniscono, «È il tuo turno!», cambio di scena, critici (la nebbia sfuma in nebbia.js)
       percorso.js        percorsi sulla griglia attorno ai muri (movimento a caselle in 3D)
       pedine.js          pedine (dati pubblici, riservati e nascosti), trascinamento, elenco «In questa scena», scheda, numerazione delle copie
