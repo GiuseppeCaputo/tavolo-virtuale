@@ -2,12 +2,14 @@
 // Ogni disegno ha il colore di chi l'ha fatto; ognuno cancella i propri, il Master anche quelli degli altri.
 // Opzioni nel menu: Durata (permanente, o temporaneo: gli altri lo vedono mentre lo disegni e sparisce appena lasci il mouse)
 // e Partenza delle figure (cono, linea, sfera, cubo, cilindro): dal centro della casella o dal bordo (incrocio delle linee).
+// Effetto delle aree (Nessuno, Fuoco, Gelo…: effetti.js), scelto nel menu; chi è dentro un'area appena messa si illumina per un momento.
 // Ping: tieni premuto mezzo secondo su un punto della mappa (strumento Sposta): a tutti compaiono degli anelli del tuo colore (senza nome).
 import { db, doc, collection, setDoc, deleteDoc, writeBatch } from '../firebase.js';
 import { undoable } from './annulla.js';
 import { $, vp, S, sp, isGm, grid, on, emit, tools, hooks, toast, errMsg, confirmInline, svgEl, SVGNS, memberName, userColor } from './stato.js';
 import { toWorld } from './camera.js';
 import { setTool, closeMenu } from './menu.js';
+import { FX, fxOf, fxPatternId, tokensIn } from './effetti.js';
 
 export const AREA_NAMES = { cono: 'Cono', sfera: 'Sfera', linea: 'Linea', cubo: 'Cubo', cilindro: 'Cilindro', emanazione: 'Emanazione' };
 const MAX_DISEGNI = 300;
@@ -16,7 +18,7 @@ const drawRef = id => doc(db, ...sp('draws', id));
 const myColor = () => userColor(S.user.uid);
 const LIVE_MS = 60000;            // disegno temporaneo: se chi disegna si disconnette, sparisce comunque dopo un minuto
 // opzioni scelte nel menu (restano per la prossima volta)
-const opt = { dur: 'p', from: 'e' };
+const opt = { dur: 'p', from: 'e', fx: '' };
 try { Object.assign(opt, JSON.parse(localStorage.getItem('tv_drawopt2') || '{}')); } catch (e) { /* niente */ }
 function optUI() {
   [['drawDur', 'dur'], ['drawFrom', 'from']].forEach(([id, k]) => $(id).querySelectorAll('button').forEach(b => {
@@ -25,6 +27,12 @@ function optUI() {
   }));
 }
 optUI();
+// effetto delle aree (si parte da «Nessun effetto»)
+const fxSel = $('areaFx');
+fxSel.innerHTML = '<option value="">Nessun effetto</option>' + Object.entries(FX).map(([k, f]) => '<option value="' + k + '">' + f.n + '</option>').join('');
+fxSel.value = FX[opt.fx] ? opt.fx : '';
+fxSel.onclick = e => e.stopPropagation();
+fxSel.onchange = () => { opt.fx = fxSel.value; try { localStorage.setItem('tv_drawopt2', JSON.stringify(opt)); } catch (er) { /* niente */ } };
 
 /* ---------- geometria delle aree (pixel della mappa; 1 casella = 1,5 m) ---------- */
 export function areaGeom(d) {
@@ -44,7 +52,7 @@ export function areaGeom(d) {
                  [d.x - px * W / 2 + c * L, d.y - py * W / 2 + s * L], [d.x - px * W / 2, d.y - py * W / 2]] };
 }
 function areaLabel(d) {
-  const n = AREA_NAMES[d.shape];
+  const f = fxOf(d), n = (f ? f.n + ' · ' : '') + AREA_NAMES[d.shape];
   if (d.shape === 'sfera' || d.shape === 'cilindro') return n + ', raggio ' + fmtM(d.size) + ' m';
   if (d.shape === 'linea') return n + ' ' + fmtM(d.size) + ' × ' + fmtM(d.w || 1.5) + ' m';
   return n + ' ' + fmtM(d.size) + ' m';
@@ -60,9 +68,12 @@ function drawShape(parent, d, color, preview) {
     return;
   }
   const geo = areaGeom(d);
-  const st = { fill: color, 'fill-opacity': preview ? .22 : .3, stroke: color, 'stroke-width': Math.max(2, g.size * .05), 'stroke-dasharray': preview ? '8 5' : 'none' };
-  if (geo.circle) svgEl(parent, 'circle', Object.assign({ cx: geo.cx, cy: geo.cy, r: geo.r }, st));
-  else svgEl(parent, 'polygon', Object.assign({ points: geo.pts.map(p => p.join(',')).join(' ') }, st));
+  const f = fxOf(d);
+  const fill = f ? 'url(#' + fxPatternId(parent.ownerSVGElement || parent, d.fx, g.size) + ')' : color;
+  const fo = f ? (preview ? f.op * .7 : f.op) : preview ? .22 : .3;
+  const st = { fill, 'fill-opacity': fo, stroke: color, 'stroke-width': Math.max(2, g.size * .05), 'stroke-dasharray': preview ? '8 5' : 'none' };
+  if (geo.circle) svgEl(parent, 'circle', Object.assign({ cx: geo.cx, cy: geo.cy, r: geo.r, class: 'ashape' }, st));
+  else svgEl(parent, 'polygon', Object.assign({ points: geo.pts.map(p => p.join(',')).join(' '), class: 'ashape' }, st));
   svgEl(parent, 'circle', { cx: geo.circle ? geo.cx : d.x, cy: geo.circle ? geo.cy : d.y, r: Math.max(3, g.size * .07), fill: color, stroke: '#000', 'stroke-width': 1 });
   if (!preview) return;      // nome e misura solo mentre si disegna: una volta confermata l'area resta pulita
   const fs = Math.max(12, g.size * .3), label = areaLabel(d);
@@ -93,7 +104,29 @@ function renderDraws() {
   });
   const tmp = sv.querySelector('[data-k="tmp"]'); if (tmp) sv.appendChild(tmp);
 }
-export function setDrawsData(list) { S.draws = list.sort((a, b) => (a.ts || 0) - (b.ts || 0)); renderDraws(); emit('disegni'); }
+// aree nuove (non quelle già presenti quando si apre la scena): compaiono con un breve «scoppio»
+// e le pedine che ci finiscono dentro si illuminano per un momento, per tutti
+let seenDraws = null;
+on('scena', () => { seenDraws = null; });
+function newAreas() {
+  const now = Date.now(), list = (S.draws || []).filter(d => !(d.exp && d.exp > now - LIVE_MS * 2));
+  if (!seenDraws) { seenDraws = new Set(list.map(d => d.id)); return; }
+  list.filter(d => !seenDraws.has(d.id)).forEach(d => {
+    seenDraws.add(d.id);
+    if (d.kind !== 'area') return;
+    const el = $('drawsLayer').querySelector('.draw[data-id="' + d.id + '"]');
+    if (el) { el.classList.add('fxIn'); setTimeout(() => el.classList.remove('fxIn'), 700); }
+    const f = fxOf(d), col = f ? f.bg : (d.color || '#ffc857');
+    const hit = tokensIn(areaGeom(d), S.tokens, grid(), d.tok);
+    hit.forEach(t => {
+      const te = $('tokens').querySelector('.token[data-id="' + t.id + '"]'); if (!te) return;
+      te.style.setProperty('--hit', col); te.classList.remove('areaHit'); void te.offsetWidth; te.classList.add('areaHit');
+      clearTimeout(te._hitT); te._hitT = setTimeout(() => te.classList.remove('areaHit'), 1600);
+    });
+    if (hit.length && hooks.areaHit3d) hooks.areaHit3d(hit.map(t => t.id), col);
+  });
+}
+export function setDrawsData(list) { S.draws = list.sort((a, b) => (a.ts || 0) - (b.ts || 0)); renderDraws(); newAreas(); emit('disegni'); }
 
 /* ---------- disegnare ---------- */
 let sketch = null;
@@ -110,11 +143,11 @@ function drawDown(e) {
       const tk = tEl && S.tokens.find(t => t.id === tEl.dataset.id);
       if (!tk) return toast('Per l\'Emanazione clicca su una pedina e trascina', true);
       const g = grid(), half = (tk.size || 1) / 2;
-      sketch = { kind: 'area', shape, x: g.ox + (tk.x + half) * g.size, y: g.oy + (tk.y + half) * g.size, ang: 0, size: 1.5, r0: half * g.size, tok: tk.id };
+      sketch = { kind: 'area', shape, x: g.ox + (tk.x + half) * g.size, y: g.oy + (tk.y + half) * g.size, ang: 0, size: 1.5, r0: half * g.size, tok: tk.id, fx: opt.fx };
     } else {
       // partenza: incrocio delle linee (bordo) o centro della casella
       const g = grid(), at = (p, o) => opt.from === 'c' ? o + (Math.floor((p - o) / g.size) + .5) * g.size : o + Math.round((p - o) / g.size) * g.size;
-      sketch = { kind: 'area', shape, x: at(w.x, g.ox), y: at(w.y, g.oy), ang: 0, size: 1.5, w: Number($('lineW').value) || 1.5 };
+      sketch = { kind: 'area', shape, x: at(w.x, g.ox), y: at(w.y, g.oy), ang: 0, size: 1.5, w: Number($('lineW').value) || 1.5, fx: opt.fx };
     }
   }
   vp.setPointerCapture(e.pointerId);
@@ -155,6 +188,7 @@ function toData(d) {
     Object.assign(data, { shape: d.shape, x: Math.round(d.x), y: Math.round(d.y), ang: Math.round(d.ang * 1000) / 1000, size: d.size });
     if (d.shape === 'linea') data.w = d.w;
     if (d.tok) { data.tok = d.tok; data.r0 = Math.round(d.r0); }
+    if (FX[d.fx]) data.fx = d.fx;
   }
   return data;
 }

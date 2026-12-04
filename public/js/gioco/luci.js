@@ -12,6 +12,8 @@ import { $, S, sp, isGm, grid, on, emit, tools, hooks, toast, errMsg, svgEl } fr
 import { toWorld } from './camera.js';
 import { setTool } from './menu.js';
 import { BASSI } from './muristili.js';
+import { areaGeom } from './disegni.js';
+import { geomSegs } from './effetti.js';
 
 // sorgenti già pronte (metri di luce intensa e di luce fioca in più), dal Manuale del giocatore 2024
 export const LUCI = {
@@ -44,7 +46,24 @@ export function sources() {
   });
   (S.props || []).forEach(o => { const l = PROP_LUCE[o.k]; if (l) out.push({ x: o.x, y: o.y, b: l[0] * m, d: l[1] * m, k: 'p' + o.id }); });
   S.lights.forEach(l => out.push({ x: l.x, y: l.y, b: (l.b || 0) * m, d: (l.d || 0) * m, k: 'l' + l.id }));
+  // aree di Fuoco: luce intensa su tutta l'area e 3 m di luce fioca oltre
+  fxAreas('fuoco').forEach(d => {
+    const a = areaGeom(d);
+    if (a.circle) return out.push({ x: a.cx, y: a.cy, b: a.r, d: 3 * m, k: 'd' + d.id });
+    const cx = a.pts.reduce((s, p) => s + p[0], 0) / a.pts.length, cy = a.pts.reduce((s, p) => s + p[1], 0) / a.pts.length;
+    out.push({ x: cx, y: cy, b: Math.max(...a.pts.map(p => Math.hypot(p[0] - cx, p[1] - cy))), d: 3 * m, k: 'd' + d.id });
+  });
   return out.filter(s => s.b + s.d > 0);
+}
+
+const fxAreas = fx => { const now = Date.now(); return (S.draws || []).filter(d => d.kind === 'area' && d.fx === fx && !(d.exp && d.exp < now)); };
+// aree di Nebbia: i loro bordi fermano la vista dei giocatori (non la luce)
+let fogKey = null, fogVal = null, fogVer = 0;
+function fogSegs() {
+  const list = fxAreas('nebbia'); if (!list.length) return null;
+  const g = grid(), geos = list.map(areaGeom), key = JSON.stringify([geos, g.size]);
+  if (key !== fogKey) { fogKey = key; fogVal = { k: ++fogVer, s: [].concat(...geos.map(geomSegs)) }; }
+  return fogVal;
 }
 
 /* ---------- dove arriva la luce: poligono di visibilità (i muri fanno ombra) ---------- */
@@ -56,9 +75,9 @@ function segments() {
   return segsAll;
 }
 const polyCache = new Map();
-function visPoly(cx, cy, R) {
-  const all = segments();                                     // prima: se i muri sono cambiati svuota la cache
-  const key = Math.round(cx) + ',' + Math.round(cy) + ',' + Math.round(R);
+function visPoly(cx, cy, R, extra) {
+  const all = extra ? segments().concat(extra.s) : segments();   // prima: se i muri sono cambiati svuota la cache
+  const key = Math.round(cx) + ',' + Math.round(cy) + ',' + Math.round(R) + (extra ? '|f' + extra.k : '');
   const hit = polyCache.get(key); if (hit) return hit;
   const segs = all.filter(([x1, y1, x2, y2]) => Math.max(x1, x2) >= cx - R && Math.min(x1, x2) <= cx + R && Math.max(y1, y2) >= cy - R && Math.min(y1, y2) <= cy + R);
   const angs = [];
@@ -127,9 +146,10 @@ function losPolys() {
   const g = grid(), R = Math.hypot(S.board.w || 1, S.board.h || 1);
   const mine = S.tokens.filter(t => t.owner === S.user.uid);
   if (!mine.length) return null;                       // giocatore senza pedina in scena: nessun limite di vista
+  const fog = fogSegs();                               // la Nebbia blocca la vista
   return mine.map(t => {
     const s = (t.size || 1) * g.size;
-    return visPoly(g.ox + t.x * g.size + s / 2, g.oy + t.y * g.size + s / 2, R);
+    return visPoly(g.ox + t.x * g.size + s / 2, g.oy + t.y * g.size + s / 2, R, fog);
   });
 }
 export function inSight(px, py) {
@@ -218,7 +238,7 @@ function drawMarks(src) {
     svgEl(gg, 'text', { 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': g.size * .32 }).textContent = '💡';
   });
 }
-['pedine', 'muri', 'oggetti', 'luci', 'mappa', 'scena'].forEach(ev => on(ev, renderLights));
+['pedine', 'muri', 'oggetti', 'luci', 'mappa', 'scena', 'disegni'].forEach(ev => on(ev, renderLights));
 
 /* ---------- illuminazione della scena (scheda Mappa) ---------- */
 const lvSel = $('lightLevel'), dynCb = $('dynOn');

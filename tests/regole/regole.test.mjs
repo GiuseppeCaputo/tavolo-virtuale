@@ -207,6 +207,10 @@ test('disegni e ping: ognuno i propri', async () => {
   const perm = { by: 'p1', color: '#f00', kind: 'free', ts: 1, pts: [] };
   await assertSucceeds(setDoc(doc(db('p1'), T + '/scenes/S1/draws/perm1'), perm));
   await assertFails(setDoc(doc(db('p1'), T + '/scenes/S1/draws/perm1'), Object.assign({}, perm, { ts: 2 })));
+  // area con effetto: la mette il giocatore, la cancella lui o il Master, non un altro giocatore
+  await assertSucceeds(setDoc(doc(db('p1'), T + '/scenes/S1/draws/fx1'), { by: 'p1', color: '#f00', kind: 'area', ts: 1, shape: 'sfera', x: 1, y: 1, ang: 0, size: 6, fx: 'fuoco' }));
+  await assertFails(deleteDoc(doc(db('p2'), T + '/scenes/S1/draws/fx1')));
+  await assertSucceeds(deleteDoc(doc(db('gm'), T + '/scenes/S1/draws/fx1')));
   await assertSucceeds(addDoc(collection(db('p1'), T + '/scenes/S1/pings'), { by: 'p1', x: 1, y: 1, ts: 1 }));
   await assertFails(addDoc(collection(db('p1'), T + '/scenes/S2/pings'), { by: 'p1', x: 1, y: 1, ts: 1 }));
 });

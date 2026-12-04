@@ -274,7 +274,7 @@ service cloud.firestore {
           // update: solo i temporanei, che si aggiornano mentre chi li fa li sta disegnando
           allow create, update: if signedIn() && canSee(tid, sid)
             && (request.method == 'create' || (resource.data.by == me() && 'exp' in request.resource.data))
-            && request.resource.data.keys().hasOnly(['by', 'color', 'kind', 'ts', 'pts', 'shape', 'x', 'y', 'ang', 'size', 'w', 'tok', 'r0', 'exp'])
+            && request.resource.data.keys().hasOnly(['by', 'color', 'kind', 'ts', 'pts', 'shape', 'x', 'y', 'ang', 'size', 'w', 'tok', 'r0', 'exp', 'fx'])
             && request.resource.data.by == me() && request.resource.data.kind in ['free', 'area']
             && request.resource.data.color is string && request.resource.data.color.size() <= 40
             && request.resource.data.ts is int

@@ -11,6 +11,7 @@ import { setTool } from './menu.js';
 import { toggleDoor } from './muri.js';
 import { onProp } from './oggetti.js';
 import { areaGeom, sendPing } from './disegni.js';
+import { fxOf, fxTile } from './effetti.js';
 import { stepField } from './percorso.js';
 import { initLights3D, applyLights3D } from './luci3d.js';
 import { canMove, moveTo, isDown, tokColor } from './pedine.js';
@@ -629,10 +630,10 @@ function buildEmanations() {
     v3.emaFade = new T.CanvasTexture(c);
   }
   list.forEach(d => {
-    const r = areaGeom(d).r * k, col = new T.Color(d.color || '#ccc');
+    const r = areaGeom(d).r * k, f = fxOf(d), col = new T.Color(f ? f.bg : d.color || '#ccc');
     const mat = (o) => new T.MeshBasicMaterial(Object.assign({ color: col, transparent: true, depthWrite: false, side: T.DoubleSide }, o));
     const grp = new T.Group();
-    const disc = new T.Mesh(new T.CircleGeometry(r, 64), mat({ opacity: .16 })); disc.rotation.x = -Math.PI / 2; disc.position.y = .015;
+    const disc = new T.Mesh(new T.CircleGeometry(r, 64), f ? fxMat(d, 2 * r / cellK()) : mat({ opacity: .16 })); disc.rotation.x = -Math.PI / 2; disc.position.y = .015;
     const ring = new T.Mesh(new T.RingGeometry(r - .06, r, 96), mat({ opacity: .85 })); ring.rotation.x = -Math.PI / 2; ring.position.y = .02;
     const wall = new T.Mesh(new T.CylinderGeometry(r, r, 1.4, 96, 1, true), mat({ opacity: .32, map: v3.emaFade, blending: T.AdditiveBlending })); wall.position.y = .7;
     grp.add(disc, ring, wall);
@@ -654,6 +655,38 @@ function emaTick(now) {
 }
 
 
+/* ---------- 3D: effetti delle aree (effetti.js) ---------- */
+// lato di una piastrella del disegno dell'effetto, in unità 3D (come in 2D: 1,25 caselle)
+const cellK = () => grid().size * k3() * 1.25;
+// materiale col disegno dell'effetto; rep = quante piastrelle per unità di UV (ShapeGeometry ha le UV in unità 3D)
+function fxMat(d, rep, worldUV) {
+  const T = v3.T, f = fxOf(d);
+  v3.fxTex = v3.fxTex || {};
+  const base = v3.fxTex[d.fx] || (v3.fxTex[d.fx] = new T.CanvasTexture(fxTile(d.fx)));
+  const tex = base.clone(); tex.wrapS = tex.wrapT = T.RepeatWrapping; tex.needsUpdate = true;
+  tex.colorSpace = T.SRGBColorSpace;
+  tex.repeat.set(rep, worldUV ? -rep : rep);
+  return new T.MeshBasicMaterial({ map: tex, transparent: true, opacity: Math.min(.95, f.op + .1), depthWrite: false, side: T.DoubleSide });
+}
+// pedine appena finite dentro un'area: un anello del colore dell'effetto che si allarga e svanisce
+hooks.areaHit3d = (ids, color) => {
+  if (!S.mode3d || !v3.T) return;
+  const T = v3.T;
+  ids.forEach(id => {
+    const s = v3.standees[id]; if (!s || !s.pos) return;
+    const t = S.tokens.find(x => x.id === id), r = (t && t.size || 1) * grid().size * k3() * .55;
+    const m = new T.Mesh(new T.RingGeometry(r * .8, r, 40), new T.MeshBasicMaterial({ color: new T.Color(color), transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending }));
+    m.rotation.x = -Math.PI / 2; m.position.set(s.pos[0], .04, s.pos[1]); v3.scene.add(m);
+    const t0 = performance.now();
+    const step = () => {
+      const u = (performance.now() - t0) / 1500;
+      if (u >= 1 || !S.mode3d) { v3.scene.remove(m); m.geometry.dispose(); m.material.dispose(); return; }
+      m.scale.setScalar(1 + u * .5); m.material.opacity = 1 - u; requestAnimationFrame(step);
+    };
+    step();
+  });
+};
+
 /* ---------- 3D: disegni e aree (tranne l'Emanazione, qui sopra) ---------- */
 // mano libera: nastro colorato appena sopra il pavimento · cono e linea: sagoma a terra col bordo ·
 // sfera: cupola trasparente · cilindro: cilindro alto 3 m · cubo: cubo trasparente
@@ -666,8 +699,9 @@ function buildDraws3d() {
   if (!v3.drawGrp) { v3.drawGrp = new T.Group(); v3.scene.add(v3.drawGrp); }
   v3.drawGrp.children.slice().forEach(o => { v3.drawGrp.remove(o); o.traverse(m => { if (m.geometry) m.geometry.dispose(); if (m.material) m.material.dispose(); }); });
   list.forEach(d => {
-    const col = new T.Color(d.color || '#ccc');
+    const f = fxOf(d), col = new T.Color(d.color || '#ccc'), vcol = new T.Color(f ? f.bg : d.color || '#ccc');
     const mat = o => new T.MeshBasicMaterial(Object.assign({ color: col, transparent: true, depthWrite: false, side: T.DoubleSide }, o));
+    const vmat = o => new T.MeshBasicMaterial(Object.assign({ color: vcol, transparent: true, depthWrite: false, side: T.DoubleSide }, o));
     const grp = new T.Group();
     if (d.kind === 'free') {
       const pts = []; for (let i = 0; i < d.pts.length; i += 2) pts.push(new T.Vector3(d.pts[i] * k, .05, d.pts[i + 1] * k));
@@ -678,22 +712,22 @@ function buildDraws3d() {
       const a = areaGeom(d), L = d.size / 1.5 * g.size * k;
       if (a.circle) {
         const r = a.r * k, cx = a.cx * k, cz = a.cy * k;
-        const disc = new T.Mesh(new T.CircleGeometry(r, 64), mat({ opacity: .18 })); disc.rotation.x = -Math.PI / 2; disc.position.set(cx, .015, cz);
+        const disc = new T.Mesh(new T.CircleGeometry(r, 64), f ? fxMat(d, 2 * r / cellK()) : mat({ opacity: .18 })); disc.rotation.x = -Math.PI / 2; disc.position.set(cx, .015, cz);
         const ring = new T.Mesh(new T.RingGeometry(Math.max(0, r - .06), r, 96), mat({ opacity: .85 })); ring.rotation.x = -Math.PI / 2; ring.position.set(cx, .02, cz);
         const vol = d.shape === 'cilindro'
-          ? new T.Mesh(new T.CylinderGeometry(r, r, 3, 64, 1, true), mat({ opacity: .16 }))
-          : new T.Mesh(new T.SphereGeometry(r, 48, 24, 0, Math.PI * 2, 0, Math.PI / 2), mat({ opacity: .14 }));
+          ? new T.Mesh(new T.CylinderGeometry(r, r, 3, 64, 1, true), vmat({ opacity: f ? f.op * .35 : .16 }))
+          : new T.Mesh(new T.SphereGeometry(r, 48, 24, 0, Math.PI * 2, 0, Math.PI / 2), vmat({ opacity: f ? f.op * .3 : .14 }));
         vol.position.set(cx, d.shape === 'cilindro' ? 1.5 : 0, cz);
         grp.add(disc, ring, vol);
       } else {
         const sh = new T.Shape(a.pts.map(p => new T.Vector2(p[0] * k, p[1] * k)));
-        const flat = new T.Mesh(new T.ShapeGeometry(sh), mat({ opacity: d.shape === 'cubo' ? .1 : .26 }));
+        const flat = new T.Mesh(new T.ShapeGeometry(sh), f ? fxMat(d, 1 / cellK(), true) : mat({ opacity: d.shape === 'cubo' ? .1 : .26 }));
         flat.rotation.x = Math.PI / 2; flat.position.y = .02;            // la forma è in (x, y della mappa) → (x, z)
         const edge = new T.LineLoop(new T.BufferGeometry().setFromPoints(a.pts.map(p => new T.Vector3(p[0] * k, .03, p[1] * k))), new T.LineBasicMaterial({ color: col }));
         grp.add(flat, edge);
         if (d.shape === 'cubo') {                                       // il cubo è alto quanto è largo
           const cxm = a.pts.reduce((s2, p) => s2 + p[0], 0) / 4 * k, czm = a.pts.reduce((s2, p) => s2 + p[1], 0) / 4 * k;
-          const box = new T.Mesh(new T.BoxGeometry(L, L, L), mat({ opacity: .12 })); box.position.set(cxm, L / 2, czm); box.rotation.y = -d.ang;
+          const box = new T.Mesh(new T.BoxGeometry(L, L, L), vmat({ opacity: f ? f.op * .3 : .12 })); box.position.set(cxm, L / 2, czm); box.rotation.y = -d.ang;
           grp.add(box);
         }
       }
