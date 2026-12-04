@@ -49,6 +49,13 @@ async function toggle3D() {
     resetViewer(true);
     update3D();
     resize3D();
+    // i materiali si preparano tutti prima del primo fotogramma (sul PC in parallelo): niente scatti all'inizio
+    if (v3.renderer.compileAsync) {
+      v3.renderer.domElement.style.visibility = 'hidden';
+      try { await v3.renderer.compileAsync(v3.scene, v3.camera); } catch (e) { /* si prepareranno al primo disegno */ }
+      v3.renderer.domElement.style.visibility = '';
+      if (!v3.on) return;
+    }
     v3.lastT = performance.now();
     emit('modo3d');
     requestAnimationFrame(loop3D);

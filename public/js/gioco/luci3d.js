@@ -34,12 +34,12 @@ function makePool() {
   }
 }
 
-let lastKey = '', lastCam = null, shKey = '';
+let lastCam = null, shKey = '';
 // force: qualcosa è cambiato (luci, muri, oggetti, pedine, illuminazione); senza: controllo periodico della telecamera
 export function applyLights3D(force) {
   if (!v3.on || !v3.amb) return;
   const cam = v3.camera.position;
-  if (!force && lastCam && Math.hypot(cam.x - lastCam[0], cam.z - lastCam[1]) < 2) return;    // ferma: niente da rifare
+  if (!force && lastCam && Math.hypot(cam.x - lastCam[0], cam.z - lastCam[1]) < 4) return;    // poco spostata: niente da rifare
   lastCam = [cam.x, cam.z];
   const T = v3.T, lv = level(), f = baseOf(lv), dark = lv !== 'luminosa', k = k3(), m = S.board;
   const a = v3.amb; a.hemi.intensity = a.h0 * f; a.dl.intensity = a.d0 * f; a.dl2.intensity = a.d20 * f;
@@ -71,26 +71,32 @@ export function applyLights3D(force) {
   // luci vere sulle sorgenti più vicine alla telecamera
   if (dark && !v3.pts.length) makePool();
   const props = S.props || [];
-  const list = (dark ? sources() : []).map(s => {
+  const all = (dark ? sources() : []).map(s => {
     let y = 1.6;
     if (s.k[0] === 'l') y = 2.2;
     else if (s.k[0] === 'p') { const o = props.find(p => 'p' + p.id === s.k); y = (o && ALTEZZA[o.k]) || 1.1; }
     const x = s.x * k, z = s.y * k;
-    return { x, y, z, R: (s.b + s.d) * k, b: s.b * k, dd: (x - cam.x) ** 2 + (z - cam.z) ** 2 };
-  }).sort((p, q) => p.dd - q.dd).slice(0, POOL);
-  const key = JSON.stringify(list.map(s => [s.x.toFixed(2), s.y, s.z.toFixed(2), s.R.toFixed(2)]));
-  if (key !== lastKey || force) {
-    v3.pts.forEach((p, i) => {
-      const s = list[i], fl = v3.fills[i];
-      if (!s) { p.intensity = 0; if (fl) fl.intensity = 0; return; }
-      const I = 2.2 + s.b * 0.8 + (s.R - s.b) * 0.25;
-      p.position.set(s.x, s.y, s.z); p.distance = s.R * 1.05; p.intensity = fl ? I * .8 : I;
-      if (p.castShadow) p.shadow.camera.far = s.R * 1.1;
-      if (fl) { fl.position.set(s.x, s.y, s.z); fl.distance = s.R * .75; fl.intensity = I * .3; }
-    });
-    if (wantSh && key !== lastKey) v3.renderer.shadowMap.needsUpdate = true;
-    lastKey = key;
-  }
+    return { id: s.k, x, y, z, R: (s.b + s.d) * k, b: s.b * k, dd: (x - cam.x) ** 2 + (z - cam.z) ** 2 };
+  }).sort((p, q) => p.dd - q.dd);
+  // ogni luce resta nel suo «posto» finché è tra le più vicine: così le ombre non si rifanno a ogni passo
+  const want = all.slice(0, POOL), byId = Object.fromEntries(all.map(s => [s.id, s]));
+  const slots = v3.slots || (v3.slots = []);
+  for (let i = 0; i < POOL; i++) if (slots[i] && !want.some(s => s.id === slots[i])) slots[i] = null;
+  want.forEach(s => { if (!slots.includes(s.id)) { const free = slots.findIndex((x, i) => !x && i < POOL); slots[free >= 0 ? free : slots.length] = s.id; } });
+  let shadowDirty = false;
+  v3.pts.forEach((p, i) => {
+    const s = slots[i] && byId[slots[i]], fl = v3.fills[i];
+    const sk = s ? [s.id, s.x.toFixed(2), s.z.toFixed(2), s.R.toFixed(2)].join('|') : '';
+    if (p.userData.sk === sk && !force) return;
+    if (p.castShadow && p.userData.sk !== sk) shadowDirty = true;
+    p.userData.sk = sk;
+    if (!s) { p.intensity = 0; if (fl) fl.intensity = 0; return; }
+    const I = 2.2 + s.b * 0.8 + (s.R - s.b) * 0.25;
+    p.position.set(s.x, s.y, s.z); p.distance = s.R * 1.05; p.intensity = fl ? I * .8 : I;
+    if (p.castShadow) p.shadow.camera.far = s.R * 1.1;
+    if (fl) { fl.position.set(s.x, s.y, s.z); fl.distance = s.R * .75; fl.intensity = I * .3; }
+  });
+  if (wantSh && shadowDirty) v3.renderer.shadowMap.needsUpdate = true;
   // sagome: al buio i giocatori non vedono mostri e PNG (come in 2D)
   const g = grid();
   Object.entries(v3.standees || {}).forEach(([id, st]) => {
