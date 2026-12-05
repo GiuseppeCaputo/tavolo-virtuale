@@ -431,6 +431,7 @@ function update3D() {
   syncTokens();
   viewerOptions();
   step('luci', () => applyLights3D(true));
+  if (hooks.areaMarks3d) hooks.areaMarks3d(v3.areaHit || new Map());   // anelli delle pedine dentro le aree
 }
 
 function loop3D(now) {
@@ -656,8 +657,8 @@ function emaTick(now) {
 
 
 /* ---------- 3D: effetti delle aree (effetti.js) ---------- */
-// lato di una piastrella del disegno dell'effetto, in unità 3D (come in 2D: 1,25 caselle)
-const cellK = () => grid().size * k3() * 1.25;
+// lato di una piastrella del disegno dell'effetto, in unità 3D (come in 2D: 2,5 caselle)
+const cellK = () => grid().size * k3() * 2.5;
 // materiale col disegno dell'effetto; rep = quante piastrelle per unità di UV (ShapeGeometry ha le UV in unità 3D)
 function fxMat(d, rep, worldUV) {
   const T = v3.T, f = fxOf(d);
@@ -668,6 +669,21 @@ function fxMat(d, rep, worldUV) {
   tex.repeat.set(rep, worldUV ? -rep : rep);
   return new T.MeshBasicMaterial({ map: tex, transparent: true, opacity: Math.min(.95, f.op + .1), depthWrite: false, side: T.DoubleSide });
 }
+// pedine dentro un'area, finché l'area c'è: anello fisso del colore dell'effetto sotto la sagoma
+hooks.areaMarks3d = hit => {
+  v3.areaHit = hit;
+  if (!S.mode3d || !v3.T) return;
+  const T = v3.T;
+  Object.entries(v3.standees).forEach(([id, s]) => {
+    const col = hit.get(id);
+    if (s.areaRing && (!col || s.areaRing.userData.col !== col)) { s.grp.remove(s.areaRing); s.areaRing.geometry.dispose(); s.areaRing.material.dispose(); s.areaRing = null; }
+    if (!col || s.areaRing) return;
+    const t = S.tokens.find(x => x.id === id), r = (t && t.size || 1) * grid().size * k3() * .58;
+    const m = new T.Mesh(new T.RingGeometry(r * .78, r, 48), new T.MeshBasicMaterial({ color: new T.Color(col), transparent: true, opacity: .95, depthWrite: false, side: T.DoubleSide }));
+    m.rotation.x = -Math.PI / 2; m.position.y = .035; m.userData.col = col; m.renderOrder = 3;
+    s.grp.add(m); s.areaRing = m;
+  });
+};
 // pedine appena finite dentro un'area: un anello del colore dell'effetto che si allarga e svanisce
 hooks.areaHit3d = (ids, color) => {
   if (!S.mode3d || !v3.T) return;

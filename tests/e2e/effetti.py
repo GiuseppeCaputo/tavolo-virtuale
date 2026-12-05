@@ -46,7 +46,21 @@ with sync_playwright() as p:
     area(B,'sfera','',20,4,1)
     d=[d for d in col(A,'draws')][0]; print('senza effetto:',d.get('fx'),'| riempimento',B.evaluate("document.querySelector('#drawsLayer .draw .ashape').getAttribute('fill')")); assert 'fx' not in d and not B.evaluate("document.querySelector('#drawsLayer .draw .ashape').getAttribute('fill')").startswith('url(')
     print('Goblin dentro (Master):',A.evaluate("document.querySelector('.token:has(.nm)') && [...document.querySelectorAll('#tokens .token.areaHit .nm')].map(e=>e.textContent)")); assert A.evaluate("[...document.querySelectorAll('#tokens .token.areaHit .nm')].map(e=>e.textContent)")==['Goblin']
-    A.wait_for_timeout(1700); assert A.locator('#tokens .token.areaHit').count()==0
+    A.wait_for_timeout(1700); inA=A.evaluate("[...document.querySelectorAll('#tokens .token.inArea .nm')].map(e=>e.textContent)")
+    print('dopo 1,7 s: lampo finito',A.locator('#tokens .token.areaHit').count(),'| evidenziate finché c\'è l\'area',inA); assert A.locator('#tokens .token.areaHit').count()==0 and inA==['Goblin']
+    # annullare mentre si disegna: tasto destro, oppure tornare al punto di partenza
+    n0=len(col(A,'draws'))
+    B.click('#toolBtn'); B.wait_for_timeout(100); B.click('[data-tool=area][data-shape=sfera]'); B.wait_for_timeout(150)
+    x0,y0=scr(B,ox+12.5*gs,oy+12.5*gs); x1,y1=scr(B,ox+15.5*gs,oy+12.5*gs)
+    B.mouse.move(x0,y0); B.mouse.down(); B.mouse.move(x1,y1,steps=5)
+    hitB=B.evaluate("[...document.querySelectorAll('#tokens .token.inArea')].length"); print('mentre disegno: pedine evidenziate',hitB); assert hitB>=1
+    B.mouse.down(button='right'); B.mouse.up(button='right'); B.mouse.up(); B.wait_for_timeout(600)
+    print('tasto destro: aree',len(col(A,'draws')),'(prima',n0,') | anteprima',B.locator('#drawsLayer [data-k=tmp] *').count(),'| menu tasto destro',B.is_visible('#tokMenu') if B.locator('#tokMenu').count() else False)
+    assert len(col(A,'draws'))==n0 and B.locator('#drawsLayer [data-k=tmp] *').count()==0
+    B.click('#toolBtn'); B.wait_for_timeout(100); B.click('[data-tool=area][data-shape=sfera]'); B.wait_for_timeout(150)
+    B.mouse.move(x0,y0); B.mouse.down(); B.mouse.move(x1,y1,steps=5); B.mouse.move(x0+3,y0+2,steps=5); B.mouse.up(); B.wait_for_timeout(600)
+    print('ritorno al punto di partenza: aree',len(col(A,'draws'))); assert len(col(A,'draws'))==n0
+    print('pedine evidenziate dopo gli annullamenti (giocatore):',B.evaluate("[...document.querySelectorAll('#tokens .token.inArea')].length")); assert B.evaluate("[...document.querySelectorAll('#tokens .token.inArea')].length")==1
     # Fuoco sull'Orco (raggio 3 m): disegno a fiamme, l'Orco si illumina, Brakkar no
     area(B,'sfera','fuoco',12,12,2)
     d=[d for d in col(A,'draws') if d.get('fx')][0]; fill=A.evaluate("[...document.querySelectorAll('#drawsLayer .draw .ashape')].map(e=>e.getAttribute('fill')).find(f=>f.startsWith('url('))")

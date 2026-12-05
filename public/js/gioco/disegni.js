@@ -2,14 +2,16 @@
 // Ogni disegno ha il colore di chi l'ha fatto; ognuno cancella i propri, il Master anche quelli degli altri.
 // Opzioni nel menu: Durata (permanente, o temporaneo: gli altri lo vedono mentre lo disegni e sparisce appena lasci il mouse)
 // e Partenza delle figure (cono, linea, sfera, cubo, cilindro): dal centro della casella o dal bordo (incrocio delle linee).
-// Effetto delle aree (Nessuno, Fuoco, Gelo…: effetti.js), scelto nel menu; chi è dentro un'area appena messa si illumina per un momento.
+// Effetto delle aree (Nessuno, Fuoco, Gelo…: effetti.js), scelto nel menu. Le pedine dentro un'area restano evidenziate
+// finché l'area c'è (e già mentre la si disegna); appena messa, un lampo in più. Mentre si disegna una figura,
+// il tasto destro (o Esc) la annulla, e anche riportare il mouse al punto di partenza e lasciare.
 // Ping: tieni premuto mezzo secondo su un punto della mappa (strumento Sposta): a tutti compaiono degli anelli del tuo colore (senza nome).
 import { db, doc, collection, setDoc, deleteDoc, writeBatch } from '../firebase.js';
 import { undoable } from './annulla.js';
 import { $, vp, S, sp, isGm, grid, on, emit, tools, hooks, toast, errMsg, confirmInline, svgEl, SVGNS, memberName, userColor } from './stato.js';
 import { toWorld } from './camera.js';
 import { setTool, closeMenu } from './menu.js';
-import { FX, fxOf, fxPatternId, tokensIn } from './effetti.js';
+import { FX, fxOf, fxPatternId, fxSoftId, fxGlowId, tokensIn } from './effetti.js';
 
 export const AREA_NAMES = { cono: 'Cono', sfera: 'Sfera', linea: 'Linea', cubo: 'Cubo', cilindro: 'Cilindro', emanazione: 'Emanazione' };
 const MAX_DISEGNI = 300;
@@ -68,12 +70,17 @@ function drawShape(parent, d, color, preview) {
     return;
   }
   const geo = areaGeom(d);
-  const f = fxOf(d);
-  const fill = f ? 'url(#' + fxPatternId(parent.ownerSVGElement || parent, d.fx, g.size) + ')' : color;
-  const fo = f ? (preview ? f.op * .7 : f.op) : preview ? .22 : .3;
-  const st = { fill, 'fill-opacity': fo, stroke: color, 'stroke-width': Math.max(2, g.size * .05), 'stroke-dasharray': preview ? '8 5' : 'none' };
-  if (geo.circle) svgEl(parent, 'circle', Object.assign({ cx: geo.cx, cy: geo.cy, r: geo.r, class: 'ashape' }, st));
-  else svgEl(parent, 'polygon', Object.assign({ points: geo.pts.map(p => p.join(',')).join(' '), class: 'ashape' }, st));
+  const f = fxOf(d), svg = parent.ownerSVGElement || parent;
+  const shape = (st) => geo.circle ? svgEl(parent, 'circle', Object.assign({ cx: geo.cx, cy: geo.cy, r: geo.r }, st))
+    : svgEl(parent, 'polygon', Object.assign({ points: geo.pts.map(p => p.join(',')).join(' ') }, st));
+  const sw = Math.max(2, g.size * .05), dash = preview ? '8 5' : 'none';
+  if (f) {
+    // effetto: disegno dell'effetto col bordo sfumato, bagliore al centro, contorno sottile del colore di chi l'ha messa
+    const soft = 'url(#' + fxSoftId(svg, g.size) + ')', op = preview ? f.op * .75 : f.op;
+    shape({ class: 'ashape', fill: 'url(#' + fxPatternId(svg, d.fx, g.size) + ')', 'fill-opacity': op, filter: soft });
+    shape({ class: 'aglow', fill: 'url(#' + fxGlowId(svg, d.fx) + ')', filter: soft, 'pointer-events': 'none', style: d.fx === 'oscurita' ? '' : 'mix-blend-mode:screen' });
+    shape({ class: 'aedge', fill: 'none', stroke: color, 'stroke-width': sw * .6, 'stroke-opacity': .75, 'stroke-dasharray': dash });
+  } else shape({ class: 'ashape', fill: color, 'fill-opacity': preview ? .22 : .3, stroke: color, 'stroke-width': sw, 'stroke-dasharray': dash });
   svgEl(parent, 'circle', { cx: geo.circle ? geo.cx : d.x, cy: geo.circle ? geo.cy : d.y, r: Math.max(3, g.size * .07), fill: color, stroke: '#000', 'stroke-width': 1 });
   if (!preview) return;      // nome e misura solo mentre si disegna: una volta confermata l'area resta pulita
   const fs = Math.max(12, g.size * .3), label = areaLabel(d);
@@ -126,7 +133,24 @@ function newAreas() {
     if (hit.length && hooks.areaHit3d) hooks.areaHit3d(hit.map(t => t.id), col);
   });
 }
-export function setDrawsData(list) { S.draws = list.sort((a, b) => (a.ts || 0) - (b.ts || 0)); renderDraws(); newAreas(); emit('disegni'); }
+// pedine dentro le aree (e dentro la figura che sto disegnando): anello del colore dell'effetto, finché l'area c'è
+let markT = 0;
+export function markAreaTokens() {
+  clearTimeout(markT);
+  markT = setTimeout(() => {
+    const g = grid(), hit = new Map();
+    const areas = visibleDraws().filter(d => d.kind === 'area');
+    if (sketch && sketch.kind === 'area') areas.push(Object.assign({ color: myColor() }, sketch));
+    areas.forEach(d => { const f = fxOf(d), col = f ? f.bg : (d.color || '#ffc857'); tokensIn(areaGeom(d), S.tokens, g, d.tok).forEach(t => hit.set(t.id, col)); });
+    $('tokens').querySelectorAll('.token').forEach(el => {
+      const col = hit.get(el.dataset.id);
+      el.classList.toggle('inArea', !!col);
+      if (col) el.style.setProperty('--hit', col);
+    });
+    if (hooks.areaMarks3d) hooks.areaMarks3d(hit);
+  }, 0);
+}
+export function setDrawsData(list) { S.draws = list.sort((a, b) => (a.ts || 0) - (b.ts || 0)); renderDraws(); newAreas(); markAreaTokens(); emit('disegni'); }
 
 /* ---------- disegnare ---------- */
 let sketch = null;
@@ -164,8 +188,15 @@ function sendLive() {
   // se nel frattempo il mouse è stato lasciato, l'ultimo invio non deve far ricomparire il disegno
   setDoc(r, data).catch(() => {}).finally(() => { liveBusy = false; if (live !== r) deleteDoc(r).catch(() => {}); });
 }
+// annulla la figura che sto disegnando (niente da cancellare poi con la gomma)
+function cancelSketch() {
+  if (!sketch) return;
+  sketch = null; drawSketch();
+  if (live) { const r = live; live = null; if (!liveBusy) deleteDoc(r).catch(() => {}); setTimeout(() => { if (liveId === r.id) liveId = ''; }, 3000); }
+}
 function drawMove(e) {
   if (!sketch) return;
+  if (e.buttons & 2) return cancelSketch();          // tasto destro mentre si disegna
   if (e.pointerType === 'mouse' && (e.buttons & 1) === 0) return drawUp();
   const w = toWorld(e);
   if (sketch.kind === 'free') {
@@ -175,6 +206,7 @@ function drawMove(e) {
   } else {
     const unit = grid().size / 1.5, dist = Math.hypot(w.x - sketch.x, w.y - sketch.y) - (sketch.r0 || 0);
     sketch.size = Math.max(1.5, Math.round(dist / unit / 1.5) * 1.5);   // passi di 1,5 m
+    sketch.raw = dist;                                                    // per «ritorno al punto di partenza = annulla»
     sketch.ang = Math.atan2(w.y - sketch.y, w.x - sketch.x);
   }
   drawSketch();
@@ -194,7 +226,7 @@ function toData(d) {
 }
 async function drawUp() {
   const d = sketch; sketch = null;
-  const tmp = () => { const t = $('drawsLayer').querySelector('[data-k="tmp"]'); if (t) t.remove(); };
+  const tmp = () => { const t = $('drawsLayer').querySelector('[data-k="tmp"]'); if (t) t.remove(); markAreaTokens(); };
   if (live) {                                       // temporaneo: appena lasci il mouse sparisce, per tutti
     const r = live; live = null; tmp();
     if (!liveBusy) deleteDoc(r).catch(() => {});      // se un invio è in viaggio, lo cancella lui appena arriva
@@ -202,6 +234,7 @@ async function drawUp() {
     return;
   }
   if (!d || (d.kind === 'free' && d.pts.length < 4)) return tmp();
+  if (d.kind === 'area' && !(d.raw > grid().size * .5)) return tmp();   // riportata al punto di partenza (o solo un clic): annullata
   const data = toData(d);
   tmp();
   const r = doc(collection(db, ...sp('draws')));
@@ -213,6 +246,7 @@ function drawSketch() {
   if (!grp) grp = svgEl(sv, 'g', { 'data-k': 'tmp' });
   grp.innerHTML = '';
   if (sketch) drawShape(grp, sketch, myColor(), true);
+  markAreaTokens();
 }
 // semplifica il tratto a mano libera (Ramer–Douglas–Peucker): al massimo 300 punti
 function simplify(flat) {
@@ -312,14 +346,17 @@ window.addEventListener('pointercancel', cancelHold);
 const drawTool = { down: drawDown, move: drawMove };
 tools.draw = drawTool; tools.area = drawTool; tools.erase = { down: drawDown };
 vp.addEventListener('pointerup', () => { if (sketch) drawUp(); });
+// tasto destro mentre si disegna: annulla (e niente menu del tasto destro)
+vp.addEventListener('contextmenu', e => { if (sketch) { e.preventDefault(); e.stopPropagation(); cancelSketch(); } }, true);
+vp.addEventListener('pointerdown', e => { if (sketch && e.button === 2) { e.preventDefault(); e.stopPropagation(); cancelSketch(); } }, true);
 // se il browser interrompe il puntatore, il tratto fatto fin lì si salva comunque
 vp.addEventListener('pointercancel', () => { if (sketch) drawUp(); });
 vp.addEventListener('lostpointercapture', () => { if (sketch) drawUp(); });
 window.addEventListener('keydown', e => {
   if (e.key !== 'Escape' || e.target.closest('input,textarea,select')) return;
-  if (sketch) { sketch = null; drawSketch(); return; }
+  if (sketch) { cancelSketch(); return; }
   if (['draw', 'area', 'erase'].includes(S.tool)) setTool('move');
 });
 on('strumento', () => { vp.classList.toggle('erasing', S.tool === 'erase'); if (sketch) { sketch = null; drawSketch(); } });
-on('pedine', renderDraws);          // le emanazioni seguono le pedine
+on('pedine', () => { renderDraws(); markAreaTokens(); });          // le emanazioni seguono le pedine
 on('mappa', () => { lastKey = ''; renderDraws(); });

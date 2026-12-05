@@ -827,9 +827,11 @@ html[data-theme=light] #lightPop{background:rgba(251,248,242,.97)}
 
 /* ---------- effetti delle aree (effetti.js, disegni.js) ---------- */
 #areaFx{flex:1;min-width:0;max-width:150px;background:var(--panel2);border:1px solid var(--line);color:var(--ink);border-radius:7px;padding:2px 4px;font-size:12px}
-#drawsLayer .draw.fxIn .ashape{animation:fxIn .55s ease-out;transform-box:fill-box;transform-origin:center}
+#drawsLayer .draw.fxIn{animation:fxIn .55s ease-out;transform-box:fill-box;transform-origin:center}
 @keyframes fxIn{0%{opacity:0;transform:scale(.5)}60%{opacity:1;transform:scale(1.07)}100%{transform:scale(1)}}
+/* pedine dentro un'area (finché l'area c'è, e mentre la si disegna): doppio anello del colore dell'effetto */
+#tokens .token.inArea{box-shadow:0 0 0 3px #000,0 0 0 6px var(--hit,#ffc857),0 0 18px 6px var(--hit,#ffc857)}
 /* pedine appena finite dentro un'area: alone del colore dell'effetto (anche con le animazioni spente) */
 #tokens .token.areaHit{filter:drop-shadow(0 0 6px var(--hit,#ffc857)) drop-shadow(0 0 3px var(--hit,#ffc857));animation:areaHit 1.6s ease-out}
 @keyframes areaHit{0%,40%{filter:drop-shadow(0 0 12px var(--hit,#ffc857)) drop-shadow(0 0 5px var(--hit,#ffc857)) brightness(1.25)}100%{filter:drop-shadow(0 0 0 transparent)}}
-body.noanim #drawsLayer .draw.fxIn .ashape,body.noanim #tokens .token.areaHit{animation:none}
+body.noanim #drawsLayer .draw.fxIn,body.noanim #tokens .token.areaHit{animation:none}
