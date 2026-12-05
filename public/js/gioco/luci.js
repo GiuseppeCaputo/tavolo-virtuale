@@ -224,7 +224,15 @@ function draw() {
     const mk = document.createElement('canvas'); mk.width = W; mk.height = H;
     const mx = mk.getContext('2d'); mx.fillStyle = '#04050a'; mx.fillRect(0, 0, W, H);
     mx.setTransform(k, 0, 0, k, 0, 0); mx.globalCompositeOperation = 'destination-out'; mx.fillStyle = '#000';
-    los.forEach(P => { mx.beginPath(); P.forEach(([, px, py], i) => (i ? mx.lineTo(px, py) : mx.moveTo(px, py))); mx.closePath(); mx.fill(); });
+    const poly = P => { mx.beginPath(); P.forEach(([, px, py], i) => (i ? mx.lineTo(px, py) : mx.moveTo(px, py))); mx.closePath(); };
+    los.forEach(P => { poly(P); mx.fill(); });
+    // la nube di nebbia si vede (non è un buco nero): niente nero sotto le nubi che la pedina vedrebbe senza nebbia
+    const fogs = fxAreas('nebbia');
+    if (fogs.length) (losPolys(true) || []).forEach(P => {
+      mx.save(); poly(P); mx.clip();
+      fogs.forEach(d => { const a = areaGeom(d); mx.beginPath(); if (a.circle) mx.arc(a.cx, a.cy, a.r, 0, 7); else a.pts.forEach(([px, py], i) => (i ? mx.lineTo(px, py) : mx.moveTo(px, py))); mx.closePath(); mx.fill(); });
+      mx.restore();
+    });
     x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(mk, 0, 0);
   }
   drawMarks(src);
