@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
-import { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, collection, addDoc, query, where } from 'firebase/firestore';
+import { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, collection, addDoc, query, where, deleteField } from 'firebase/firestore';
 import { ref, uploadBytes, getBytes, deleteObject } from 'firebase/storage';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -124,6 +124,11 @@ test('dati riservati della pedina (tokenPriv)', async () => {
   await assertFails(getDoc(doc(db('p2'), T + '/tokenPriv/marco')));
   await assertSucceeds(updateDoc(doc(db('p1'), T + '/tokenPriv/marco'), { hp: 3, maxHp: 82 }));
   await assertFails(updateDoc(doc(db('p1'), T + '/tokenPriv/marco'), { owner: 'p2' }));
+  // occhio sulla barra dei PF: il giocatore nasconde e rimostra i suoi PF (solo i campi cambiati)
+  await assertSucceeds(updateDoc(doc(db('p1'), T + '/tokens/marco'), { hpHide: true, hp: deleteField(), maxHp: deleteField() }));
+  await assertSucceeds(updateDoc(doc(db('p1'), T + '/tokenPriv/marco'), { hpHide: true }));
+  await assertSucceeds(updateDoc(doc(db('p1'), T + '/tokens/marco'), { hpHide: deleteField(), hp: 3, maxHp: 82 }));
+  await assertFails(updateDoc(doc(db('p1'), T + '/tokens/marco'), { hpHide: true, x: 9 }));
 });
 
 test('tiri di dado: li scrive solo il server', async () => {

@@ -176,7 +176,25 @@ const isPlayerTok = t => !!t.owner && (S.members || []).some(m => m.id === t.own
 function darkTokens() {
   const layer = $('tokens');
   S.tokens.forEach(t => { const el = layer.querySelector('.token[data-id="' + t.id + '"]'); if (el) darkTok(el, t); });
+  darkDoors();
 }
+// porte: i giocatori non vedono il pulsante di quelle al buio o fuori dalla vista della loro pedina
+// (basta vederne un lato: il centro della porta spostato di poco da una parte o dall'altra)
+function darkDoors() {
+  const sv = $('wallsLayer'); if (!sv || isGm()) return;
+  const dyn = dynOn(), off = grid().size * .3;
+  sv.querySelectorAll('.doorbtn').forEach(el => {
+    const w = S.walls.find(x => x.id === el.dataset.id);
+    let hide = false;
+    if (dyn && w) {
+      const mx = (w.x1 + w.x2) / 2, my = (w.y1 + w.y2) / 2, len = Math.hypot(w.x2 - w.x1, w.y2 - w.y1) || 1;
+      const nx = -(w.y2 - w.y1) / len * off, ny = (w.x2 - w.x1) / len * off;
+      hide = !seenAt(mx + nx, my + ny) && !seenAt(mx - nx, my - ny);
+    }
+    el.classList.toggle('inDark', hide);
+  });
+}
+hooks.darkDoors = darkDoors;
 hooks.darkTok = darkTok;
 // oscurità piena: per i giocatori nero completo; per il Master leggera, per lavorare sulla mappa
 const DARK = () => isGm() ? .42 : 1;

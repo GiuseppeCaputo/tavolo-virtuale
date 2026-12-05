@@ -8,9 +8,9 @@
 // Gruppo: grp = id del gruppo (il Master sceglie le pedine con «Seleziona», poi tasto destro → Raggruppa). Spostando una pedina si spostano tutte quelle
 // del gruppo; lo muove il Master e ogni giocatore che ci ha una pedina sua. Taglia ½ = minuscola (¼ di casella):
 // sta anche sulle mezze caselle, per esempio sull'angolo di una pedina più grande («in spalla», con un gruppo).
-import { db, doc, collection, updateDoc, writeBatch, chiama } from '../firebase.js';
+import { db, doc, collection, updateDoc, writeBatch, deleteField, chiama } from '../firebase.js';
 import { $, vp, S, tid, isGm, grid, on, emit, select, toast, errMsg, esc, confirmInline, memberName, initials, svgEl, hooks } from './stato.js';
-import { toWorld, centerOn } from './camera.js';
+import { toWorld } from './camera.js';
 import { onProp } from './oggetti.js';
 import { undoable } from './annulla.js';
 import { view, barRows, barsHTML, renderBarsEd, cleanBars } from './barre.js';
@@ -120,11 +120,26 @@ const anyTok = id => S.tokens.find(x => x.id === id);
 export const tokRefs = id => ['tokens', 'tokenPriv', 'gmTokens'].map(c => ref(c, id));
 // salva la pedina dove deve stare: nascosta (solo Master) oppure visibile (dati pubblici + riservati)
 // rec: etichetta per l'annulla (niente = non si registra: migrazioni e nebbia automatica)
+// campi che il proprietario può cambiare (come nelle regole del database)
+const OWN_PUB = ['hp', 'maxHp', 'hpHide', 'bars', 'conds', 'down', 'ds', 'name', 'color', 'img', 'imgPath', 'size'];
+const OWN_PRIV = ['hp', 'maxHp', 'hpHide', 'bars'];
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+function patch(cur, next, keys) {
+  const up = {};
+  keys.forEach(k => { if (!same(cur[k], next[k])) up[k] = next[k] === undefined ? deleteField() : next[k]; });
+  return up;
+}
 async function save(t, wasHidden, rec) {
   if (rec) return undoable(rec, tokRefs(t.id), () => save(t, wasHidden));
   const b = writeBatch(db);
   if (isGm() && t.hidden) {
     b.set(ref('gmTokens', t.id), fullForm(t)); b.delete(ref('tokens', t.id)); b.delete(ref('tokenPriv', t.id));
+  } else if (!isGm() && pub[t.id] && priv[t.id]) {
+    // giocatore: scrive solo i campi che può cambiare e che sono cambiati (riscrivere tutto il documento toccherebbe
+    // anche campi del Master o la posizione, e le regole rifiuterebbero l'operazione)
+    const up1 = patch(pub[t.id], pubForm(t), OWN_PUB), up2 = patch(priv[t.id], privForm(t), OWN_PRIV);
+    if (Object.keys(up1).length) b.update(ref('tokens', t.id), up1);
+    if (Object.keys(up2).length) b.update(ref('tokenPriv', t.id), up2);
   } else {
     b.set(ref('tokens', t.id), pubForm(t)); b.set(ref('tokenPriv', t.id), privForm(t));
     if (wasHidden) b.delete(ref('gmTokens', t.id));
@@ -752,10 +767,9 @@ export function rollHd(f) {
 }
 // tendina della taglia (scheda della pedina e scheda del modello della libreria)
 export const sizeSelect = id => '<select id="' + id + '"><option value="0.5">Minuscola (¼ di casella)</option><option value="1">Media/Piccola (1)</option><option value="2">Grande (2×2)</option><option value="3">Enorme (3×3)</option><option value="4">Mastodontica (4×4)</option></select>';
-$('meBtn').onclick = () => { const t = S.tokens.find(x => x.owner === S.user.uid && !x.hidden); if (t) { centerOn(t); select(t.id); } };
 
 const renderAll = () => { renderTokens(); renderTokList(); renderEditor(); };
-on('pedine', () => { renderAll(); refreshTokMenu(); $('meBtn').hidden = !S.tokens.some(t => t.owner === S.user.uid); });
+on('pedine', () => { renderAll(); refreshTokMenu(); });
 on('membri', merge);               // il proprietario decide quali PF sono pubblici
 on('scena', merge);                 // cambio di scena: si mostrano le pedine della nuova
 on('nebbia', merge);                // la nebbia nasconde mostri e PNG ai giocatori

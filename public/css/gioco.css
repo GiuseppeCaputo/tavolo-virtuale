@@ -817,6 +817,8 @@ html[data-theme=light] #zoomBar{background:rgba(250,246,236,.92)}
 html[data-theme=light] #lightPop{background:rgba(251,248,242,.97)}
 /* al buio i giocatori non vedono mostri e PNG (luci.js) */
 .token.inDark{display:none}
+.doorbtn.inDark{display:none}
+.doorbtn.inFog{opacity:.3}
 /* «Luce» nella scheda della pedina e nel menu del tasto destro: luce e scurovisione nello stesso riquadro */
 .lrow{align-items:flex-start}
 .lrow .lcol{flex:1;display:flex;flex-direction:column;gap:5px;min-width:0}

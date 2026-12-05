@@ -64,8 +64,7 @@ export function renderBarsEd(box, t, change) {
       '<div class="l2"><button class="btn bm" title="−1">−</button><input type="number" class="bv"><span class="small">/</span><input type="number" class="bx" title="Massimo">' +
       '<button class="btn bp" title="+1">＋</button><span class="track"><i style="width:' + (b.m > 0 ? Math.max(0, Math.min(1, b.v / b.m)) * 100 : 0) + '%;background:' + esc(b.c) + '"></i></span></div></div>').join('') +
     (bars.length < MAX_BARRE ? '<div class="row"><select id="barPreset">' + BAR_PRESETS.map((p, i) => '<option value="' + i + '">' + esc(p[0]) + '</option>').join('') +
-      '</select><button class="btn pri" id="barAdd">＋ Aggiungi</button></div>' : '') +
-    (isGm() ? '' : '<p class="small muted">👁 = visibile sopra la pedina · 🙈 = invisibile sulla mappa per tutti i giocatori, anche per il proprietario: si vede e si modifica solo qui. Il Master sceglie se vedere le barre invisibili (menu ✋ ▾ → Mostra / nascondi).</p>');
+      '</select><button class="btn pri" id="barAdd">＋ Aggiungi</button></div>' : '');
   const hr = box.querySelector('#hpRow');
   hr.querySelector('.bv').value = t.hp ?? 0;
   const mx = hr.querySelector('input.bx'); if (mx) mx.value = t.maxHp || 0;

@@ -75,7 +75,7 @@ export function toggleDoor(w) {
 let lastKey = '';
 function renderWalls() {
   const sv = $('wallsLayer'), g = grid(), editing = S.tool === 'wall' || S.tool === 'walledit';
-  const key = JSON.stringify([S.walls, g.size, isGm(), editing, isGm() ? 0 : S.fog]);
+  const key = JSON.stringify([S.walls, g.size, isGm(), editing, S.fog]);
   if (key === lastKey) return;
   lastKey = key;
   sv.querySelectorAll('.wl').forEach(e => e.remove());
@@ -92,7 +92,8 @@ function renderWalls() {
     }
     if (w.t === 'door' || w.t === 'secret') {          // pulsante della porta: apri / chiudi con un clic
       const mx = (w.x1 + w.x2) / 2, my = (w.y1 + w.y2) / 2, r = Math.max(8, g.size * .2);
-      const b = svgEl(grp, 'g', { class: 'doorbtn', 'data-id': w.id });
+      // Master: le porte nella nebbia si vedono appena (i giocatori non le vedono proprio)
+      const b = svgEl(grp, 'g', { class: 'doorbtn' + (isGm() && !segVisible(w) ? ' inFog' : ''), 'data-id': w.id });
       svgEl(b, 'circle', { cx: mx, cy: my, r, fill: w.open ? '#244d2b' : (w.locked ? '#5b2420' : '#3a2a16'), stroke: '#fff', 'stroke-width': 1.5 });
       svgEl(b, 'text', { x: mx, y: my, 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': r * 1.1 }).textContent = !w.open && w.locked ? '🔒' : '🚪';
       b.appendChild(document.createElementNS(SVGNS, 'title')).textContent = (w.open ? 'Porta aperta' : w.locked ? 'Porta chiusa a chiave' : 'Porta chiusa') +
@@ -106,6 +107,7 @@ function renderWalls() {
     }
   });
   const tmp = sv.querySelector('[data-k="wtmp"]'); if (tmp) sv.appendChild(tmp);
+  if (hooks.darkDoors) hooks.darkDoors();
 }
 
 /* ---------- tracciamento a catena ---------- */

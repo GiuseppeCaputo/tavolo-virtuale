@@ -58,6 +58,7 @@ with sync_playwright() as p:
     B.wait_for_timeout(900); print('PF dopo 3 × − : riservato',[t['hp'] for t in col(A,'tokenPriv') if t['owner']],'| pubblico',[t.get('hp') for t in col(A,'tokens') if t['name']=='Marco il Nano'])
     B.click('#hpRow .bvis'); B.wait_for_timeout(900)
     print('PF 🙈: pubblico',[ {k:t.get(k) for k in ('hp','maxHp','hpHide')} for t in col(A,'tokens') if t['name']=='Marco il Nano'],'| Master vede',[t for t in toks(A) if t[0]=='Marco il Nano'])
+    pp=[t for t in col(A,'tokens') if t['name']=='Marco il Nano'][0]; assert pp.get('hpHide') and 'hp' not in pp and 'maxHp' not in pp, pp
     # il Master non vuole vedere le barre invisibili
     pick(A,'#hidBars2dBtn','view'); A.keyboard.press('Escape'); A.mouse.click(5,790)
     print('barretta PF sotto le pedine (Master, giocatore):',A.evaluate("document.querySelectorAll('.token .hp').length"),B.evaluate("document.querySelectorAll('.token .hp').length"))

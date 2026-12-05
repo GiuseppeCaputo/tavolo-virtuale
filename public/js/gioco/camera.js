@@ -139,5 +139,4 @@ window.addEventListener('keydown', e => {
 window.addEventListener('keyup', e => { const k = e.key.toLowerCase(); if (PAN_KEYS[k]) held[k] = false; if (e.key === 'Shift') held.fast = false; });
 window.addEventListener('blur', () => { for (const k in held) held[k] = false; });
 window.addEventListener('resize', () => { if (!S.fitted) fit(); });
-$('fitBtn').onclick = fit;
 applyCam();
