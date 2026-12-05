@@ -130,6 +130,38 @@ service cloud.firestore {
         return d.keys().hasOnly(['by', 'name', 'text', 'ts']) && d.by == me()
           && okName(d.name, 40) && d.text is string && d.text.size() > 0 && d.text.size() <= 500 && d.ts is int;
       }
+      // Musica: libreria del Master (brani caricati) e cosa suona adesso (audio/now): lo sentono tutti, lo decide il Master
+      match /music/{m} {
+        allow read: if signedIn() && isMember(tid);
+        allow create, update: if signedIn() && isGm(tid)
+          && request.resource.data.keys().hasOnly(['name', 'path', 'url', 'size', 'ts'])
+          && okName(request.resource.data.name, 80);
+        allow delete: if signedIn() && isGm(tid);
+      }
+      match /audio/{a} {
+        allow read: if signedIn() && isMember(tid);
+        allow write: if signedIn() && isGm(tid);
+      }
+      // Diario: una pagina per sessione (titolo); ci scrivono tutti, ognuno le sue righe; il Master corregge tutto
+      // e può eliminare una sessione; il titolo lo cambiano chi ha creato la sessione e il Master
+      match /diary/{d} {
+        allow read: if signedIn() && isMember(tid);
+        allow create: if signedIn() && isMember(tid) && request.resource.data.by == me()
+          && request.resource.data.keys().hasOnly(['title', 'by', 'ts']) && okName(request.resource.data.title, 100);
+        allow update: if signedIn() && (isGm(tid) || resource.data.by == me())
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title']) && okName(request.resource.data.title, 100);
+        allow delete: if signedIn() && isGm(tid);
+        match /entries/{e} {
+          allow read: if signedIn() && isMember(tid);
+          allow create: if signedIn() && isMember(tid) && request.resource.data.by == me()
+            && request.resource.data.keys().hasOnly(['by', 'name', 'text', 'ts'])
+            && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 8000;
+          allow update: if signedIn() && (isGm(tid) || resource.data.by == me())
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'ed'])
+            && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 8000;
+          allow delete: if signedIn() && (isGm(tid) || resource.data.by == me());
+        }
+      }
       match /chat/{m} {
         allow read: if signedIn() && isMember(tid);
         allow create: if signedIn() && isMember(tid) && okMsg(request.resource.data);

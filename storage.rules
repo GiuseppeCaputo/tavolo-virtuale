@@ -33,6 +33,14 @@ service firebase.storage {
         && request.resource.contentType.matches('image/.*');
       allow delete: if isGm(tid);
     }
+    // brani musicali del Master (MP3, OGG…), massimo 15 MB ciascuno; li ascoltano tutti i membri
+    match /tables/{tid}/music/{file} {
+      allow read: if isMember(tid);
+      allow create, update: if isGm(tid)
+        && request.resource.size < 15 * 1024 * 1024
+        && request.resource.contentType.matches('audio/.*');
+      allow delete: if isGm(tid);
+    }
     // immagini per tipo di creatura del bestiario personale del Master (valgono in tutti i suoi tavoli)
     match /users/{uid}/creatures/{file} {
       allow read: if request.auth != null;

@@ -28,6 +28,8 @@ import './annulla.js';
 import './selezione.js';
 import { startChat } from './chat.js';
 import { startHandouts } from './dispense.js';
+import { startMusic } from './musica.js';
+import { startDiary } from './diario.js';
 import { bindThemeButton } from '../tema.js';
 import { initSidePanel, initRail, initSideFull } from './pannello.js';
 
@@ -98,6 +100,8 @@ function listen() {
   else onSnapshot(query(collection(db, ...T('gmRolls')), where('by', '==', S.user.uid)), s => setGmRolls(docs(s)), fail);
   startChat();          // chat del tavolo e chat segrete
   startHandouts();      // dispense
+  startMusic();         // musica e suoni
+  startDiary();         // diario delle sessioni
 }
 
 /* ---------- cambio di scena: ci si stacca dalla vecchia e ci si collega alla nuova ---------- */

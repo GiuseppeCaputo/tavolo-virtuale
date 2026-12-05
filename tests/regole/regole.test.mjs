@@ -299,3 +299,42 @@ test('Storage: immagini delle pedine, il giocatore solo i suoi file (u_<id>_…)
   await assertSucceeds(deleteObject(ref(st('p1'), 'tables/T/tokens/u_p1_b.jpg')));
   await assertFails(deleteObject(ref(st('p1'), 'tables/T/tokens/a.jpg')));
 });
+
+test('musica: libreria e cosa suona le decide il Master, le sentono tutti i membri', async () => {
+  await assertSucceeds(setDoc(doc(db('gm'), T + '/music/b1'), { name: 'Locanda', path: 'tables/T/music/b1_l.mp3', url: 'u', size: 10, ts: 1 }));
+  await assertFails(setDoc(doc(db('p1'), T + '/music/b2'), { name: 'Mio', path: 'p', url: 'u', size: 10, ts: 1 }));
+  await assertSucceeds(getDoc(doc(db('p1'), T + '/music/b1')));
+  await assertSucceeds(setDoc(doc(db('gm'), T + '/audio/now'), { music: { id: 'b1', t0: 1, paused: false } }));
+  await assertFails(setDoc(doc(db('p1'), T + '/audio/now'), { music: null }, { merge: true }));
+  await assertSucceeds(getDoc(doc(db('p2'), T + '/audio/now')));
+  await assertFails(getDoc(doc(db('x'), T + '/audio/now')));
+});
+
+test('diario: tutti creano sessioni e scrivono le loro righe, il Master corregge e cancella tutto', async () => {
+  await assertSucceeds(setDoc(doc(db('p1'), T + '/diary/s1'), { title: 'Sessione 1', by: 'p1', ts: 1 }));
+  await assertFails(setDoc(doc(db('p1'), T + '/diary/s2'), { title: 'Finta', by: 'p2', ts: 1 }));
+  await assertFails(setDoc(doc(db('x'), T + '/diary/s3'), { title: 'Estraneo', by: 'x', ts: 1 }));
+  await assertFails(setDoc(doc(db('p2'), T + '/diary/s1'), { title: 'Cambiato', by: 'p1', ts: 1 }));
+  await assertSucceeds(setDoc(doc(db('gm'), T + '/diary/s1'), { title: 'Le miniere', by: 'p1', ts: 1 }));
+  await assertSucceeds(setDoc(doc(db('p2'), T + '/diary/s1/entries/e1'), { by: 'p2', name: 'Luca', text: 'Arriviamo in città', ts: 2 }));
+  await assertFails(setDoc(doc(db('p1'), T + '/diary/s1/entries/e2'), { by: 'p2', name: 'Luca', text: 'Finta', ts: 3 }));
+  await assertSucceeds(getDoc(doc(db('p1'), T + '/diary/s1/entries/e1')));
+  await assertFails(setDoc(doc(db('p1'), T + '/diary/s1/entries/e1'), { by: 'p2', name: 'Luca', text: 'Corretto da Marco', ts: 2, ed: 4 }));
+  await assertSucceeds(setDoc(doc(db('p2'), T + '/diary/s1/entries/e1'), { by: 'p2', name: 'Luca', text: 'Arriviamo a Phandalin', ts: 2, ed: 4 }));
+  await assertSucceeds(setDoc(doc(db('gm'), T + '/diary/s1/entries/e1'), { by: 'p2', name: 'Luca', text: 'Arriviamo a Phandalin.', ts: 2, ed: 5 }));
+  await assertFails(deleteDoc(doc(db('p1'), T + '/diary/s1/entries/e1')));
+  await assertFails(deleteDoc(doc(db('p1'), T + '/diary/s1')));
+  await assertSucceeds(deleteDoc(doc(db('gm'), T + '/diary/s1/entries/e1')));
+  await assertSucceeds(deleteDoc(doc(db('gm'), T + '/diary/s1')));
+});
+
+test('Storage: brani musicali solo per i membri, li carica il Master (audio, massimo 15 MB)', async () => {
+  const st = uid => env.authenticatedContext(uid).storage();
+  const snd = new Uint8Array([73, 68, 51, 3]);
+  await assertSucceeds(uploadBytes(ref(st('gm'), 'tables/T/music/a.mp3'), snd, { contentType: 'audio/mpeg' }));
+  await assertFails(uploadBytes(ref(st('p1'), 'tables/T/music/b.mp3'), snd, { contentType: 'audio/mpeg' }));
+  await assertFails(uploadBytes(ref(st('gm'), 'tables/T/music/c.png'), snd, { contentType: 'image/png' }));
+  await assertSucceeds(getBytes(ref(st('p1'), 'tables/T/music/a.mp3')));
+  await assertFails(getBytes(ref(st('x'), 'tables/T/music/a.mp3')));
+  await assertSucceeds(deleteObject(ref(st('gm'), 'tables/T/music/a.mp3')));
+});

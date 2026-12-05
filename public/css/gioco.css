@@ -835,3 +835,54 @@ html[data-theme=light] #lightPop{background:rgba(251,248,242,.97)}
 #tokens .token.areaHit{filter:drop-shadow(0 0 6px var(--hit,#ffc857)) drop-shadow(0 0 3px var(--hit,#ffc857));animation:areaHit 1.6s ease-out}
 @keyframes areaHit{0%,40%{filter:drop-shadow(0 0 12px var(--hit,#ffc857)) drop-shadow(0 0 5px var(--hit,#ffc857)) brightness(1.25)}100%{filter:drop-shadow(0 0 0 transparent)}}
 body.noanim #drawsLayer .draw.fxIn,body.noanim #tokens .token.areaHit{animation:none}
+
+/* ---------- schede del menu a destra: icona sempre, nome solo sulla scheda aperta ---------- */
+#tabs .tab{display:flex;align-items:center;justify-content:center;gap:5px;flex:1 1 0;min-width:0;padding:8px 2px}
+#tabs .tab .ti{font-size:17px;line-height:1;filter:saturate(.7);opacity:.85}
+#tabs .tab .tl{display:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
+#tabs .tab.on{flex:2.4 1 0}
+#tabs .tab.on .tl{display:inline}
+#tabs .tab.on .ti,#tabs .tab:hover .ti{filter:none;opacity:1}
+#tabs .tab:hover{color:var(--text)}
+
+/* ---------- diario (diario.js) ---------- */
+#pDiary.on{display:flex;flex-direction:column;min-height:0}
+.dyHead{display:flex;gap:6px;align-items:center}
+.dyHead select{flex:1;min-width:0}
+.dyNewRow,.dyTitleRow{display:flex;gap:6px;align-items:center;margin-top:6px}
+.dyNewRow input{flex:1;min-width:0}
+.dyTitleRow input{flex:1;min-width:0;font-weight:700;font-size:15px;background:transparent;border:1px solid transparent;color:var(--text);padding:3px 5px;border-radius:6px}
+.dyTitleRow input:not(:disabled):hover,.dyTitleRow input:focus{border-color:var(--line)}
+.dyList{flex:1;min-height:120px;overflow:auto;margin:8px 0;padding:2px 4px 2px 0}
+.dyE{padding:6px 8px;border-radius:8px;margin-bottom:4px}
+.dyE:hover{background:var(--panel2)}
+.dyWho{font-size:11px;font-weight:600;display:flex;align-items:center;gap:2px}
+.dyAct{margin-left:auto;display:none;gap:2px}
+.dyE:hover .dyAct{display:flex}
+.dyTx p{margin:2px 0;line-height:1.45}
+.dyTx h4{margin:8px 0 2px;font-size:15px;color:var(--gold)}
+.dyTx ul{margin:2px 0 2px 18px;padding:0}
+.dyEd{width:100%;min-height:80px;box-sizing:border-box}
+.dyEdBtns{display:flex;gap:6px;justify-content:flex-end;margin-top:4px}
+.dyComp textarea,.dyEd{width:100%;box-sizing:border-box;resize:vertical;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:7px 9px;font:inherit;font-size:13px}
+.dyHint{margin:3px 0 0;font-size:11px}
+
+/* ---------- musica (musica.js) ---------- */
+.muH{margin:12px 0 6px;display:flex;align-items:center;gap:8px}
+.muH .btn{margin-left:auto}
+.muList,.muNow{display:flex;flex-direction:column;gap:2px}
+.muRow{display:flex;align-items:center;gap:4px;padding:3px 6px;border-radius:7px}
+.muRow:hover{background:var(--panel2)}
+.muN{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.muScene{display:flex;flex-direction:column;gap:6px}
+.muScene label{display:flex;align-items:center;gap:8px}
+.muScene select{flex:1;min-width:0}
+.audioPop{position:fixed;z-index:60;width:230px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px;box-shadow:0 8px 24px rgba(0,0,0,.4);display:flex;flex-direction:column;gap:8px;font-size:13px}
+.audioPop[hidden]{display:none}
+.audioPop label{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.audioPop input[type=range]{width:110px}
+.apNow{font-size:12px;color:var(--muted);line-height:1.5}
+.apMute{justify-content:flex-start!important}
+.audioUnlock{position:fixed;z-index:70;left:50%;bottom:24px;transform:translateX(-50%);padding:10px 18px;border-radius:22px;border:1px solid var(--gold);background:var(--panel);color:var(--text);font-weight:700;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.5)}
+.audioUnlock[hidden]{display:none}
+#audioBtn.on{color:var(--gold)}
