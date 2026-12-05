@@ -73,7 +73,11 @@ with sync_playwright() as p:
     # il Master con lo strumento muro non trascina le pedine e non sposta la vista
     # stili: si scelgono nel menu prima di disegnare; muretto e staccionata non bloccano le pedine
     A.click('#toolBtn'); A.wait_for_timeout(100)
-    if not A.is_visible('#wallType'): A.click('.mgrp[data-g=walls] .mhead')
+    if A.is_visible('#wallType'): A.click('.mgrp[data-g=walls] .mhead'); A.wait_for_timeout(100)   # chiusa, poi riaperta
+    A.evaluate("import('/js/gioco/menu.js').then(m=>m.setTool('move'))"); A.wait_for_timeout(100)
+    if not A.is_visible('#toolMenu'): A.click('#toolBtn'); A.wait_for_timeout(100)
+    A.click('.mgrp[data-g=walls] .mhead'); A.wait_for_timeout(150)
+    st=A.evaluate("import('/js/gioco/stato.js').then(m=>m.S.tool)"); print('aprendo Muri e porte lo strumento è:',st); assert st=='wall'
     A.select_option('#wallType','window'); print('stile per la finestra visibile?',A.is_visible('#wallSt')); assert not A.is_visible('#wallSt')
     A.select_option('#wallType','door'); A.select_option('#wallSt','ferro'); A.select_option('#wallType','wall'); A.select_option('#wallSt','muretto')
     A.screenshot(path=OUT+'menu_muri.png'); A.click('#wallUse'); A.wait_for_timeout(100)

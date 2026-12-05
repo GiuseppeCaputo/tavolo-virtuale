@@ -135,6 +135,10 @@ function useType() { const o = $('wallType').selectedOptions[0]; setTool('wall',
 $('wallType').value = stile.t || 'wall';
 $('wallType').onchange = () => { stile.t = $('wallType').value; saveStile(); useType(); };
 $('wallUse').onclick = e => { e.stopPropagation(); useType(); closeMenu(); };
+// aprendo la sezione Muri e porte si traccia subito il tipo scelto (e il tasto destro elimina), senza premere «Usa»
+document.querySelector('.mgrp[data-g=walls] .mhead').addEventListener('click', () => setTimeout(() => {
+  if ($('wallType').closest('.mgrp').classList.contains('open') && S.tool !== 'wall' && S.tool !== 'walledit') useType();
+}));
 $('wallSt').onchange = e => { stile[$('wallType').value === 'door' ? 'p' : 'm'] = e.target.value; saveStile(); };
 on('strumento', () => { if (S.tool === 'wall' && S.toolOpt.wt && $('wallType').value !== S.toolOpt.wt) $('wallType').value = S.toolOpt.wt; stileUI(); });
 stileUI();
