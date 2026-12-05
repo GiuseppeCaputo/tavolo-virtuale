@@ -127,6 +127,11 @@ function paintUp() {
   const p = paint; paint = null;
   if (p) saveFog({ cells: Array.from(p.cells) });
 }
+// grandezza del pennello: 1, 3×3 o 5×5 (si ricorda nel browser)
+try { $('brush').value = localStorage.getItem('tv_brush') || '3'; } catch (e) { /* niente */ }
+const brushUI = () => $('brushRow').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === $('brush').value));
+$('brushRow').querySelectorAll('button').forEach(b => { b.onclick = e => { e.stopPropagation(); $('brush').value = b.dataset.v; try { localStorage.setItem('tv_brush', b.dataset.v); } catch (er) { /* niente */ } brushUI(); }; });
+brushUI();
 const brushTool = { down: paintDown, move: paintAt };
 tools.reveal = brushTool; tools.cover = brushTool;
 vp.addEventListener('pointerup', () => { if (paint) paintUp(); });

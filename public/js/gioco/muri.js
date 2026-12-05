@@ -121,15 +121,20 @@ const STILE_KEY = 'tv_stilemuri';
 let stile = { m: 'pietra', p: 'legno' };
 try { Object.assign(stile, JSON.parse(localStorage.getItem(STILE_KEY) || '{}')); } catch (e) { /* niente */ }
 const opts = (list, cur) => list.map(([k, n]) => '<option value="' + k + '"' + (k === cur ? ' selected' : '') + '>' + n + '</option>').join('');
+// menu compatto: tipo in una tendina (sceglierlo attiva lo strumento), lo stile accanto per muri, porte e porte segrete
+const saveStile = () => { try { localStorage.setItem(STILE_KEY, JSON.stringify(stile)); } catch (er) { /* niente */ } };
 function stileUI() {
-  $('wallStM').innerHTML = opts(STILI_MURO, stile.m); $('wallStP').innerHTML = opts(STILI_PORTA, stile.p);
+  const t = $('wallType').value, porta = t === 'door';
+  $('wallStRow').hidden = t === 'window';               // la finestra prende lo stile del muro accanto
+  $('wallSt').innerHTML = porta ? opts(STILI_PORTA, stile.p) : opts(STILI_MURO, stile.m);
+  $('wallUse').classList.toggle('on', S.tool === 'wall');
 }
-// la tendina sta dentro la voce del menu: toccarla non deve scegliere lo strumento
-const KEY_OF = { wallStM: 'm', wallStP: 'p' };
-['wallStM', 'wallStP'].forEach(id => {
-  $(id).onchange = e => { stile[KEY_OF[id]] = e.target.value; try { localStorage.setItem(STILE_KEY, JSON.stringify(stile)); } catch (er) { /* niente */ } };
-  $(id).addEventListener('pointerdown', e => e.stopPropagation()); $(id).addEventListener('click', e => e.stopPropagation());
-});
+function useType() { const o = $('wallType').selectedOptions[0]; setTool('wall', o); stileUI(); }
+$('wallType').value = stile.t || 'wall';
+$('wallType').onchange = () => { stile.t = $('wallType').value; saveStile(); useType(); };
+$('wallUse').onclick = e => { e.stopPropagation(); useType(); closeMenu(); };
+$('wallSt').onchange = e => { stile[$('wallType').value === 'door' ? 'p' : 'm'] = e.target.value; saveStile(); };
+on('strumento', () => { if (S.tool === 'wall' && S.toolOpt.wt && $('wallType').value !== S.toolOpt.wt) $('wallType').value = S.toolOpt.wt; stileUI(); });
 stileUI();
 // la finestra non ha uno stile suo: prende quello del muro accanto (in 3D)
 const stileDi = t => (t === 'door' ? stile.p : t === 'window' ? undefined : stile.m);

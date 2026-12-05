@@ -13,9 +13,13 @@ def reg(pg,name,email):
 def scr(pg,wx,wy):   # punto della mappa -> schermo
     return pg.evaluate(f"(()=>{{const r=document.getElementById('viewport').getBoundingClientRect();const m=document.getElementById('world').style.transform.match(/translate\\(([-\\d.]+)px, ?([-\\d.]+)px\\) scale\\(([\\d.]+)\\)/);return [r.left+ +m[1]+{wx}*m[3], r.top+ +m[2]+{wy}*m[3]]}})()")
 def tool(pg,sel):
+    import re as _re
     pg.click('#toolBtn'); pg.wait_for_timeout(100)
-    if not pg.is_visible(sel): pg.click('.mgrp[data-g=walls] .mhead')
-    pg.click(sel); pg.wait_for_timeout(100)
+    m=_re.match(r"\[data-tool=wall\]\[data-wt=(\w+)\]",sel)
+    if not pg.is_visible('#wallType' if m else sel): pg.click('.mgrp[data-g=walls] .mhead')
+    if m: pg.select_option('#wallType',m.group(1)); pg.click('#wallUse')
+    else: pg.click(sel)
+    pg.wait_for_timeout(100)
 def walls_db(pg): return pg.evaluate("Object.entries(JSON.parse(localStorage.fakeDb)).filter(([k])=>/\\/walls\\//.test(k)).map(([k,v])=>[k.split('/').pop(),v.t,v.open,v.locked])")
 def secrets_db(pg): return pg.evaluate("Object.keys(JSON.parse(localStorage.fakeDb)).filter(k=>/secretWalls/.test(k)).length")
 with sync_playwright() as p:
@@ -69,8 +73,10 @@ with sync_playwright() as p:
     # il Master con lo strumento muro non trascina le pedine e non sposta la vista
     # stili: si scelgono nel menu prima di disegnare; muretto e staccionata non bloccano le pedine
     A.click('#toolBtn'); A.wait_for_timeout(100)
-    if not A.is_visible('#wallStM'): A.click('.mgrp[data-g=walls] .mhead')
-    A.screenshot(path=OUT+'menu_muri.png'); A.select_option('#wallStM','muretto'); A.select_option('#wallStP','ferro'); A.click('[data-tool=wall][data-wt=wall]'); A.wait_for_timeout(100)
+    if not A.is_visible('#wallType'): A.click('.mgrp[data-g=walls] .mhead')
+    A.select_option('#wallType','window'); print('stile per la finestra visibile?',A.is_visible('#wallSt')); assert not A.is_visible('#wallSt')
+    A.select_option('#wallType','door'); A.select_option('#wallSt','ferro'); A.select_option('#wallType','wall'); A.select_option('#wallSt','muretto')
+    A.screenshot(path=OUT+'menu_muri.png'); A.click('#wallUse'); A.wait_for_timeout(100)
     for wx,wy in [(100,400),(250,400)]: x,y=scr(A,wx,wy); A.mouse.click(x,y); A.wait_for_timeout(80)
     A.keyboard.press('Escape'); A.wait_for_timeout(500)
     tool(A,'[data-tool=wall][data-wt=door]')

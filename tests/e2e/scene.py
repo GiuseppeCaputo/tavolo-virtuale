@@ -13,9 +13,13 @@ def reg(pg,name,email):
 def scr(pg,wx,wy):   # punto della mappa -> schermo
     return pg.evaluate(f"(()=>{{const r=document.getElementById('viewport').getBoundingClientRect();const m=document.getElementById('world').style.transform.match(/translate\\(([-\\d.]+)px, ?([-\\d.]+)px\\) scale\\(([\\d.]+)\\)/);return [r.left+ +m[1]+{wx}*m[3], r.top+ +m[2]+{wy}*m[3]]}})()")
 def tool(pg,sel):
+    import re as _re
     pg.click('#toolBtn'); pg.wait_for_timeout(100)
-    if not pg.is_visible(sel): pg.click('.mgrp[data-g=walls] .mhead')
-    pg.click(sel); pg.wait_for_timeout(100)
+    m=_re.match(r"\[data-tool=wall\]\[data-wt=(\w+)\]",sel)
+    if not pg.is_visible('#wallType' if m else sel): pg.click('.mgrp[data-g=walls] .mhead')
+    if m: pg.select_option('#wallType',m.group(1)); pg.click('#wallUse')
+    else: pg.click(sel)
+    pg.wait_for_timeout(100)
 def walls_db(pg): return pg.evaluate("Object.entries(JSON.parse(localStorage.fakeDb)).filter(([k])=>/\\/walls\\//.test(k)).map(([k,v])=>[k.split('/').pop(),v.t,v.open,v.locked])")
 def secrets_db(pg): return pg.evaluate("Object.keys(JSON.parse(localStorage.fakeDb)).filter(k=>/secretWalls/.test(k)).length")
 with sync_playwright() as p:
@@ -29,9 +33,13 @@ with sync_playwright() as p:
     def scr(pg,wx,wy):
         return pg.evaluate(f"(()=>{{const r=document.getElementById('viewport').getBoundingClientRect();const m=document.getElementById('world').style.transform.match(/translate\\(([-\\d.]+)px, ?([-\\d.]+)px\\) scale\\(([\\d.]+)\\)/);return [r.left+ +m[1]+{wx}*m[3], r.top+ +m[2]+{wy}*m[3]]}})()")
     def tool(pg,sel,g):
+        import re as _re
         pg.click('#toolBtn'); pg.wait_for_timeout(100)
-        if not pg.is_visible(sel): pg.click('.mgrp[data-g=%s] .mhead'%g)
-        pg.click(sel); pg.wait_for_timeout(100)
+        m=_re.match(r"\[data-tool=wall\]\[data-wt=(\w+)\]",sel)
+        if not pg.is_visible('#wallType' if m else sel): pg.click('.mgrp[data-g=%s] .mhead'%g)
+        if m: pg.select_option('#wallType',m.group(1)); pg.click('#wallUse')
+        else: pg.click(sel)
+        pg.wait_for_timeout(100)
     def toks(pg): return pg.evaluate("[...document.querySelectorAll('#tokens .token')].map(e=>e.querySelector('.nm').textContent)")
     tid=A.evaluate("new URL(document.getElementById('playLink').href).searchParams.get('t')")
     T='tables/'+tid

@@ -67,22 +67,25 @@
           <div class="mgrp gmOnly" data-g="walls">
             <div class="mhead">🧱 Muri e porte <span class="chev">▸</span></div>
             <div class="mbody">
-              <div class="mi mist" data-tool="wall" data-wt="wall" title="Clic per tracciare, doppio clic o tasto destro per finire. Tasto destro su un muro: lo elimini" data-label="🧱 Muro"><span>Traccia muro</span><select id="wallStM" title="Stile dei muri (anche delle porte segrete)"></select></div>
-              <div class="mi mist" data-tool="wall" data-wt="door" title="Clic per tracciare, doppio clic o tasto destro per finire. Tasto destro su un muro: lo elimini" data-label="🚪 Porta"><span>Traccia porta</span><select id="wallStP" title="Stile delle porte"></select></div>
-              <div class="mi" data-tool="wall" data-wt="window" title="Clic per tracciare, doppio clic o tasto destro per finire. Tasto destro su un muro: lo elimini" data-label="🪟 Finestra">Traccia finestra</div>
-              <div class="mi" data-tool="wall" data-wt="secret" title="Clic per tracciare, doppio clic o tasto destro per finire. Tasto destro su un muro: lo elimini" data-label="🕳 Porta segreta">Traccia porta segreta</div>
-              <div class="mi" data-tool="walledit" data-label="🧱 Modifica muri">Modifica / elimina muri</div>
-              <div class="mi" data-tool="light" data-label="💡 Luce">💡 Punto luce (clic sulla mappa)</div>
-              <div class="mi danger" id="wallsClear">Cancella tutti i muri</div>
+              <!-- tipo in una tendina, lo stile accanto solo per i tipi che ne hanno uno (muri.js) -->
+              <div class="mopt" id="wallTypeRow" title="Clic per tracciare, doppio clic o tasto destro per finire. Tasto destro su un muro: lo elimini"><span>Tipo</span>
+                <select id="wallType">
+                  <option value="wall" data-tool="wall" data-wt="wall" data-label="🧱 Muro">🧱 Muro</option>
+                  <option value="door" data-tool="wall" data-wt="door" data-label="🚪 Porta">🚪 Porta</option>
+                  <option value="window" data-tool="wall" data-wt="window" data-label="🪟 Finestra">🪟 Finestra</option>
+                  <option value="secret" data-tool="wall" data-wt="secret" data-label="🕳 Porta segreta">🕳 Porta segreta</option>
+                </select>
+                <button id="wallUse" title="Traccia con questo tipo">Usa</button></div>
+              <div class="mopt" id="wallStRow"><span>Stile</span><select id="wallSt" title="Stile (le porte segrete prendono quello dei muri)"></select></div>
+              <div class="mrow3"><button class="mbtn" data-tool="walledit" data-label="🧱 Modifica muri" title="Clic su un muro per cambiarlo (tipo, stile, aperta, chiusa a chiave) o eliminarlo">✏️ Modifica</button><button class="mbtn" data-tool="light" data-label="💡 Luce" title="Punto luce: clic sulla mappa per metterlo, clic su un 💡 per cambiarlo o eliminarlo">💡 Luce</button><button class="mbtn" id="wallsClear" title="Cancella tutti i muri">🗑 Tutti</button></div>
             </div>
           </div>
           <div class="mgrp gmOnly" data-g="fog">
             <div class="mhead">🌫 Nebbia di guerra <span class="chev">▸</span></div>
             <div class="mbody">
-              <div class="mi" data-tool="reveal" data-label="☀️ Rivela">☀️ Rivela (trascina)</div>
-              <div class="mi" data-tool="cover" data-label="🌑 Copri">🌑 Copri (trascina)</div>
-              <div class="mi">Pennello <select id="brush"><option value="1">1 casella</option><option value="3" selected>3×3</option><option value="5">5×5</option></select></div>
-              <div class="mhint">Accendi la nebbia dalla scheda «Mappa». Esc torna a Sposta.</div>
+              <!-- pennello e grandezza su due righe (nebbia.js) -->
+              <div class="mopt" id="fogToolRow" title="Trascina sulla mappa. Accendi la nebbia dalla scheda «Mappa». Esc torna a Sposta"><span>Pennello</span><button data-tool="reveal" data-label="☀️ Rivela">☀️ Rivela</button><button data-tool="cover" data-label="🌑 Copri">🌑 Copri</button></div>
+              <div class="mopt" id="brushRow" title="Quante caselle tocca il pennello"><span>Grandezza</span><button data-v="1">1</button><button data-v="3">3×3</button><button data-v="5">5×5</button><input type="hidden" id="brush" value="3"></div>
             </div>
           </div>
           <div class="mgrp" data-g="view">
