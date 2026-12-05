@@ -4,11 +4,14 @@
 // le modifiche di chi scrive nello stesso momento senza che si cancellino a vicenda (js/lib/editor.bundle.js,
 // caricato solo quando serve). Ogni modifica è un piccolo aggiornamento Yjs in diary/{s}/ups/{id}; il Master,
 // quando sono tanti, li riassume in un'istantanea (diary/{s}.snap) e cancella quelli riassunti.
-// 📎 collega una nota (note.js): solo note che chi scrive può aprire; una nota segreta si può condividere lì per lì.
-// Chi clicca un collegamento apre la nota, se può; le note segrete di altri compaiono con il lucchetto.
+// 📎 collega una nota (note.js) o una dispensa (dispense.js): solo quelle che chi scrive può aprire; una nota segreta
+// si può condividere lì per lì. Chi clicca un collegamento le apre, se può; le altre compaiono con il lucchetto.
+// Nel collegamento: data-note = id della nota, oppure «h:» + id della dispensa.
+// Le sessioni si scelgono da un elenco con la ricerca (titolo o data), non da un menu a tendina.
 import { db, doc, collection, setDoc, updateDoc, deleteDoc, onSnapshot, query, orderBy, getDocs } from '../firebase.js';
 import { $, S, tid, isGm, esc, toast, errMsg, confirmInline, on } from './stato.js';
 import { notesList, noteById, openNote, shareNote } from './note.js';
+import { handoutsList, handoutById, openHandout } from './dispense.js';
 
 const T = (...p) => ['tables', tid, ...p];
 const D = { sessions: [], cur: '', lib: null, quill: null, ydoc: null, binding: null, unsubUps: null, seen: new Set(), pending: [], flushT: 0, snap: '', loaded: false, compacting: false };
@@ -58,7 +61,7 @@ async function editor() {
   }, true);
   D.quill.root.addEventListener('click', e => {
     const a = e.target.closest('a.noteLink'); if (!a) return;
-    e.preventDefault(); openNote(a.dataset.note);
+    e.preventDefault(); const id = a.dataset.note; if (id.startsWith('h:')) openHandout(id.slice(2)); else openNote(id);
   });
   D.quill.on('text-change', markLinks);
   return D.quill;
@@ -66,48 +69,60 @@ async function editor() {
 // collegamenti a note che non posso aprire: lucchetto
 function markLinks() {
   if (!D.quill) return;
-  D.quill.root.querySelectorAll('a.noteLink').forEach(a => a.classList.toggle('locked', !noteById(a.dataset.note)));
+  D.quill.root.querySelectorAll('a.noteLink').forEach(a => { const id = a.dataset.note; a.classList.toggle('locked', !(id.startsWith('h:') ? handoutById(id.slice(2)) : noteById(id))); });
 }
-on('note', markLinks);
+on('note', markLinks); on('dispense', markLinks);
 
-/* ---------- 📎 scegli la nota da collegare ---------- */
+/* ---------- 📎 scegli la nota o la dispensa da collegare ---------- */
 function notePicker() {
   const q = D.quill, pop = $('dyNotePop'), range = q.getSelection(true);
-  const list = notesList();
+  const notes = notesList(), hos = handoutsList();
   const close = () => { pop.hidden = true; q.focus(); };
-  const insert = n => {
-    const at = range ? range.index : q.getLength() - 1, label = '📎 ' + n.title;
+  const insert = (key, title, ic) => {
+    const at = range ? range.index : q.getLength() - 1, label = ic + ' ' + title;
     if (range && range.length) q.deleteText(at, range.length, 'user');
-    q.insertText(at, label, { notelink: n.id }, 'user');
+    q.insertText(at, label, { notelink: key }, 'user');
     q.insertText(at + label.length, ' ', { notelink: false }, 'user');
     close(); q.setSelection(at + label.length + 1, 0, 'user');
   };
-  pop.innerHTML = '<div class="dnpH">📎 Collega una nota <button class="cbIcon" data-x>✕</button></div>' + (list.length
-    ? list.map(n => '<div class="dnpR" data-id="' + n.id + '">' + (n.shared ? '👁 ' : '🔒 ') + esc(n.title || 'Senza titolo') + '</div>').join('')
-    : '<p class="small muted">Non hai note: creale nella scheda 📝 Note.</p>');
+  const ask = (html, onYes, yesLabel) => {               // domanda prima di collegare
+    pop.innerHTML = html + '<div class="dnpB">' + (yesLabel ? '<button class="btn small primary" data-yes>' + yesLabel + '</button>' : '') +
+      '<button class="btn small" data-keep>Collega lo stesso</button><button class="btn small" data-x>Annulla</button></div>';
+    pop.onclick = async ev => {
+      if (ev.target.closest('[data-x]')) return close();
+      if (ev.target.closest('[data-yes]')) await onYes();
+      else if (ev.target.closest('[data-keep]')) onYes.keep();
+    };
+  };
+  pop.innerHTML = '<div class="dnpH">📎 Collega <button class="cbIcon" data-x>✕</button></div>' +
+    '<div class="dnpS">📝 Note</div>' + (notes.length ? notes.map(n => '<div class="dnpR" data-n="' + n.id + '">' + (n.shared ? '👁 ' : '🔒 ') + esc(n.title || 'Senza titolo') + '</div>').join('')
+      : '<p class="small muted">Nessuna nota: creale nella scheda 📝 Note.</p>') +
+    '<div class="dnpS">📜 Dispense</div>' + (hos.length ? hos.map(h => '<div class="dnpR" data-h="' + h.id + '">📜 ' + esc(h.title) + (h.shown ? '' : ' <span class="small muted">(non mostrata)</span>') + '</div>').join('')
+      : '<p class="small muted">' + (isGm() ? 'Nessuna dispensa.' : 'Nessuna dispensa ricevuta.') + '</p>');
   pop.hidden = false;
   pop.onclick = e => {
     if (e.target.closest('[data-x]')) return close();
     const r = e.target.closest('.dnpR'); if (!r) return;
-    const n = noteById(r.dataset.id); if (!n) return;
-    if (n.owner !== S.user.uid || n.shared) return insert(n);
+    if (r.dataset.h) {
+      const h = handoutById(r.dataset.h); if (!h) return;
+      if (h.shown) return insert('h:' + h.id, h.title, '📜');
+      // dispensa del Master non ancora mostrata: i giocatori la apriranno quando la mostrerà
+      const go = () => insert('h:' + h.id, h.title, '📜'); go.keep = go;
+      return ask('<div class="dnpH">📜 «' + esc(h.title) + '» non è ancora mostrata</div><p class="small">I giocatori vedranno il collegamento ma potranno aprirla solo dopo che l\'avrai mostrata.</p>', go, '');
+    }
+    const n = noteById(r.dataset.n); if (!n) return;
+    if (n.owner !== S.user.uid || n.shared) return insert(n.id, n.title, '📎');
     // nota segreta: condividerla con il tavolo, o collegarla lo stesso (la potrà aprire solo chi l'ha scritta)
-    pop.innerHTML = '<div class="dnpH">🔒 «' + esc(n.title) + '» è segreta</div><p class="small">Se non la condividi, gli altri vedranno il collegamento ma non potranno aprirla.</p>' +
-      '<div class="dnpB"><button class="btn small primary" data-share>👁 Condividila con il tavolo</button><button class="btn small" data-keep>Collega lo stesso</button><button class="btn small" data-x>Annulla</button></div>';
-    pop.onclick = async ev => {
-      if (ev.target.closest('[data-x]')) return close();
-      if (ev.target.closest('[data-share]')) { if (await shareNote(n.id)) insert(n); }
-      else if (ev.target.closest('[data-keep]')) insert(n);
-    };
+    const share = async () => { if (await shareNote(n.id)) insert(n.id, n.title, '📎'); };
+    share.keep = () => insert(n.id, n.title, '📎');
+    ask('<div class="dnpH">🔒 «' + esc(n.title) + '» è segreta</div><p class="small">Se non la condividi, gli altri vedranno il collegamento ma non potranno aprirla.</p>', share, '👁 Condividila con il tavolo');
   };
 }
 
 /* ---------- sessioni ---------- */
 function renderSel() {
-  const sel = $('dySel');
-  sel.innerHTML = D.sessions.length ? D.sessions.map(s => '<option value="' + s.id + '">' + esc(s.title) + '</option>').join('') : '<option value="">Nessuna sessione</option>';
-  sel.value = D.cur || '';
   const s = D.sessions.find(x => x.id === D.cur);
+  $('dySessName').textContent = s ? s.title : (D.sessions.length ? 'Scegli una sessione' : 'Nessuna sessione');
   $('dyTitleRow').hidden = !s; $('dyDoc').hidden = !s; $('dyEmpty').hidden = !!s;
   if (s) {
     if (document.activeElement !== $('dyTitle')) $('dyTitle').value = s.title;
@@ -115,6 +130,19 @@ function renderSel() {
     $('dyDate').textContent = dataIt(s.ts);
     $('dyDel').hidden = !isGm();
   }
+  if (!$('dySessPop').hidden) renderSessList();
+}
+// elenco delle sessioni con la ricerca: dalla più recente, numerate (la prima sessione è la n. 1)
+function renderSessList() {
+  const f = $('dySessFind').value.trim().toLowerCase(), n = D.sessions.length;
+  const rows = D.sessions.map((s, i) => ({ s, num: n - i, date: new Date(s.ts).toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: 'numeric' }) }))
+    .filter(r => !f || r.s.title.toLowerCase().includes(f) || r.date.toLowerCase().includes(f) || String(r.num) === f);
+  $('dySessList').innerHTML = rows.length ? rows.map(r => '<div class="dsR' + (r.s.id === D.cur ? ' on' : '') + '" data-id="' + r.s.id + '"><span class="dsN">' + r.num + '</span><span class="dsT">' + esc(r.s.title) + '</span><span class="dsD">' + r.date + '</span></div>').join('')
+    : '<p class="small muted">Nessuna sessione trovata.</p>';
+}
+function sessPop(show) {
+  const p = $('dySessPop'); p.hidden = !show;
+  if (show) { $('dySessFind').value = ''; renderSessList(); $('dySessFind').focus(); }
 }
 function teardown() {
   flushUps();
@@ -215,7 +243,14 @@ export function startDiary() {
     }
     renderSel(); applySnap();
   }, () => {});
-  $('dySel').onchange = () => open($('dySel').value);
+  $('dySessBtn').onclick = e => { e.stopPropagation(); sessPop($('dySessPop').hidden); };
+  $('dySessFind').oninput = renderSessList;
+  $('dySessFind').onkeydown = e => {
+    if (e.key === 'Escape') sessPop(false);
+    if (e.key === 'Enter') { const r = $('dySessList').querySelector('.dsR'); if (r) { open(r.dataset.id); sessPop(false); } }
+  };
+  $('dySessList').addEventListener('click', e => { const r = e.target.closest('.dsR'); if (r) { open(r.dataset.id); sessPop(false); } });
+  document.addEventListener('pointerdown', e => { if (!$('dySessPop').hidden && !$('dySessPop').contains(e.target) && !$('dySessBtn').contains(e.target)) sessPop(false); });
   $('dyNew').onclick = () => { $('dyNewRow').hidden = false; $('dyNewTitle').focus(); };
   $('dyNewNo').onclick = () => { $('dyNewRow').hidden = true; };
   $('dyNewOk').onclick = newSession;

@@ -6,7 +6,7 @@
 // in Storage sotto tables/{id}/handouts/.
 // Chi riceve una dispensa nuova la vede subito in una finestra; nella scheda «Chat» c'è l'elenco per riaprirle.
 import { db, doc, collection, setDoc, deleteDoc, onSnapshot, query, where, storage, storageRef, uploadBytes, getDownloadURL, deleteObject } from '../firebase.js';
-import { $, S, tid, isGm, on, esc, toast, errMsg, memberName, userColor, confirmInline, phone } from './stato.js';
+import { $, S, tid, isGm, on, emit, esc, toast, errMsg, memberName, userColor, confirmInline, phone } from './stato.js';
 
 const T = (...p) => ['tables', tid, ...p];
 const H = { drafts: [], pub: {}, recv: { all: [], to: [] }, started: Date.now(), edit: null, showFor: null };
@@ -18,14 +18,26 @@ const markSeen = h => { try { localStorage.setItem(seenKey(h.id), String(h.ts));
 /* ---------- ascolto ---------- */
 export function startHandouts() {
   if (isGm()) {
-    onSnapshot(collection(db, ...T('gmHandouts')), s => { H.drafts = s.docs.map(d => Object.assign({ id: d.id }, d.data())).sort((a, b) => (b.ts || 0) - (a.ts || 0)); renderGm(); }, e => console.warn('dispense', e));
-    onSnapshot(collection(db, ...T('handoutsPub')), s => { H.pub = Object.fromEntries(s.docs.map(d => [d.id, d.data()])); renderGm(); }, e => console.warn('dispense', e));
+    onSnapshot(collection(db, ...T('gmHandouts')), s => { H.drafts = s.docs.map(d => Object.assign({ id: d.id }, d.data())).sort((a, b) => (b.ts || 0) - (a.ts || 0)); renderGm(); emit('dispense'); }, e => console.warn('dispense', e));
+    onSnapshot(collection(db, ...T('handoutsPub')), s => { H.pub = Object.fromEntries(s.docs.map(d => [d.id, d.data()])); renderGm(); emit('dispense'); }, e => console.warn('dispense', e));
     return;
   }
   // giocatore: quelle per tutti e quelle per lui (due richieste: le regole vogliono il filtro nella richiesta)
-  const got = k => s => { H.recv[k] = s.docs.map(d => Object.assign({ id: d.id }, d.data())); received(); };
+  const got = k => s => { H.recv[k] = s.docs.map(d => Object.assign({ id: d.id }, d.data())); received(); emit('dispense'); };
   onSnapshot(query(collection(db, ...T('handoutsPub')), where('all', '==', true)), got('all'), e => console.warn('dispense', e));
   onSnapshot(query(collection(db, ...T('handoutsPub')), where('to', 'array-contains', S.user.uid)), got('to'), e => console.warn('dispense', e));
+}
+// dispense che posso aprire (per i collegamenti nel diario): il Master tutte le sue, il giocatore quelle ricevute.
+// shown = la vedono anche i giocatori (almeno uno)
+export function handoutsList() {
+  if (isGm()) return H.drafts.map(h => ({ id: h.id, title: h.title || 'Dispensa', shown: !!H.pub[h.id] }));
+  return recvList().map(h => ({ id: h.id, title: h.title || 'Dispensa', shown: true }));
+}
+export const handoutById = id => handoutsList().find(h => h.id === id);
+export function openHandout(id) {
+  const h = isGm() ? H.drafts.find(x => x.id === id) : recvList().find(x => x.id === id);
+  if (!h) { toast('Questa dispensa non ti è stata mostrata', true); return false; }
+  openWin(h); return true;
 }
 const recvList = () => {
   const m = {};

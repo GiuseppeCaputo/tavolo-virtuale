@@ -226,8 +226,12 @@
     <!-- DIARIO: una pagina per sessione, ci scrivono tutti in tempo reale (diario.js) -->
     <div class="pane" id="pDiary">
       <div class="dyHead">
-        <select id="dySel" title="Scegli la sessione"></select>
+        <button class="dySessBtn" id="dySessBtn" title="Scegli la sessione"><span id="dySessName">Nessuna sessione</span> ▾</button>
         <button class="btn small" id="dyNew" title="Nuova sessione">＋ Sessione</button>
+      </div>
+      <div id="dySessPop" class="dySessPop" hidden>
+        <input type="text" id="dySessFind" placeholder="🔍 Cerca una sessione (titolo o data)">
+        <div id="dySessList" class="dySessList"></div>
       </div>
       <div id="dyNewRow" class="dyNewRow" hidden><input type="text" id="dyNewTitle" maxlength="100" placeholder="Titolo della sessione (es. Le miniere di Phandelver)"><button class="btn small primary" id="dyNewOk">Crea</button><button class="btn small" id="dyNewNo">✕</button></div>
       <div id="dyTitleRow" class="dyTitleRow" hidden><input type="text" id="dyTitle" maxlength="100" title="Titolo della sessione"><span class="small muted" id="dyDate"></span><button class="cbIcon gmOnly" id="dyDel" hidden title="Elimina la sessione">🗑</button></div>
@@ -239,7 +243,7 @@
           <span class="ql-formats"><button class="ql-bold" title="Grassetto (Ctrl+B)"></button><button class="ql-italic" title="Corsivo (Ctrl+I)"></button><button class="ql-underline" title="Sottolineato (Ctrl+U)"></button></span>
           <span class="ql-formats"><select class="ql-color" title="Colore del testo"></select><select class="ql-background" title="Evidenziatore"></select></span>
           <span class="ql-formats"><button class="ql-list" value="bullet" title="Elenco puntato"></button><button class="ql-list" value="ordered" title="Elenco numerato"></button></span>
-          <span class="ql-formats"><button class="ql-notelink" title="Collega una nota">📎</button><button class="ql-clean" title="Togli la formattazione"></button></span>
+          <span class="ql-formats"><button class="ql-notelink" title="Collega una nota o una dispensa">📎</button><button class="ql-clean" title="Togli la formattazione"></button></span>
         </div>
         <div id="dyEditor" class="dyEditor"></div>
         <div id="dyNotePop" class="dyNotePop" hidden></div>

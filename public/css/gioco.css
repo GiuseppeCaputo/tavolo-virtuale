@@ -930,3 +930,15 @@ body.noanim #drawsLayer .draw.fxIn,body.noanim #tokens .token.areaHit{animation:
 .ntShare[hidden]{display:none}
 #ntText{width:100%;box-sizing:border-box;min-height:320px;resize:vertical;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:9px 11px;font:inherit;font-size:13px;line-height:1.5}
 #ntText[readonly],#ntTitle[readonly]{opacity:.85}
+.dySessBtn{flex:1;min-width:0;text-align:left;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px 8px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:inherit}
+.dySessBtn:hover{border-color:var(--gold)}
+.dySessPop{margin-top:6px;border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:6px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.dySessPop[hidden]{display:none}
+.dySessList{max-height:280px;overflow:auto;margin-top:6px}
+.dsR{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:6px;cursor:pointer}
+.dsR:hover{background:var(--panel2)}
+.dsR.on{background:var(--panel2);box-shadow:inset 3px 0 0 var(--gold)}
+.dsN{width:24px;text-align:right;color:var(--muted);font-size:12px;flex:none}
+.dsT{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dsD{color:var(--muted);font-size:12px;flex:none}
+.dnpS{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:8px 0 2px}

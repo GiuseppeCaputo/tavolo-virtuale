@@ -176,6 +176,8 @@ function resize3D() {
   v3.renderer.setSize(w, h, false);
   v3.renderer.domElement.style.width = w + 'px'; v3.renderer.domElement.style.height = h + 'px';
   v3.camera.aspect = w / Math.max(1, h); v3.camera.updateProjectionMatrix();
+  // si ridisegna subito: cambiare dimensione svuota l'immagine, e fino al fotogramma dopo si vedeva nero
+  if (v3.scene) v3.renderer.render(v3.scene, v3.camera);
 }
 
 
