@@ -1,29 +1,26 @@
-// Musica e suoni (blocco 18). Il Master carica i brani (Storage: tables/{tid}/music/…, documenti music/{id}) e
-// decide cosa suona su due canali: musica e ambiente (in ciclo), più gli effetti che suonano una volta.
-// Lo stato è in audio/now e lo sentono tutti nello stesso punto del brano, anche chi entra dopo
-// (t0 = quando è partito; il punto si ricava dall'ora). Suoni d'ambiente generati nel browser: suoni.js.
-// Ogni scena può avere la sua musica e il suo ambiente: partono quando la scena va in onda.
-// Volume personale (musica, ambiente, effetti, silenzia) salvato nel browser.
+// Musica e suoni (blocco 18). Il Master carica i brani dando un nome e scegliendo se sono «musica» o «ambiente»
+// (Storage: tables/{tid}/music/…, documenti music/{id} {name, cat}); poi li sceglie da due menu: un canale
+// per la musica e uno per l'ambiente, entrambi in ciclo. Lo stato è in audio/now {music, amb} e lo sentono
+// tutti nello stesso punto del brano, anche chi entra dopo (t0 = quando è partito; il punto si ricava dall'ora).
+// Ogni scena può avere la sua musica e il suo ambiente («🎬 Collega alla scena»): partono quando va in onda.
+// Volume personale (musica, ambiente, silenzia) salvato nel browser.
 import { db, doc, collection, setDoc, deleteDoc, onSnapshot, updateDoc, storage, storageRef, uploadBytes, getDownloadURL, deleteObject } from '../firebase.js';
 import { $, S, tid, isGm, on, esc, toast, errMsg, confirmInline, hooks } from './stato.js';
-import { GEN, makeAmb } from './suoni.js';
 
 const T = (...p) => ['tables', tid, ...p];
-const M = { lib: [], now: {}, first: true, lastSfx: 0 };
+const M = { lib: [], now: {} };
 const MAX = 15 * 1024 * 1024, FADE = 1.5;
 
 /* ---------- volume personale ---------- */
-const vol = Object.assign({ m: .6, a: .5, s: .8, mute: false }, (() => { try { return JSON.parse(localStorage.getItem('tv_vol') || '{}'); } catch (e) { return {}; } })());
+const vol = Object.assign({ m: .6, a: .5, mute: false }, (() => { try { return JSON.parse(localStorage.getItem('tv_vol') || '{}'); } catch (e) { return {}; } })());
 const saveVol = () => { try { localStorage.setItem('tv_vol', JSON.stringify(vol)); } catch (e) { /* niente */ } };
 const lv = k => vol.mute ? 0 : vol[k];
 
 /* ---------- riproduzione (per tutti) ---------- */
-let ctx = null;
-const actx = () => ctx || (ctx = new (window.AudioContext || window.webkitAudioContext)());
-// canale: { key: id+t0, el: <audio> o null, gen: suono generato o null, gain: per i generati, fade: 0..1 }
+// canale: { key: id+t0, el: <audio>, fade: 0..1 }
 const ch = { m: null, a: null };
 function setLocked(v) { $('audioUnlock').hidden = !v; }
-function elVolume(c, k) { if (c && c.el) c.el.volume = Math.max(0, Math.min(1, lv(k) * c.fade)); if (c && c.gain) c.gain.gain.value = lv(k); }
+function elVolume(c, k) { if (c) c.el.volume = Math.max(0, Math.min(1, lv(k) * c.fade)); }
 function fadeTo(c, k, to, done) {
   const from = c.fade, t0 = performance.now();
   const step = () => {
@@ -35,77 +32,56 @@ function fadeTo(c, k, to, done) {
 }
 function stopCh(k) {
   const c = ch[k]; if (!c) return; ch[k] = null;
-  if (c.gen) { c.gen.stop(FADE); return; }
-  if (c.el) fadeTo(c, k, 0, () => { c.el.pause(); c.el.src = ''; });
+  fadeTo(c, k, 0, () => { c.el.pause(); c.el.removeAttribute('src'); });
 }
 function play(k, st) {
   const key = st ? (st.id + '|' + st.t0) : '';
   const cur = ch[k];
   if (cur && cur.key === key) {                     // stesso brano: solo pausa / ripresa
-    if (cur.el) { if (st.paused && !cur.el.paused) cur.el.pause(); else if (!st.paused && cur.el.paused) startEl(cur, st); }
+    if (st.paused && !cur.el.paused) cur.el.pause(); else if (!st.paused && cur.el.paused) startEl(cur, k, st);
     return;
   }
   stopCh(k);
-  if (!st || st.paused && !st.id) return;
-  if (st.id.startsWith('gen:')) {
-    if (st.paused) return;
-    const a = actx(), g = a.createGain(); g.gain.value = lv(k); g.connect(a.destination);
-    if (a.state !== 'running') a.resume().catch(() => {}).then(() => { if (a.state !== 'running') setLocked(true); });
-    ch[k] = { key, gen: makeAmb(a, st.id.slice(4), g), gain: g, fade: 1 };
-    return;
-  }
-  const el = new Audio(); el.loop = st.loop !== false; el.preload = 'auto'; el.src = st.url;
+  if (!st || !st.url) return;
+  const el = new Audio(); el.loop = true; el.preload = 'auto'; el.src = st.url;
   const c = ch[k] = { key, el, fade: 0 };
-  el.addEventListener('loadedmetadata', () => { seek(c, st); if (!st.paused) startEl(c, st); }, { once: true });
+  el.addEventListener('loadedmetadata', () => { seek(c, st); if (!st.paused) startEl(c, k, st); }, { once: true });
   el.load();
 }
 // punto del brano in cui si trovano tutti: secondi da quando è partito (in pausa: dove si è fermato)
 function seek(c, st) {
   const d = c.el.duration; if (!isFinite(d) || !d) return;
-  let pos = st.paused ? (st.pos || 0) : (Date.now() - st.t0) / 1000;
-  if (c.el.loop) pos %= d; else if (pos >= d) return;
+  const pos = (st.paused ? (st.pos || 0) : (Date.now() - st.t0) / 1000) % d;
   try { c.el.currentTime = Math.max(0, pos); } catch (e) { /* non ancora pronto */ }
 }
-function startEl(c, st) {
+function startEl(c, k, st) {
   seek(c, st);
-  const k = ch.m === c ? 'm' : 'a';
   c.el.play().then(() => { setLocked(false); fadeTo(c, k, 1); }).catch(() => setLocked(true));
 }
-function sfx(st) {
-  if (!st || !st.url || st.ts <= M.lastSfx) return;
-  M.lastSfx = st.ts;
-  if (M.first || Date.now() - st.ts > 10000) return;          // effetti vecchi (all'ingresso): niente
-  const el = new Audio(st.url); el.volume = lv('s'); el.play().catch(() => setLocked(true));
-}
 function apply() {
-  const n = M.now;
-  play('m', n.music || null); play('a', n.amb || null); sfx(n.sfx);
-  M.first = false;
+  play('m', M.now.music || null); play('a', M.now.amb || null);
   showNow();
 }
 $('audioUnlock').onclick = () => {
   setLocked(false);
-  if (ctx) ctx.resume().catch(() => {});
-  ['m', 'a'].forEach(k => { const c = ch[k], st = k === 'm' ? M.now.music : M.now.amb; if (c && c.el && st && !st.paused) startEl(c, st); });
-  // i suoni generati partiti prima del clic: si rifanno (il contesto audio era bloccato)
-  ['m', 'a'].forEach(k => { const c = ch[k]; if (c && c.gen && ctx && ctx.state !== 'running') { ch[k] = null; play(k, k === 'm' ? M.now.music : M.now.amb); } });
+  [['m', M.now.music], ['a', M.now.amb]].forEach(([k, st]) => { const c = ch[k]; if (c && st && !st.paused) startEl(c, k, st); });
 };
 
 /* ---------- popup del volume (tutti) ---------- */
 const pop = $('audioPop');
-const nm = st => st ? (st.id.startsWith('gen:') ? GEN[st.id.slice(4)] || st.name : st.name) + (st.paused ? ' (in pausa)' : '') : '—';
+const nm = st => st ? st.name + (st.paused ? ' (in pausa)' : '') : '—';
 function showNow() {
   $('apNow').innerHTML = '🎵 ' + esc(nm(M.now.music)) + '<br>🌧 ' + esc(nm(M.now.amb));
   $('audioBtn').textContent = vol.mute ? '🔇' : '🔊';
   $('audioBtn').classList.toggle('on', !!((M.now.music && !M.now.music.paused) || (M.now.amb && !M.now.amb.paused)));
-  if (isGm()) renderNow();
+  if (isGm()) renderCh();
 }
 $('audioBtn').onclick = e => {
   e.stopPropagation(); pop.hidden = !pop.hidden;
   if (!pop.hidden) { const r = $('audioBtn').getBoundingClientRect(); pop.style.left = Math.max(8, Math.min(innerWidth - 240, r.left)) + 'px'; pop.style.top = (r.bottom + 6) + 'px'; }
 };
 document.addEventListener('pointerdown', e => { if (!pop.hidden && !pop.contains(e.target) && e.target !== $('audioBtn')) pop.hidden = true; });
-[['volM', 'm'], ['volA', 'a'], ['volS', 's']].forEach(([id, k]) => {
+[['volM', 'm'], ['volA', 'a']].forEach(([id, k]) => {
   const r = $(id); r.value = Math.round(vol[k] * 100);
   r.oninput = () => { vol[k] = r.value / 100; saveVol(); elVolume(ch.m, 'm'); elVolume(ch.a, 'a'); };
 });
@@ -114,49 +90,58 @@ $('volMute').onchange = () => { vol.mute = $('volMute').checked; saveVol(); elVo
 
 /* ---------- Master: comandi ---------- */
 const setNow = f => setDoc(doc(db, ...T('audio', 'now')), f, { merge: true }).catch(er => toast(errMsg(er), true));
-const track = id => id.startsWith('gen:') ? { id, name: GEN[id.slice(4)], url: '' } : (() => { const t = M.lib.find(x => x.id === id); return t && { id, name: t.name, url: t.url }; })();
+const byId = id => M.lib.find(x => x.id === id);
+const sel = chan => $(chan === 'music' ? 'muSelM' : 'muSelA');
 function start(chan, id) {
-  const t = track(id); if (!t) return;
-  setNow({ [chan]: Object.assign(t, { t0: Date.now(), paused: false, loop: true, pos: 0 }) });
+  const t = byId(id); if (!t) return;
+  setNow({ [chan]: { id, name: t.name, url: t.url, t0: Date.now(), paused: false, pos: 0 } });
 }
-function pauseToggle(chan) {
-  const st = M.now[chan]; if (!st) return;
-  if (st.paused) setNow({ [chan]: Object.assign({}, st, { paused: false, t0: Date.now() - (st.pos || 0) * 1000 }) });
-  else setNow({ [chan]: Object.assign({}, st, { paused: true, pos: (Date.now() - st.t0) / 1000 }) });
+// ▶: se suona il brano scelto → pausa; se è in pausa → riprende; altrimenti parte il brano scelto
+function playBtn(chan) {
+  const st = M.now[chan], id = sel(chan).value;
+  if (st && st.id === id) {
+    if (st.paused) setNow({ [chan]: Object.assign({}, st, { paused: false, t0: Date.now() - (st.pos || 0) * 1000 }) });
+    else setNow({ [chan]: Object.assign({}, st, { paused: true, pos: (Date.now() - st.t0) / 1000 }) });
+  } else if (id) start(chan, id);
 }
 const stop = chan => setNow({ [chan]: null });
-const fx = id => { const t = track(id); if (t) setNow({ sfx: { url: t.url, name: t.name, ts: Date.now() } }); };
 
-function renderNow() {
-  const row = (chan, label) => {
-    const st = M.now[chan];
-    return '<div class="muRow"><span class="muN">' + label + ' <b>' + esc(st ? nm(st) : 'niente') + '</b></span>' +
-      (st ? '<button class="cbIcon" data-act="pause" data-ch="' + chan + '" title="' + (st.paused ? 'Riprendi' : 'Pausa') + '">' + (st.paused ? '▶' : '⏸') + '</button>' +
-        '<button class="cbIcon" data-act="stop" data-ch="' + chan + '" title="Ferma (sfuma)">⏹</button>' : '') + '</div>';
-  };
-  $('muNow').innerHTML = row('music', '🎵') + row('amb', '🌧');
+const options = cat => {
+  const list = M.lib.filter(t => (t.cat || 'm') === cat);
+  return list.length ? list.map(t => '<option value="' + t.id + '">' + esc(t.name) + '</option>').join('')
+    : '<option value="">' + (cat === 'm' ? 'Nessuna musica caricata' : 'Nessun ambiente caricato') + '</option>';
+};
+function renderCh() {
+  [['music', 'M'], ['amb', 'A']].forEach(([chan, X]) => {
+    const st = M.now[chan], s = $('muSel' + X);
+    if (st && document.activeElement !== s && [...s.options].some(o => o.value === st.id)) s.value = st.id;
+    const playing = st && !st.paused && st.id === s.value;
+    $('muPlay' + X).textContent = playing ? '⏸' : '▶';
+    $('muPlay' + X).classList.toggle('on', !!(st && !st.paused));
+    $('muStop' + X).disabled = !st;
+  });
+  sceneTxt();
 }
 function renderLib() {
-  $('muGen').innerHTML = Object.entries(GEN).map(([k, n]) => '<div class="muRow"><span class="muN">' + n + '</span>' +
-    '<button class="cbIcon" data-act="amb" data-id="gen:' + k + '" title="Fai partire come ambiente">🌧</button></div>').join('');
-  $('muList').innerHTML = M.lib.length ? M.lib.map(t => '<div class="muRow" data-id="' + t.id + '"><span class="muN" title="' + esc(t.name) + '">' + esc(t.name) + '</span>' +
-    '<button class="cbIcon" data-act="music" data-id="' + t.id + '" title="Fai partire come musica">▶</button>' +
-    '<button class="cbIcon" data-act="amb" data-id="' + t.id + '" title="Fai partire come ambiente">🌧</button>' +
-    '<button class="cbIcon" data-act="fx" data-id="' + t.id + '" title="Suona una volta come effetto">💥</button>' +
-    '<button class="cbIcon" data-act="del" data-id="' + t.id + '" title="Elimina il brano">🗑</button></div>').join('')
-    : '<p class="small muted">Nessun brano: caricane uno con «＋ Carica».</p>';
-  sceneUI();
+  ['M', 'A'].forEach(X => { const s = $('muSel' + X), v = s.value; s.innerHTML = options(X === 'M' ? 'm' : 'a'); if ([...s.options].some(o => o.value === v)) s.value = v; });
+  $('muList').innerHTML = M.lib.length ? M.lib.map(t => '<div class="muRow" data-id="' + t.id + '">' +
+    '<input type="text" class="muName" maxlength="80" value="' + esc(t.name) + '" title="Nome del brano">' +
+    '<select class="muCat" title="Musica o ambiente"><option value="m"' + ((t.cat || 'm') === 'm' ? ' selected' : '') + '>🎵</option><option value="a"' + (t.cat === 'a' ? ' selected' : '') + '>🌧</option></select>' +
+    '<button class="cbIcon" data-act="del" title="Elimina il brano">🗑</button></div>').join('')
+    : '<p class="small muted">Nessun brano caricato.</p>';
+  renderCh();
 }
-function sceneUI() {
+function sceneTxt() {
   const sc = (S.scenes || []).find(x => x.id === S.scene), a = (sc && sc.audio) || {};
-  const opts = (sel, gen) => '<option value="">— nessuna —</option>' + (gen ? Object.entries(GEN).map(([k, n]) => '<option value="gen:' + k + '">' + n + '</option>').join('') : '') +
-    M.lib.map(t => '<option value="' + t.id + '">' + esc(t.name) + '</option>').join('');
-  $('muScM').innerHTML = opts('m', false); $('muScA').innerHTML = opts('a', true);
-  $('muScM').value = a.music || ''; $('muScA').value = a.amb || '';
+  const n = id => { const t = id && byId(id); return t ? esc(t.name) : ''; };
+  const parts = [n(a.music), n(a.amb)].filter(Boolean);
+  $('muScTxt').innerHTML = '🎬 Questa scena: ' + (parts.length ? parts.join(' · ') : 'niente');
+  $('muScClr').hidden = !parts.length;
 }
-async function saveScene() {
+async function linkScene(clear) {
   if (!S.scene) return;
-  try { await updateDoc(doc(db, ...T('scenes', S.scene)), { audio: { music: $('muScM').value, amb: $('muScA').value } }); }
+  const audio = clear ? { music: '', amb: '' } : { music: M.now.music ? M.now.music.id : $('muSelM').value, amb: M.now.amb ? M.now.amb.id : '' };
+  try { await updateDoc(doc(db, ...T('scenes', S.scene)), { audio }); if (!clear) toast('Partiranno quando la scena va in onda'); }
   catch (er) { toast(errMsg(er), true); }
 }
 // la scena va in onda: partono la sua musica e il suo ambiente (se ne ha)
@@ -171,53 +156,64 @@ function onAir() {
   if (a.music && (!M.now.music || M.now.music.id !== a.music)) start('music', a.music);
   if (a.amb && (!M.now.amb || M.now.amb.id !== a.amb)) start('amb', a.amb);
 }
-async function upload(files) {
-  for (const f of files) {
-    if (!/^audio\//.test(f.type)) { toast(f.name + ': non è un file audio', true); continue; }
-    if (f.size > MAX) { toast(f.name + ': più di 15 MB', true); continue; }
-    const name = f.name.replace(/\.[^.]+$/, '').slice(0, 80) || 'Brano';
-    const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-    const path = 'tables/' + tid + '/music/' + id + '_' + f.name.replace(/[^\w.-]+/g, '_').slice(-60);
-    try {
-      toast('Carico «' + name + '»…');
-      const r = storageRef(storage, path); await uploadBytes(r, f, { contentType: f.type });
-      await setDoc(doc(db, ...T('music', id)), { name, path, url: await getDownloadURL(r), size: f.size, ts: Date.now() });
-    } catch (er) { toast(errMsg(er), true); }
-  }
+let upFile = null;
+async function upload() {
+  const f = upFile; if (!f) return;
+  const name = $('muUpName').value.trim().slice(0, 80) || 'Brano', cat = $('muUpCat').value;
+  const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const path = 'tables/' + tid + '/music/' + id + '_' + f.name.replace(/[^\w.-]+/g, '_').slice(-60);
+  $('muUpRow').hidden = true; upFile = null;
+  try {
+    toast('Carico «' + name + '»…');
+    const r = storageRef(storage, path); await uploadBytes(r, f, { contentType: f.type });
+    await setDoc(doc(db, ...T('music', id)), { name, cat, path, url: await getDownloadURL(r), size: f.size, ts: Date.now() });
+    toast('«' + name + '» caricato');
+  } catch (er) { toast(errMsg(er), true); }
 }
 function bindGm() {
+  $('muSelM').onchange = () => { if (M.now.music && !M.now.music.paused) start('music', $('muSelM').value); else renderCh(); };
+  $('muSelA').onchange = () => { if (M.now.amb && !M.now.amb.paused) start('amb', $('muSelA').value); else renderCh(); };
+  $('muPlayM').onclick = () => playBtn('music'); $('muPlayA').onclick = () => playBtn('amb');
+  $('muStopM').onclick = () => stop('music'); $('muStopA').onclick = () => stop('amb');
+  $('muScSet').onclick = () => linkScene(false); $('muScClr').onclick = () => linkScene(true);
   $('muUp').onclick = () => $('muFile').click();
-  $('muFile').onchange = () => { upload([...$('muFile').files]); $('muFile').value = ''; };
-  $('muScM').onchange = saveScene; $('muScA').onchange = saveScene;
-  $('pMusic').addEventListener('click', e => {
-    const b = e.target.closest('button[data-act]'); if (!b) return;
-    const { act, id } = b.dataset;
-    if (act === 'music') start('music', id);
-    else if (act === 'amb') start('amb', id);
-    else if (act === 'fx') fx(id);
-    else if (act === 'pause') pauseToggle(b.dataset.ch);
-    else if (act === 'stop') stop(b.dataset.ch);
-    else if (act === 'del' && confirmInline(b, 'Elimina?')) {
-      const t = M.lib.find(x => x.id === id); if (!t) return;
-      deleteDoc(doc(db, ...T('music', id))).then(() => {
-        if (t.path) deleteObject(storageRef(storage, t.path)).catch(() => {});
-        ['music', 'amb'].forEach(c => { if (M.now[c] && M.now[c].id === id) stop(c); });
-      }).catch(er => toast(errMsg(er), true));
-    }
+  $('muFile').onchange = () => {
+    const f = $('muFile').files[0]; $('muFile').value = ''; if (!f) return;
+    if (!/^audio\//.test(f.type)) return toast(f.name + ': non è un file audio', true);
+    if (f.size > MAX) return toast(f.name + ': più di 15 MB', true);
+    upFile = f; $('muUpName').value = f.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').slice(0, 80);
+    $('muUpRow').hidden = false; $('muUpName').focus(); $('muUpName').select();
+  };
+  $('muUpOk').onclick = upload;
+  $('muUpName').onkeydown = e => { if (e.key === 'Enter') upload(); };
+  $('muUpNo').onclick = () => { $('muUpRow').hidden = true; upFile = null; };
+  $('muList').addEventListener('change', e => {
+    const row = e.target.closest('.muRow'); if (!row) return;
+    const f = e.target.classList.contains('muName') ? { name: e.target.value.trim().slice(0, 80) } : e.target.classList.contains('muCat') ? { cat: e.target.value } : null;
+    if (!f || f.name === '') return;
+    updateDoc(doc(db, ...T('music', row.dataset.id)), f).catch(er => toast(errMsg(er), true));
   });
-  on('scene', () => { sceneUI(); onAir(); });
-  on('scena', sceneUI);
+  $('muList').addEventListener('click', e => {
+    const b = e.target.closest('button[data-act=del]'); if (!b || !confirmInline(b, 'Elimina?')) return;
+    const id = b.closest('.muRow').dataset.id, t = byId(id); if (!t) return;
+    deleteDoc(doc(db, ...T('music', id))).then(() => {
+      if (t.path) deleteObject(storageRef(storage, t.path)).catch(() => {});
+      ['music', 'amb'].forEach(c => { if (M.now[c] && M.now[c].id === id) stop(c); });
+    }).catch(er => toast(errMsg(er), true));
+  });
+  on('scene', () => { sceneTxt(); onAir(); });
+  on('scena', sceneTxt);
   on('tavolo', onAir);
 }
 
 // per le prove: cosa sta suonando davvero in questo browser
-hooks.audioState = () => Object.fromEntries(['m', 'a'].map(k => { const c = ch[k]; return [k, c && { key: c.key, gen: !!c.gen, paused: c.el ? c.el.paused : false, t: c.el ? c.el.currentTime : 0, vol: c.el ? c.el.volume : c.gain.gain.value }]; }));
+hooks.audioState = () => Object.fromEntries(['m', 'a'].map(k => { const c = ch[k]; return [k, c && { key: c.key, paused: c.el.paused, t: c.el.currentTime, vol: c.el.volume }]; }));
 export function startMusic() {
   onSnapshot(doc(db, ...T('audio', 'now')), s => { M.now = s.exists() ? s.data() : {}; apply(); }, () => {});
   if (isGm()) {
     bindGm();
     onSnapshot(collection(db, ...T('music')), s => { M.lib = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.name.localeCompare(b.name)); renderLib(); }, () => {});
-    renderLib(); renderNow();
+    renderLib();
   }
   showNow();
 }

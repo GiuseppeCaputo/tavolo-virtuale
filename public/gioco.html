@@ -228,8 +228,8 @@
         <select id="dySel" title="Scegli la sessione"></select>
         <button class="btn small" id="dyNew" title="Nuova sessione">＋ Sessione</button>
       </div>
-      <div id="dyNewRow" class="dyNewRow" hidden><input id="dyNewTitle" maxlength="100" placeholder="Titolo della sessione (es. Le miniere di Phandelver)"><button class="btn small primary" id="dyNewOk">Crea</button><button class="btn small" id="dyNewNo">✕</button></div>
-      <div id="dyTitleRow" class="dyTitleRow" hidden><input id="dyTitle" maxlength="100" title="Titolo della sessione"><span class="small muted" id="dyDate"></span><button class="cbIcon gmOnly" id="dyDel" hidden title="Elimina la sessione">🗑</button></div>
+      <div id="dyNewRow" class="dyNewRow" hidden><input type="text" id="dyNewTitle" maxlength="100" placeholder="Titolo della sessione (es. Le miniere di Phandelver)"><button class="btn small primary" id="dyNewOk">Crea</button><button class="btn small" id="dyNewNo">✕</button></div>
+      <div id="dyTitleRow" class="dyTitleRow" hidden><input type="text" id="dyTitle" maxlength="100" title="Titolo della sessione"><span class="small muted" id="dyDate"></span><button class="cbIcon gmOnly" id="dyDel" hidden title="Elimina la sessione">🗑</button></div>
       <div id="dyList" class="dyList"><p class="small muted">Nessuna sessione: creane una con «＋ Sessione».</p></div>
       <div class="dyComp" id="dyComp" hidden>
         <textarea id="dyText" rows="3" maxlength="8000" placeholder="Scrivi nel diario… (Invio per aggiungere)"></textarea>
@@ -237,22 +237,18 @@
       </div>
     </div>
 
-    <!-- MUSICA (Master): brani caricati, suoni d'ambiente generati, cosa suona, musica della scena (musica.js) -->
+    <!-- MUSICA (Master): due canali (musica, ambiente) scelti da un menu, musica della scena, brani caricati (musica.js) -->
     <div class="pane" id="pMusic">
-      <h4 class="muH">▶ Ora suona</h4>
-      <div id="muNow" class="muNow"></div>
-      <h4 class="muH">🎬 Questa scena</h4>
-      <div class="muScene">
-        <label>Musica <select id="muScM"></select></label>
-        <label>Ambiente <select id="muScA"></select></label>
-        <p class="small muted">Partono da sole quando la scena va in onda.</p>
-      </div>
-      <h4 class="muH">🌧 Suoni d'ambiente</h4>
-      <div id="muGen" class="muList"></div>
-      <h4 class="muH">🎵 I tuoi brani <button class="btn small" id="muUp">＋ Carica</button></h4>
-      <input type="file" id="muFile" accept="audio/*" multiple hidden>
-      <p class="small muted">MP3 o OGG, massimo 15 MB ciascuno. ▶ come musica, 🌧 come ambiente (in ciclo), 💥 una volta come effetto.</p>
-      <div id="muList" class="muList"></div>
+      <div class="muCh"><span class="muL">🎵 Musica</span><select id="muSelM"></select><button class="cbIcon" id="muPlayM" title="Suona / pausa">▶</button><button class="cbIcon" id="muStopM" title="Ferma (sfuma)">⏹</button></div>
+      <div class="muCh"><span class="muL">🌧 Ambiente</span><select id="muSelA"></select><button class="cbIcon" id="muPlayA" title="Suona / pausa">▶</button><button class="cbIcon" id="muStopA" title="Ferma (sfuma)">⏹</button></div>
+      <div class="muScene"><span id="muScTxt" class="small muted"></span><button class="btn small" id="muScSet" title="Questa musica e questo ambiente partiranno quando la scena va in onda">🎬 Collega alla scena</button><button class="cbIcon" id="muScClr" title="Scollega dalla scena" hidden>✕</button></div>
+      <details class="muMan" id="muMan">
+        <summary>⚙️ Gestisci i brani</summary>
+        <div class="muUpBar"><button class="btn small" id="muUp">＋ Carica un brano</button><span class="small muted">MP3 o OGG, massimo 15 MB</span></div>
+        <input type="file" id="muFile" accept="audio/*" hidden>
+        <div class="muUpRow" id="muUpRow" hidden><input type="text" id="muUpName" maxlength="80" placeholder="Nome del brano"><select id="muUpCat"><option value="m">🎵 Musica</option><option value="a">🌧 Ambiente</option></select><button class="btn small primary" id="muUpOk">Carica</button><button class="cbIcon" id="muUpNo" title="Annulla">✕</button></div>
+        <div id="muList" class="muList"></div>
+      </details>
     </div>
 
     <div class="pane" id="pNotes">
@@ -311,7 +307,6 @@
   <div class="apNow" id="apNow"></div>
   <label>🎵 Musica <input type="range" id="volM" min="0" max="100"></label>
   <label>🌧 Ambiente <input type="range" id="volA" min="0" max="100"></label>
-  <label>💥 Effetti <input type="range" id="volS" min="0" max="100"></label>
   <label class="apMute"><input type="checkbox" id="volMute"> Silenzia tutto</label>
 </div>
 <button id="audioUnlock" class="audioUnlock" hidden>🔊 Attiva l'audio</button>

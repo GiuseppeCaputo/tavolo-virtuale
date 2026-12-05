@@ -40,41 +40,48 @@ with sync_playwright() as p:
     lab=lambda pg: pg.evaluate("[...document.querySelectorAll('#tabs .tab')].filter(t=>!t.hidden).map(t=>[t.querySelector('.ti').textContent, getComputedStyle(t.querySelector('.tl')).display!=='none'])")
     print('schede Master:',lab(A)); print('schede giocatore:',lab(B))
     assert len(lab(A))==8 and len(lab(B))==4 and sum(1 for _,v in lab(A) if v)==1
-    # ---- MUSICA: il Master carica un brano e lo fa partire; il giocatore lo sente nello stesso punto
+    # ---- MUSICA: il Master carica un brano (nome e tipo) e lo sceglie dal menu; il giocatore lo sente nello stesso punto
     A.click('.tab[data-pane=pMusic]'); A.wait_for_timeout(200)
-    print('suoni generati:',A.locator('#muGen .muRow').count()); assert A.locator('#muGen .muRow').count()==5
-    A.set_input_files('#muFile','/tmp/locanda.wav'); A.wait_for_timeout(1200)
-    lib=col(A,'music'); print('libreria:',[(m['name'],m['size']) for m in lib]); assert len(lib)==1 and lib[0]['name']=='locanda'
-    A.click('#muList [data-act=music]'); A.wait_for_timeout(800)
-    now=[d for d in col(A,'audio')][0]; print('ora suona:',now['music']['name'],'paused',now['music']['paused']); assert now['music']['name']=='locanda' and not now['music']['paused']
+    print('menu musica:',A.inner_text('#muSelM'),'| ambiente:',A.inner_text('#muSelA')); assert 'Nessuna musica' in A.inner_text('#muSelM')
+    A.click('#muMan summary'); A.set_input_files('#muFile','/tmp/locanda.wav'); A.wait_for_timeout(200)
+    print('nome proposto:',A.input_value('#muUpName')); assert A.input_value('#muUpName')=='locanda'
+    A.fill('#muUpName','La locanda del Drago'); A.click('#muUpOk'); A.wait_for_timeout(1200)
+    A.set_input_files('#muFile','/tmp/locanda.wav'); A.fill('#muUpName','Pioggia'); A.select_option('#muUpCat','a'); A.click('#muUpOk'); A.wait_for_timeout(1200)
+    lib=col(A,'music'); print('libreria:',sorted((m['name'],m['cat']) for m in lib)); assert sorted((m['name'],m['cat']) for m in lib)==[('La locanda del Drago','m'),('Pioggia','a')]
+    print('menu musica:',A.inner_text('#muSelM'),'| ambiente:',A.inner_text('#muSelA')); assert A.inner_text('#muSelM').strip()=='La locanda del Drago' and A.inner_text('#muSelA').strip()=='Pioggia'
+    A.click('#muPlayM'); A.wait_for_timeout(800)
+    now=[d for d in col(A,'audio')][0]; print('ora suona:',now['music']['name']); assert now['music']['name']=='La locanda del Drago' and not now['music']['paused']
+    assert A.inner_text('#muPlayM')=='⏸'
     B.wait_for_timeout(800)
     if B.is_visible('#audioUnlock'): print('giocatore: chiede di attivare l\'audio'); B.click('#audioUnlock'); B.wait_for_timeout(800)
     st=B.evaluate("import('/js/gioco/stato.js').then(s=>s.hooks.audioState())"); print('giocatore suona:',st); assert st['m'] and not st['m']['paused'] and st['m']['t']>0
     # volume personale
     B.click('#audioBtn'); B.wait_for_timeout(150); assert B.is_visible('#audioPop')
-    print('popup:',B.inner_text('#apNow').replace('\n',' | ')); assert 'locanda' in B.inner_text('#apNow')
+    print('popup:',B.inner_text('#apNow').replace('\n',' | ')); assert 'locanda' in B.inner_text('#apNow').lower()
     B.evaluate("(()=>{const r=document.getElementById('volM');r.value=20;r.dispatchEvent(new Event('input'))})()"); B.wait_for_timeout(1700)
     v=B.evaluate("import('/js/gioco/stato.js').then(s=>s.hooks.audioState().m.vol)"); print('volume musica al 20%:',round(v,2)); assert abs(v-.2)<.03
     B.check('#volMute'); B.wait_for_timeout(100); assert B.evaluate("import('/js/gioco/stato.js').then(s=>s.hooks.audioState().m.vol)")==0; B.uncheck('#volMute')
     B.mouse.click(600,700); B.wait_for_timeout(100)
-    # pausa e ripresa
-    A.click('#muNow [data-act=pause][data-ch=music]'); A.wait_for_timeout(800)
-    st=B.evaluate("import('/js/gioco/stato.js').then(s=>s.hooks.audioState())"); print('in pausa:',st['m']['paused']); assert st['m']['paused']
-    A.click('#muNow [data-act=pause][data-ch=music]'); A.wait_for_timeout(800)
+    # pausa e ripresa con lo stesso pulsante
+    A.click('#muPlayM'); A.wait_for_timeout(800)
+    st=B.evaluate("import('/js/gioco/stato.js').then(s=>s.hooks.audioState())"); print('in pausa:',st['m']['paused']); assert st['m']['paused'] and A.inner_text('#muPlayM')=='▶'
+    A.click('#muPlayM'); A.wait_for_timeout(800)
     assert not B.evaluate("import('/js/gioco/stato.js').then(s=>s.hooks.audioState().m.paused)")
-    # ambiente generato sul secondo canale
-    A.click('#muGen [data-id="gen:pioggia"]'); A.wait_for_timeout(800)
-    st=B.evaluate("import('/js/gioco/stato.js').then(s=>s.hooks.audioState())"); print('ambiente:',st['a']); assert st['a'] and st['a']['gen'] and st['m'] and not st['m']['paused']
-    # musica legata alla scena: va in onda una scena nuova e parte la sua musica
-    A.click('#muNow [data-act=stop][data-ch=music]'); A.wait_for_timeout(500); assert not [d for d in col(A,'audio')][0].get('music')
+    # ambiente sul secondo canale
+    A.click('#muPlayA'); A.wait_for_timeout(800)
+    st=B.evaluate("import('/js/gioco/stato.js').then(s=>s.hooks.audioState())"); print('ambiente:',st['a']); assert st['a'] and st['m'] and not st['m']['paused']
+    # musica legata alla scena: si collega quella che suona, la scena nuova va in onda e riparte
     A.click('.tab[data-pane=pMap]'); A.fill('#newSceneName','Grotta'); A.click('#addSceneBtn'); A.wait_for_timeout(1500)
     A.click('.tab[data-pane=pMusic]'); A.wait_for_timeout(200)
-    mid=lib[0]['_id']; A.select_option('#muScM', mid); A.select_option('#muScA','gen:grotta'); A.wait_for_timeout(600)
-    sc=[s for s in col(A,'scenes') if s.get('name')=='Grotta'][0]; print('scena Grotta:',sc.get('audio')); assert sc['audio']=={'music':mid,'amb':'gen:grotta'}
+    A.click('#muScSet'); A.wait_for_timeout(600)
+    sc=[s for s in col(A,'scenes') if s.get('name')=='Grotta'][0]; print('scena Grotta:',sc.get('audio'),'|',A.inner_text('#muScTxt')); assert sc['audio']['music'] and sc['audio']['amb'] and 'Pioggia' in A.inner_text('#muScTxt')
+    A.click('#muStopM'); A.click('#muStopA'); A.wait_for_timeout(600); n0=[d for d in col(A,'audio')][0]; assert not n0.get('music') and not n0.get('amb')
     A.click('#showBtn'); A.wait_for_timeout(1200)
-    now=[d for d in col(A,'audio')][0]; print('in onda la Grotta: musica',now['music'] and now['music']['name'],'| ambiente',now['amb']['id']); assert now['music']['name']=='locanda' and now['amb']['id']=='gen:grotta'
-    # effetto una volta
-    A.click('#muList [data-act=fx]'); A.wait_for_timeout(500); assert [d for d in col(A,'audio')][0]['sfx']['name']=='locanda'
+    now=[d for d in col(A,'audio')][0]; print('in onda la Grotta: musica',now['music']['name'],'| ambiente',now['amb']['name']); assert now['music']['name']=='La locanda del Drago' and now['amb']['name']=='Pioggia'
+    # rinominare e cambiare tipo dalla gestione dei brani
+    row=A.locator('#muList .muRow').filter(has=A.locator('input[value="Pioggia"]'))
+    row.locator('.muName').fill('Pioggia battente'); row.locator('.muName').press('Enter'); A.wait_for_timeout(600)
+    assert 'Pioggia battente' in [m['name'] for m in col(A,'music')]
     # ---- DIARIO: sessioni con titolo, tutti scrivono in tempo reale
     A.click('.tab[data-pane=pDiary]'); B.click('.tab[data-pane=pDiary]'); A.wait_for_timeout(200)
     assert 'Nessuna sessione' in A.inner_text('#dyList')

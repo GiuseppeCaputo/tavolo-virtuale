@@ -301,7 +301,7 @@ test('Storage: immagini delle pedine, il giocatore solo i suoi file (u_<id>_…)
 });
 
 test('musica: libreria e cosa suona le decide il Master, le sentono tutti i membri', async () => {
-  await assertSucceeds(setDoc(doc(db('gm'), T + '/music/b1'), { name: 'Locanda', path: 'tables/T/music/b1_l.mp3', url: 'u', size: 10, ts: 1 }));
+  await assertSucceeds(setDoc(doc(db('gm'), T + '/music/b1'), { name: 'Locanda', cat: 'm', path: 'tables/T/music/b1_l.mp3', url: 'u', size: 10, ts: 1 }));
   await assertFails(setDoc(doc(db('p1'), T + '/music/b2'), { name: 'Mio', path: 'p', url: 'u', size: 10, ts: 1 }));
   await assertSucceeds(getDoc(doc(db('p1'), T + '/music/b1')));
   await assertSucceeds(setDoc(doc(db('gm'), T + '/audio/now'), { music: { id: 'b1', t0: 1, paused: false } }));

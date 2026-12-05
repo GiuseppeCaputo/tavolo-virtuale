@@ -134,7 +134,8 @@ service cloud.firestore {
       match /music/{m} {
         allow read: if signedIn() && isMember(tid);
         allow create, update: if signedIn() && isGm(tid)
-          && request.resource.data.keys().hasOnly(['name', 'path', 'url', 'size', 'ts'])
+          && request.resource.data.keys().hasOnly(['name', 'cat', 'path', 'url', 'size', 'ts'])
+          && (!('cat' in request.resource.data) || request.resource.data.cat in ['m', 'a'])
           && okName(request.resource.data.name, 80);
         allow delete: if signedIn() && isGm(tid);
       }
