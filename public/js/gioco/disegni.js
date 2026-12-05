@@ -20,14 +20,45 @@ const drawRef = id => doc(db, ...sp('draws', id));
 const myColor = () => userColor(S.user.uid);
 const LIVE_MS = 60000;            // disegno temporaneo: se chi disegna si disconnette, sparisce comunque dopo un minuto
 // opzioni scelte nel menu (restano per la prossima volta)
-const opt = { dur: 'p', from: 'e', fx: '' };
+const opt = { dur: 'p', from: 'e', fx: '', shape: 'free', w: 1.5, size: 0 };
 try { Object.assign(opt, JSON.parse(localStorage.getItem('tv_drawopt2') || '{}')); } catch (e) { /* niente */ }
+const saveOpt = () => { try { localStorage.setItem('tv_drawopt2', JSON.stringify(opt)); } catch (er) { /* niente */ } };
 function optUI() {
   [['drawDur', 'dur'], ['drawFrom', 'from']].forEach(([id, k]) => $(id).querySelectorAll('button').forEach(b => {
     b.classList.toggle('on', b.dataset.v === opt[k]);
-    b.onclick = ev => { ev.stopPropagation(); opt[k] = b.dataset.v; try { localStorage.setItem('tv_drawopt2', JSON.stringify(opt)); } catch (er) { /* niente */ } optUI(); };
+    b.onclick = ev => { ev.stopPropagation(); opt[k] = b.dataset.v; saveOpt(); optUI(); };
   }));
+  // larghezza della Linea: tre misure rapide o una scritta a mano
+  $('lineWRow').querySelectorAll('button').forEach(b => b.classList.toggle('on', Number(b.dataset.v) === opt.w));
+  if (document.activeElement !== $('lineW')) $('lineW').value = opt.w;
+  // misura fissa delle aree (0 = libera, si decide trascinando)
+  $('sizeRow').querySelector('button').classList.toggle('on', !opt.size);
+  if (document.activeElement !== $('areaSize')) $('areaSize').value = opt.size || '';
+  // si vedono solo le opzioni della forma scelta
+  const sh = opt.shape, area = sh !== 'free';
+  document.querySelectorAll('#toolMenu .dOptA').forEach(el => { el.hidden = !area; });
+  $('drawFrom').hidden = !area || sh === 'emanazione';
+  $('lineWRow').hidden = sh !== 'linea';
+  if ($('drawShape').value !== sh) $('drawShape').value = sh;
+  $('drawUse').classList.toggle('on', S.tool === 'draw' || S.tool === 'area');
 }
+// la forma scelta diventa subito lo strumento (il menu resta aperto per le opzioni)
+function useShape() {
+  const o = $('drawShape').selectedOptions[0];
+  setTool(o.dataset.tool, o); optUI();
+}
+$('drawShape').onchange = () => { opt.shape = $('drawShape').value; saveOpt(); useShape(); };
+$('drawUse').onclick = ev => { ev.stopPropagation(); useShape(); closeMenu(); };
+$('lineWRow').querySelectorAll('button').forEach(b => { b.onclick = ev => { ev.stopPropagation(); opt.w = Number(b.dataset.v); saveOpt(); optUI(); }; });
+$('lineW').onchange = () => { const v = Math.max(.5, Math.min(60, Math.round(Number($('lineW').value) * 2) / 2 || 1.5)); opt.w = v; saveOpt(); optUI(); };
+$('sizeRow').querySelector('button').onclick = ev => { ev.stopPropagation(); opt.size = 0; saveOpt(); optUI(); };
+$('areaSize').onchange = () => { const v = Math.round(Number($('areaSize').value) / 1.5) * 1.5; opt.size = v >= 1.5 ? Math.min(300, v) : 0; saveOpt(); optUI(); };
+['lineW', 'areaSize'].forEach(id => { $(id).addEventListener('click', e => e.stopPropagation()); $(id).addEventListener('keydown', e => { if (e.key === 'Enter') $(id).blur(); }); });
+on('strumento', () => {
+  // strumento scelto altrove (scorciatoie, annulla…): la tendina segue
+  if (S.tool === 'draw') opt.shape = 'free'; else if (S.tool === 'area' && S.toolOpt.shape) opt.shape = S.toolOpt.shape;
+  optUI();
+});
 optUI();
 // effetto delle aree (si parte da «Nessun effetto»)
 const fxSel = $('areaFx');
@@ -167,11 +198,11 @@ function drawDown(e) {
       const tk = tEl && S.tokens.find(t => t.id === tEl.dataset.id);
       if (!tk) return toast('Per l\'Emanazione clicca su una pedina e trascina', true);
       const g = grid(), half = (tk.size || 1) / 2;
-      sketch = { kind: 'area', shape, x: g.ox + (tk.x + half) * g.size, y: g.oy + (tk.y + half) * g.size, ang: 0, size: 1.5, r0: half * g.size, tok: tk.id, fx: opt.fx };
+      sketch = { kind: 'area', shape, x: g.ox + (tk.x + half) * g.size, y: g.oy + (tk.y + half) * g.size, ang: 0, size: opt.size || 1.5, fixed: !!opt.size, r0: half * g.size, tok: tk.id, fx: opt.fx };
     } else {
       // partenza: incrocio delle linee (bordo) o centro della casella
       const g = grid(), at = (p, o) => opt.from === 'c' ? o + (Math.floor((p - o) / g.size) + .5) * g.size : o + Math.round((p - o) / g.size) * g.size;
-      sketch = { kind: 'area', shape, x: at(w.x, g.ox), y: at(w.y, g.oy), ang: 0, size: 1.5, w: Number($('lineW').value) || 1.5, fx: opt.fx };
+      sketch = { kind: 'area', shape, x: at(w.x, g.ox), y: at(w.y, g.oy), ang: 0, size: opt.size || 1.5, fixed: !!opt.size, w: opt.w || 1.5, fx: opt.fx };
     }
   }
   vp.setPointerCapture(e.pointerId);
@@ -205,9 +236,9 @@ function drawMove(e) {
     sketch.pts.push(w.x, w.y);
   } else {
     const unit = grid().size / 1.5, dist = Math.hypot(w.x - sketch.x, w.y - sketch.y) - (sketch.r0 || 0);
-    sketch.size = Math.max(1.5, Math.round(dist / unit / 1.5) * 1.5);   // passi di 1,5 m
+    if (!sketch.fixed) sketch.size = Math.max(1.5, Math.round(dist / unit / 1.5) * 1.5);   // passi di 1,5 m (con la misura fissa resta quella)
     sketch.raw = dist;                                                    // per «ritorno al punto di partenza = annulla»
-    sketch.ang = Math.atan2(w.y - sketch.y, w.x - sketch.x);
+    if (!sketch.fixed || dist > grid().size * .3) sketch.ang = Math.atan2(w.y - sketch.y, w.x - sketch.x);
   }
   drawSketch();
   sendLive();
@@ -234,7 +265,8 @@ async function drawUp() {
     return;
   }
   if (!d || (d.kind === 'free' && d.pts.length < 4)) return tmp();
-  if (d.kind === 'area' && !(d.raw > grid().size * .5)) return tmp();   // riportata al punto di partenza (o solo un clic): annullata
+  if (d.kind === 'area' && !d.fixed && !(d.raw > grid().size * .5)) return tmp();   // riportata al punto di partenza (o solo un clic): annullata
+  // (con la misura fissa basta un clic: l'area si mette lì)
   const data = toData(d);
   tmp();
   const r = doc(collection(db, ...sp('draws')));

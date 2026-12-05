@@ -38,8 +38,8 @@ with sync_playwright() as p:
     opts=B.evaluate("[...document.querySelectorAll('#areaFx option')].map(o=>o.value)"); print('effetti:',opts,'| scelto',repr(B.input_value('#areaFx'))); assert len(opts)==11 and opts[0]=='' and B.input_value('#areaFx')==''
     def area(pg,shape,fx,cx,cy,rcells):   # sfera/cilindro: dal centro della casella (cx,cy), raggio in caselle
         pg.click('#toolBtn'); pg.wait_for_timeout(100)
-        if not pg.is_visible('[data-tool=area][data-shape=%s]'%shape): pg.click('.mgrp[data-g=draw] .mhead')
-        pg.select_option('#areaFx',fx); pg.click('#drawFrom button[data-v=c]'); pg.click('[data-tool=area][data-shape=%s]'%shape); pg.wait_for_timeout(150)
+        if not pg.is_visible('#drawShape'): pg.click('.mgrp[data-g=draw] .mhead')
+        pg.select_option('#drawShape',shape); pg.select_option('#areaFx',fx); pg.click('#drawFrom button[data-v=c]'); pg.click('#drawUse'); pg.wait_for_timeout(150)
         x0,y0=scr(pg,ox+(cx+.5)*gs,oy+(cy+.5)*gs); x1,y1=scr(pg,ox+(cx+.5+rcells)*gs,oy+(cy+.5)*gs)
         pg.mouse.move(x0,y0); pg.mouse.down(); pg.mouse.move((x0+x1)/2,y0,steps=4); pg.mouse.move(x1,y1,steps=4); pg.mouse.up(); pg.wait_for_timeout(250)
     # area senza effetto: come sempre, nel colore di chi la mette
@@ -50,14 +50,14 @@ with sync_playwright() as p:
     print('dopo 1,7 s: lampo finito',A.locator('#tokens .token.areaHit').count(),'| evidenziate finché c\'è l\'area',inA); assert A.locator('#tokens .token.areaHit').count()==0 and inA==['Goblin']
     # annullare mentre si disegna: tasto destro, oppure tornare al punto di partenza
     n0=len(col(A,'draws'))
-    B.click('#toolBtn'); B.wait_for_timeout(100); B.click('[data-tool=area][data-shape=sfera]'); B.wait_for_timeout(150)
+    B.click('#toolBtn'); B.wait_for_timeout(100); B.select_option('#drawShape','sfera'); B.click('#drawUse'); B.wait_for_timeout(150)
     x0,y0=scr(B,ox+12.5*gs,oy+12.5*gs); x1,y1=scr(B,ox+15.5*gs,oy+12.5*gs)
     B.mouse.move(x0,y0); B.mouse.down(); B.mouse.move(x1,y1,steps=5)
     hitB=B.evaluate("[...document.querySelectorAll('#tokens .token.inArea')].length"); print('mentre disegno: pedine evidenziate',hitB); assert hitB>=1
     B.mouse.down(button='right'); B.mouse.up(button='right'); B.mouse.up(); B.wait_for_timeout(600)
     print('tasto destro: aree',len(col(A,'draws')),'(prima',n0,') | anteprima',B.locator('#drawsLayer [data-k=tmp] *').count(),'| menu tasto destro',B.is_visible('#tokMenu') if B.locator('#tokMenu').count() else False)
     assert len(col(A,'draws'))==n0 and B.locator('#drawsLayer [data-k=tmp] *').count()==0
-    B.click('#toolBtn'); B.wait_for_timeout(100); B.click('[data-tool=area][data-shape=sfera]'); B.wait_for_timeout(150)
+    B.click('#toolBtn'); B.wait_for_timeout(100); B.select_option('#drawShape','sfera'); B.click('#drawUse'); B.wait_for_timeout(150)
     B.mouse.move(x0,y0); B.mouse.down(); B.mouse.move(x1,y1,steps=5); B.mouse.move(x0+3,y0+2,steps=5); B.mouse.up(); B.wait_for_timeout(600)
     print('ritorno al punto di partenza: aree',len(col(A,'draws'))); assert len(col(A,'draws'))==n0
     print('pedine evidenziate dopo gli annullamenti (giocatore):',B.evaluate("[...document.querySelectorAll('#tokens .token.inArea')].length")); assert B.evaluate("[...document.querySelectorAll('#tokens .token.inArea')].length")==1

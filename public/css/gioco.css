@@ -945,3 +945,15 @@ body.noanim #drawsLayer .draw.fxIn,body.noanim #tokens .token.areaHit{animation:
 
 /* strumento muro: il muro sotto il puntatore (tasto destro = elimina) */
 #wallsLayer .wl.wHover line{stroke:#ff4d4d!important;stroke-opacity:1!important}
+
+/* ---------- menu Disegno compatto (forma in una tendina, opzioni della sola forma scelta) ---------- */
+#drawShapeRow select{flex:2;min-width:0;padding:3px 4px;font-size:12px}
+#drawShapeRow span{flex:0 0 auto;min-width:64px}
+.mopt input[type=number]{width:52px;padding:2px 4px;font-size:12px;background:var(--panel2);border:1px solid var(--line);color:var(--ink);border-radius:7px}
+.mopt i{font-style:normal;font-size:11px}
+.mopt[hidden]{display:none}
+#areaFxRow select{flex:2;min-width:0}
+.mrow3{display:flex;gap:4px;padding:6px 10px 4px 14px}
+.mbtn{flex:1;background:var(--panel2);border:1px solid var(--line);color:var(--ink);border-radius:7px;padding:4px 6px;font-size:12px;cursor:pointer;white-space:nowrap}
+.mbtn:hover{border-color:var(--gold)}
+.mbtn.on{background:var(--gold);color:#1a1611;border-color:var(--gold)}

@@ -38,28 +38,30 @@
       <div class="tbwrap">
         <span class="tb on" id="toolBtn" title="Strumenti">✋ Sposta ▾</span>
         <div id="toolMenu" class="menu">
-          <div class="mi" data-tool="move" data-label="✋ Sposta">✋ Sposta pedine e mappa</div>
+          <div class="mi" data-tool="move" data-label="✋ Sposta" title="📍 Ping: tieni premuto mezzo secondo su un punto della mappa">✋ Sposta pedine e mappa</div>
           <div class="mi gmOnly" hidden data-tool="select" data-label="⬚ Seleziona">⬚ Seleziona (rettangolo · Maiusc+clic · o tieni premuto Alt)</div>
           <div class="mi" data-tool="ruler" data-label="📏 Righello">📏 Righello (trascina per misurare)</div>
           <div class="mgrp" data-g="draw">
             <div class="mhead">✏️ Disegno <span class="chev">▸</span></div>
             <div class="mbody">
+              <!-- forma scelta da una tendina; sotto compaiono solo le opzioni di quella forma (disegni.js) -->
+              <div class="mopt" id="drawShapeRow"><span>Forma</span>
+                <select id="drawShape" title="Cosa disegnare">
+                  <option value="free" data-tool="draw" data-label="✏️ Mano libera">✏️ Mano libera</option>
+                  <option value="cono" data-tool="area" data-shape="cono" data-label="🔥 Cono">🔺 Cono</option>
+                  <option value="sfera" data-tool="area" data-shape="sfera" data-label="🔥 Sfera">⚪ Sfera</option>
+                  <option value="linea" data-tool="area" data-shape="linea" data-label="🔥 Linea">➖ Linea</option>
+                  <option value="cubo" data-tool="area" data-shape="cubo" data-label="🔥 Cubo">⬛ Cubo</option>
+                  <option value="cilindro" data-tool="area" data-shape="cilindro" data-label="🔥 Cilindro">🛢 Cilindro</option>
+                  <option value="emanazione" data-tool="area" data-shape="emanazione" data-label="🔥 Emanazione">✴️ Emanazione (da una pedina)</option>
+                </select>
+                <button id="drawUse" title="Disegna con questa forma">Usa</button></div>
               <div class="mopt" id="drawDur" title="Temporaneo: gli altri lo vedono mentre lo disegni, sparisce appena lasci il mouse"><span>Durata</span><button data-v="p">Permanente</button><button data-v="t">Temporaneo</button></div>
-              <div class="mi" data-tool="draw" data-label="✏️ Disegno">Mano libera</div>
-              <div class="mlabel">🔥 Aree degli incantesimi</div>
-              <div class="mopt" id="areaFxRow" title="Aspetto dell'area. Con la luce dinamica il Fuoco fa luce e la Nebbia blocca la vista"><span>Effetto</span><select id="areaFx"></select></div>
-              <div class="mopt" id="drawFrom" title="Da dove parte la figura: centro della casella o incrocio delle linee"><span>Partenza</span><button data-v="c">Centro cella</button><button data-v="e">Bordo</button></div>
-              <div class="mi sub" data-tool="area" data-shape="cono" data-label="🔥 Cono">Cono</div>
-              <div class="mi sub" data-tool="area" data-shape="sfera" data-label="🔥 Sfera">Sfera</div>
-              <div class="mi sub" data-tool="area" data-shape="linea" data-label="🔥 Linea">Linea
-                <select id="lineW" title="Larghezza della Linea"><option value="1.5">larga 1,5 m</option><option value="3">larga 3 m</option><option value="6">larga 6 m</option></select></div>
-              <div class="mi sub" data-tool="area" data-shape="cubo" data-label="🔥 Cubo">Cubo</div>
-              <div class="mi sub" data-tool="area" data-shape="cilindro" data-label="🔥 Cilindro">Cilindro</div>
-              <div class="mi sub" data-tool="area" data-shape="emanazione" data-label="🔥 Emanazione">Emanazione (da una pedina)</div>
-              <div class="mlabel">🧽 Cancellare</div>
-              <div class="mi sub" data-tool="erase" data-label="🧽 Gomma">Gomma (clicca un disegno)</div>
-              <div class="mi sub" id="eraseMine">Cancella tutti i miei disegni</div>
-              <div class="mi sub gmOnly" id="eraseAll">Cancella i disegni di tutti</div>
+              <div class="mopt dOptA" id="areaFxRow" title="Aspetto dell'area. Con la luce dinamica il Fuoco fa luce e la Nebbia blocca la vista"><span>Effetto</span><select id="areaFx"></select></div>
+              <div class="mopt dOptA dOptP" id="drawFrom" title="Da dove parte la figura: centro della casella o incrocio delle linee"><span>Partenza</span><button data-v="c">Centro cella</button><button data-v="e">Bordo</button></div>
+              <div class="mopt dOptL" id="lineWRow" title="Larghezza della Linea"><span>Larghezza</span><button data-v="1.5">1,5</button><button data-v="3">3</button><button data-v="4.5">4,5</button><input type="number" id="lineW" min="0.5" max="60" step="0.5"><i>m</i></div>
+              <div class="mopt dOptA" id="sizeRow" title="Libera: la grandezza la decidi trascinando. Con una misura (es. 6 m per Palla di fuoco) basta un clic; per cono e linea trascini solo per orientarla"><span>Misura</span><button data-v="">Libera</button><input type="number" id="areaSize" min="1.5" max="300" step="1.5" placeholder="—"><i>m</i></div>
+              <div class="mrow3"><button class="mbtn" data-tool="erase" data-label="🧽 Gomma" title="Clicca un disegno per cancellarlo">🧽 Gomma</button><button class="mbtn" id="eraseMine" title="Cancella tutti i miei disegni">🗑 I miei</button><button class="mbtn gmOnly" id="eraseAll" title="Cancella i disegni di tutti">🗑 Tutti</button></div>
             </div>
           </div>
           <div class="mgrp gmOnly" data-g="walls">
@@ -93,7 +95,6 @@
               <div class="mlabel">Valgono solo per te</div>
             </div>
           </div>
-          <div class="mhint">📍 Ping: con lo strumento Sposta tieni premuto mezzo secondo su un punto della mappa</div>
         </div>
       </div>
       <span class="tb gmOnly" id="cbBtn" hidden title="Combattimento: iniziativa e turni">⚔ Combattimento</span>
