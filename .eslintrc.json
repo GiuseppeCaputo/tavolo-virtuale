@@ -32,6 +32,7 @@
     }
   ],
   "ignorePatterns": [
+    "public/js/lib/*.bundle.js",
     "public/js/vendor/"
   ]
 }

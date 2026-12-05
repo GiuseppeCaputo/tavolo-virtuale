@@ -241,7 +241,7 @@ tools.wall = { down: wallDown, move: wallMove };
 tools.walledit = { down: editDown };
 $('viewport').addEventListener('dblclick', () => { if (S.tool === 'wall') finishChain(); });
 window.addEventListener('keydown', e => {
-  if (e.key !== 'Escape' || e.target.closest('input,textarea,select')) return;
+  if (e.key !== 'Escape' || e.target.closest('input,textarea,select,[contenteditable]')) return;
   if (chain) return finishChain();
   if (!$('wallPop').hidden) return hidePop();
   if (S.tool === 'wall' || S.tool === 'walledit') setTool('move');

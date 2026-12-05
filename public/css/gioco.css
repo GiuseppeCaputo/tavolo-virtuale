@@ -853,19 +853,6 @@ body.noanim #drawsLayer .draw.fxIn,body.noanim #tokens .token.areaHit{animation:
 .dyNewRow input{flex:1;min-width:0}
 .dyTitleRow input{flex:1;min-width:0;font-weight:700;font-size:15px;background:transparent;border:1px solid transparent;color:var(--text);padding:3px 5px;border-radius:6px}
 .dyTitleRow input:not(:disabled):hover,.dyTitleRow input:focus{border-color:var(--line)}
-.dyList{flex:1;min-height:120px;overflow:auto;margin:8px 0;padding:2px 4px 2px 0}
-.dyE{padding:6px 8px;border-radius:8px;margin-bottom:4px}
-.dyE:hover{background:var(--panel2)}
-.dyWho{font-size:11px;font-weight:600;display:flex;align-items:center;gap:2px}
-.dyAct{margin-left:auto;display:none;gap:2px}
-.dyE:hover .dyAct{display:flex}
-.dyTx p{margin:2px 0;line-height:1.45}
-.dyTx h4{margin:8px 0 2px;font-size:15px;color:var(--gold)}
-.dyTx ul{margin:2px 0 2px 18px;padding:0}
-.dyEd{width:100%;min-height:80px;box-sizing:border-box}
-.dyEdBtns{display:flex;gap:6px;justify-content:flex-end;margin-top:4px}
-.dyComp textarea,.dyEd{width:100%;box-sizing:border-box;resize:vertical;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:7px 9px;font:inherit;font-size:13px}
-.dyHint{margin:3px 0 0;font-size:11px}
 
 /* ---------- musica (musica.js) ---------- */
 .muCh{display:flex;align-items:center;gap:6px;margin-bottom:8px}
@@ -895,3 +882,51 @@ body.noanim #drawsLayer .draw.fxIn,body.noanim #tokens .token.areaHit{animation:
 .audioUnlock{position:fixed;z-index:70;left:50%;bottom:24px;transform:translateX(-50%);padding:10px 18px;border-radius:22px;border:1px solid var(--gold);background:var(--panel);color:var(--text);font-weight:700;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.5)}
 .audioUnlock[hidden]{display:none}
 #audioBtn.on{color:var(--gold)}
+
+/* ---------- diario come foglio condiviso (Quill, tema scuro) ---------- */
+.dyDoc{display:flex;flex-direction:column;flex:1;min-height:0;margin-top:6px;position:relative}
+#pDiary .dyDoc[hidden]{display:none}
+#pDiary .dyBar.ql-toolbar{border:1px solid var(--line);border-radius:8px 8px 0 0;background:var(--panel2);padding:4px;display:flex;flex-wrap:wrap;gap:2px}
+#pDiary .ql-toolbar .ql-formats{margin-right:6px}
+#pDiary .ql-toolbar .ql-stroke{stroke:var(--text)}
+#pDiary .ql-toolbar .ql-fill{fill:var(--text)}
+#pDiary .ql-toolbar .ql-picker{color:var(--text)}
+#pDiary .ql-toolbar button:hover .ql-stroke,#pDiary .ql-toolbar button.ql-active .ql-stroke{stroke:var(--gold)}
+#pDiary .ql-toolbar button:hover .ql-fill,#pDiary .ql-toolbar button.ql-active .ql-fill{fill:var(--gold)}
+#pDiary .ql-toolbar .ql-picker-options{background:var(--panel);border-color:var(--line)}
+#pDiary .ql-toolbar .ql-picker-label{border-color:transparent}
+#pDiary .ql-notelink{font-size:14px;line-height:1;width:28px}
+#pDiary .ql-header.ql-picker{width:104px}
+#pDiary .ql-picker.ql-header .ql-picker-label::before,#pDiary .ql-picker.ql-header .ql-picker-item::before{content:'Normale'}
+#pDiary .ql-picker.ql-header .ql-picker-label[data-value="2"]::before,#pDiary .ql-picker.ql-header .ql-picker-item[data-value="2"]::before{content:'Titolo'}
+#pDiary .ql-picker.ql-header .ql-picker-label[data-value="3"]::before,#pDiary .ql-picker.ql-header .ql-picker-item[data-value="3"]::before{content:'Sottotitolo'}
+.dyEditor.ql-container{flex:1;min-height:260px;border:1px solid var(--line)!important;border-top:none!important;border-radius:0 0 8px 8px;background:var(--bg);font:inherit;font-size:14px;color:var(--text);overflow:auto}
+.dyEditor .ql-editor{line-height:1.55;padding:12px 14px}
+.dyEditor .ql-editor.ql-blank::before{color:var(--muted);font-style:normal}
+.dyEditor .ql-editor h2{color:var(--gold);font-size:18px;margin:10px 0 4px}
+.dyEditor .ql-editor h3{font-size:15px;margin:8px 0 2px;font-family:inherit;font-weight:700}
+.dyEditor a.noteLink{color:var(--gold);text-decoration:none;border-bottom:1px dashed var(--gold);cursor:pointer}
+.dyEditor a.noteLink.locked{color:var(--muted);border-bottom-color:var(--muted);cursor:not-allowed}
+.dyEditor a.noteLink.locked::after{content:' 🔒';font-size:11px}
+.dyNotePop{position:absolute;z-index:20;top:44px;right:6px;width:250px;max-height:300px;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+.dyNotePop[hidden]{display:none}
+.dnpH{display:flex;align-items:center;justify-content:space-between;font-weight:700;margin-bottom:6px}
+.dnpR{padding:5px 7px;border-radius:6px;cursor:pointer}
+.dnpR:hover{background:var(--panel2)}
+.dnpB{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+
+/* ---------- note (note.js) ---------- */
+.ntList{display:flex;flex-direction:column;gap:2px;margin-top:6px}
+.ntRow{display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:7px;cursor:pointer}
+.ntRow:hover{background:var(--panel2)}
+.ntT{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ntTag{font-size:12px}
+.ntEd{display:flex;flex-direction:column;gap:8px}
+.ntEd[hidden]{display:none}
+.ntEdHead{display:flex;align-items:center;gap:8px}
+.ntEdHead #ntState{flex:1;text-align:right}
+#ntTitle{font-weight:700;font-size:15px}
+.ntShare{display:flex;align-items:center;gap:6px}
+.ntShare[hidden]{display:none}
+#ntText{width:100%;box-sizing:border-box;min-height:320px;resize:vertical;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:9px 11px;font:inherit;font-size:13px;line-height:1.5}
+#ntText[readonly],#ntTitle[readonly]{opacity:.85}

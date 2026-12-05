@@ -116,7 +116,7 @@ vp.addEventListener('contextmenu', e => e.preventDefault());
 // Niente "trascina e rilascia" né selezione del testo del browser sulla mappa: se parte (per esempio fermandosi
 // un attimo mentre si disegna) il browser si prende il mouse, compare il divieto e il disegno si interrompe.
 document.addEventListener('dragstart', e => e.preventDefault());
-document.addEventListener('selectstart', e => { if (e.target.closest && e.target.closest('#viewport') && !e.target.closest('input,textarea,select')) e.preventDefault(); });
+document.addEventListener('selectstart', e => { if (e.target.closest && e.target.closest('#viewport') && !e.target.closest('input,textarea,select,[contenteditable]')) e.preventDefault(); });
 vp.addEventListener('pointercancel', () => { pan = null; vp.classList.remove('panning'); });
 
 // W A S D / frecce (Maiusc = più veloce); non mentre si scrive in un campo
@@ -124,7 +124,7 @@ const PAN_KEYS = { w: [0, 1], arrowup: [0, 1], s: [0, -1], arrowdown: [0, -1], a
 const held = {}; let panLoop = null;
 window.addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
-  if (S.mode3d || !PAN_KEYS[k] || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input,textarea,select')) return;
+  if (S.mode3d || !PAN_KEYS[k] || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input,textarea,select,[contenteditable]')) return;
   e.preventDefault(); held[k] = true; held.fast = e.shiftKey;
   if (panLoop) return;
   let last = performance.now();

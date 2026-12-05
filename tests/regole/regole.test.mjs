@@ -310,22 +310,40 @@ test('musica: libreria e cosa suona le decide il Master, le sentono tutti i memb
   await assertFails(getDoc(doc(db('x'), T + '/audio/now')));
 });
 
-test('diario: tutti creano sessioni e scrivono le loro righe, il Master corregge e cancella tutto', async () => {
+test('diario: tutti creano sessioni e scrivono nel foglio, il Master fa l\'istantanea e cancella', async () => {
   await assertSucceeds(setDoc(doc(db('p1'), T + '/diary/s1'), { title: 'Sessione 1', by: 'p1', ts: 1 }));
   await assertFails(setDoc(doc(db('p1'), T + '/diary/s2'), { title: 'Finta', by: 'p2', ts: 1 }));
   await assertFails(setDoc(doc(db('x'), T + '/diary/s3'), { title: 'Estraneo', by: 'x', ts: 1 }));
-  await assertFails(setDoc(doc(db('p2'), T + '/diary/s1'), { title: 'Cambiato', by: 'p1', ts: 1 }));
-  await assertSucceeds(setDoc(doc(db('gm'), T + '/diary/s1'), { title: 'Le miniere', by: 'p1', ts: 1 }));
-  await assertSucceeds(setDoc(doc(db('p2'), T + '/diary/s1/entries/e1'), { by: 'p2', name: 'Luca', text: 'Arriviamo in città', ts: 2 }));
-  await assertFails(setDoc(doc(db('p1'), T + '/diary/s1/entries/e2'), { by: 'p2', name: 'Luca', text: 'Finta', ts: 3 }));
-  await assertSucceeds(getDoc(doc(db('p1'), T + '/diary/s1/entries/e1')));
-  await assertFails(setDoc(doc(db('p1'), T + '/diary/s1/entries/e1'), { by: 'p2', name: 'Luca', text: 'Corretto da Marco', ts: 2, ed: 4 }));
-  await assertSucceeds(setDoc(doc(db('p2'), T + '/diary/s1/entries/e1'), { by: 'p2', name: 'Luca', text: 'Arriviamo a Phandalin', ts: 2, ed: 4 }));
-  await assertSucceeds(setDoc(doc(db('gm'), T + '/diary/s1/entries/e1'), { by: 'p2', name: 'Luca', text: 'Arriviamo a Phandalin.', ts: 2, ed: 5 }));
-  await assertFails(deleteDoc(doc(db('p1'), T + '/diary/s1/entries/e1')));
+  await assertFails(updateDoc(doc(db('p2'), T + '/diary/s1'), { title: 'Cambiato' }));
+  await assertSucceeds(updateDoc(doc(db('p1'), T + '/diary/s1'), { title: 'Le miniere' }));
+  await assertFails(updateDoc(doc(db('p1'), T + '/diary/s1'), { snap: 'AAA' }));
+  await assertSucceeds(updateDoc(doc(db('gm'), T + '/diary/s1'), { snap: 'AAA', snapTs: 2, conv: true }));
+  await assertSucceeds(setDoc(doc(db('p2'), T + '/diary/s1/ups/u1'), { u: 'AQID', by: 'p2', ts: 2 }));
+  await assertFails(setDoc(doc(db('p1'), T + '/diary/s1/ups/u2'), { u: 'AQID', by: 'p2', ts: 3 }));
+  await assertFails(setDoc(doc(db('x'), T + '/diary/s1/ups/u3'), { u: 'AQID', by: 'x', ts: 3 }));
+  await assertSucceeds(getDocs(collection(db('p1'), T + '/diary/s1/ups')));
+  await assertFails(deleteDoc(doc(db('p2'), T + '/diary/s1/ups/u1')));
+  await assertSucceeds(deleteDoc(doc(db('gm'), T + '/diary/s1/ups/u1')));
   await assertFails(deleteDoc(doc(db('p1'), T + '/diary/s1')));
-  await assertSucceeds(deleteDoc(doc(db('gm'), T + '/diary/s1/entries/e1')));
   await assertSucceeds(deleteDoc(doc(db('gm'), T + '/diary/s1')));
+});
+
+test('note: segrete per chi le scrive (anche per il Master), condivise le leggono tutti', async () => {
+  const n = (o, sh) => ({ owner: o, title: 'Sildar', text: 'PNG', shared: sh, ts: 1 });
+  await assertSucceeds(setDoc(doc(db('p1'), T + '/notes/n1'), n('p1', false)));
+  await assertFails(setDoc(doc(db('p1'), T + '/notes/n2'), n('p2', false)));
+  await assertSucceeds(getDoc(doc(db('p1'), T + '/notes/n1')));
+  await assertFails(getDoc(doc(db('p2'), T + '/notes/n1')));
+  await assertFails(getDoc(doc(db('gm'), T + '/notes/n1')));
+  await assertSucceeds(getDocs(query(collection(db('p1'), T + '/notes'), where('owner', '==', 'p1'))));
+  await assertFails(getDocs(collection(db('p2'), T + '/notes')));
+  await assertSucceeds(updateDoc(doc(db('p1'), T + '/notes/n1'), { shared: true }));
+  await assertSucceeds(getDoc(doc(db('p2'), T + '/notes/n1')));
+  await assertSucceeds(getDocs(query(collection(db('gm'), T + '/notes'), where('shared', '==', true))));
+  await assertFails(updateDoc(doc(db('p2'), T + '/notes/n1'), { text: 'cambiata' }));
+  await assertFails(setDoc(doc(db('p2'), T + '/notes/n1'), n('p2', true)));
+  await assertFails(deleteDoc(doc(db('gm'), T + '/notes/n1')));
+  await assertSucceeds(deleteDoc(doc(db('p1'), T + '/notes/n1')));
 });
 
 test('Storage: brani musicali solo per i membri, li carica il Master (audio, massimo 15 MB)', async () => {

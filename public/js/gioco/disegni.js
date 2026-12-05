@@ -353,7 +353,7 @@ vp.addEventListener('pointerdown', e => { if (sketch && e.button === 2) { e.prev
 vp.addEventListener('pointercancel', () => { if (sketch) drawUp(); });
 vp.addEventListener('lostpointercapture', () => { if (sketch) drawUp(); });
 window.addEventListener('keydown', e => {
-  if (e.key !== 'Escape' || e.target.closest('input,textarea,select')) return;
+  if (e.key !== 'Escape' || e.target.closest('input,textarea,select,[contenteditable]')) return;
   if (sketch) { cancelSketch(); return; }
   if (['draw', 'area', 'erase'].includes(S.tool)) setTool('move');
 });

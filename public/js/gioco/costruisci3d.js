@@ -248,7 +248,7 @@ function ctrlKey(e) {
 window.addEventListener('keydown', ctrlKey);
 // R: il fantasma gira subito (prima aspettava che si muovesse il mouse)
 window.addEventListener('keydown', e => {
-  if ((e.key === 'r' || e.key === 'R') && !e.ctrlKey && active() && lastE && build.kind() && !drag && !e.target.closest('input,textarea,select')) showGhost(candidate(lastE, ctrl));
+  if ((e.key === 'r' || e.key === 'R') && !e.ctrlKey && active() && lastE && build.kind() && !drag && !e.target.closest('input,textarea,select,[contenteditable]')) showGhost(candidate(lastE, ctrl));
 });
 // modifiche non ancora salvate (ruota, grandezza, sposta): l'oggetto in 3D cambia subito
 hooks.propLocal = (id, f) => {

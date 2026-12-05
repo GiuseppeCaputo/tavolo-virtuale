@@ -143,25 +143,39 @@ service cloud.firestore {
         allow read: if signedIn() && isMember(tid);
         allow write: if signedIn() && isGm(tid);
       }
-      // Diario: una pagina per sessione (titolo); ci scrivono tutti, ognuno le sue righe; il Master corregge tutto
-      // e può eliminare una sessione; il titolo lo cambiano chi ha creato la sessione e il Master
+      // Diario: una sessione per volta (titolo), un foglio condiviso su cui scrivono tutti (aggiornamenti Yjs in ups);
+      // il titolo lo cambiano chi ha creato la sessione e il Master; il Master fa l'istantanea (snap), riassume e
+      // cancella gli aggiornamenti, elimina una sessione. entries = righe della prima versione (solo da leggere e cancellare)
       match /diary/{d} {
         allow read: if signedIn() && isMember(tid);
         allow create: if signedIn() && isMember(tid) && request.resource.data.by == me()
           && request.resource.data.keys().hasOnly(['title', 'by', 'ts']) && okName(request.resource.data.title, 100);
-        allow update: if signedIn() && (isGm(tid) || resource.data.by == me())
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title']) && okName(request.resource.data.title, 100);
+        allow update: if signedIn() && okName(request.resource.data.title, 100) && (
+          (isGm(tid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'snap', 'snapTs', 'conv'])
+            && (!('snap' in request.resource.data) || (request.resource.data.snap is string && request.resource.data.snap.size() < 950000))) ||
+          (resource.data.by == me() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title'])));
         allow delete: if signedIn() && isGm(tid);
-        match /entries/{e} {
+        match /ups/{u} {
           allow read: if signedIn() && isMember(tid);
           allow create: if signedIn() && isMember(tid) && request.resource.data.by == me()
-            && request.resource.data.keys().hasOnly(['by', 'name', 'text', 'ts'])
-            && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 8000;
-          allow update: if signedIn() && (isGm(tid) || resource.data.by == me())
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'ed'])
-            && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 8000;
-          allow delete: if signedIn() && (isGm(tid) || resource.data.by == me());
+            && request.resource.data.keys().hasOnly(['u', 'by', 'ts'])
+            && request.resource.data.u is string && request.resource.data.u.size() < 300000;
+          allow delete: if signedIn() && isGm(tid);
         }
+        match /entries/{e} {
+          allow read: if signedIn() && isMember(tid);
+          allow delete: if signedIn() && isGm(tid);
+        }
+      }
+      // Note: ognuno le sue, segrete (neanche il Master le vede); condivise = le leggono tutti al tavolo
+      match /notes/{n} {
+        allow read: if signedIn() && isMember(tid) && (resource.data.owner == me() || resource.data.shared == true);
+        allow create, update: if signedIn() && isMember(tid) && request.resource.data.owner == me()
+          && (resource == null || resource.data.owner == me())
+          && request.resource.data.keys().hasOnly(['owner', 'title', 'text', 'shared', 'ts'])
+          && okName(request.resource.data.title, 80) && request.resource.data.shared is bool
+          && request.resource.data.text is string && request.resource.data.text.size() <= 100000;
+        allow delete: if signedIn() && resource.data.owner == me();
       }
       match /chat/{m} {
         allow read: if signedIn() && isMember(tid);

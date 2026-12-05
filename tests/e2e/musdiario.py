@@ -23,7 +23,7 @@ with sync_playwright() as p:
     A=ctx.new_page(); A.on('pageerror',lambda e:errs.append('A '+str(e))); routes(A); A.goto('http://localhost:8123/'); A.evaluate("localStorage.clear()"); A.reload(); A.wait_for_timeout(500)
     reg(A,'Giuseppe','g@t.it'); A.fill('#newTableName','La Cripta');A.click('#newTableForm button');A.wait_for_timeout(700);A.click('#mkInv');A.wait_for_timeout(400)
     url=A.inner_text('#invUrl')
-    B=ctx.new_page(); B.on('pageerror',lambda e:errs.append('B '+str(e))); routes(B); B.goto(url); B.wait_for_timeout(500); reg(B,'Marco','m@t.it'); B.click('#joinBtn'); B.wait_for_timeout(700)
+    B=ctx.new_page(); B.on('pageerror',lambda e:errs.append('B '+str(e)+' || '+(e.stack or '')[:600])); routes(B); B.goto(url); B.wait_for_timeout(500); reg(B,'Marco','m@t.it'); B.click('#joinBtn'); B.wait_for_timeout(700)
     A.click('#playLink'); A.wait_for_timeout(1200); B.click('#playLink'); B.wait_for_timeout(1200)
     def col(pg,c): return pg.evaluate("Object.entries(JSON.parse(localStorage.fakeDb)).filter(([k])=>k.split('/').slice(-2,-1)[0]==='%s').map(([k,v])=>Object.assign({_id:k.split('/').pop()},v))"%c)
     def toks(pg): return pg.evaluate("[...document.querySelectorAll('#tokens .token')].map(e=>[e.querySelector('.nm').textContent, e.querySelector('.bars').innerText.replace(/\\n/g,' | '), e.classList.contains('hiddenTok')])")
@@ -39,7 +39,7 @@ with sync_playwright() as p:
     # ---- schede con le icone: nome solo su quella aperta
     lab=lambda pg: pg.evaluate("[...document.querySelectorAll('#tabs .tab')].filter(t=>!t.hidden).map(t=>[t.querySelector('.ti').textContent, getComputedStyle(t.querySelector('.tl')).display!=='none'])")
     print('schede Master:',lab(A)); print('schede giocatore:',lab(B))
-    assert len(lab(A))==8 and len(lab(B))==4 and sum(1 for _,v in lab(A) if v)==1
+    assert len(lab(A))==8 and len(lab(B))==5 and sum(1 for _,v in lab(A) if v)==1
     # ---- MUSICA: il Master carica un brano (nome e tipo) e lo sceglie dal menu; il giocatore lo sente nello stesso punto
     A.click('.tab[data-pane=pMusic]'); A.wait_for_timeout(200)
     print('menu musica:',A.inner_text('#muSelM'),'| ambiente:',A.inner_text('#muSelA')); assert 'Nessuna musica' in A.inner_text('#muSelM')
@@ -82,27 +82,64 @@ with sync_playwright() as p:
     row=A.locator('#muList .muRow').filter(has=A.locator('input[value="Pioggia"]'))
     row.locator('.muName').fill('Pioggia battente'); row.locator('.muName').press('Enter'); A.wait_for_timeout(600)
     assert 'Pioggia battente' in [m['name'] for m in col(A,'music')]
-    # ---- DIARIO: sessioni con titolo, tutti scrivono in tempo reale
+    # ---- NOTE: anche il giocatore ha le sue, segrete (neanche il Master le vede)
+    B.click('.tab[data-pane=pNotes]'); B.wait_for_timeout(200)
+    print('giocatore, scheda Note: dispense visibili?',B.is_visible('#hoNew')); assert not B.is_visible('#hoNew') and B.is_visible('#ntNew')
+    def nota(pg,title,text):
+        pg.click('#ntNew'); pg.wait_for_timeout(500); pg.fill('#ntTitle',title); pg.fill('#ntText',text); pg.click('#ntBack'); pg.wait_for_timeout(600)
+    nota(B,'PNG: Sildar','Cavaliere dell\'Alleanza, ferito.'); nota(B,'Il mio segreto','Sono il figlio del re.')
+    print('note di Marco:',B.evaluate("[...document.querySelectorAll('#ntList .ntRow')].map(r=>r.textContent)"))
+    A.click('.tab[data-pane=pNotes]'); A.wait_for_timeout(300)
+    print('il Master vede:',A.evaluate("[...document.querySelectorAll('#ntList .ntRow')].map(r=>r.textContent)")); assert A.locator('#ntList .ntRow').count()==0
+    # ---- DIARIO: un foglio condiviso per sessione
     A.click('.tab[data-pane=pDiary]'); B.click('.tab[data-pane=pDiary]'); A.wait_for_timeout(200)
-    assert 'Nessuna sessione' in A.inner_text('#dyList')
-    B.click('#dyNew'); B.fill('#dyNewTitle','Le miniere di Phandelver'); B.press('#dyNewTitle','Enter'); B.wait_for_timeout(800)
-    print('sessioni (Master):',A.evaluate("[...document.querySelectorAll('#dySel option')].map(o=>o.textContent)")); assert 'Le miniere di Phandelver' in A.inner_text('#dySel')
-    B.fill('#dyText','# Arrivo a Phandalin\nIl gruppo arriva in **città** al tramonto.\n- incontra Sildar\n- trova la locanda'); B.press('#dyText','Enter'); B.wait_for_timeout(700)
-    A.fill('#dyText','Il Master aggiunge: *piove a dirotto*.'); A.press('#dyText','Enter'); A.wait_for_timeout(700)
-    rowsB=B.evaluate("[...document.querySelectorAll('#dyList .dyE')].map(e=>e.querySelector('.dyWho').textContent.split('·')[0].trim()+': '+e.querySelector('.dyTx').innerHTML)")
-    print('diario visto da Marco:'); [print('   ',r) for r in rowsB]
-    assert len(rowsB)==2 and '<h4>Arrivo a Phandalin</h4>' in rowsB[0] and '<b>città</b>' in rowsB[0] and '<li>incontra Sildar</li>' in rowsB[0] and '<i>piove a dirotto</i>' in rowsB[1]
-    # Marco non può correggere la riga del Master, il Master sì quella di Marco
-    print('Marco: matita sulla riga del Master?',B.locator('#dyList .dyE').nth(1).locator('[data-act=edit]').count()); assert B.locator('#dyList .dyE').nth(1).locator('[data-act=edit]').count()==0
-    A.locator('#dyList .dyE').first.hover(); A.locator('#dyList .dyE').first.locator('[data-act=edit]').click(); A.wait_for_timeout(200)
-    A.fill('#dyList .dyEd','# Arrivo a Phandalin\nIl gruppo arriva al tramonto.'); A.click('#dyList [data-act=save]'); A.wait_for_timeout(700)
-    t=B.inner_text('#dyList .dyE >> nth=0'); print('dopo la correzione del Master:',t.replace('\n',' | ')); assert 'modificato' in t and 'città' not in t
+    assert A.is_visible('#dyEmpty')
+    B.click('#dyNew'); B.fill('#dyNewTitle','Le miniere di Phandelver'); B.press('#dyNewTitle','Enter'); B.wait_for_timeout(1500)
+    print('sessioni (Master):',A.inner_text('#dySel')); assert 'Le miniere di Phandelver' in A.inner_text('#dySel')
+    A.wait_for_timeout(1000); assert A.is_visible('#dyEditor .ql-editor')
+    ed=lambda pg: pg.inner_html('#dyEditor .ql-editor')
+    B.click('#dyEditor .ql-editor'); B.keyboard.type('Arrivo a Phandalin'); B.keyboard.press('Shift+Home'); B.click('#dyBar .ql-bold'); B.keyboard.press('End'); B.keyboard.press('Enter')
+    B.keyboard.type('Il gruppo incontra '); B.wait_for_timeout(1200)
+    print('foglio visto dal Master:',ed(A)); assert '<strong>Arrivo a Phandalin</strong>' in ed(A) and 'Il gruppo incontra' in ed(A)
+    # il Master scrive anche lui, nello stesso momento
+    A.click('#dyEditor .ql-editor'); A.keyboard.press('Control+End'); A.keyboard.press('Enter'); A.keyboard.type('Piove a dirotto.')
+    B.keyboard.type('un cavaliere ferito.'); A.wait_for_timeout(1500)
+    print('Marco:',ed(B)); print('Master:',ed(A)); assert ed(A)==ed(B) and 'Piove a dirotto.' in ed(B) and 'un cavaliere ferito.' in ed(A)
+    # sottolineato, colore, evidenziatore, elenco
+    B.keyboard.press('Control+End'); B.keyboard.press('Enter'); B.keyboard.type('bottino'); B.keyboard.press('Shift+Home')
+    B.click('#dyBar .ql-underline'); B.click('#dyBar .ql-background .ql-picker-label'); B.wait_for_timeout(200)
+    B.click('#dyBar .ql-background .ql-picker-item[data-value="#ffff00"]'); B.wait_for_timeout(200)
+    print('formato:',B.evaluate("import('/js/gioco/diario.js').then(m=>{const q=m.diaryState().quill;return [JSON.stringify(q.getSelection()),JSON.stringify(q.getFormat())]})"))
+    B.click('#dyBar .ql-list[value=bullet]'); B.wait_for_timeout(300)
+    B.keyboard.press('Home'); B.click('#dyBar .ql-header .ql-picker-label'); B.click('#dyBar .ql-header .ql-picker-item[data-value="3"]'); B.wait_for_timeout(1200)
+    h=ed(A); print('formattazione:',h[-200:]); assert '<u' in h and 'background-color: rgb(255, 255, 0)' in h and '<h3>' in h
+    # 📎 collegamento a una nota segreta: Marco la condivide al momento
+    B.keyboard.press('End'); B.keyboard.press('Enter'); B.keyboard.type('Vedi ')
+    B.click('#dyBar .ql-notelink'); B.wait_for_timeout(200)
+    print('note collegabili:',B.evaluate("[...document.querySelectorAll('#dyNotePop .dnpR')].map(r=>r.textContent)")); assert B.locator('#dyNotePop .dnpR').count()==2
+    B.locator('#dyNotePop .dnpR',has_text='Sildar').click(); B.wait_for_timeout(150)
+    assert 'segreta' in B.inner_text('#dyNotePop'); B.click('#dyNotePop [data-share]'); B.wait_for_timeout(1200)
+    print('collegamento nel foglio del Master:',A.evaluate("[...document.querySelectorAll('#dyEditor a.noteLink')].map(a=>a.textContent+(a.classList.contains('locked')?' (chiusa)':''))"))
+    assert A.locator('#dyEditor a.noteLink:not(.locked)').count()==1
+    A.click('#dyEditor a.noteLink'); A.wait_for_timeout(400)
+    print('il Master apre la nota:',A.input_value('#ntTitle'),'|',A.input_value('#ntText'),'| sola lettura',A.evaluate("document.getElementById('ntText').readOnly")); assert A.input_value('#ntTitle')=='PNG: Sildar' and A.evaluate("document.getElementById('ntText').readOnly")
+    # nota segreta collegata senza condividerla: per gli altri resta chiusa
+    B.keyboard.type(' e '); B.click('#dyBar .ql-notelink'); B.wait_for_timeout(200); B.locator('#dyNotePop .dnpR',has_text='segreto').click(); B.wait_for_timeout(150); B.click('#dyNotePop [data-keep]'); B.wait_for_timeout(1200)
+    A.click('.tab[data-pane=pDiary]'); A.wait_for_timeout(300)
+    locked=A.locator('#dyEditor a.noteLink.locked'); print('collegamento chiuso per il Master:',locked.count()); assert locked.count()==1
+    locked.click(); A.wait_for_timeout(300); assert A.locator('.tab[data-pane=pDiary]').get_attribute('class').find('on')>=0
+    assert [n for n in col(A,'notes') if n['title']=='Il mio segreto'][0]['shared'] is False
+    # il foglio resta dopo aver ricaricato la pagina
+    before=ed(B); B.reload(); B.wait_for_timeout(2500); B.click('.tab[data-pane=pDiary]'); B.wait_for_timeout(1500)
+    nt=lambda h: h.replace('<p><br></p>','')
+    print('dopo il ricaricamento uguale?',nt(ed(B))==nt(before)); assert nt(ed(B))==nt(before)
     # seconda sessione e archivio
-    A.click('#dyNew'); A.fill('#dyNewTitle','Il castello Cragmaw'); A.click('#dyNewOk'); A.wait_for_timeout(800)
-    print('sessioni:',A.evaluate("[...document.querySelectorAll('#dySel option')].map(o=>o.textContent.split(' · ')[0])")); assert A.locator('#dySel option').count()==2 and 'vuota' in A.inner_text('#dyList')
+    A.click('#dyNew'); A.fill('#dyNewTitle','Il castello Cragmaw'); A.click('#dyNewOk'); A.wait_for_timeout(1200)
+    assert A.locator('#dySel option').count()==2 and A.evaluate("document.querySelector('#dyEditor .ql-editor').classList.contains('ql-blank')")
     first=[s['_id'] for s in col(A,'diary') if s.get('title')=='Le miniere di Phandelver'][0]
-    A.select_option('#dySel',first); A.wait_for_timeout(500); assert A.locator('#dyList .dyE').count()==2
-    # il Master elimina una sessione (con le sue righe)
-    A.click('#dyDel'); A.click('#dyDel'); A.wait_for_timeout(900)
-    left=[s.get('title') for s in col(A,'diary')]; print('dopo l\'eliminazione:',left); assert left==['Il castello Cragmaw']
+    A.select_option('#dySel',first); A.wait_for_timeout(1200); assert 'Piove a dirotto' in ed(A)
+    # il Master elimina una sessione (con i suoi aggiornamenti)
+    A.click('#dyDel'); A.click('#dyDel'); A.wait_for_timeout(1200)
+    left=[s.get('title') for s in col(A,'diary')]; ups=[k for k in A.evaluate("Object.keys(JSON.parse(localStorage.fakeDb))") if '/diary/'+first+'/' in k]
+    print('dopo l\'eliminazione:',left,'| aggiornamenti rimasti',len(ups)); assert left==['Il castello Cragmaw'] and not ups
     print('errori',errs); assert not errs; b.close()

@@ -6,6 +6,7 @@
 <title>Tavolo virtuale – al tavolo</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/quill.snow.css">
 <link rel="stylesheet" href="css/gioco.css">
 <!-- la libreria 3D (three.js) si scarica solo quando si apre la vista 3D; questo dice dove trovarla ai caricatori dei modelli -->
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js"}}</script>
@@ -142,11 +143,11 @@
       <div class="tab on" data-pane="pDice" title="Dadi"><span class="ti">🎲</span><span class="tl">Dadi</span></div>
       <div class="tab" data-pane="pChat" title="Chat"><span class="ti">💬</span><span class="tl">Chat</span><b class="tabBadge" id="chatBadge" hidden></b></div>
       <div class="tab" data-pane="pTok" title="Pedine"><span class="ti">♟️</span><span class="tl">Pedine</span></div>
-      <div class="tab" data-pane="pDiary" title="Diario"><span class="ti">📖</span><span class="tl">Diario</span><b class="tabBadge" id="diaryBadge" hidden></b></div>
+      <div class="tab" data-pane="pDiary" title="Diario"><span class="ti">📖</span><span class="tl">Diario</span></div>
       <div class="tab gmOnly" data-pane="pMap" hidden title="Mappa"><span class="ti">🗺️</span><span class="tl">Mappa</span></div>
       <div class="tab gmOnly" data-pane="pBest" hidden title="Bestiario"><span class="ti">🐉</span><span class="tl">Bestiario</span></div>
       <div class="tab gmOnly" data-pane="pMusic" hidden title="Musica"><span class="ti">🎵</span><span class="tl">Musica</span></div>
-      <div class="tab gmOnly" data-pane="pNotes" hidden title="Note e dispense"><span class="ti">📜</span><span class="tl">Note</span></div>
+      <div class="tab" data-pane="pNotes" title="Note"><span class="ti">📝</span><span class="tl">Note</span></div>
     </div>
 
     <!-- DADI -->
@@ -230,10 +231,18 @@
       </div>
       <div id="dyNewRow" class="dyNewRow" hidden><input type="text" id="dyNewTitle" maxlength="100" placeholder="Titolo della sessione (es. Le miniere di Phandelver)"><button class="btn small primary" id="dyNewOk">Crea</button><button class="btn small" id="dyNewNo">✕</button></div>
       <div id="dyTitleRow" class="dyTitleRow" hidden><input type="text" id="dyTitle" maxlength="100" title="Titolo della sessione"><span class="small muted" id="dyDate"></span><button class="cbIcon gmOnly" id="dyDel" hidden title="Elimina la sessione">🗑</button></div>
-      <div id="dyList" class="dyList"><p class="small muted">Nessuna sessione: creane una con «＋ Sessione».</p></div>
-      <div class="dyComp" id="dyComp" hidden>
-        <textarea id="dyText" rows="3" maxlength="8000" placeholder="Scrivi nel diario… (Invio per aggiungere)"></textarea>
-        <p class="small muted dyHint">Maiusc+Invio per andare a capo · # Titolo · **grassetto** · *corsivo* · - elenco</p>
+      <p id="dyEmpty" class="small muted">Nessuna sessione: creane una con «＋ Sessione».</p>
+      <!-- foglio della sessione: ci scrivono tutti insieme (Quill + Yjs, js/lib/editor.bundle.js) -->
+      <div id="dyDoc" class="dyDoc" hidden>
+        <div id="dyBar" class="dyBar">
+          <span class="ql-formats"><select class="ql-header" title="Stile del paragrafo"><option value="2">Titolo</option><option value="3">Sottotitolo</option><option selected>Normale</option></select></span>
+          <span class="ql-formats"><button class="ql-bold" title="Grassetto (Ctrl+B)"></button><button class="ql-italic" title="Corsivo (Ctrl+I)"></button><button class="ql-underline" title="Sottolineato (Ctrl+U)"></button></span>
+          <span class="ql-formats"><select class="ql-color" title="Colore del testo"></select><select class="ql-background" title="Evidenziatore"></select></span>
+          <span class="ql-formats"><button class="ql-list" value="bullet" title="Elenco puntato"></button><button class="ql-list" value="ordered" title="Elenco numerato"></button></span>
+          <span class="ql-formats"><button class="ql-notelink" title="Collega una nota">📎</button><button class="ql-clean" title="Togli la formattazione"></button></span>
+        </div>
+        <div id="dyEditor" class="dyEditor"></div>
+        <div id="dyNotePop" class="dyNotePop" hidden></div>
       </div>
     </div>
 
@@ -252,14 +261,24 @@
     </div>
 
     <div class="pane" id="pNotes">
-      <!-- dispense: preparate qui, mostrate a tutti o ad alcuni giocatori (dispense.js) -->
-      <div class="hoHead"><b>📜 Dispense</b><button class="btn small" id="hoNew">＋ Nuova</button></div>
-      <div id="hoEd" class="hoEd" hidden></div>
-      <div id="hoList" class="hoList"></div>
-      <h4 class="notesH">📝 Note</h4>
-      <p class="small muted">Le vedi solo tu. Si salvano da sole mentre scrivi.</p>
-      <textarea id="notes" rows="24" maxlength="100000" placeholder="Trama, PNG, tesori, cosa è successo nell'ultima sessione…"></textarea>
-      <p class="small muted" id="notesState"></p>
+      <!-- dispense (Master): preparate qui, mostrate a tutti o ad alcuni giocatori (dispense.js) -->
+      <div class="gmOnly" hidden>
+        <div class="hoHead"><b>📜 Dispense</b><button class="btn small" id="hoNew">＋ Nuova</button></div>
+        <div id="hoEd" class="hoEd" hidden></div>
+        <div id="hoList" class="hoList"></div>
+      </div>
+      <!-- note (tutti): ognuno le sue, segrete; si possono condividere con il tavolo (note.js) -->
+      <div id="ntBox">
+        <div class="hoHead"><b>📝 Note</b><button class="btn small" id="ntNew">＋ Nuova</button></div>
+        <div id="ntList" class="ntList"></div>
+      </div>
+      <div id="ntEd" class="ntEd" hidden>
+        <div class="ntEdHead"><button class="btn small" id="ntBack" title="Torna all'elenco">← Note</button><span class="small muted" id="ntState"></span><button class="cbIcon" id="ntDel" title="Elimina la nota">🗑</button></div>
+        <input type="text" id="ntTitle" maxlength="80" placeholder="Titolo (es. PNG: Sildar)">
+        <label class="ntShare small"><input type="checkbox" id="ntShared"> 👁 Condivisa: la possono leggere tutti al tavolo</label>
+        <p class="small muted" id="ntOwner" hidden></p>
+        <textarea id="ntText" rows="20" maxlength="100000" placeholder="Scrivi qui… (si salva da sola)"></textarea>
+      </div>
     </div>
 
     <!-- BESTIARIO (Master) -->

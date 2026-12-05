@@ -1,38 +1,114 @@
-// Diario della campagna (blocco 18): una pagina per sessione, con titolo, scelta da un elenco (archivio).
-// Ci scrivono tutti durante la sessione, in tempo reale: ognuno aggiunge le sue righe (niente conflitti se due
-// scrivono insieme), le può correggere o eliminare; il Master può correggere tutto ed eliminare una sessione.
-// Formattazione semplice: # Titolo, **grassetto**, *corsivo*, - elenco.
-// Dati: diary/{sessione} {title, by, ts} e diary/{sessione}/entries/{riga} {by, name, text, ts, ed}.
+// Diario della campagna (blocco 18): una sessione per volta (titolo, data), scelta da un elenco (archivio).
+// Ogni sessione è un foglio di testo su cui scrivono tutti insieme, in tempo reale, come in un documento condiviso:
+// Quill (testo con grassetto, corsivo, sottolineato, colore, evidenziatore, elenchi, titoli) + Yjs, che unisce
+// le modifiche di chi scrive nello stesso momento senza che si cancellino a vicenda (js/lib/editor.bundle.js,
+// caricato solo quando serve). Ogni modifica è un piccolo aggiornamento Yjs in diary/{s}/ups/{id}; il Master,
+// quando sono tanti, li riassume in un'istantanea (diary/{s}.snap) e cancella quelli riassunti.
+// 📎 collega una nota (note.js): solo note che chi scrive può aprire; una nota segreta si può condividere lì per lì.
+// Chi clicca un collegamento apre la nota, se può; le note segrete di altri compaiono con il lucchetto.
 import { db, doc, collection, setDoc, updateDoc, deleteDoc, onSnapshot, query, orderBy, getDocs } from '../firebase.js';
-import { $, S, tid, isGm, esc, toast, errMsg, userColor, confirmInline, memberName } from './stato.js';
+import { $, S, tid, isGm, esc, toast, errMsg, confirmInline, on } from './stato.js';
+import { notesList, noteById, openNote, shareNote } from './note.js';
 
 const T = (...p) => ['tables', tid, ...p];
-const D = { sessions: [], cur: '', entries: [], unsub: null, seen: {}, editing: '' };
+const D = { sessions: [], cur: '', lib: null, quill: null, ydoc: null, binding: null, unsubUps: null, seen: new Set(), pending: [], flushT: 0, snap: '', loaded: false, compacting: false };
 const KEY = 'tv_diary_' + tid;
+const COMPACT = 120;                                  // oltre questi aggiornamenti il Master fa un'istantanea
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const dataIt = ts => new Date(ts).toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' });
+const b64 = u => { let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
+const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 
-// formattazione semplice → HTML (il testo è sempre ripulito prima)
-function fmt(text) {
-  const inl = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\*(.+?)\*/g, '<i>$1</i>');
-  let html = '', list = false;
-  text.split('\n').forEach(l => {
-    const li = /^\s*[-•]\s+(.*)/.exec(l);
-    if (li) { if (!list) { html += '<ul>'; list = true; } html += '<li>' + inl(li[1]) + '</li>'; return; }
-    if (list) { html += '</ul>'; list = false; }
-    const h = /^\s*#{1,3}\s+(.*)/.exec(l);
-    html += h ? '<h4>' + inl(h[1]) + '</h4>' : (l.trim() ? '<p>' + inl(l) + '</p>' : '');
+/* ---------- editor (caricato la prima volta che serve) ---------- */
+async function editor() {
+  if (D.quill) return D.quill;
+  D.lib = await import('../lib/editor.bundle.js');
+  const { Quill } = D.lib;
+  // collegamento a una nota: <a class="noteLink" data-note="id">📎 Titolo</a>
+  const Inline = Quill.import('blots/inline');
+  class NoteLink extends Inline {
+    static create(id) { const n = super.create(); n.setAttribute('data-note', id); n.setAttribute('href', '#'); return n; }
+    static formats(n) { return n.getAttribute('data-note'); }
+  }
+  NoteLink.blotName = 'notelink'; NoteLink.tagName = 'A'; NoteLink.className = 'noteLink';
+  Quill.register(NoteLink, true);
+  D.quill = new Quill('#dyEditor', {
+    theme: 'snow', placeholder: 'Scrivete qui il racconto della sessione…',
+    formats: ['header', 'bold', 'italic', 'underline', 'color', 'background', 'list', 'notelink'],
+    modules: { toolbar: { container: '#dyBar', handlers: {
+      notelink: notePicker,
+      // elenco e «togli formattazione» con la selezione ripresa (il gestore standard qui la trovava vuota)
+      list(v) { if (this.quill.getSelection(true)) this.quill.format('list', v, 'user'); },
+      clean() { const r = this.quill.getSelection(true); if (r) this.quill.removeFormat(r.index, r.length, 'user'); },
+    } }, history: { userOnly: true } },
   });
-  return html + (list ? '</ul>' : '');
+  D.quill.disable();
+  // i pulsanti e i menu della barra non tolgono il cursore dal foglio (altrimenti colore ed evidenziatore non si applicano)
+  $('dyBar').addEventListener('mousedown', e => e.preventDefault());
+  // voci dei menu (stile, colore, evidenziatore): le applichiamo noi. Il menu di Quill qui sceglieva la voce sbagliata
+  // (indice -1) e non cambiava niente
+  $('dyBar').addEventListener('click', e => {
+    const it = e.target.closest('.ql-picker-item'); if (!it) return;
+    const pk = it.closest('.ql-picker'), fmt = ['header', 'color', 'background'].find(f => pk.classList.contains('ql-' + f)); if (!fmt) return;
+    e.stopPropagation();
+    const v = it.dataset.value || false;
+    D.quill.focus();
+    D.quill.format(fmt, fmt === 'header' ? (v ? Number(v) : false) : v, 'user');
+    pk.classList.remove('ql-expanded');
+  }, true);
+  D.quill.root.addEventListener('click', e => {
+    const a = e.target.closest('a.noteLink'); if (!a) return;
+    e.preventDefault(); openNote(a.dataset.note);
+  });
+  D.quill.on('text-change', markLinks);
+  return D.quill;
+}
+// collegamenti a note che non posso aprire: lucchetto
+function markLinks() {
+  if (!D.quill) return;
+  D.quill.root.querySelectorAll('a.noteLink').forEach(a => a.classList.toggle('locked', !noteById(a.dataset.note)));
+}
+on('note', markLinks);
+
+/* ---------- 📎 scegli la nota da collegare ---------- */
+function notePicker() {
+  const q = D.quill, pop = $('dyNotePop'), range = q.getSelection(true);
+  const list = notesList();
+  const close = () => { pop.hidden = true; q.focus(); };
+  const insert = n => {
+    const at = range ? range.index : q.getLength() - 1, label = '📎 ' + n.title;
+    if (range && range.length) q.deleteText(at, range.length, 'user');
+    q.insertText(at, label, { notelink: n.id }, 'user');
+    q.insertText(at + label.length, ' ', { notelink: false }, 'user');
+    close(); q.setSelection(at + label.length + 1, 0, 'user');
+  };
+  pop.innerHTML = '<div class="dnpH">📎 Collega una nota <button class="cbIcon" data-x>✕</button></div>' + (list.length
+    ? list.map(n => '<div class="dnpR" data-id="' + n.id + '">' + (n.shared ? '👁 ' : '🔒 ') + esc(n.title || 'Senza titolo') + '</div>').join('')
+    : '<p class="small muted">Non hai note: creale nella scheda 📝 Note.</p>');
+  pop.hidden = false;
+  pop.onclick = e => {
+    if (e.target.closest('[data-x]')) return close();
+    const r = e.target.closest('.dnpR'); if (!r) return;
+    const n = noteById(r.dataset.id); if (!n) return;
+    if (n.owner !== S.user.uid || n.shared) return insert(n);
+    // nota segreta: condividerla con il tavolo, o collegarla lo stesso (la potrà aprire solo chi l'ha scritta)
+    pop.innerHTML = '<div class="dnpH">🔒 «' + esc(n.title) + '» è segreta</div><p class="small">Se non la condividi, gli altri vedranno il collegamento ma non potranno aprirla.</p>' +
+      '<div class="dnpB"><button class="btn small primary" data-share>👁 Condividila con il tavolo</button><button class="btn small" data-keep>Collega lo stesso</button><button class="btn small" data-x>Annulla</button></div>';
+    pop.onclick = async ev => {
+      if (ev.target.closest('[data-x]')) return close();
+      if (ev.target.closest('[data-share]')) { if (await shareNote(n.id)) insert(n); }
+      else if (ev.target.closest('[data-keep]')) insert(n);
+    };
+  };
 }
 
+/* ---------- sessioni ---------- */
 function renderSel() {
   const sel = $('dySel');
-  sel.innerHTML = D.sessions.length ? D.sessions.map(s => '<option value="' + s.id + '">' + esc(s.title) + '</option>').join('')
-    : '<option value="">Nessuna sessione</option>';
+  sel.innerHTML = D.sessions.length ? D.sessions.map(s => '<option value="' + s.id + '">' + esc(s.title) + '</option>').join('') : '<option value="">Nessuna sessione</option>';
   sel.value = D.cur || '';
   const s = D.sessions.find(x => x.id === D.cur);
-  $('dyTitleRow').hidden = !s; $('dyComp').hidden = !s;
+  $('dyTitleRow').hidden = !s; $('dyDoc').hidden = !s; $('dyEmpty').hidden = !!s;
   if (s) {
     if (document.activeElement !== $('dyTitle')) $('dyTitle').value = s.title;
     $('dyTitle').disabled = !(isGm() || s.by === S.user.uid);
@@ -40,68 +116,104 @@ function renderSel() {
     $('dyDel').hidden = !isGm();
   }
 }
-function renderList() {
-  const box = $('dyList');
-  if (!D.cur) { box.innerHTML = '<p class="small muted">Nessuna sessione: creane una con «＋ Sessione».</p>'; return; }
-  const atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
-  if (!D.entries.length) box.innerHTML = '<p class="small muted">La pagina è vuota: scrivi qui sotto. Le righe di tutti compaiono man mano.</p>';
-  else box.innerHTML = D.entries.map(e => {
-    const mine = e.by === S.user.uid, can = mine || isGm();
-    if (D.editing === e.id) return '<div class="dyE editing" data-id="' + e.id + '"><textarea class="dyEd" maxlength="8000">' + esc(e.text) + '</textarea>' +
-      '<div class="dyEdBtns"><button class="btn small primary" data-act="save">Salva</button><button class="btn small" data-act="cancel">Annulla</button></div></div>';
-    return '<div class="dyE" data-id="' + e.id + '"><div class="dyWho"><span style="color:' + userColor(e.by) + '">' + esc(e.name || memberName(e.by) || '?') + '</span>' +
-      '<span class="muted"> · ' + new Date(e.ts).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) + (e.ed ? ' · modificato' : '') + '</span>' +
-      (can ? '<span class="dyAct"><button class="cbIcon" data-act="edit" title="Correggi">✏️</button><button class="cbIcon" data-act="del" title="Elimina">🗑</button></span>' : '') +
-      '</div><div class="dyTx">' + fmt(e.text) + '</div></div>';
-  }).join('');
-  if (atEnd || D.jump) { box.scrollTop = box.scrollHeight; D.jump = false; }
-  const ta = box.querySelector('.dyEd'); if (ta && document.activeElement !== ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }
+function teardown() {
+  flushUps();
+  if (D.unsubUps) { D.unsubUps(); D.unsubUps = null; }
+  if (D.binding) { D.binding.destroy(); D.binding = null; }
+  if (D.ydoc) { D.ydoc.destroy(); D.ydoc = null; }
+  D.seen = new Set(); D.pending = []; D.snap = ''; D.loaded = false;
 }
-function open(id) {
-  if (D.unsub) { D.unsub(); D.unsub = null; }
-  D.cur = id; D.entries = []; D.editing = ''; D.jump = true;
+async function open(id) {
+  teardown();
+  D.cur = id;
   try { localStorage.setItem(KEY, id || ''); } catch (e) { /* niente */ }
-  renderSel(); renderList();
+  renderSel();
   if (!id) return;
-  D.unsub = onSnapshot(query(collection(db, ...T('diary', id, 'entries')), orderBy('ts')), s => {
-    D.entries = s.docs.map(d => ({ id: d.id, ...d.data() }));
-    badge();
-    renderList();
+  const q = await editor(); if (D.cur !== id) return;
+  const { Y, QuillBinding } = D.lib;
+  q.disable(); q.setContents([], 'silent');
+  const ydoc = D.ydoc = new Y.Doc(), ytext = ydoc.getText('quill');
+  D.binding = new QuillBinding(ytext, q);
+  applySnap();
+  ydoc.on('update', (u, origin) => {
+    if (origin === 'remote' || origin === 'snap') return;
+    D.pending.push(u); clearTimeout(D.flushT); D.flushT = setTimeout(flushUps, 350);
+  });
+  D.unsubUps = onSnapshot(query(collection(db, ...T('diary', id, 'ups')), orderBy('ts')), s => {
+    if (D.ydoc !== ydoc) return;
+    s.docs.forEach(d => { if (D.seen.has(d.id)) return; D.seen.add(d.id); try { Y.applyUpdate(ydoc, unb64(d.data().u), 'remote'); } catch (e) { /* aggiornamento rovinato: si salta */ } });
+    if (!D.loaded) { D.loaded = true; q.enable(); markLinks(); migrateEntries(id); }
+    if (isGm() && s.docs.length > COMPACT) compact(id, s.docs.map(d => d.id));
   }, () => {});
 }
-// pallino sulla scheda quando qualcuno scrive e il Diario non è aperto
-function badge() {
-  const n = D.entries.filter(e => e.by !== S.user.uid && e.ts > (D.seen[D.cur] || 0)).length;
-  const on = $('pDiary').classList.contains('on');
-  if (on) D.seen[D.cur] = Math.max(D.seen[D.cur] || 0, ...D.entries.map(e => e.ts), 0);
-  $('diaryBadge').hidden = on || !n; $('diaryBadge').textContent = n > 9 ? '9+' : n;
+function flushUps() {
+  clearTimeout(D.flushT);
+  if (!D.pending.length || !D.cur || !D.lib) return;
+  const u = D.lib.Y.mergeUpdates(D.pending); D.pending = [];
+  const id = newId(); D.seen.add(id);
+  setDoc(doc(db, ...T('diary', D.cur, 'ups', id)), { u: b64(u), by: S.user.uid, ts: Date.now() }).catch(er => toast(errMsg(er), true));
+}
+// istantanea della sessione (nel documento della sessione): si applica appena arriva o cambia
+function applySnap() {
+  const s = D.sessions.find(x => x.id === D.cur);
+  if (!s || !s.snap || s.snap === D.snap || !D.ydoc) return;
+  D.snap = s.snap;
+  try { D.lib.Y.applyUpdate(D.ydoc, unb64(s.snap), 'snap'); } catch (e) { /* niente */ }
+}
+// il Master riassume gli aggiornamenti in un'istantanea e cancella quelli riassunti (sono già dentro)
+async function compact(id, ids) {
+  if (D.compacting || D.cur !== id) return;
+  D.compacting = true;
+  try {
+    const snap = b64(D.lib.Y.encodeStateAsUpdate(D.ydoc));
+    if (snap.length < 900000) {
+      await updateDoc(doc(db, ...T('diary', id)), { snap, snapTs: Date.now() });
+      D.snap = snap;
+      for (let i = 0; i < ids.length; i += 50) await Promise.all(ids.slice(i, i + 50).map(u => deleteDoc(doc(db, ...T('diary', id, 'ups', u)))));
+    }
+  } catch (e) { /* si riproverà */ }
+  D.compacting = false;
+}
+// sessioni scritte con la prima versione del diario (righe separate): il Master le porta nel foglio, una volta
+async function migrateEntries(id) {
+  const s = D.sessions.find(x => x.id === id);
+  if (!isGm() || !s || s.conv || D.quill.getLength() > 1) return;
+  try {
+    const es = await getDocs(collection(db, ...T('diary', id, 'entries')));
+    const list = es.docs.map(d => d.data()).sort((a, b) => a.ts - b.ts);
+    if (list.length && D.cur === id && D.quill.getLength() <= 1) {
+      const q = D.quill;
+      list.forEach(e => e.text.split('\n').forEach(l => {
+        const at = q.getLength() - 1, h = /^\s*#{1,3}\s+(.*)/.exec(l), li = /^\s*[-•]\s+(.*)/.exec(l);
+        const txt = (h ? h[1] : li ? li[1] : l).replace(/\*\*(.+?)\*\*/g, '$1').replace(/\*(.+?)\*/g, '$1');
+        q.insertText(at, txt + '\n', 'user');
+        if (h) q.formatLine(at, 1, 'header', 2, 'user'); else if (li) q.formatLine(at, 1, 'list', 'bullet', 'user');
+      }));
+    }
+    await updateDoc(doc(db, ...T('diary', id)), { conv: true });
+  } catch (e) { /* niente */ }
 }
 
-async function addEntry() {
-  const ta = $('dyText'), text = ta.value.trim(); if (!text || !D.cur) return;
-  ta.value = '';
-  try { await setDoc(doc(db, ...T('diary', D.cur, 'entries', newId())), { by: S.user.uid, name: memberName(S.user.uid) || 'Giocatore', text, ts: Date.now() }); D.jump = true; }
-  catch (er) { ta.value = text; toast(errMsg(er), true); }
-}
 async function newSession() {
   const title = $('dyNewTitle').value.trim(); if (!title) return $('dyNewTitle').focus();
   const id = newId();
   try {
     await setDoc(doc(db, ...T('diary', id)), { title, by: S.user.uid, ts: Date.now() });
     $('dyNewRow').hidden = true; $('dyNewTitle').value = '';
-    open(id); $('dyText').focus();
+    await open(id); D.quill.focus();
   } catch (er) { toast(errMsg(er), true); }
 }
 
 export function startDiary() {
   onSnapshot(collection(db, ...T('diary')), s => {
     D.sessions = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => b.ts - a.ts);
-    if (D.cur && !D.sessions.some(x => x.id === D.cur)) D.cur = '';
+    if (D.cur && !D.sessions.some(x => x.id === D.cur)) { teardown(); D.cur = ''; }
     if (!D.cur && D.sessions.length) {
       let saved = ''; try { saved = localStorage.getItem(KEY) || ''; } catch (e) { /* niente */ }
-      return open(D.sessions.some(x => x.id === saved) ? saved : D.sessions[0].id);
+      open(D.sessions.some(x => x.id === saved) ? saved : D.sessions[0].id);
+      return;
     }
-    renderSel(); if (!D.cur) renderList();
+    renderSel(); applySnap();
   }, () => {});
   $('dySel').onchange = () => open($('dySel').value);
   $('dyNew').onclick = () => { $('dyNewRow').hidden = false; $('dyNewTitle').focus(); };
@@ -116,29 +228,15 @@ export function startDiary() {
     if (!D.cur || !confirmInline($('dyDel'), 'Elimina la sessione?')) return;
     const id = D.cur;
     try {
-      const es = await getDocs(collection(db, ...T('diary', id, 'entries')));
-      await Promise.all(es.docs.map(d => deleteDoc(d.ref)));
+      for (const sub of ['ups', 'entries']) {
+        const es = await getDocs(collection(db, ...T('diary', id, sub)));
+        await Promise.all(es.docs.map(d => deleteDoc(d.ref)));
+      }
       await deleteDoc(doc(db, ...T('diary', id)));
       try { localStorage.removeItem(KEY); } catch (e) { /* niente */ }
     } catch (er) { toast(errMsg(er), true); }
   };
-  $('dyText').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); addEntry(); } };
-  $('dyList').addEventListener('click', e => {
-    const b = e.target.closest('button[data-act]'), row = e.target.closest('.dyE'); if (!b || !row) return;
-    const id = row.dataset.id, en = D.entries.find(x => x.id === id), ref = doc(db, ...T('diary', D.cur, 'entries', id));
-    if (b.dataset.act === 'edit') { D.editing = id; renderList(); }
-    else if (b.dataset.act === 'cancel') { D.editing = ''; renderList(); }
-    else if (b.dataset.act === 'save') {
-      const text = row.querySelector('.dyEd').value.trim(); D.editing = '';
-      if (!text) deleteDoc(ref).catch(er => toast(errMsg(er), true));
-      else if (en && text !== en.text) updateDoc(ref, { text, ed: Date.now() }).catch(er => toast(errMsg(er), true));
-      renderList();
-    } else if (b.dataset.act === 'del' && confirmInline(b, 'Elimina?')) deleteDoc(ref).catch(er => toast(errMsg(er), true));
-  });
-  $('dyList').addEventListener('keydown', e => {
-    if (!e.target.classList.contains('dyEd')) return;
-    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); e.target.closest('.dyE').querySelector('[data-act=save]').click(); }
-    if (e.key === 'Escape') { D.editing = ''; renderList(); }
-  });
-  document.querySelector('.tab[data-pane="pDiary"]').addEventListener('click', () => setTimeout(() => { badge(); D.jump = true; renderList(); }));
+  window.addEventListener('beforeunload', flushUps);
 }
+// per le prove
+export const diaryState = () => D;

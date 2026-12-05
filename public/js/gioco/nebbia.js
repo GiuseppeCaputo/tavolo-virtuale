@@ -132,7 +132,7 @@ tools.reveal = brushTool; tools.cover = brushTool;
 vp.addEventListener('pointerup', () => { if (paint) paintUp(); });
 vp.addEventListener('pointercancel', () => { if (paint) paintUp(); });
 window.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && ['reveal', 'cover'].includes(S.tool) && !e.target.closest('input,textarea,select')) setTool('move');
+  if (e.key === 'Escape' && ['reveal', 'cover'].includes(S.tool) && !e.target.closest('input,textarea,select,[contenteditable]')) setTool('move');
 });
 
 /* ---------- scheda «Mappa»: accendere, rivelare o coprire tutto ---------- */

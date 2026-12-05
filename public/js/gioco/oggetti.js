@@ -234,7 +234,7 @@ $('psD').onclick = () => remove(selId);
 $('psC').onclick = () => duplicate(selId);
 
 window.addEventListener('keydown', e => {
-  if (!editing() || e.target.closest('input,textarea,select')) return;
+  if (!editing() || e.target.closest('input,textarea,select,[contenteditable]')) return;
   if (e.key === 'r' || e.key === 'R') { const d = e.shiftKey ? -45 : 45; selId ? rotate(selId, d) : rotatePlacement(d); }
   else if ((e.key === 'Delete' || e.key === 'Backspace') && selId) { e.preventDefault(); remove(selId); }
   else if ((e.ctrlKey || e.metaKey) && (e.key === 'd' || e.key === 'D') && selId) { e.preventDefault(); duplicate(selId); }

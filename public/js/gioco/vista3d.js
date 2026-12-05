@@ -166,7 +166,7 @@ function init3D(T) {
     else v3.fov = Math.max(35, Math.min(95, v3.fov / f));
   };
   hooks.cancel3dLook = () => { cancelHold3D(); dragL = null; };
-  window.addEventListener('keydown', e => { if (v3.on && !e.target.closest('input,textarea,select')) v3.keys[e.key.toLowerCase()] = true; });
+  window.addEventListener('keydown', e => { if (v3.on && !e.target.closest('input,textarea,select,[contenteditable]')) v3.keys[e.key.toLowerCase()] = true; });
   window.addEventListener('keyup', e => { v3.keys[e.key.toLowerCase()] = false; });
   new ResizeObserver(() => { if (v3.on) resize3D(); }).observe(vp);
   $('viewSel').onchange = e => { v3.viewer = e.target.value; resetViewer(false); e.target.blur(); };
