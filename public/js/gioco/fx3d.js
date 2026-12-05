@@ -69,8 +69,8 @@ void main(){
     col = mix(uA, uB, n) + uC * cr * .7 + vec3(gl);
     a = .35 + .45 * n + cr * .4 + gl;
   } else if (uFx == 2) {                            // fulmine: venature che lampeggiano
-    float v = pow(ridge(p * 1.4 + vec2(uT * 2.3, -uT * 1.7)), 16.);
-    float fl = .35 + .65 * step(.45, hash(vec2(floor(uT * 12.), 3.)));
+    float v = pow(ridge(p * 1.4 + vec2(uT * .45, -uT * .32)), 16.);      // lente (prima 5 volte più veloci)
+    float fl = .55 + .45 * step(.4, hash(vec2(floor(uT * 3.), 3.)));
     col = mix(uA, uC, clamp(v * 1.5, 0., 1.)) + uB * .15;
     a = .18 + v * 1.4 * fl;
   } else if (uFx == 3) {                            // acido: pozza con bolle che si gonfiano
