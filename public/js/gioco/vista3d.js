@@ -12,6 +12,8 @@ import { toggleDoor } from './muri.js';
 import { onProp } from './oggetti.js';
 import { areaGeom, sendPing } from './disegni.js';
 import { fxOf, fxTile } from './effetti.js';
+import { fxParticles, fxTick3d, softEdgeTex } from './fx3d.js';
+import { animOn } from './animazioni.js';
 import { stepField } from './percorso.js';
 import { initLights3D, applyLights3D } from './luci3d.js';
 import { canMove, moveTo, isDown, tokColor } from './pedine.js';
@@ -491,6 +493,10 @@ function loop3D(now) {
   selRing3D(now);
   ping3DTick(now);
   emaTick(now);
+  fxTick3d(dt, now, cam);                        // particelle degli effetti delle aree
+  if (animOn()) [v3.drawGrp, v3.emaGrp].forEach(G => G && G.traverse(o => {   // il disegno a terra scorre piano
+    const m = o.material; if (m && m.map && m.userData.scroll) m.map.offset.y += m.userData.scroll * dt;
+  }));
   if (v3.hl && v3.hl.on) {                       // la casella puntata pulsa
     const pulse = .5 + .5 * Math.sin(now / 180);
     v3.hl.main.material.opacity = .38 + .22 * pulse;
@@ -638,6 +644,7 @@ function buildEmanations() {
     const ring = new T.Mesh(new T.RingGeometry(r - .06, r, 96), mat({ opacity: .85 })); ring.rotation.x = -Math.PI / 2; ring.position.y = .02;
     const wall = new T.Mesh(new T.CylinderGeometry(r, r, 1.4, 96, 1, true), mat({ opacity: .32, map: v3.emaFade, blending: T.AdditiveBlending })); wall.position.y = .7;
     grp.add(disc, ring, wall);
+    if (f) { const a = areaGeom(d), p = fxPart(d, a); if (p) { p.position.set(0, 0, 0); grp.add(p); } }
     grp.userData.d = d;
     v3.emaGrp.add(grp);
   });
@@ -661,14 +668,20 @@ function emaTick(now) {
 const cellK = () => grid().size * k3() * 2.5;
 // materiale col disegno dell'effetto; rep = quante piastrelle per unità di UV (ShapeGeometry ha le UV in unità 3D)
 function fxMat(d, rep, worldUV) {
-  const T = v3.T, f = fxOf(d);
+  const T = v3.T, f = fxOf(d), round = !worldUV;
   v3.fxTex = v3.fxTex || {};
   const base = v3.fxTex[d.fx] || (v3.fxTex[d.fx] = new T.CanvasTexture(fxTile(d.fx)));
   const tex = base.clone(); tex.wrapS = tex.wrapT = T.RepeatWrapping; tex.needsUpdate = true;
   tex.colorSpace = T.SRGBColorSpace;
   tex.repeat.set(rep, worldUV ? -rep : rep);
-  return new T.MeshBasicMaterial({ map: tex, transparent: true, opacity: Math.min(.95, f.op + .1), depthWrite: false, side: T.DoubleSide });
+  const m = new T.MeshBasicMaterial({ map: tex, transparent: true, opacity: Math.min(.95, f.op + .1), depthWrite: false, side: T.DoubleSide });
+  if (round) m.alphaMap = softEdgeTex(T);           // cerchi: bordo sfumato
+  m.userData.scroll = { nebbia: .03, oscurita: .02, ragnatela: 0 }[d.fx] ?? .012;   // il disegno scorre piano
+  return m;
 }
+// particelle dell'effetto (fx3d.js) per un'area
+const phone = () => matchMedia('(pointer: coarse)').matches;
+const fxPart = (d, geo) => fxParticles(v3.T, d.fx, geo, k3(), grid().size * k3(), grid().size, phone());
 // pedine dentro un'area, finché l'area c'è: anello fisso del colore dell'effetto sotto la sagoma
 hooks.areaMarks3d = hit => {
   v3.areaHit = hit;
@@ -730,6 +743,7 @@ function buildDraws3d() {
         const r = a.r * k, cx = a.cx * k, cz = a.cy * k;
         const disc = new T.Mesh(new T.CircleGeometry(r, 64), f ? fxMat(d, 2 * r / cellK()) : mat({ opacity: .18 })); disc.rotation.x = -Math.PI / 2; disc.position.set(cx, .015, cz);
         const ring = new T.Mesh(new T.RingGeometry(Math.max(0, r - .06), r, 96), mat({ opacity: .85 })); ring.rotation.x = -Math.PI / 2; ring.position.set(cx, .02, cz);
+        if (f) { grp.add(disc, ring); const p = fxPart(d, a); if (p) grp.add(p); v3.drawGrp.add(grp); return; }
         const vol = d.shape === 'cilindro'
           ? new T.Mesh(new T.CylinderGeometry(r, r, 3, 64, 1, true), vmat({ opacity: f ? f.op * .35 : .16 }))
           : new T.Mesh(new T.SphereGeometry(r, 48, 24, 0, Math.PI * 2, 0, Math.PI / 2), vmat({ opacity: f ? f.op * .3 : .14 }));
@@ -741,7 +755,8 @@ function buildDraws3d() {
         flat.rotation.x = Math.PI / 2; flat.position.y = .02;            // la forma è in (x, y della mappa) → (x, z)
         const edge = new T.LineLoop(new T.BufferGeometry().setFromPoints(a.pts.map(p => new T.Vector3(p[0] * k, .03, p[1] * k))), new T.LineBasicMaterial({ color: col }));
         grp.add(flat, edge);
-        if (d.shape === 'cubo') {                                       // il cubo è alto quanto è largo
+        if (f) { const p = fxPart(d, a); if (p) grp.add(p); }
+        else if (d.shape === 'cubo') {                                       // il cubo è alto quanto è largo
           const cxm = a.pts.reduce((s2, p) => s2 + p[0], 0) / 4 * k, czm = a.pts.reduce((s2, p) => s2 + p[1], 0) / 4 * k;
           const box = new T.Mesh(new T.BoxGeometry(L, L, L), vmat({ opacity: f ? f.op * .3 : .12 })); box.position.set(cxm, L / 2, czm); box.rotation.y = -d.ang;
           grp.add(box);

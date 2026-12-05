@@ -4,9 +4,9 @@
 // Sul PC le luci più vicine alla telecamera fanno anche ombra (morbida); accanto a ognuna una luce più debole senza
 // ombra fa da «luce di rimbalzo», così le facce in ombra non sono nere. L'oggetto che fa luce non fa ombra a sé stesso.
 // Si ricalcola solo quando serve (luci, muri, oggetti spostati, telecamera che si allontana): niente scatti.
-import { S, hooks, isGm, grid } from './stato.js';
+import { S, hooks, isGm } from './stato.js';
 import { v3, k3 } from './modelli3d.js';
-import { level, sources, seenAt, dynOn, PROP_LUCE } from './luci.js';
+import { level, sources, tokHidden, PROP_LUCE } from './luci.js';
 
 const POOL = 5, SHADOWS = 2;                       // luci vere al massimo (le più vicine alla telecamera), di cui con ombra
 const phone = () => matchMedia('(pointer: coarse)').matches;
@@ -97,12 +97,9 @@ export function applyLights3D(force) {
     if (fl) { fl.position.set(s.x, s.y, s.z); fl.distance = s.R * .75; fl.intensity = I * .3; }
   });
   if (wantSh && shadowDirty) v3.renderer.shadowMap.needsUpdate = true;
-  // sagome: al buio i giocatori non vedono mostri e PNG (come in 2D)
-  const g = grid();
+  // sagome: come in 2D (mostri e PNG al buio o fuori vista, chiunque dentro o dietro la nebbia)
   Object.entries(v3.standees || {}).forEach(([id, st]) => {
-    const t = S.tokens.find(x => x.id === id); if (!t) return;
-    const s = (t.size || 1) * g.size, mine = !!t.owner && (S.members || []).some(mm => mm.id === t.owner && mm.role !== 'gm');
-    st.grp.visible = isGm() || !dynOn() || mine || seenAt(g.ox + t.x * g.size + s / 2, g.oy + t.y * g.size + s / 2);
+    const t = S.tokens.find(x => x.id === id); if (t) st.grp.visible = !tokHidden(t);
   });
 }
 hooks.lights3D = () => { v3.lightTexDirty = true; applyLights3D(true); };

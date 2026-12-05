@@ -75,6 +75,11 @@ with sync_playwright() as p:
     area(B,'sfera','nebbia',8,12,1)
     print('nebbia: il giocatore vede',vis(),'| dietro',dark(B,12,12),'| davanti',dark(B,6,12)); assert vis()==['Brakkar'] and dark(B,12,12)==255
     print('il Master vede tutto:',A.evaluate("[...document.querySelectorAll('#tokens .token')].filter(e=>getComputedStyle(e).display!=='none').length")); assert A.evaluate("[...document.querySelectorAll('#tokens .token')].filter(e=>getComputedStyle(e).display!=='none').length")==3
+    # dentro la nebbia non si vede niente (solo la propria casella), neanche chi l'ha lanciata
+    mv=lambda x,y: A.evaluate("([x,y])=>import('/js/gioco/stato.js').then(s=>{const t=s.S.tokens.find(t=>t.name==='Brakkar');s.hooks.changeTok(t.id,{x:x,y:y})})",[x,y])
+    mv(8,12); B.wait_for_timeout(900)
+    print('Brakkar dentro la nebbia: vede',vis(),'| fuori dalla nube',dark(B,4,12)); assert vis()==['Brakkar'] and dark(B,4,12)==255
+    mv(4,12); B.wait_for_timeout(900)
     # in 3D le aree con effetto si costruiscono senza errori
     A.click('#view3dBtn'); A.wait_for_timeout(2500); A.click('#view3dBtn'); A.wait_for_timeout(800)
     # la gomma: il giocatore cancella la sua nebbia, l'Orco ricompare

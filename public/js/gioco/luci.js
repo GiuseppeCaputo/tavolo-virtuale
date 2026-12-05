@@ -13,7 +13,7 @@ import { toWorld } from './camera.js';
 import { setTool } from './menu.js';
 import { BASSI } from './muristili.js';
 import { areaGeom } from './disegni.js';
-import { geomSegs } from './effetti.js';
+import { geomSegs, inGeom } from './effetti.js';
 
 // sorgenti già pronte (metri di luce intensa e di luce fioca in più), dal Manuale del giocatore 2024
 export const LUCI = {
@@ -141,31 +141,37 @@ function darkSources() {
 }
 /* ---------- linea di vista (giocatori, con la luce dinamica accesa): solo ciò che vede la propria pedina ---------- */
 // i muri, le porte chiuse e le porte segrete fermano la vista; finestre, porte aperte, muretti e staccionate no
-function losPolys() {
+// Nebbia (Nube di nebbia, regole 2024): area pesantemente oscurata. Chi è dentro non vede niente (solo sé stesso),
+// da fuori non si vede né dentro né attraverso; vale per tutti, anche per chi l'ha lanciata e per gli alleati.
+const inFog = (px, py) => { return fxAreas('nebbia').some(d => inGeom(areaGeom(d), px, py)); };
+function losPolys(noFog) {
   if (isGm() || !dynOn()) return null;
   const g = grid(), R = Math.hypot(S.board.w || 1, S.board.h || 1);
   const mine = S.tokens.filter(t => t.owner === S.user.uid);
   if (!mine.length) return null;                       // giocatore senza pedina in scena: nessun limite di vista
-  const fog = fogSegs();                               // la Nebbia blocca la vista
+  const fog = noFog ? null : fogSegs();                // la Nebbia blocca la vista
   return mine.map(t => {
-    const s = (t.size || 1) * g.size;
-    return visPoly(g.ox + t.x * g.size + s / 2, g.oy + t.y * g.size + s / 2, R, fog);
+    const s = (t.size || 1) * g.size, x0 = g.ox + t.x * g.size, y0 = g.oy + t.y * g.size;
+    if (fog && inFog(x0 + s / 2, y0 + s / 2)) return [[0, x0, y0], [0, x0 + s, y0], [0, x0 + s, y0 + s], [0, x0, y0 + s]];   // dentro la nebbia: solo la propria casella
+    return visPoly(x0 + s / 2, y0 + s / 2, R, fog);
   });
 }
-export function inSight(px, py) {
-  const P = losPolys();
+export function inSight(px, py, noFog) {
+  const P = losPolys(noFog);
   return !P || P.some(p => inPoly(p, px, py));
 }
+// la nebbia nasconde questo punto? (dentro una nube, o visibile solo se la nebbia non ci fosse)
+const fogHides = (px, py) => !!fogSegs() && (inFog(px, py) || (!inSight(px, py) && inSight(px, py, true)));
 // si vede (giocatori): in linea di vista e almeno in luce fioca
 export const seenAt = (px, py) => inSight(px, py) && lightAt(px, py) >= .25;
 // i giocatori non vedono mostri e PNG al buio o fuori dalla vista della loro pedina (le pedine dei personaggi sì)
-export function darkTok(el, t) {
-  const hide = !isGm() && dynOn() && !isPlayerTok(t) && (() => {
-    const g = grid(), s = (t.size || 1) * g.size;
-    return !seenAt(g.ox + t.x * g.size + s / 2, g.oy + t.y * g.size + s / 2);
-  })();
-  el.classList.toggle('inDark', hide);
+// le pedine degli altri personaggi restano visibili (muri e buio compresi), ma la nebbia nasconde anche loro
+export function tokHidden(t) {
+  if (isGm() || !dynOn() || t.owner === S.user.uid) return false;
+  const g = grid(), s = (t.size || 1) * g.size, px = g.ox + t.x * g.size + s / 2, py = g.oy + t.y * g.size + s / 2;
+  return isPlayerTok(t) ? fogHides(px, py) : !seenAt(px, py);
 }
+export function darkTok(el, t) { el.classList.toggle('inDark', tokHidden(t)); }
 const isPlayerTok = t => !!t.owner && (S.members || []).some(m => m.id === t.owner && m.role !== 'gm');
 function darkTokens() {
   const layer = $('tokens');
