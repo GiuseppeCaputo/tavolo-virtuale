@@ -942,3 +942,6 @@ body.noanim #drawsLayer .draw.fxIn,body.noanim #tokens .token.areaHit{animation:
 .dsT{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dsD{color:var(--muted);font-size:12px;flex:none}
 .dnpS{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:8px 0 2px}
+
+/* strumento muro: il muro sotto il puntatore (tasto destro = elimina) */
+#wallsLayer .wl.wHover line{stroke:#ff4d4d!important;stroke-opacity:1!important}

@@ -84,4 +84,13 @@ with sync_playwright() as p:
     A.select_option('#wpS','roccia'); A.wait_for_timeout(500)
     st2=A.evaluate("Object.values(JSON.parse(localStorage.fakeDb)).filter(v=>v&&v.t==='wall'&&v.y1===400).map(v=>v.st)"); print('dopo modifica:',st2); assert st2==['roccia']
     A.keyboard.press('Escape')
+    # tasto destro su un muro con lo strumento muro: si accende di rosso e si elimina; Ctrl+Z lo riporta
+    n0=len(walls_db(A)); tool(A,'[data-tool=wall][data-wt=wall]'); x,y=scr(A,175,401)
+    A.mouse.move(x,y); A.wait_for_timeout(150); hov=A.locator('#wallsLayer .wl.wHover').count(); print('muro acceso sotto il puntatore:',hov); assert hov==1
+    A.mouse.click(x,y,button='right'); A.wait_for_timeout(700)
+    print('tasto destro: muri',n0,'->',len(walls_db(A))); assert len(walls_db(A))==n0-1
+    A.keyboard.press('Control+z'); A.wait_for_timeout(800); print('Ctrl+Z:',len(walls_db(A))); assert len(walls_db(A))==n0
+    # mentre si traccia, il tasto destro finisce la catena e non elimina niente
+    x1,y1=scr(A,100,600); x2,y2=scr(A,300,600); A.mouse.click(x1,y1); A.mouse.click(x2,y2); A.mouse.click(x2,y2,button='right'); A.wait_for_timeout(700)
+    print('catena finita col tasto destro:',len(walls_db(A))); assert len(walls_db(A))==n0+1
     print('errori',errs); assert not errs; b.close()

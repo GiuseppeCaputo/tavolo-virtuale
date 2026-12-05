@@ -133,8 +133,14 @@ const KEY_OF = { wallStM: 'm', wallStP: 'p' };
 stileUI();
 // la finestra non ha uno stile suo: prende quello del muro accanto (in 3D)
 const stileDi = t => (t === 'door' ? stile.p : t === 'window' ? undefined : stile.m);
+// tasto destro: mentre si traccia finisce la catena; altrimenti, sopra un muro, lo elimina (Ctrl+Z per riaverlo)
 function wallDown(e) {
-  if (e.button === 2) return finishChain();
+  if (e.button === 2) {
+    if (chain) return finishChain();
+    const w = wallAt(e); if (!w) return;
+    hoverWall(null); delWall(w); toast('🗑 Eliminato: ' + WALL_NAMES[w.t].toLowerCase() + ' · Ctrl+Z per annullare');
+    return;
+  }
   if (e.button !== 0) return;
   const p = snapCorner(toWorld(e));
   if (!chain) chain = { pts: [[p.x, p.y]], cur: [p.x, p.y], t: wallType(), st: stileDi(wallType()) };
@@ -145,8 +151,19 @@ function wallDown(e) {
   }
   drawChain();
 }
+// con lo strumento muro, il muro sotto il puntatore si accende di rosso: tasto destro per eliminarlo
+let hovered = '';
+function hoverWall(w) {
+  const id = w ? w.id : '';
+  if (id === hovered) return;
+  const sv = $('wallsLayer'), old = hovered && sv.querySelector('.wl[data-id="' + hovered + '"]'); if (old) old.classList.remove('wHover');
+  hovered = id;
+  const el = id && sv.querySelector('.wl[data-id="' + id + '"]'); if (el) el.classList.add('wHover');
+  $('viewport').title = id ? 'Tasto destro: elimina' : '';
+}
 function wallMove(e) {
-  if (!chain) return;
+  if (!chain) { hoverWall(wallAt(e)); return; }
+  hoverWall(null);
   const p = snapCorner(toWorld(e));
   chain.cur = [p.x, p.y];
   drawChain();
@@ -246,6 +263,6 @@ window.addEventListener('keydown', e => {
   if (!$('wallPop').hidden) return hidePop();
   if (S.tool === 'wall' || S.tool === 'walledit') setTool('move');
 });
-on('strumento', () => { if (chain) finishChain(); if (S.tool !== 'walledit' && S.tool !== 'select') hidePop(); renderWalls(); });
+on('strumento', () => { hoverWall(null); if (chain) finishChain(); if (S.tool !== 'walledit' && S.tool !== 'select') hidePop(); renderWalls(); });
 on('mappa', () => { lastKey = ''; renderWalls(); });
 on('nebbia', renderWalls);
