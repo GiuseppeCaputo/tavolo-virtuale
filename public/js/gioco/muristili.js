@@ -28,7 +28,7 @@ export const COLORE_STILE = {
 
 /* ---------- 3D ---------- */
 const TILE = { mattoni: 2, mattoni_rossi: 2, pietre: 2.2, intonaco: 3, rovinato: 3, assi: 1.6, assi_vecchie: 1.6, roccia: 3.2 };
-const NORMALI = new Set(['mattoni', 'pietre', 'intonaco', 'rovinato', 'assi', 'assi_vecchie', 'roccia']);
+const NORMALI = new Set(['porta', 'mattoni', 'pietre', 'intonaco', 'rovinato', 'assi', 'assi_vecchie', 'roccia']);
 let cache = null;
 // materiali condivisi (le ripetizioni della texture stanno nelle coordinate UV dei pezzi, non nel materiale)
 function M(T, v3) {
@@ -43,6 +43,8 @@ function M(T, v3) {
   const sm = v3.stoneSet.map.clone(), sn = v3.stoneSet.normal.clone();
   [sm, sn].forEach(t => { t.repeat.set(1, 1); t.needsUpdate = true; });
   m.pietra = new T.MeshStandardMaterial({ map: sm, normalMap: sn, normalScale: new T.Vector2(1.2, 1.2), roughness: .95 });
+  m.portaScura = () => m._ps || (m._ps = Object.assign(m.tex('porta').clone(), { color: new T.Color(0x86684e) }));   // traverse della porta
+  m.portaVecchia = () => m._pv || (m._pv = Object.assign(m.tex('porta').clone(), { color: new T.Color(0xa49c92) }));   // porta malandata: legno ingrigito
   m.legnoScuro = () => m._ls || (m._ls = Object.assign(m.tex('assi').clone(), { color: new T.Color(0x6e4c32) }));
   m.ferro = new T.MeshStandardMaterial({ color: 0x4a4e55, metalness: .3, roughness: .55 });          // poco metallico: senza riflessi da specchiare il metallo pieno viene nero
   m.ferroChiaro = new T.MeshStandardMaterial({ color: 0x7d828a, metalness: .3, roughness: .5 });
@@ -160,7 +162,7 @@ export const pesoStile = st => PESO[st] || 6;
 export function doorPanel(T, v3, st, w, h) {
   const m = M(T, v3), G = new T.Group();
   const add = (geo, mat, x, y, z, rz = 0) => { const o = new T.Mesh(geo, mat); o.position.set(x, y, z); o.rotation.z = rz; G.add(o); return o; };
-  const assiV = (s, ww, hh, d) => { const g = boxUV(T, hh, ww, d, 1.6); g.rotateZ(Math.PI / 2); return new T.Mesh(g, m.tex(s)); };   // venatura verticale
+  const assiV = (s, ww, hh, d, tile = 1.6, mat) => { const g = boxUV(T, hh, ww, d, tile); g.rotateZ(Math.PI / 2); return new T.Mesh(g, mat || m.tex(s)); };   // venatura verticale
   if (st === 'ferro') {
     add(boxUV(T, w, h, .07, 1), m.ferroChiaro, 0, h / 2, 0);
     for (const y of [.25, h / 2, h - .25]) for (const z of [-.04, .04]) add(boxUV(T, w * .96, .07, .02, 1), m.ferro, 0, y, z);
@@ -175,12 +177,13 @@ export function doorPanel(T, v3, st, w, h) {
     const n = Math.max(3, Math.round(w / .2)), aw = w / n;
     for (let i = 0; i < n; i++) {
       const hh = i === n - 2 ? h * .62 : h * (.94 + hash(i, 5, 1) * .06);
-      const o = assiV('assi_vecchie', aw - .015, hh, .06); o.position.set(-w / 2 + aw * (i + .5), hh / 2, 0); o.rotation.z += (hash(i, 2, 7) - .5) * .05; G.add(o);
+      const o = assiV('porta', aw - .015, hh, .06, 1, m.portaVecchia()); o.position.set(-w / 2 + aw * (i + .5), hh / 2, 0); o.rotation.z += (hash(i, 2, 7) - .5) * .05; G.add(o);
     }
-    for (const y of [.35, h * .7]) add(boxUV(T, w * .98, .12, .05, 1.6), m.tex('assi_vecchie'), 0, y, .055, (hash(y, 1, 1) - .5) * .12);
+    for (const y of [.35, h * .7]) add(boxUV(T, w * .98, .12, .05, 1), m.portaVecchia(), 0, y, .055, (hash(y, 1, 1) - .5) * .12);
   } else {
-    const o = assiV('assi', w, h, .07); o.position.set(0, h / 2, 0); G.add(o);
-    for (const z of [-.045, .045]) for (const y of [.3, h - .3]) add(boxUV(T, w * .94, .1, .02, 1.6), st === 'rinforzata' ? m.ferro : m.legnoScuro(), 0, y, z);
+    // legno realistico (porta.webp, strumenti/modelli3d/porta.py): assi da circa 25 cm, traverse più scure
+    const o = assiV('porta', w, h, .07, 1); o.position.set(0, h / 2, 0); G.add(o);
+    for (const z of [-.045, .045]) for (const y of [.3, h - .3]) add(boxUV(T, w * .94, .12, .025, 1), st === 'rinforzata' ? m.ferro : m.portaScura(), 0, y, z);
     if (st === 'rinforzata') {
       add(boxUV(T, .07, h * .9, .02, 1), m.ferro, -w * .25, h / 2, .045); add(boxUV(T, .07, h * .9, .02, 1), m.ferro, w * .25, h / 2, .045);
       for (let i = 0; i < 5; i++) for (const y of [.3, h - .3]) add(new T.SphereGeometry(.024, 6, 4), m.ferroChiaro, -w * .4 + w * .8 * i / 4, y, .06);
