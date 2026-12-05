@@ -49,6 +49,10 @@ function useShape() {
 }
 $('drawShape').onchange = () => { opt.shape = $('drawShape').value; saveOpt(); useShape(); };
 $('drawUse').onclick = ev => { ev.stopPropagation(); useShape(); closeMenu(); };
+// aprendo la sezione Disegno si può disegnare subito con l'ultima forma (il menu resta aperto per le opzioni)
+document.querySelector('.mgrp[data-g=draw] .mhead').addEventListener('click', () => setTimeout(() => {
+  if ($('drawShape').closest('.mgrp').classList.contains('open') && S.tool !== 'draw' && S.tool !== 'area') useShape();
+}));
 $('lineWRow').querySelectorAll('button').forEach(b => { b.onclick = ev => { ev.stopPropagation(); opt.w = Number(b.dataset.v); saveOpt(); optUI(); }; });
 $('lineW').onchange = () => { const v = Math.max(.5, Math.min(60, Math.round(Number($('lineW').value) * 2) / 2 || 1.5)); opt.w = v; saveOpt(); optUI(); };
 $('sizeRow').querySelector('button').onclick = ev => { ev.stopPropagation(); opt.size = 0; saveOpt(); optUI(); };
