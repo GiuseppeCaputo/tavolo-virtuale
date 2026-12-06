@@ -68,6 +68,16 @@ with sync_playwright() as p:
     pen=dark(B,14,5); print('stanza già vista, ora fuori vista: penombra',pen,'| nebbia',fogpx(B,14,5),'| orco visibile',vis('Orco'),'| mai vista (20,14):',dark(B,20,14))
     assert 160<=pen<=200 and fogpx(B,14,5)==0 and not vis('Orco') and dark(B,20,14)==255
     B.screenshot(path=OUT+'esplora_penombra.png')
+    # vista condivisa: un compagno (Luca) con la torcia nella stanza oltre la porta chiusa vede l'orco
+    A.evaluate("""()=>Promise.all([import('/js/firebase.js'),import('/js/gioco/stato.js')]).then(([f,s])=>f.setDoc(f.doc(f.db,'tables',s.tid,'members','luca'),{role:'player',name:'Luca',ts:1}))"""); A.wait_for_timeout(500)
+    A.evaluate("""()=>import('/js/gioco/stato.js').then(s=>s.hooks.createTokens([{name:'Luca',color:'',x:14,y:7,size:1,owner:'luca',hp:20,maxHp:20,bars:[],hidden:false,scene:s.S.scene,luce:{b:6,d:6}}]))"""); A.wait_for_timeout(1500)
+    print('vista separata: Marco vede l\'orco',vis('Orco')); assert not vis('Orco')
+    A.click('[data-pane=pMap]'); A.check('#sharedOn'); A.wait_for_timeout(1200)
+    print('vista condivisa: Marco vede l\'orco',vis('Orco')); assert vis('Orco')
+    A.uncheck('#sharedOn'); A.wait_for_timeout(1000); assert not vis('Orco')
+    luca=[t['_id'] for t in col(A,'tokens') if t.get('owner')=='luca'][0]
+    A.evaluate("([id])=>import('/js/gioco/pedine.js').then(m=>m.deleteTokens?m.deleteTokens([id]):null)",[luca]); A.wait_for_timeout(300)
+    A.evaluate("""([id])=>Promise.all([import('/js/firebase.js'),import('/js/gioco/stato.js')]).then(([f,s])=>Promise.all(['tokens','tokenPriv'].map(c=>f.deleteDoc(f.doc(f.db,'tables',s.tid,c,id)))))""",[luca]); A.wait_for_timeout(1200)
     # Memoria: le zone già viste restano scoperte
     A.select_option('#fogMode','memoria'); A.wait_for_timeout(1200)
     print('memoria: stanza già vista',dark(B,14,5),'| orco visibile',vis('Orco'),'| mai vista',dark(B,20,14)); assert dark(B,14,5)==0 and not vis('Orco') and dark(B,20,14)==255

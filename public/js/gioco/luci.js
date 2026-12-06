@@ -132,10 +132,13 @@ export function lightAt(px, py, dark) {
   return v;
 }
 // scurovisione delle pedine di chi guarda (giocatori): il buio diventa luce fioca, la luce fioca intensa
+// vista condivisa (board.condivisa): ogni giocatore vede anche quello che vedono le pedine dei compagni, mostri compresi
+export const sharedView = () => !!(S.board && S.board.condivisa);
+const eyes = () => S.tokens.filter(t => t.owner === S.user.uid || (sharedView() && isPlayerTok(t) && !t.hidden));
 function darkSources() {
   if (isGm()) return [];
   const g = grid(), m = g.size / 1.5;
-  return S.tokens.filter(t => t.owner === S.user.uid && t.scuro > 0).map(t => {
+  return eyes().filter(t => t.scuro > 0).map(t => {
     const s = (t.size || 1) * g.size;
     return { x: g.ox + t.x * g.size + s / 2, y: g.oy + t.y * g.size + s / 2, b: 0, d: t.scuro * m, dv: true };
   });
@@ -148,8 +151,8 @@ const inFog = (px, py) => { return fxAreas('nebbia').some(d => inGeom(areaGeom(d
 function losPolys(noFog) {
   if (isGm() || !dynOn()) return null;
   const g = grid(), R = Math.hypot(S.board.w || 1, S.board.h || 1);
-  const mine = S.tokens.filter(t => t.owner === S.user.uid);
-  if (!mine.length) return null;                       // giocatore senza pedina in scena: nessun limite di vista
+  const mine = eyes();
+  if (!S.tokens.some(t => t.owner === S.user.uid)) return null;                       // giocatore senza pedina in scena: nessun limite di vista
   const fog = noFog ? null : fogSegs();                // la Nebbia blocca la vista
   return mine.map(t => {
     const s = (t.size || 1) * g.size, x0 = g.ox + t.x * g.size, y0 = g.oy + t.y * g.size;
@@ -334,13 +337,14 @@ function drawMarks(src) {
 ['pedine', 'muri', 'oggetti', 'luci', 'mappa', 'scena', 'disegni', 'nebbia'].forEach(ev => on(ev, renderLights));
 
 /* ---------- illuminazione della scena (scheda Mappa) ---------- */
-const lvSel = $('lightLevel'), dynCb = $('dynOn');
+const lvSel = $('lightLevel'), dynCb = $('dynOn'), shCb = $('sharedOn');
 lvSel.innerHTML = Object.entries(LIVELLI).map(([k, n]) => '<option value="' + k + '">' + n + '</option>').join('');
 const saveB = f => setDoc(doc(db, ...sp('board', 'main')), f, { merge: true }).catch(er => toast(errMsg(er), true));
 lvSel.onchange = () => saveB({ luce: lvSel.value });
 dynCb.onchange = () => saveB({ dinamica: dynCb.checked });
+shCb.onchange = () => saveB({ condivisa: shCb.checked });
 const showLv = () => {
-  dynCb.checked = dynOn(); lvSel.disabled = !dynOn();
+  dynCb.checked = dynOn(); lvSel.disabled = !dynOn(); shCb.checked = sharedView(); shCb.disabled = !dynOn();
   lvSel.value = (S.board && LIVELLI[S.board.luce]) ? S.board.luce : 'luminosa';
 };
 on('mappa', showLv); on('scena', showLv);
