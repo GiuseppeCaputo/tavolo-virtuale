@@ -70,7 +70,8 @@ export function flameSpots(T, root, kind) {
   kind = k1;
   root.updateMatrixWorld(true);
   const box = new T.Box3().setFromObject(root), c = box.getCenter(new T.Vector3()), sz = box.getSize(new T.Vector3());
-  if (kind === 'top') return [[c.x, box.max.y - Math.min(.05, sz.y * .04), c.z, a1]];
+  // centro (dall'alto) di un gruppo di vertici: metà tra il minimo e il massimo, non la media (che pende verso le parti più fitte)
+  const mid = (a, i) => { let lo = Infinity, hi = -Infinity; a.forEach(q => { lo = Math.min(lo, q[i]); hi = Math.max(hi, q[i]); }); return (lo + hi) / 2; };
   // vertici di una parte del modello (per materiale e/o altezza), in coordinate del modello
   const verts = (matRe, maxY) => {
     const out = [], v = new T.Vector3();
@@ -82,9 +83,13 @@ export function flameSpots(T, root, kind) {
     return out;
   };
   const mean = (a, i) => a.reduce((s, q) => s + q[i], 0) / a.length;
+  if (kind === 'top') {        // torcia: al centro della parte più alta (il cesto), non del supporto attaccato al muro
+    const hi = verts(null).filter(q => q[1] > box.max.y - sz.y * .08);
+    return [[hi.length ? mid(hi, 0) : c.x, box.max.y - sz.y * .07, hi.length ? mid(hi, 2) : c.z, a1]];
+  }
   if (kind === 'lan') {        // lanterna da muro: la gabbia è la parte più bassa del modello
     const low = verts(null, box.min.y + sz.y * .25);
-    return [[low.length ? mean(low, 0) : c.x, box.min.y + sz.y * .17, low.length ? mean(low, 2) : c.z, .14]];
+    return [[low.length ? mid(low, 0) : c.x, box.min.y + sz.y * .17, low.length ? mid(low, 2) : c.z, .14]];
   }
   if (kind === 'fire') {       // fuoco: sopra la legna (materiale «Furniture»), in un mucchio di fiamme
     const wood = verts(/Furniture/, box.min.y + sz.y * a2 + .3);
@@ -106,9 +111,11 @@ export function flameSpots(T, root, kind) {
       const k = st.pop(), [a, b] = k.split(',').map(Number); comp.push(...cells.get(k));
       for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) { const nk = (a + dx) + ',' + (b + dz); if (cells.has(nk) && !seen.has(nk)) { seen.add(nk); st.push(nk); } }
     }
-    const top = Math.max(...comp.map(q => q[1])), tip = comp.filter(q => q[1] > top - .004);
-    const x = tip.reduce((s, q) => s + q[0], 0) / tip.length, z = tip.reduce((s, q) => s + q[2], 0) / tip.length;
-    const r = Math.max(...comp.map(q => Math.hypot(q[0] - x, q[2] - z)));
+    // centro della candela (dall'alto) e cima dello stoppino: il punto più alto vicino al centro (il bordo della cera
+    // sciolta è spesso più alto dello stoppino, e la fiamma finiva di lato)
+    const x = mid(comp, 0), z = mid(comp, 2), r = Math.max(...comp.map(q => Math.hypot(q[0] - x, q[2] - z)));
+    const wick = comp.filter(q => Math.hypot(q[0] - x, q[2] - z) < Math.max(.006, r * .22));
+    const top = Math.max(...(wick.length ? wick : comp).map(q => q[1]));
     if (r < .2) out.push([x, top, z, Math.max(.07, Math.min(.15, r * 3.2))]);
   });
   return out.length ? out : [[c.x, box.max.y, c.z, .1]];
