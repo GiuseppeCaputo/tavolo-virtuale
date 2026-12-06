@@ -72,6 +72,9 @@ with sync_playwright() as p:
     lab=A.evaluate("import('/js/gioco/modelli3d.js').then(m=>m.v3.hlGrp.visible)")
     A.mouse.up(); A.wait_for_timeout(1200)
     print('Master trascina l\'orco in 3D:',o0,'->',orc(),'| casella evidenziata durante il trascinamento',lab); assert orc()==(o0[0]-2,o0[1]+2) and lab
+    # la sagoma resta dove l'ho lasciata (prima, al primo trascinamento, tornava indietro)
+    A.wait_for_timeout(800); sp=A.evaluate("([x,y])=>import('/js/gioco/modelli3d.js').then(m=>{const id=Object.keys(m.v3.standees).find(i=>{const s=m.v3.standees[i];return s.drag===null||s.drag===undefined});const k=m.k3();return Object.values(m.v3.standees).map(s=>[+(s.pos[0]/k).toFixed(0),+(s.pos[1]/k).toFixed(0),!!s.drag])})",[0,0])
+    o1=orc(); print('sagome in 3D (x, y, trascinata):',sp,'| orco atteso a',(o1[0]*50+25,o1[1]*50+25)); assert any(abs(p[0]-(o1[0]*50+25))<3 and abs(p[1]-(o1[1]*50+25))<3 and not p[2] for p in sp)
     # Master: torna al 2D
     A.click('#view3dBtn'); A.wait_for_timeout(500)
     print('Master torna al 2D:',A.inner_text('#view3dBtn'),'| modalità 3D tolta:',A.evaluate("!document.getElementById('viewport').classList.contains('mode3d')"))

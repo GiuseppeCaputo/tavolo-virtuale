@@ -919,11 +919,11 @@ function tokDragMove(e) {
   showCell3D(cell, sz, d.ok, d.ok ? (steps * 1.5).toLocaleString('it-IT', { maximumFractionDigits: 1 }) + ' m' : '✕');
 }
 function tokDragEnd(e) {
-  const d = tokDrag; tokDragStop();
+  const d = tokDrag, at = d.st.drag; tokDragStop();
   if (!d.moved) return click3D(e);                        // semplice clic: seleziona, come prima
   if (!d.cell || (d.cell[0] === d.t.x && d.cell[1] === d.t.y)) return;
   if (!d.ok) return toast('La casella è occupata', true);
-  d.st.drag = d.st.target = [d.st.drag ? d.st.drag[0] : d.st.target[0], d.st.drag ? d.st.drag[1] : d.st.target[1]];
+  if (at) d.st.target = at.slice();                       // resta dove l'ho lasciata (non torna indietro aspettando il salvataggio)
   moveTo(d.t, d.cell[0], d.cell[1]).catch(er => toast(er.message || 'Spostamento non salvato, riprova', true));
 }
 function tokDragStop() { if (tokDrag) { tokDrag.st.drag = null; tokDrag = null; clearHover3D(); } }
