@@ -63,6 +63,15 @@ with sync_playwright() as p:
     A.wait_for_timeout(1500); A.screenshot(path=OUT+'v3_door.png')
     A.mouse.click(411,380); A.wait_for_timeout(500)
     print('Master clicca la sagoma: selezionata?',A.inner_text('#toast'),'| scheda aperta:',A.evaluate("!document.getElementById('editor').hidden"))
+    # Master, telecamera libera: trascina l'orco di due caselle sul pavimento
+    def scr3(cx,cy): return A.evaluate("([x,y])=>import('/js/gioco/modelli3d.js').then(m=>{const k=m.k3(),v=new m.v3.T.Vector3(x*k,.6,y*k).project(m.v3.camera),r=m.v3.renderer.domElement.getBoundingClientRect();return [r.left+(v.x+1)/2*r.width,r.top+(1-v.y)/2*r.height]})",[cx,cy])
+    def scrF(cx,cy): return A.evaluate("([x,y])=>import('/js/gioco/modelli3d.js').then(m=>{const k=m.k3(),v=new m.v3.T.Vector3(x*k,0,y*k).project(m.v3.camera),r=m.v3.renderer.domElement.getBoundingClientRect();return [r.left+(v.x+1)/2*r.width,r.top+(1-v.y)/2*r.height]})",[cx,cy])
+    orc=lambda: [(t['x'],t['y']) for t in col(A,'tokens') if not t.get('owner')][0]
+    o0=orc(); x0,y0=scr3(o0[0]*50+25,o0[1]*50+25); x1,y1=scrF((o0[0]-2)*50+25,(o0[1]+2)*50+25)
+    A.mouse.move(x0,y0); A.mouse.down(); A.mouse.move((x0+x1)/2,(y0+y1)/2,steps=5); A.mouse.move(x1,y1,steps=5); A.wait_for_timeout(200)
+    lab=A.evaluate("import('/js/gioco/modelli3d.js').then(m=>m.v3.hlGrp.visible)")
+    A.mouse.up(); A.wait_for_timeout(1200)
+    print('Master trascina l\'orco in 3D:',o0,'->',orc(),'| casella evidenziata durante il trascinamento',lab); assert orc()==(o0[0]-2,o0[1]+2) and lab
     # Master: torna al 2D
     A.click('#view3dBtn'); A.wait_for_timeout(500)
     print('Master torna al 2D:',A.inner_text('#view3dBtn'),'| modalità 3D tolta:',A.evaluate("!document.getElementById('viewport').classList.contains('mode3d')"))

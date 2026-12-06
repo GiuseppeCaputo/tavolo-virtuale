@@ -133,11 +133,13 @@ function init3D(T) {
   cv.addEventListener('pointerdown', e => {
     if (S.pinching) return;
     if (B() && B().down(e)) { cv.setPointerCapture(e.pointerId); return; }
+    if (e.button === 0 && tokDragStart(e)) { cv.setPointerCapture(e.pointerId); return; }
     dragL = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false };
     cv.setPointerCapture(e.pointerId);
     if (e.button === 0) startHold3D(e);
   });
   cv.addEventListener('pointermove', e => {
+    if (tokDrag) return tokDragMove(e);
     if (B() && B().move(e, !!dragL)) return;
     if (!dragL) { hover3D(e); hoverStandee(e); return; }
     const dx = e.clientX - dragL.x, dy = e.clientY - dragL.y;
@@ -147,6 +149,7 @@ function init3D(T) {
     dragL.x = e.clientX; dragL.y = e.clientY;
   });
   cv.addEventListener('pointerup', e => {
+    if (tokDrag) return tokDragEnd(e);
     if (S.pinching) { dragL = null; return; }
     if (B() && B().up(e, dragL)) { dragL = null; return; }
     const pinged = hold3 && hold3.fired; cancelHold3D();
@@ -154,7 +157,7 @@ function init3D(T) {
     dragL = null;
     if (e.pointerType !== 'touch') hover3D(e);    // col dito non c'è il «passarci sopra»: la casella la mostra il tocco
   });
-  cv.addEventListener('pointercancel', () => { cancelHold3D(); dragL = null; });
+  cv.addEventListener('pointercancel', () => { cancelHold3D(); dragL = null; tokDragStop(); });
   cv.addEventListener('pointerleave', e => { if (!dragL && e.pointerType !== 'touch') clearHover3D(); });
   cv.addEventListener('wheel', e => {
     e.preventDefault(); if (B() && B().wheel(e)) return;
@@ -470,8 +473,9 @@ function loop3D(now) {
   if (cam.fov !== v3.fov) { cam.fov = v3.fov; cam.updateProjectionMatrix(); }
   // sagome: scivolano verso la nuova casella e si girano verso chi guarda
   Object.values(v3.standees).forEach(s => {
-    s.pos[0] += (s.target[0] - s.pos[0]) * Math.min(1, dt * 5);
-    s.pos[1] += (s.target[1] - s.pos[1]) * Math.min(1, dt * 5);
+    const tg = s.drag || s.target;                // trascinata dal Master: segue il puntatore
+    s.pos[0] += (tg[0] - s.pos[0]) * Math.min(1, dt * (s.drag ? 14 : 5));
+    s.pos[1] += (tg[1] - s.pos[1]) * Math.min(1, dt * (s.drag ? 14 : 5));
     s.grp.position.set(s.pos[0], 0, s.pos[1]);
     // in piedi si gira verso chi guarda; a terra cade all'indietro e resta sdraiata sopra la base.
     // Il perno scivola verso il bordo anteriore della base e la sagoma si rimpicciolisce mentre cade,
@@ -883,6 +887,47 @@ function moveField(t) {
 }
 
 // Pedina che sto guidando in 3D (solo se posso muoverla)
+/* ---------- Master, telecamera libera: trascinare una pedina sul pavimento ---------- */
+// Si preme sulla pedina e la si trascina: segue il puntatore casella per casella, con la casella evidenziata e i metri
+// dal punto di partenza (rossa se occupata). Al rilascio si sposta come in 2D (anche oltre i muri, gruppi compresi,
+// Ctrl+Z annulla). Un clic senza trascinare la seleziona soltanto. Premendo sul vuoto la telecamera ruota come prima.
+let tokDrag = null;
+function tokDragStart(e) {
+  if (!isGm() || v3.viewer || !v3.tokGrp || (hooks.build3d && hooks.build3d.active())) return false;
+  const r = v3.renderer.domElement.getBoundingClientRect();
+  v3.ray.setFromCamera(new v3.T.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), v3.camera);
+  const th = v3.ray.intersectObjects(v3.tokGrp.children, true)[0], id = th && th.object.userData.tokId;
+  const t = id && S.tokens.find(x => x.id === id), st = id && v3.standees[id];
+  if (!t || !st) return false;
+  tokDrag = { t, st, sx: e.clientX, sy: e.clientY, moved: false, cell: null };
+  return true;
+}
+function tokDragMove(e) {
+  const d = tokDrag;
+  if (!d.moved && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 6) return;
+  if (!d.moved) { d.moved = true; select(d.t.id); }
+  const t = d.t, cell = floorCellAt(e, t);
+  if (!cell) return;                                       // fuori mappa o dietro un muro: resta dov'era
+  const g = grid(), k = k3(), sz = t.size || 1;
+  const cols = Math.floor((S.board.w - g.ox) / g.size), rows = Math.floor((S.board.h - g.oy) / g.size);
+  cell[0] = Math.min(cell[0], cols - sz); cell[1] = Math.min(cell[1], rows - sz);
+  d.cell = cell;
+  d.st.drag = [(g.ox + (cell[0] + sz / 2) * g.size) * k, (g.oy + (cell[1] + sz / 2) * g.size) * k];
+  const occupied = S.tokens.some(o => o.id !== t.id && !(t.grp && o.grp === t.grp) && !isDown(o) && o.x < cell[0] + sz && cell[0] < o.x + (o.size || 1) && o.y < cell[1] + sz && cell[1] < o.y + (o.size || 1));
+  d.ok = !occupied;
+  const steps = Math.max(Math.abs(cell[0] - t.x), Math.abs(cell[1] - t.y));
+  showCell3D(cell, sz, d.ok, d.ok ? (steps * 1.5).toLocaleString('it-IT', { maximumFractionDigits: 1 }) + ' m' : '✕');
+}
+function tokDragEnd(e) {
+  const d = tokDrag; tokDragStop();
+  if (!d.moved) return click3D(e);                        // semplice clic: seleziona, come prima
+  if (!d.cell || (d.cell[0] === d.t.x && d.cell[1] === d.t.y)) return;
+  if (!d.ok) return toast('La casella è occupata', true);
+  d.st.drag = d.st.target = [d.st.drag ? d.st.drag[0] : d.st.target[0], d.st.drag ? d.st.drag[1] : d.st.target[1]];
+  moveTo(d.t, d.cell[0], d.cell[1]).catch(er => toast(er.message || 'Spostamento non salvato, riprova', true));
+}
+function tokDragStop() { if (tokDrag) { tokDrag.st.drag = null; tokDrag = null; clearHover3D(); } }
+
 function moverToken() {
   if (!v3.viewer) return null;
   const t = S.tokens.find(x => x.id === v3.viewer);
@@ -934,7 +979,7 @@ function hover3D(e) {
   if (!t || !v3.T) return clearHover3D();
   const cell = floorCellAt(e, t);
   if (!cell || (cell[0] === t.x && cell[1] === t.y)) return clearHover3D();
-  const f = moveField(t), hl = hlMeshes(), g = grid(), k = k3(), sz = t.size || 1;
+  const f = moveField(t), hl = hlMeshes(), sz = t.size || 1;
   const ck = cell[0] + ',' + cell[1];
   // occupata da una pedina viva (sopra le pedine a terra ci si può fermare, come in 2D)
   const occupied = S.tokens.some(o => o.id !== t.id && !o.hidden && !isDown(o) && o.x < cell[0] + sz && cell[0] < o.x + (o.size || 1) && o.y < cell[1] + sz && cell[1] < o.y + (o.size || 1));
@@ -945,6 +990,12 @@ function hover3D(e) {
   hl.target = ok ? { x: cell[0], y: cell[1], steps } : { x: cell[0], y: cell[1], why: occupied ? 'La casella è occupata' : propHere ? 'In quella casella c\'è un oggetto' : 'Non ci puoi arrivare: muri, porte chiuse o oggetti bloccano il passaggio' };
   if (key === hl.key) return;
   hl.key = key;
+  showCell3D(cell, sz, ok, ok ? (steps * 1.5).toLocaleString('it-IT', { maximumFractionDigits: 1 }) + ' m' : '✕');
+}
+// casella evidenziata sul pavimento con l'etichetta (metri o ✕)
+function showCell3D(cell, sz, ok, text) {
+  const hl = hlMeshes(), g = grid(), k = k3();
+  hl.on = true; v3.hlGrp.visible = true;
   const cellW = g.size * k, side = cellW * sz;
   const cxm = (g.ox + (cell[0] + sz / 2) * g.size) * k, czm = (g.oy + (cell[1] + sz / 2) * g.size) * k;
   const col = ok ? 0xffc857 : 0xff4a3a;
@@ -957,7 +1008,7 @@ function hover3D(e) {
   x.fillStyle = 'rgba(15,12,8,.82)'; x.beginPath(); x.roundRect(8, 14, 240, 68, 18); x.fill();
   x.strokeStyle = ok ? '#ffc857' : '#ff6a5a'; x.lineWidth = 4; x.stroke();
   x.fillStyle = ok ? '#ffe9b8' : '#ffb4a8'; x.font = 'bold 40px Inter, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.fillText(ok ? (steps * 1.5).toLocaleString('it-IT', { maximumFractionDigits: 1 }) + ' m' : '✕', 128, 50);
+  x.fillText(text, 128, 50);
   hl.ltex.needsUpdate = true;
   hl.label.scale.set(1.1, 1.1 * 96 / 256, 1);
   hl.label.position.set(cxm, 0.55, czm);
