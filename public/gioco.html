@@ -171,37 +171,32 @@
 
     <!-- MAPPA (Master) -->
     <div class="pane" id="pMap">
-      <!-- sezioni a scomparsa: resta aperta l'ultima usata (mappa.js, tv_mapsec) -->
-      <details class="mapSec" data-k="scene"><summary><i class="ic" data-ic="scena"></i> Scene</summary>
+      <h3>Scene</h3>
       <div id="sceneList"></div>
       <div class="row"><input type="text" id="newSceneName" maxlength="40" placeholder="Nome nuova scena (es. Cripta)"><button class="btn pri" id="addSceneBtn">＋ Crea</button></div>
       <div class="row"><label style="min-width:0"><input type="checkbox" id="copyMap"> Usa la stessa mappa della scena attuale</label></div>
       <div class="row"><input type="text" id="renameScene" maxlength="40" placeholder="Rinomina la scena"><button class="btn" id="renameBtn">Rinomina</button></div>
       <div class="row"><button class="btn" id="sceneUp" title="Sposta su">↑</button><button class="btn" id="sceneDown" title="Sposta giù">↓</button><button class="btn danger" id="delScene" style="margin-left:auto">Elimina questa scena</button></div>
-      </details>
-      <details class="mapSec" data-k="img"><summary><i class="ic" data-ic="immagine"></i> Immagine e griglia</summary>
+      <h3>Immagine della mappa</h3>
       <div class="row"><input type="file" id="mapFile" accept="image/*"></div>
       <div class="row"><button class="btn danger" id="mapDel" hidden>Rimuovi mappa</button></div>
       <p class="small muted" id="mapState"></p>
-      <h4>Griglia</h4>
+      <h3>Griglia</h3>
       <div class="row"><label>Cella (px)</label><input type="number" id="gSize" min="10" max="500"></div>
       <div class="row"><label>Spost. X</label><input type="number" id="gOx" min="0"><label style="min-width:0">Y</label><input type="number" id="gOy" min="0"></div>
       <div class="row"><label style="min-width:0"><input type="checkbox" id="gShow"> Mostra la griglia</label></div>
-      <h4>Senza immagine</h4>
+      <h3>Senza immagine</h3>
       <div class="row"><label>Misure (px)</label><input type="number" id="gW" placeholder="larg."><input type="number" id="gH" placeholder="alt."><button class="btn" id="gWHBtn">OK</button></div>
       <p class="small muted">Una casella della griglia vale 1,5 m (regole 2024).</p>
-      </details>
-      <details class="mapSec" data-k="luce"><summary><i class="ic" data-ic="luce"></i> Luce</summary>
+      <h3>Illuminazione</h3>
       <div class="row"><label style="min-width:0"><input type="checkbox" id="dynOn"> Luce dinamica e linea di vista</label></div>
       <div class="row"><label style="min-width:0" title="Ogni giocatore vede anche quello che vedono le pedine dei compagni, mostri compresi. Spenta: ognuno vede solo con gli occhi della sua pedina."><input type="checkbox" id="sharedOn"> Vista condivisa tra i giocatori</label></div>
       <div class="row"><select id="lightLevel" style="flex:1"></select></div>
-      </details>
-      <details class="mapSec" data-k="fog"><summary><i class="ic" data-ic="nebbia"></i> Nebbia di guerra</summary>
+      <h3>Nebbia di guerra</h3>
       <div class="row"><select id="fogMode" style="flex:1" title="A mano: la togli tu col pennello. Esplorazione: si toglie da sola dove le pedine dei giocatori vedono; le zone già viste restano in penombra. Memoria: come Esplorazione, ma le zone già viste restano scoperte. In tutte e due i mostri fuori vista non si vedono.">
         <option value="spenta">Nebbia spenta</option><option value="mano">Nebbia a mano</option><option value="esplora">Esplorazione</option><option value="memoria">Memoria</option></select></div>
       <div class="row" id="fogExplRow" hidden><button class="btn" id="fogExplReset" style="flex:1" title="Ricopre tutto quello che i giocatori hanno esplorato (le zone rivelate col pennello restano)">↺ Azzera l'esplorazione</button></div>
       <div class="row"><button class="btn" id="fogAllR" style="flex:1">Rivela tutto</button><button class="btn" id="fogAllC" style="flex:1">Copri tutto</button></div>
-      </details>
     </div>
 
     <!-- NOTE (Master) -->

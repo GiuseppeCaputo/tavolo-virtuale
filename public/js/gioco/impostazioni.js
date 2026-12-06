@@ -25,12 +25,3 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && !win.hidde
 win.querySelectorAll('.setNav button').forEach(b => { b.onclick = () => show(b.dataset.s); });
 $('themeSel').onchange = e => setTheme(e.target.value);
 
-/* ---------- scheda Mappa: sezioni a scomparsa, resta aperta l'ultima usata ---------- */
-const secs = [...document.querySelectorAll('#pMap details.mapSec')];
-let open = 'scene'; try { open = localStorage.getItem('tv_mapsec') || 'scene'; } catch (e) { /* niente */ }
-secs.forEach(d => { d.open = open === '*' || d.dataset.k === open; });         // '*': tutte aperte (usato dalle prove)
-secs.forEach(d => d.addEventListener('toggle', () => {
-  if (!d.open || open === '*') return;
-  secs.forEach(o => { if (o !== d) o.open = false; });
-  try { localStorage.setItem('tv_mapsec', d.dataset.k); } catch (e) { /* niente */ }
-}));

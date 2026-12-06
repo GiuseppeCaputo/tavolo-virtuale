@@ -43,12 +43,8 @@ with sync_playwright() as p:
     A.keyboard.press('Escape'); A.wait_for_timeout(150); assert A.is_hidden('#setWin')
     A.click('#setBtn'); A.wait_for_timeout(150); print('riapre l\'ultima sezione:',A.is_visible('.setKeys')); assert A.is_visible('.setKeys')
     A.mouse.click(10,10); A.wait_for_timeout(150); assert A.is_hidden('#setWin')
-    # scheda Mappa: sezioni a scomparsa, una aperta per volta, ricordata
+    # scheda Mappa: tutto in una schermata, senza sezioni a scomparsa (scelta di Giuseppe)
     A.click('[data-pane=pMap]'); A.wait_for_timeout(200)
-    op=A.evaluate("[...document.querySelectorAll('#pMap details.mapSec')].map(d=>[d.dataset.k,d.open])"); print('sezioni Mappa:',op); assert [k for k,o in op if o]==['scene']
-    A.click('#pMap details.mapSec[data-k=luce] > summary'); A.wait_for_timeout(150)
-    op=A.evaluate("[...document.querySelectorAll('#pMap details.mapSec')].filter(d=>d.open).map(d=>d.dataset.k)"); print('aperta Luce:',op); assert op==['luce']
+    vis=[A.is_visible(s) for s in ('#newSceneName','#gSize','#dynOn','#fogMode')]; print('Mappa tutta visibile:',vis,A.locator('#pMap details').count()); assert all(vis) and A.locator('#pMap details').count()==0
     A.screenshot(path=OUT+'imp_mappa_scheda.png')
-    A.reload(); A.wait_for_timeout(1500); A.click('[data-pane=pMap]'); A.wait_for_timeout(200)
-    op=A.evaluate("[...document.querySelectorAll('#pMap details.mapSec')].filter(d=>d.open).map(d=>d.dataset.k)"); print('dopo ricarica:',op); assert op==['luce']
     print('errori',errs); assert not errs; b.close()
