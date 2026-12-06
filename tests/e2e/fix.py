@@ -63,7 +63,7 @@ with sync_playwright() as p:
     B.click('#cbWin #cbMin'); B.wait_for_timeout(300); print('pill btn',B.locator('#cbWin .cbPill .cbEndTurn').count()); B.click('#cbWin .cbPill .cbEndTurn'); B.wait_for_timeout(1500); print('dopo pill A:',A.inner_text('#cbWin .cbTurn'))
     A.click('#cbEnd'); A.click('#cbEnd'); A.wait_for_timeout(800)
     # nebbia
-    A.click('[data-pane=pMap]'); A.check('#fogOn'); A.wait_for_timeout(800); A.click('#fogAllR'); A.wait_for_timeout(1200)
+    A.click('[data-pane=pMap]'); A.select_option('#fogMode','mano'); A.wait_for_timeout(800); A.click('#fogAllR'); A.wait_for_timeout(1200)
     m=[t for t in col(A,'tokens') if t.get('name')=='Marco il Nano'][0]; mx,my=m['x'],m['y']; print('Marco a',mx,my)
     tool(A,'[data-tool=cover]') if False else None
     A.click('#toolBtn'); A.wait_for_timeout(100)

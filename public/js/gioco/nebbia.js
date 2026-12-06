@@ -2,7 +2,11 @@
 // (☀️ Rivela, 🌑 Copri). Lui la vede trasparente, i giocatori nera. Le pedine dei mostri e dei PNG coperte
 // del tutto dalla nebbia vengono nascoste ai giocatori in automatico (pedine.js), e i giocatori non vedono
 // muri e oggetti nelle zone coperte, né in 2D né in 3D.
-import { db, doc, setDoc } from '../firebase.js';
+// Modalità (fog/main.mode): «a mano» (solo il pennello), «esplora» ed «memoria»: la nebbia si toglie da sola dove le
+// pedine dei giocatori vedono (luci.js scrive le caselle in fog/seen.c, in comune per tutto il gruppo). Con
+// Esplorazione le zone già viste e ora fuori vista restano in penombra, con Memoria scoperte; in tutte e due
+// i mostri fuori vista non si vedono, e la nebbia non ferma i passi dei giocatori (si va avanti al buio).
+import { db, doc, setDoc, arrayUnion } from '../firebase.js';
 import { undoable } from './annulla.js';
 import { $, vp, S, isGm, grid, on, emit, tools, toast, errMsg, confirmInline, sp } from './stato.js';
 import { toWorld } from './camera.js';
@@ -10,8 +14,17 @@ import { setTool } from './menu.js';
 import { animOn } from './animazioni.js';
 
 let rev = new Set(), revKey = null;
-const revealed = () => { const k = S.fog.cells; if (k !== revKey) { rev = new Set(k); revKey = k; } return rev; };
+const revealed = () => { const k = S.fog.rev; if (k !== revKey) { rev = new Set(k); revKey = k; } return rev; };
 export const fogOn = () => !!S.fog.on;
+const EXPL = ['esplora', 'memoria'];
+export const fogMode = () => (!S.fog.on ? 'spenta' : EXPL.includes(S.fog.mode) ? S.fog.mode : 'mano');
+export const exploring = () => EXPL.includes(fogMode());
+export const isRevealed = k => revealed().has(k);
+// caselle visibili ai giocatori: quelle rivelate dal Master, più quelle esplorate (tolte quelle appena ricoperte)
+function calcRev(skip) {
+  const f = S.fog;
+  f.rev = exploring() && f.seen.length ? Array.from(new Set(f.cells.concat(skip ? f.seen.filter(k => !skip.has(k)) : f.seen))) : f.cells;
+}
 // per i giocatori, finché la nebbia della scena non è arrivata si considera tutto coperto
 const active = () => S.fog.on || (!isGm() && !S.fogLoaded);
 // la casella (colonna, riga) è visibile ai giocatori?
@@ -29,7 +42,7 @@ export function areaVisible(x, y, sz) {
 }
 // tutte le caselle dell'area sono rivelate? (dove un giocatore può lasciare la sua pedina)
 export function areaClear(x, y, sz) {
-  if (!active()) return true;
+  if (!active() || exploring()) return true;
   return cellsOf(x, y, sz).every(k => revealed().has(k));
 }
 // un punto della mappa (pixel) è in una casella rivelata?
@@ -56,11 +69,11 @@ let lastKey = '', lastScene = null, prevCells = null, prevOn = false, raf = 0;
 const fades = new Map();                                    // casella → { t0, rev: true se svelata, false se coperta }
 function renderFog(force) {
   const b = S.board, g = grid(), f = S.fog;
-  const key = [f.on, f.cells.length, f.cells.join(';'), b.w, b.h, g.size, g.ox, g.oy, isGm()].join('|');
+  const key = [f.on, f.rev.length, f.rev.join(';'), b.w, b.h, g.size, g.ox, g.oy, isGm()].join('|');
   if (key === lastKey && !force) return;
   const same = lastScene === S.scene && lastKey !== '' && prevOn && f.on && prevCells;
   lastKey = key; lastScene = S.scene;
-  const cur = new Set(f.cells), now = performance.now();
+  const cur = new Set(f.rev), now = performance.now();
   if (same && animOn()) {
     cur.forEach(c => { if (!prevCells.has(c)) fades.set(c, { t0: now, rev: true }); });
     prevCells.forEach(c => { if (!cur.has(c)) fades.set(c, { t0: now, rev: false }); });
@@ -77,7 +90,7 @@ function drawFog() {
   x.fillStyle = isGm() ? 'rgba(10,10,30,.5)' : '#0b0a08';
   x.fillRect(0, 0, b.w, b.h);
   const cell = c => { const [cx, cy] = c.split(',').map(Number); return [g.ox + cx * g.size, g.oy + cy * g.size, g.size, g.size]; };
-  f.cells.forEach(c => x.clearRect(...cell(c)));
+  f.rev.forEach(c => x.clearRect(...cell(c)));
   const now = performance.now();
   fades.forEach((d, c) => {
     const k = (now - d.t0) / FADE_MS;
@@ -88,15 +101,31 @@ function drawFog() {
   if (fades.size) raf = requestAnimationFrame(drawFog);
 }
 export function setFogData(f) {
-  S.fog = { on: !!(f && f.on), cells: Array.isArray(f && f.cells) ? f.cells : [] };
-  S.fogLoaded = true;
-  renderFog(); renderFogPanel();
-  emit('nebbia');
+  Object.assign(S.fog, { on: !!(f && f.on), cells: Array.isArray(f && f.cells) ? f.cells : [], mode: (f && f.mode) || 'mano' });
+  S.fogLoaded = true; fogChanged();
 }
+export function setSeenData(d) { S.fog.seen = d && Array.isArray(d.c) ? d.c : []; fogChanged(); }
+function fogChanged() { if (paint) return; calcRev(); renderFog(); renderFogPanel(); emit('nebbia'); }
 const fogRef = () => doc(db, ...sp('fog', 'main'));
-async function saveFog(f) {
-  const lab = f.on !== undefined && !f.cells ? (f.on ? 'Accendi la nebbia' : 'Spegni la nebbia') : 'Nebbia';
-  try { await undoable(lab, [fogRef()], () => setDoc(fogRef(), f, { merge: true })); } catch (er) { toast(errMsg(er), true); }
+const seenRef = () => doc(db, ...sp('fog', 'seen'));
+async function saveFog(f, lab, seen) {
+  lab = lab || (f.on !== undefined && !f.cells ? (f.on ? 'Accendi la nebbia' : 'Spegni la nebbia') : 'Nebbia');
+  const refs = seen ? [fogRef(), seenRef()] : [fogRef()];
+  try {
+    await undoable(lab, refs, () => Promise.all([setDoc(fogRef(), f, { merge: true }), seen ? setDoc(seenRef(), { c: seen }) : null]));
+  } catch (er) { toast(errMsg(er), true); }
+}
+// caselle appena esplorate (luci.js): si aggiungono a quelle già viste, anche se due scrivono insieme
+let addQ = new Set(), addT = 0;
+export function addSeen(list) {
+  list.forEach(k => { if (!S.fog.seen.includes(k)) addQ.add(k); });
+  if (!addQ.size || addT) return;
+  addT = setTimeout(() => {
+    const ks = Array.from(addQ); addQ = new Set(); addT = 0;
+    if (!ks.length || !exploring()) return;
+    S.fog.seen = S.fog.seen.concat(ks); fogChanged();                     // subito sullo schermo, senza aspettare il database
+    setDoc(seenRef(), { c: arrayUnion(...ks) }, { merge: true }).catch(er => console.warn('esplorazione', er));
+  }, 300);
 }
 
 /* ---------- pennello (solo Master) ---------- */
@@ -104,7 +133,7 @@ let paint = null;
 function paintDown(e) {
   if (e.button !== 0) return;
   if (!S.fog.on) toast('La nebbia è spenta: accendila dalla scheda «Mappa»');
-  paint = { cells: new Set(S.fog.cells), reveal: S.tool === 'reveal' };
+  paint = { cells: new Set(S.fog.cells), removed: new Set(), reveal: S.tool === 'reveal' };
   vp.setPointerCapture(e.pointerId);
   paintAt(e);
 }
@@ -119,13 +148,17 @@ function paintAt(e) {
     const cc = c + dx, rr = r + dy;
     if (cc < 0 || rr < 0) continue;
     const k = cc + ',' + rr;
-    if (paint.reveal ? !paint.cells.has(k) : paint.cells.has(k)) { changed = true; paint.reveal ? paint.cells.add(k) : paint.cells.delete(k); }
+    if (paint.reveal) { if (!paint.cells.has(k)) { changed = true; paint.cells.add(k); } paint.removed.delete(k); }
+    else if (paint.cells.has(k) || (isRevealed(k) && !paint.removed.has(k))) { changed = true; paint.cells.delete(k); paint.removed.add(k); }
   }
-  if (changed) { S.fog = { on: S.fog.on, cells: Array.from(paint.cells) }; renderFog(true); }
+  if (changed) { S.fog.cells = Array.from(paint.cells); calcRev(paint.removed); renderFog(true); }
 }
 function paintUp() {
   const p = paint; paint = null;
-  if (p) saveFog({ cells: Array.from(p.cells) });
+  if (!p) return;
+  // coprendo zone già esplorate si tolgono anche dalle caselle viste
+  const seen = S.fog.seen.some(k => p.removed.has(k)) ? S.fog.seen.filter(k => !p.removed.has(k)) : null;
+  saveFog({ cells: Array.from(p.cells) }, '', seen);
 }
 // grandezza del pennello: 1, 3×3 o 5×5 (si ricorda nel browser)
 try { $('brush').value = localStorage.getItem('tv_brush') || '3'; } catch (e) { /* niente */ }
@@ -147,10 +180,24 @@ function allCells() {
   for (let c = 0; c < cols; c++) for (let r = 0; r < rows; r++) out.push(c + ',' + r);
   return out;
 }
-function renderFogPanel() { if (isGm()) $('fogOn').checked = !!S.fog.on; }
-$('fogOn').onchange = e => saveFog({ on: e.target.checked, cells: S.fog.cells });
+function renderFogPanel() {
+  if (!isGm()) return;
+  $('fogMode').value = fogMode();
+  $('fogExplRow').hidden = !exploring();
+}
+const NOMI_MODO = { spenta: 'Spegni la nebbia', mano: 'Nebbia a mano', esplora: 'Nebbia: esplorazione', memoria: 'Nebbia: memoria' };
+$('fogMode').onchange = e => {
+  const m = e.target.value;
+  saveFog(m === 'spenta' ? { on: false } : { on: true, mode: m, cells: S.fog.cells }, NOMI_MODO[m]);
+  // l'esplorazione si basa su quello che vedono le pedine: serve la luce dinamica
+  if (EXPL.includes(m) && !(S.board && S.board.dinamica)) {
+    setDoc(doc(db, ...sp('board', 'main')), { dinamica: true }, { merge: true }).catch(er => toast(errMsg(er), true));
+    toast('Ho acceso anche «Luce dinamica e linea di vista»: serve per sapere cosa vedono le pedine');
+  }
+};
 $('fogAllR').onclick = () => saveFog({ cells: allCells() });
-$('fogAllC').onclick = e => { if (confirmInline(e.currentTarget)) saveFog({ cells: [] }); };
+$('fogAllC').onclick = e => { if (confirmInline(e.currentTarget)) saveFog({ cells: [] }, '', S.fog.seen.length ? [] : null); };
+$('fogExplReset').onclick = e => { if (confirmInline(e.currentTarget, 'Azzera?')) saveFog({}, 'Azzera l\'esplorazione', []); };
 
 on('mappa', () => renderFog());
-on('scena', () => { S.fog = { on: false, cells: [] }; S.fogLoaded = false; renderFog(true); });
+on('scena', () => { S.fog = { on: false, cells: [], seen: [], mode: 'mano', rev: [] }; S.fogLoaded = false; renderFog(true); });

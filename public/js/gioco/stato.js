@@ -12,7 +12,7 @@ export const S = {
   user: null, role: null, table: null,
   board: DEFAULT_BOARD, tokens: [], members: [], rolls: [], rollsLoaded: false,
   scene: null, scenes: [],       // scena che si sta guardando (per i giocatori: quella in onda); elenco delle scene (solo Master)
-  fog: { on: false, cells: [] }, // nebbia di guerra della scena: caselle rivelate «colonna,riga»
+  fog: { on: false, cells: [], seen: [], mode: 'mano', rev: [] }, // nebbia di guerra della scena: caselle rivelate «colonna,riga» (rev = rivelate + esplorate)
   walls: [], props: [], draws: [],                     // muri come li vede chi guarda (il Master vede anche le porte segrete)
   cam: { x: 0, y: 0, z: 1 }, fitted: false, selected: null,
   tool: 'move',                  // strumento in uso (vedi menu.js)

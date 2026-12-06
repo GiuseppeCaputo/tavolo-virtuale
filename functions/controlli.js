@@ -81,8 +81,10 @@ export async function muovi(db, uid, data) {
     const board = b.exists ? b.data() : {}, g = Object.assign({}, DEFAULT_GRID, board.grid || {});
     const cols = Math.ceil(((board.w || 1500) - g.ox) / g.size), rows = Math.ceil(((board.h || 1000) - g.oy) / g.size);
     const pc = propCells((await db.collection(base + '/scenes/' + active + '/props').get()).docs.map(p => p.data()), g);
-    // nebbia di guerra: il giocatore non può lasciare le pedine su caselle coperte (tutte devono essere rivelate)
+    // nebbia di guerra: il giocatore non può lasciare le pedine su caselle coperte (tutte devono essere rivelate);
+    // con Esplorazione e Memoria la nebbia si toglie camminando, quindi non ferma i passi
     const f = await db.doc(base + '/scenes/' + active + '/fog/main').get(), fog = f.exists ? f.data() : {};
+    if (fog.mode === 'esplora' || fog.mode === 'memoria') fog.on = false;
     const rev = new Set(Array.isArray(fog.cells) ? fog.cells : []);
     for (const m of list) {
       const p0 = posOf(m.p), nx = p0.x + dx, ny = p0.y + dy, sz = m.p.size || 1;

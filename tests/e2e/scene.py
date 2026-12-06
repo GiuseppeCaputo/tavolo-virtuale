@@ -78,7 +78,7 @@ with sync_playwright() as p:
     B.wait_for_timeout(500)
     print('posizioni di Marco per scena:',db(A)[T+'/tokens/'+tk].get('pos'))
     # nebbia nella Cripta
-    A.click('[data-pane=pMap]'); A.check('#fogOn'); A.wait_for_timeout(1200)
+    A.click('[data-pane=pMap]'); A.select_option('#fogMode','mano'); A.wait_for_timeout(1200)
     print('nebbia accesa: giocatore vede',toks(B),'| scheletro nascosto dalla nebbia:',[ (v['name'],v.get('fogHidden')) for v in col(A,T+'/gmTokens').values()],'| porte visibili al giocatore',B.evaluate("document.querySelectorAll('#wallsLayer .doorbtn').length"))
     # il Master rivela tutto
     A.click('#fogAllR'); A.wait_for_timeout(1500)

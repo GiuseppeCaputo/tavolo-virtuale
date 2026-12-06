@@ -24,11 +24,13 @@ export const limit = n => ({ lim: n });
 export const where = (f, op, v) => ({ wh: [f, op, v] });
 export const serverTimestamp = () => Date.now();
 export const deleteField = () => ({ __del: true });
+export const arrayUnion = (...v) => ({ __union: v });
 export async function getDoc(r){ return snapDoc(r.path); }
 export const getDocFromCache = getDoc;
 export async function getDocs(c){ return snapCol(c.path); }
-export async function setDoc(r, d, o){ DB[r.path] = o && o.merge ? Object.assign({}, DB[r.path], JSON.parse(JSON.stringify(d))) : JSON.parse(JSON.stringify(d)); persist(); }
-const applyUpd = (o, d) => { for (const k in d) { if (d[k] && d[k].__del) { delete o[k]; continue; } const v = JSON.parse(JSON.stringify(d[k])); if (k.includes('.')) { const ps = k.split('.'); let c = o; ps.slice(0, -1).forEach(p => { c[p] = c[p] && typeof c[p] === 'object' ? c[p] : {}; c = c[p]; }); c[ps[ps.length - 1]] = v; } else o[k] = v; } };
+const unions = (cur, d) => { const out = {}; for (const k in d) { const v = d[k]; out[k] = v && v.__union ? (Array.isArray(cur && cur[k]) ? cur[k] : []).concat(v.__union.filter(x => !(cur && Array.isArray(cur[k]) && cur[k].includes(x)))) : v; } return out; };
+export async function setDoc(r, d, o){ DB[r.path] = o && o.merge ? Object.assign({}, DB[r.path], JSON.parse(JSON.stringify(unions(DB[r.path], d)))) : JSON.parse(JSON.stringify(unions(null, d))); persist(); }
+const applyUpd = (o, d) => { for (const k in d) { if (d[k] && d[k].__del) { delete o[k]; continue; } if (d[k] && d[k].__union) { const a = Array.isArray(o[k]) ? o[k] : []; o[k] = a.concat(d[k].__union.filter(x => !a.includes(x))); continue; } const v = JSON.parse(JSON.stringify(d[k])); if (k.includes('.')) { const ps = k.split('.'); let c = o; ps.slice(0, -1).forEach(p => { c[p] = c[p] && typeof c[p] === 'object' ? c[p] : {}; c = c[p]; }); c[ps[ps.length - 1]] = v; } else o[k] = v; } };
 export async function updateDoc(r, d){ if (!(r.path in DB)) throw { code:'not-found', message:'not found' }; applyUpd(DB[r.path], d); persist(); }
 export async function deleteDoc(r){ delete DB[r.path]; persist(); }
 export function writeBatch(){ const ops = []; return {

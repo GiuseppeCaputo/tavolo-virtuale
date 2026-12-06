@@ -269,6 +269,12 @@ service cloud.firestore {
           allow read: if signedIn() && canSee(tid, sid);
           allow create, update: if signedIn() && isGm(tid)
             && (!('cells' in request.resource.data) || (request.resource.data.cells is list && request.resource.data.cells.size() <= 40000));
+          // esplorazione (fog/seen.c): i giocatori aggiungono le caselle che le loro pedine vedono, senza toglierne
+          allow create: if signedIn() && d == 'seen' && canSee(tid, sid) && request.resource.data.keys().hasOnly(['c'])
+            && request.resource.data.c is list && request.resource.data.c.size() <= 40000;
+          allow update: if signedIn() && d == 'seen' && canSee(tid, sid) && request.resource.data.keys().hasOnly(['c'])
+            && request.resource.data.c is list && request.resource.data.c.size() <= 40000
+            && request.resource.data.c.hasAll(resource.data.c);
           // a parte: cancellando non c'è request.resource, e la regola sopra rifiutava (non si potevano eliminare le scene con la nebbia)
           allow delete: if signedIn() && isGm(tid);
         }

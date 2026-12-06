@@ -18,7 +18,7 @@ import { stepField } from './percorso.js';
 import { initLights3D, applyLights3D } from './luci3d.js';
 import { canMove, moveTo, isDown, tokColor } from './pedine.js';
 import { view, barRows } from './barre.js';
-import { pointVisible, segVisible } from './nebbia.js';
+import { pointVisible, segVisible, exploring } from './nebbia.js';
 import { condList } from './condizioni.js';
 import { cleanDs } from './tirimorte.js';
 
@@ -194,7 +194,7 @@ async function buildFloor() {
   const m = S.board, g = grid();
   // finché la nebbia della scena non è arrivata, per i giocatori il pavimento è tutto coperto
   const fogAll = !isGm() && !S.fogLoaded;
-  const key = [m.mapUrl, m.w, m.h, g.size, g.ox, g.oy, isGm(), S.fog.on, fogAll, S.fog.cells.length, S.fog.cells.join(';')].join('|');
+  const key = [m.mapUrl, m.w, m.h, g.size, g.ox, g.oy, isGm(), S.fog.on, fogAll, S.fog.rev.length, S.fog.rev.join(';')].join('|');
   if (key === v3.floorKey) return;
   v3.floorKey = key;
   let img = null;
@@ -223,7 +223,7 @@ function drawFloor(img, fogAll) {
   x.stroke();
   if (fogAll) { x.fillStyle = '#000'; x.fillRect(0, 0, m.w, m.h); }
   else if (S.fog.on) {                           // nebbia di guerra: trasparente per il Master, nera per i giocatori
-    const rev = new Set(S.fog.cells);
+    const rev = new Set(S.fog.rev);
     x.fillStyle = isGm() ? 'rgba(10,10,30,.45)' : '#000';
     const cols = Math.ceil((m.w - g.ox) / g.size), rows = Math.ceil((m.h - g.oy) / g.size);
     for (let cc = 0; cc < cols; cc++) for (let rr = 0; rr < rows; rr++)
@@ -868,7 +868,7 @@ function ping3DTick(now) {
 function moveField(t) {
   const g = grid(), m = S.board, sz = t.size || 1;
   const cols = Math.ceil((m.w - g.ox) / g.size), rows = Math.ceil((m.h - g.oy) / g.size);
-  const fogOn = S.fog.on && !isGm(), rev = fogOn ? new Set(S.fog.cells) : null;   // i giocatori non entrano nella nebbia
+  const fogOn = S.fog.on && !isGm() && !exploring(), rev = fogOn ? new Set(S.fog.cells) : null;   // i giocatori non entrano nella nebbia (con l'esplorazione sì)
   const propsBlock = !isGm();          // per i giocatori gli oggetti di scena sono ostacoli
   const key = [t.id, t.x, t.y, sz, g.size, g.ox, g.oy, cols, rows, JSON.stringify(S.walls || []), fogOn ? S.fog.cells.length + S.fog.cells.join(';') : '', propsBlock ? JSON.stringify(S.props || []) : ''].join('|');
   if (v3.field && v3.field.key === key) return v3.field;

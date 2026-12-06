@@ -204,7 +204,9 @@
       <div class="row"><label style="min-width:0"><input type="checkbox" id="dynOn"> Luce dinamica e linea di vista</label></div>
       <div class="row"><select id="lightLevel" style="flex:1"></select></div>
       <h3>Nebbia di guerra</h3>
-      <div class="row"><label style="min-width:0"><input type="checkbox" id="fogOn"> Attiva la nebbia in questa scena</label></div>
+      <div class="row"><select id="fogMode" style="flex:1" title="A mano: la togli tu col pennello. Esplorazione: si toglie da sola dove le pedine dei giocatori vedono; le zone già viste restano in penombra. Memoria: come Esplorazione, ma le zone già viste restano scoperte. In tutte e due i mostri fuori vista non si vedono.">
+        <option value="spenta">Nebbia spenta</option><option value="mano">Nebbia a mano</option><option value="esplora">Esplorazione</option><option value="memoria">Memoria</option></select></div>
+      <div class="row" id="fogExplRow" hidden><button class="btn" id="fogExplReset" style="flex:1" title="Ricopre tutto quello che i giocatori hanno esplorato (le zone rivelate col pennello restano)">↺ Azzera l'esplorazione</button></div>
       <div class="row"><button class="btn" id="fogAllR" style="flex:1">Rivela tutto</button><button class="btn" id="fogAllC" style="flex:1">Copri tutto</button></div>
     </div>
 

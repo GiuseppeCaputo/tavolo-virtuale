@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
-import { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, collection, addDoc, query, where, deleteField } from 'firebase/firestore';
+import { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, collection, addDoc, query, where, deleteField, arrayUnion } from 'firebase/firestore';
 import { ref, uploadBytes, getBytes, deleteObject } from 'firebase/storage';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -199,6 +199,13 @@ test('nebbia: la scrive e la cancella il Master (eliminare una scena con la nebb
   await assertFails(setDoc(doc(db('p1'), T + '/scenes/S1/fog/f'), { cells: [] }));
   await assertFails(deleteDoc(doc(db('p1'), T + '/scenes/S1/fog/f')));
   await assertSucceeds(deleteDoc(doc(db('gm'), T + '/scenes/S1/fog/f')));
+  // esplorazione: il giocatore aggiunge caselle viste (anche insieme a un altro), ma non ne toglie e non tocca la nebbia del Master
+  await assertSucceeds(setDoc(doc(db('p1'), T + '/scenes/S1/fog/seen'), { c: arrayUnion('1,1', '1,2') }, { merge: true }));
+  await assertSucceeds(setDoc(doc(db('p1'), T + '/scenes/S1/fog/seen'), { c: arrayUnion('2,2') }, { merge: true }));
+  await assertFails(setDoc(doc(db('p1'), T + '/scenes/S1/fog/seen'), { c: ['1,1'] }));
+  await assertFails(setDoc(doc(db('p1'), T + '/scenes/S1/fog/seen'), { c: arrayUnion('3,3'), x: 1 }, { merge: true }));
+  await assertFails(setDoc(doc(db('p1'), T + '/scenes/S1/fog/main'), { cells: arrayUnion('3,3') }, { merge: true }));
+  await assertSucceeds(setDoc(doc(db('gm'), T + '/scenes/S1/fog/seen'), { c: [] }));
 });
 
 test('disegni e ping: ognuno i propri', async () => {

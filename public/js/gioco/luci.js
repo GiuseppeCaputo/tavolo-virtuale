@@ -14,6 +14,7 @@ import { setTool } from './menu.js';
 import { BASSI } from './muristili.js';
 import { areaGeom } from './disegni.js';
 import { geomSegs, inGeom } from './effetti.js';
+import { exploring, fogMode, isRevealed, addSeen } from './nebbia.js';
 
 // sorgenti già pronte (metri di luce intensa e di luce fioca in più), dal Manuale del giocatore 2024
 export const LUCI = {
@@ -119,10 +120,10 @@ const inPoly = (P, x, y) => {
   }
   return inside;
 };
-export function lightAt(px, py) {
+export function lightAt(px, py, dark) {
   const lv = level(); if (lv === 'luminosa') return 1;
   let v = lv === 'fioca' ? .5 : 0;
-  for (const s of sources().concat(darkSources())) {
+  for (const s of sources().concat(dark || darkSources())) {
     const d = Math.hypot(px - s.x, py - s.y), R = s.b + s.d;
     if (d > R || !inPoly(visPoly(s.x, s.y, R + 2), px, py)) continue;
     v = Math.max(v, s.dv ? (lv === 'fioca' ? 1 : .5) : d <= s.b ? 1 : .5);
@@ -195,6 +196,47 @@ function darkDoors() {
   });
 }
 hooks.darkDoors = darkDoors;
+
+/* ---------- esplorazione (nebbia «Esplorazione» o «Memoria»): la nebbia si toglie dove le pedine dei giocatori vedono ---------- */
+// Ogni giocatore controlla le sue pedine, il Master quelle di tutti i giocatori (così si esplora anche se il giocatore
+// non è collegato). Una casella è vista se il suo centro o uno dei quattro punti vicini è in linea di vista e in luce
+// (almeno fioca, scurovisione della pedina compresa). Le caselle viste valgono per tutto il gruppo.
+let exT = 0;
+function explore() {
+  exT = 0;
+  if (!exploring() || !dynOn() || !S.fogLoaded) return;
+  const g = grid(), b = S.board, m = g.size / 1.5, R = Math.hypot(b.w || 1, b.h || 1);
+  const cols = Math.ceil((b.w - g.ox) / g.size), rows = Math.ceil((b.h - g.oy) / g.size);
+  const who = S.tokens.filter(t => (isGm() ? isPlayerTok(t) : t.owner === S.user.uid) && !t.hidden);
+  if (!who.length) return;
+  const fog = fogSegs(), lv = level(), lights = lv === 'buia' ? sources() : null, found = new Set();   // in luce fioca si vede ovunque
+  const offs = [[.5, .5], [.2, .2], [.8, .2], [.2, .8], [.8, .8]];
+  who.forEach(t => {
+    const s = (t.size || 1) * g.size, cx = g.ox + t.x * g.size + s / 2, cy = g.oy + t.y * g.size + s / 2;
+    if (fog && inFog(cx, cy)) return;                                  // dentro una nube non si vede niente
+    const P = visPoly(cx, cy, R, fog), dark = t.scuro > 0 ? [{ x: cx, y: cy, b: 0, d: t.scuro * m, dv: true }] : [];
+    // dove guardare: tutta la vista in una scena luminosa, altrimenti solo vicino alle luci e alla scurovisione
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    P.forEach(([, px, py]) => { x0 = Math.min(x0, px); y0 = Math.min(y0, py); x1 = Math.max(x1, px); y1 = Math.max(y1, py); });
+    if (lights) {   // scena buia: solo vicino alle luci e alla scurovisione
+      let lx0 = Infinity, ly0 = Infinity, lx1 = -Infinity, ly1 = -Infinity;
+      lights.concat(dark).forEach(l => { const r = l.b + l.d; lx0 = Math.min(lx0, l.x - r); ly0 = Math.min(ly0, l.y - r); lx1 = Math.max(lx1, l.x + r); ly1 = Math.max(ly1, l.y + r); });
+      { x0 = Math.max(x0, lx0); y0 = Math.max(y0, ly0); x1 = Math.min(x1, lx1); y1 = Math.min(y1, ly1); }
+    }
+    const c0 = Math.max(0, Math.floor((x0 - g.ox) / g.size)), c1 = Math.min(cols - 1, Math.floor((x1 - g.ox) / g.size));
+    const r0 = Math.max(0, Math.floor((y0 - g.oy) / g.size)), r1 = Math.min(rows - 1, Math.floor((y1 - g.oy) / g.size));
+    for (let c = c0; c <= c1; c++) for (let r = r0; r <= r1; r++) {
+      const k = c + ',' + r; if (found.has(k) || isRevealed(k)) continue;
+      for (const [ox, oy] of offs) {
+        const px = g.ox + (c + ox) * g.size, py = g.oy + (r + oy) * g.size;
+        if (inPoly(P, px, py) && (!lights || lightAt(px, py, dark) >= .25)) { found.add(k); break; }
+      }
+    }
+  });
+  if (found.size) addSeen(Array.from(found));
+}
+const scheduleExplore = () => { if (!exT) exT = setTimeout(explore, 250); };
+['pedine', 'muri', 'oggetti', 'luci', 'mappa', 'nebbia', 'disegni', 'membri'].forEach(ev => on(ev, scheduleExplore));
 hooks.darkTok = darkTok;
 // oscurità piena: per i giocatori nero completo; per il Master leggera, per lavorare sulla mappa
 const DARK = () => isGm() ? .42 : 1;
@@ -253,9 +295,28 @@ function draw() {
     });
     x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(mk, 0, 0);
   }
+  if (!isGm() && exploring()) remembered(x, W, H, k);
   drawMarks(src);
   darkTokens();
   if (hooks.lights3D) hooks.lights3D();                     // la vista 3D usa lo stesso disegno per il pavimento
+}
+// zone già esplorate che ora la pedina non vede (buie o fuori vista): in penombra con Esplorazione, scoperte con Memoria.
+// Si lavora sui pixel del disegno (a risoluzione ridotta): dove è più scuro della penombra lo si schiarisce.
+const PENOMBRA = .7;
+function remembered(x, W, H, k) {
+  const g = grid(), cap = Math.round((fogMode() === 'memoria' ? 0 : PENOMBRA) * 255);
+  const img = x.getImageData(0, 0, W, H), d = img.data, gs = g.size * k, ox = g.ox * k, oy = g.oy * k;
+  const cols = Math.ceil((W - ox) / gs) + 1, rows = Math.ceil((H - oy) / gs) + 1, known = new Uint8Array(cols * rows);
+  for (let c = 0; c < cols; c++) for (let r = 0; r < rows; r++) if (isRevealed(c + ',' + r)) known[r * cols + c] = 1;
+  for (let py = 0; py < H; py++) {
+    const r = Math.floor((py + .5 - oy) / gs); if (r < 0 || r >= rows) continue;
+    for (let px = 0; px < W; px++) {
+      const c = Math.floor((px + .5 - ox) / gs); if (c < 0 || c >= cols || !known[r * cols + c]) continue;
+      const i = (py * W + px) * 4 + 3;
+      if (d[i] > cap) { d[i - 3] = 4; d[i - 2] = 5; d[i - 1] = 10; d[i] = cap; }
+    }
+  }
+  x.putImageData(img, 0, 0);
 }
 // Master: i punti luce (💡), che si cliccano con lo strumento «💡 Luce»
 function drawMarks(src) {
@@ -270,7 +331,7 @@ function drawMarks(src) {
     svgEl(gg, 'text', { 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': g.size * .32 }).textContent = '💡';
   });
 }
-['pedine', 'muri', 'oggetti', 'luci', 'mappa', 'scena', 'disegni'].forEach(ev => on(ev, renderLights));
+['pedine', 'muri', 'oggetti', 'luci', 'mappa', 'scena', 'disegni', 'nebbia'].forEach(ev => on(ev, renderLights));
 
 /* ---------- illuminazione della scena (scheda Mappa) ---------- */
 const lvSel = $('lightLevel'), dynCb = $('dynOn');
