@@ -25,7 +25,7 @@ export const where = (f, op, v) => ({ wh: [f, op, v] });
 export const serverTimestamp = () => Date.now();
 export const deleteField = () => ({ __del: true });
 export const arrayUnion = (...v) => ({ __union: v });
-export async function getDoc(r){ return snapDoc(r.path); }
+export async function getDoc(r){ if (globalThis.__lat) await new Promise(res => setTimeout(res, globalThis.__lat)); return snapDoc(r.path); }   // __lat: ritardo di rete simulato
 export const getDocFromCache = getDoc;
 export async function getDocs(c){ return snapCol(c.path); }
 const unions = (cur, d) => { const out = {}; for (const k in d) { const v = d[k]; out[k] = v && v.__union ? (Array.isArray(cur && cur[k]) ? cur[k] : []).concat(v.__union.filter(x => !(cur && Array.isArray(cur[k]) && cur[k].includes(x)))) : v; } return out; };

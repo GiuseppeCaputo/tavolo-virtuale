@@ -114,7 +114,17 @@ async function up() {
     if (o.toggle) sel[o.hit[0]].delete(o.hit[1]);          // tocco su un elemento già scelto: lo toglie
     refresh(); return;
   }
-  await moveSel(o.dc, o.dr);
+  // come con «Sposta»: le pedine restano subito dove sono state lasciate, mentre il salvataggio (che prima legge lo stato
+  // per poterlo annullare) viaggia in rete; senza questo, un ridisegno nel frattempo le riportava indietro per un attimo
+  const moved = [...sel.tok].map(id => S.tokens.find(t => t.id === id)).filter(Boolean);
+  const done = moveSel(o.dc, o.dr);
+  moved.forEach(t => {
+    t.x = Math.max(0, t.x + o.dc); t.y = Math.max(0, t.y + o.dr);
+    const el = $('tokens').querySelector('[data-id="' + t.id + '"]');
+    if (el) { el.dataset.cx = t.x; el.dataset.cy = t.y; }
+  });
+  renderTokens();
+  await done;
 }
 async function moveSel(dc, dr) {
   const g = grid(), toks = [...sel.tok].map(id => S.tokens.find(t => t.id === id)).filter(Boolean);
