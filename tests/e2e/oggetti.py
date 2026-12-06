@@ -78,6 +78,10 @@ with sync_playwright() as p:
       let n=0;g.traverse(o=>{if(o.isSkinnedMesh){n++;o.skeleton.update();}});const b=new T.Box3();g.traverse(o=>{if(o.isMesh){o.geometry.computeBoundingBox();const bb=o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld);b.union(bb)}});
       return [n, +(b.max.y-b.min.y).toFixed(2)]})""")
     print('forziere in 3D: mesh con ossa, altezza',fz); A.screenshot(path=OUT+'o_3d.png'); assert fz[0]>=1 and fz[1]>.3
+    # la lanterna ha la sua fiamma animata (fiamme3d.js); il tempo delle fiamme avanza
+    fl=A.evaluate("""import('/js/gioco/modelli3d.js').then(m=>{const g=m.v3.propGrp.children.find(c=>Math.abs(c.position.x-825*m.k3())<.01);if(!g)return null;let n=0,t=0;g.traverse(o=>{if(o.isMesh&&o.material&&o.material.isShaderMaterial&&o.material.uniforms.uTime){n++;t=o.material.uniforms.uTime.value}});return [n,t]})""")
+    A.wait_for_timeout(400); fl2=A.evaluate("import('/js/gioco/modelli3d.js').then(m=>{let t=0;m.v3.propGrp.traverse(o=>{if(o.isMesh&&o.material&&o.material.isShaderMaterial&&o.material.uniforms.uTime)t=o.material.uniforms.uTime.value});return t})")
+    print('lanterna: fiamme',fl,'| tempo poi',round(fl2,2)); assert fl and fl[0]==1
     # tiro contro la morte dal sottomenu dei pallini (il giocatore sulla sua pedina): d20 e contatore aggiornato da solo
     B.click('.token', button='right'); B.wait_for_timeout(300); B.click('#tokMenu .tmItem[data-cat=ds]'); B.wait_for_timeout(300); B.click('#tokSub .dsRoll'); B.wait_for_timeout(1500)
     msg=B.inner_text('#toast'); ds=B.evaluate("Object.entries(JSON.parse(localStorage.fakeDb)).filter(([k])=>k.includes('/tokens/')).map(([k,v])=>v.ds||null)")

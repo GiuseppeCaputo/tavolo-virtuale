@@ -15,7 +15,8 @@ import { fxOf, fxTile } from './effetti.js';
 import { fxParticles, fxTick3d, softEdgeTex, fxFloorMat } from './fx3d.js';
 import { animOn } from './animazioni.js';
 import { stepField } from './percorso.js';
-import { initLights3D, applyLights3D } from './luci3d.js';
+import { initLights3D, applyLights3D, flickerLights3D } from './luci3d.js';
+import { tickFlames } from './fiamme3d.js';
 import { canMove, moveTo, isDown, tokColor } from './pedine.js';
 import { view, barRows } from './barre.js';
 import { pointVisible, segVisible, exploring } from './nebbia.js';
@@ -483,10 +484,9 @@ function loop3D(now) {
     s.pivot.position.set(Math.sin(s.yaw) * off, 0.06 + 0.012 * f, Math.cos(s.yaw) * off);
     s.pivot.scale.setScalar(sc);
   });
-  if (v3.flames && v3.flames.length) {          // fiamme che tremolano
-    const tt = now / 1000;
-    v3.flames.forEach(f => { const ph = f.userData.flame, s = 1 + .18 * Math.sin(tt * 11 + ph) + .1 * Math.sin(tt * 23 + ph * 2); f.scale.set(1 / Math.sqrt(s), s, 1 / Math.sqrt(s)); });
-  }
+  // fiamme e luci del fuoco che tremolano (ferme con le animazioni spente)
+  if (animOn()) { v3.fireT = (v3.fireT || 0) + Math.min(dt, .1); tickFlames(v3.fireT); }
+  flickerLights3D(animOn() ? v3.fireT : null);
   (v3.slidingDoors || []).forEach(p => {            // porte che scorrono
     const d = p.userData.slide - p.position.x;
     if (Math.abs(d) > .001) p.position.x += d * Math.min(1, dt * 4); else p.position.x = p.userData.slide;

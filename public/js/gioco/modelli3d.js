@@ -2,6 +2,7 @@
 // nessun file da scaricare. Portati dal vecchio Tavolo D&D. Li usa vista3d.js.
 import { grid } from './stato.js';
 import { MODELLI } from './catalogo3d.js';
+import { FUOCO, flameSpots, makeFlame } from './fiamme3d.js';
 
 // stato della vista 3D, condiviso con vista3d.js
 export const WALL_H = 3, WALL_T = 0.2, EYE = 1.6;
@@ -185,15 +186,7 @@ export function seeded(str) { let h = 2166136261; for (const ch of String(str)) 
 
 // ingombro visto dall'alto in metri [larghezza x, profondità z], forma ('c' = rotonda) e se ha un lato frontale (+z)
 
-function flame(G, x, y, z, s) {      // fiamma a due strati che tremola (animata nel ciclo di disegno)
-  const T = v3.T;
-  const outer = new T.Mesh(new T.ConeGeometry(.09 * s, .32 * s, 10, 1, true), new T.MeshBasicMaterial({ color: 0xff7a1a, transparent: true, opacity: .75, blending: T.AdditiveBlending, depthWrite: false }));
-  const inner = new T.Mesh(new T.ConeGeometry(.05 * s, .2 * s, 8, 1, true), new T.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: .9, blending: T.AdditiveBlending, depthWrite: false }));
-  outer.position.set(x, y + .16 * s, z); inner.position.set(x, y + .1 * s, z);
-  G.add(outer, inner);
-  outer.userData.flame = Math.random() * 10; inner.userData.flame = Math.random() * 10;
-  v3.flames.push(outer, inner);
-}
+function flame(G, x, y, z, s) { G.add(makeFlame(v3.T, x, y, z, .3 * s)); }    // fiamma animata (fiamme3d.js)
 
 /* ---------- modelli 3D dei pacchetti (public/modelli, preparati da strumenti/modelli3d) ---------- */
 const MOD = Object.fromEntries(MODELLI.map(m => [m.id, m]));
@@ -216,7 +209,14 @@ export function loadModel(id) {
 // oggetto da un pacchetto: il gruppo c'è subito, il modello arriva appena scaricato (se non arriva, resta un segnaposto)
 function buildModel(o, lift) {
   const T = v3.T, G = new T.Group(), md = MOD[o.k];
-  loadModel(o.k).then(sc => G.add(sc.userData.skin ? skClone(sc) : sc.clone(true)), () => {
+  loadModel(o.k).then(sc => {
+    G.add(sc.userData.skin ? skClone(sc) : sc.clone(true));
+    // oggetti col fuoco: fiamme animate sulle candele / nella torcia / sulla legna (posizioni calcolate una volta per modello)
+    if (FUOCO[o.k]) {
+      if (!sc.userData.flames) sc.userData.flames = flameSpots(v3.T, sc, FUOCO[o.k]);
+      sc.userData.flames.forEach(([x, y, z, h, w], i) => G.add(makeFlame(v3.T, x, y, z, h, ((o.id || '').charCodeAt(0) || 0) * .13 + i * .37, w)));
+    }
+  }, () => {
     G.add(new T.Mesh(new T.BoxGeometry(md.foot[0], Math.max(.1, md.h - md.y), md.foot[1]), new T.MeshStandardMaterial({ color: 0x6b5a44, roughness: .9 })));
     G.children[0].position.y = md.y + (md.h - md.y) / 2;
   });

@@ -90,16 +90,25 @@ export function applyLights3D(force) {
     if (p.userData.sk === sk && !force) return;
     if (p.castShadow && p.userData.sk !== sk) shadowDirty = true;
     p.userData.sk = sk;
-    if (!s) { p.intensity = 0; if (fl) fl.intensity = 0; return; }
+    if (!s) { p.intensity = p.userData.I = 0; if (fl) fl.intensity = fl.userData.I = 0; return; }
     const I = 2.2 + s.b * 0.8 + (s.R - s.b) * 0.25;
-    p.position.set(s.x, s.y, s.z); p.distance = s.R * 1.05; p.intensity = fl ? I * .8 : I;
+    p.position.set(s.x, s.y, s.z); p.distance = s.R * 1.05; p.intensity = p.userData.I = fl ? I * .8 : I;
+    p.userData.fire = s.id[0] === 'p' || s.id[0] === 't';             // fiamme (oggetti, torce delle pedine): tremolano
     if (p.castShadow) p.shadow.camera.far = s.R * 1.1;
-    if (fl) { fl.position.set(s.x, s.y, s.z); fl.distance = s.R * .75; fl.intensity = I * .3; }
+    if (fl) { fl.position.set(s.x, s.y, s.z); fl.distance = s.R * .75; fl.intensity = fl.userData.I = I * .3; fl.userData.fire = p.userData.fire; }
   });
   if (wantSh && shadowDirty) v3.renderer.shadowMap.needsUpdate = true;
   // sagome: come in 2D (mostri e PNG al buio o fuori vista, chiunque dentro o dietro la nebbia)
   Object.entries(v3.standees || {}).forEach(([id, st]) => {
     const t = S.tokens.find(x => x.id === id); if (t) st.grp.visible = !tokHidden(t);
+  });
+}
+// luci del fuoco che tremolano appena (solo l'intensità: le ombre non si rifanno); t = null: ferme
+export function flickerLights3D(t) {
+  if (!v3.pts) return;
+  v3.pts.concat(v3.fills || []).forEach((p, i) => {
+    if (p.userData.I === undefined) return;
+    p.intensity = t === null || !p.userData.fire ? p.userData.I : p.userData.I * (1 + .06 * Math.sin(t * 7.3 + i * 1.7) + .04 * Math.sin(t * 13.1 + i * 2.9) + .03 * Math.sin(t * 23.7 + i));
   });
 }
 hooks.lights3D = () => { v3.lightTexDirty = true; applyLights3D(true); };
