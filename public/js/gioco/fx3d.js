@@ -235,7 +235,7 @@ export function fxParticles(T, fx, geo, k, cw, cell, phone) {
 
 // da chiamare a ogni fotogramma della vista 3D (con le animazioni spente il tempo si ferma e tutto resta fermo)
 export function fxTick3d(dt, now, cam) {
-  const d = animOn() ? dt : 0;
+  const d = animOn('fx') ? dt : 0;
   uT.value += d;
   live.forEach(g => {
     let o = g; while (o.parent) o = o.parent;

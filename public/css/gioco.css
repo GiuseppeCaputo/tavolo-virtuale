@@ -285,7 +285,7 @@ input[type=color]{width:42px;height:32px;padding:0;border:1px solid var(--line);
 #c3d{position:absolute;left:0;top:0;display:none !important;cursor:grab;touch-action:none;pointer-events:auto}
 #viewport.mode3d #c3d{display:block !important}   /* !important: la libreria 3D imposta da sola display:block */
 #viewport.mode3d #world,#viewport.mode3d #emptyMap{display:none !important}
-#viewport.mode3d #toolbar > *:not(#view3dBtn):not(#backLink):not(#shBtn):not(.v3Only):not(#railBtn){display:none !important}
+#viewport.mode3d #toolbar > *:not(#view3dBtn):not(#backLink):not(#shBtn):not(.v3Only):not(#railBtn):not(#setBtn):not(#cbBtn.live){display:none !important}   /* in 3D: si guarda e si gioca (⚔ solo durante un combattimento) */
 #viewport:not(.mode3d) #toolbar > .v3Only{display:none !important}   /* telecamera e barre: solo in 3D */
 #viewSel{width:auto;max-width:220px}
 #railBtn,#undoBtn,#redoBtn{display:none !important}   /* solo telefono (vedi in fondo); sul PC Ctrl+Z / Ctrl+Y */
@@ -959,3 +959,38 @@ body.noanim #drawsLayer .draw.fxIn,body.noanim #tokens .token.areaHit{animation:
 .mbtn{flex:1;background:var(--panel2);border:1px solid var(--line);color:var(--ink);border-radius:7px;padding:4px 6px;font-size:12px;cursor:pointer;white-space:nowrap}
 .mbtn:hover{border-color:var(--gold)}
 .mbtn.on{background:var(--gold);color:#1a1611;border-color:var(--gold)}
+/* ---------- ⚙️ Impostazioni (impostazioni.js) ---------- */
+.setWin{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px}
+.setWin[hidden]{display:none}
+.setBox{background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.5);width:min(620px,100%);max-height:min(560px,100%);display:grid;grid-template-columns:170px 1fr;overflow:hidden}
+.setNav{border-right:1px solid var(--line);padding:12px 8px;display:flex;flex-direction:column;gap:2px;background:var(--panel2)}
+.setTitle{font-weight:700;padding:2px 8px 10px}
+.setNav button{all:unset;cursor:pointer;padding:7px 10px;border-radius:7px;color:var(--muted)}
+.setNav button:hover{color:var(--text)}
+.setNav button.on{background:var(--bg);color:var(--text)}
+.setBody{position:relative;padding:14px 18px;overflow-y:auto}
+.setBody h3{margin:0 0 10px}
+.setX{all:unset;position:absolute;right:12px;top:10px;cursor:pointer;color:var(--muted);font-size:16px}
+.setRow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
+.setRow input[type=range]{width:180px}
+.setBody .mi.tog{display:flex;align-items:center;gap:10px;padding:9px 4px;cursor:pointer;border-bottom:1px solid var(--line);border-radius:0}
+.setBody .mi.tog:hover{background:var(--panel2)}
+.setBody .mi.tog.dim{opacity:.45}
+.setBody .mi.tog.on{color:var(--text);background:none}
+.setSub{padding-left:22px}
+.setKeys{width:100%;border-collapse:collapse;font-size:13px}
+.setKeys td{padding:6px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+.setKeys td:first-child{white-space:nowrap;color:var(--gold);padding-right:14px}
+@media (max-width:620px){.setBox{grid-template-columns:1fr;max-height:100%}.setNav{flex-direction:row;flex-wrap:wrap;border-right:0;border-bottom:1px solid var(--line)}.setTitle{width:100%;padding-bottom:4px}}
+body.noanimfx #drawsLayer .draw.fxIn{animation:none}
+/* schede a destra: piccolo spazio prima di quelle solo del Master */
+#tabs .tab.tabSep{margin-left:10px}
+#tabs .tab.tabSep::before{content:'';position:absolute;left:-6px;top:25%;bottom:25%;width:1px;background:var(--line)}
+/* scheda Mappa: sezioni a scomparsa */
+#pMap details.mapSec{border-bottom:1px solid var(--line);padding:2px 0}
+#pMap details.mapSec > summary{cursor:pointer;font-weight:700;padding:9px 2px;list-style:none;display:flex;justify-content:space-between}
+#pMap details.mapSec > summary::-webkit-details-marker{display:none}
+#pMap details.mapSec > summary::after{content:'▸';color:var(--muted)}
+#pMap details.mapSec[open] > summary::after{content:'▾'}
+#pMap details.mapSec[open]{padding-bottom:10px}
+#pMap details.mapSec h4{margin:10px 0 4px;font-size:13px;color:var(--muted)}

@@ -28,6 +28,8 @@ with sync_playwright() as p:
     def col(pg,c): return pg.evaluate("Object.entries(JSON.parse(localStorage.fakeDb)).filter(([k])=>k.split('/').slice(-2,-1)[0]==='%s').map(([k,v])=>Object.assign({_id:k.split('/').pop()},v))"%c)
     def toks(pg): return pg.evaluate("[...document.querySelectorAll('#tokens .token')].map(e=>[e.querySelector('.nm').textContent, e.querySelector('.bars').innerText.replace(/\\n/g,' | '), e.classList.contains('hiddenTok')])")
     def pick(pg,sel,g):
+        if g=='view':   # nomi e barre: ora nelle ⚙️ Impostazioni → Mappa
+            pg.click('#setBtn'); pg.click('.setNav [data-s=map]'); pg.click(sel); pg.wait_for_timeout(150); pg.click('#setX'); return
         pg.click('#toolBtn'); pg.wait_for_timeout(100)
         if not pg.is_visible(sel): pg.click('.mgrp[data-g=%s] .mhead'%g)
         pg.click(sel); pg.wait_for_timeout(150)

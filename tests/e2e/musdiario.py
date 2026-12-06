@@ -56,12 +56,15 @@ with sync_playwright() as p:
     if B.is_visible('#audioUnlock'): print('giocatore: chiede di attivare l\'audio'); B.click('#audioUnlock'); B.wait_for_timeout(800)
     st=B.evaluate("import('/js/gioco/stato.js').then(s=>s.hooks.audioState())"); print('giocatore suona:',st); assert st['m'] and not st['m']['paused'] and st['m']['t']>0
     # volume personale
-    B.click('#audioBtn'); B.wait_for_timeout(150); assert B.is_visible('#audioPop')
+    B.click('#setBtn'); B.click('.setNav [data-s=audio]'); B.wait_for_timeout(150); assert B.is_visible('#volM')
     print('popup:',B.inner_text('#apNow').replace('\n',' | ')); assert 'locanda' in B.inner_text('#apNow').lower()
     B.evaluate("(()=>{const r=document.getElementById('volM');r.value=20;r.dispatchEvent(new Event('input'))})()"); B.wait_for_timeout(1700)
     v=B.evaluate("import('/js/gioco/stato.js').then(s=>s.hooks.audioState().m.vol)"); print('volume musica al 20%:',round(v,2)); assert abs(v-.2)<.03
     B.check('#volMute'); B.wait_for_timeout(100); assert B.evaluate("import('/js/gioco/stato.js').then(s=>s.hooks.audioState().m.vol)")==0; B.uncheck('#volMute')
-    B.mouse.click(600,700); B.wait_for_timeout(100)
+    B.click('#setX'); B.wait_for_timeout(100)
+    # 🔊 in alto: silenzia e riattiva con un clic
+    B.click('#audioBtn'); B.wait_for_timeout(100); assert B.evaluate("import('/js/gioco/stato.js').then(s=>s.hooks.audioState().m.vol)")==0 and B.inner_text('#audioBtn')=='🔇'
+    B.click('#audioBtn'); B.wait_for_timeout(1700); assert B.evaluate("import('/js/gioco/stato.js').then(s=>s.hooks.audioState().m.vol)")>0
     # pausa e ripresa con lo stesso pulsante
     A.click('#muPlayM'); A.wait_for_timeout(800)
     st=B.evaluate("import('/js/gioco/stato.js').then(s=>s.hooks.audioState())"); print('in pausa:',st['m']['paused']); assert st['m']['paused'] and A.inner_text('#muPlayM')=='▶'

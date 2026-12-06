@@ -88,7 +88,7 @@ with sync_playwright() as p:
     print('colore:',B.evaluate("getComputedStyle(document.querySelector('#shWin .shCharge')).borderTopColor"))
     B.evaluate("document.querySelector('#shWin .shBody').scrollTop=99999"); B.wait_for_timeout(200); B.screenshot(path=OUT+'sp_main.png')
     # tema
-    B.click('#themeBtn'); B.wait_for_timeout(300); print('tema sito:',B.evaluate("document.documentElement.dataset.theme"),B.get_attribute('#themeBtn','title'))
+    B.click('#setBtn'); B.click('.setNav [data-s=look]'); B.select_option('#themeSel','light'); B.click('#setX'); B.wait_for_timeout(300); print('tema sito:',B.evaluate("document.documentElement.dataset.theme"))
     B.screenshot(path=OUT+'th_light.png')
     B.click('#shTheme'); B.wait_for_timeout(200); B.click('#shTheme'); B.wait_for_timeout(300); print('tema scheda:',B.evaluate("document.getElementById('shWin').dataset.theme"))
     B.screenshot(path=OUT+'th_mix.png')

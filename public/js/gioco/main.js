@@ -30,13 +30,12 @@ import { startChat } from './chat.js';
 import { startHandouts } from './dispense.js';
 import { startMusic } from './musica.js';
 import { startDiary } from './diario.js';
-import { bindThemeButton } from '../tema.js';
+import './impostazioni.js';
 import { initSidePanel, initRail, initSideFull } from './pannello.js';
 
 initSidePanel();
 initRail();
 initSideFull();
-bindThemeButton(document.getElementById('themeBtn'));
 
 if (!tid) location.replace('index.html');
 onAuthStateChanged(auth, async u => {

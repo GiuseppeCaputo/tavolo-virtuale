@@ -88,16 +88,6 @@
               <div class="mopt" id="brushRow" title="Quante caselle tocca il pennello"><span>Grandezza</span><button data-v="1">1</button><button data-v="3">3×3</button><button data-v="5">5×5</button><input type="hidden" id="brush" value="3"></div>
             </div>
           </div>
-          <div class="mgrp" data-g="view">
-            <div class="mhead">👁 Mostra / nascondi <span class="chev">▸</span></div>
-            <div class="mbody">
-              <div class="mi tog" id="namesBtn"><span class="chk"></span>🏷 Nomi sotto le pedine</div>
-              <div class="mi tog" id="bars2dBtn"><span class="chk"></span>📊 Barre sopra le pedine</div>
-              <div class="mi tog gmOnly" id="hidBars2dBtn"><span class="chk"></span>🙈 Barre invisibili (solo Master)</div>
-              <div class="mi tog" id="animBtn" title="Pedine che camminano, numeri dei danni…"><span class="chk"></span>✨ Animazioni</div>
-              <div class="mlabel">Valgono solo per te</div>
-            </div>
-          </div>
         </div>
       </div>
       <span class="tb gmOnly" id="cbBtn" hidden title="Combattimento: iniziativa e turni">⚔ Combattimento</span>
@@ -106,11 +96,10 @@
       <!-- solo in 3D: da quale pedina guardare (Master: anche la telecamera libera) e barre sopra le pedine -->
       <span class="selWrap v3Only" data-ic="🎥"><select class="tb" id="viewSel" title="Da quale pedina guardare"></select></span>
       <span class="tb v3Only gmOnly noPhone" id="build3dBtn" hidden title="Costruisci: aggiungi, sposta e ruota gli oggetti di scena direttamente in 3D">🏗️ Costruisci</span>
-      <span class="tb v3Only" id="bars3dBtn" title="Barre sopra le pedine (solo per te)">📊</span>
-      <span class="tb v3Only gmOnly" id="hidBars3dBtn" hidden title="Barre invisibili: mostrale o nascondile (solo per te, Master)">🙈</span>
       <span class="tb gmOnly dim" id="undoBtn" hidden title="Annulla (Ctrl+Z)">↶ Annulla</span>
       <span class="tb gmOnly dim" id="redoBtn" hidden title="Ripeti (Ctrl+Y)">↷ Ripeti</span>
-      <span class="tb" id="audioBtn" title="Musica e suoni: il tuo volume">🔊</span>
+      <span class="tb" id="audioBtn" title="Silenzia o riattiva musica e suoni (i volumi sono nelle ⚙️ Impostazioni)">🔊</span>
+      <span class="tb" id="setBtn" title="Impostazioni: tema, nomi e barre, animazioni, volumi, comandi (valgono solo per te)">⚙️</span>
     </div>
     <div id="propPanel" hidden>
       <div class="ppT">🏺 Oggetti di scena<button class="cbIcon" id="ppClose" title="Chiudi: torna a Sposta">✕</button></div>
@@ -134,7 +123,6 @@
   <div id="people" title="Al tavolo: pallino verde = in linea"></div>
   <aside id="side">
     <div id="head">
-      <button class="cbIcon" id="themeBtn" style="float:right">🌙</button>
       <button class="cbIcon" id="sideFullBtn" title="Pannello a tutto schermo" hidden>⤢</button>
       <h1 id="tableName">⚔ …</h1>
     </div>
@@ -146,10 +134,10 @@
       <div class="tab" data-pane="pChat" title="Chat"><span class="ti">💬</span><span class="tl">Chat</span><b class="tabBadge" id="chatBadge" hidden></b></div>
       <div class="tab" data-pane="pTok" title="Pedine"><span class="ti">♟️</span><span class="tl">Pedine</span></div>
       <div class="tab" data-pane="pDiary" title="Diario"><span class="ti">📖</span><span class="tl">Diario</span></div>
-      <div class="tab gmOnly" data-pane="pMap" hidden title="Mappa"><span class="ti">🗺️</span><span class="tl">Mappa</span></div>
+      <div class="tab" data-pane="pNotes" title="Note"><span class="ti">📝</span><span class="tl">Note</span></div>
+      <div class="tab gmOnly tabSep" data-pane="pMap" hidden title="Mappa"><span class="ti">🗺️</span><span class="tl">Mappa</span></div>
       <div class="tab gmOnly" data-pane="pBest" hidden title="Bestiario"><span class="ti">🐉</span><span class="tl">Bestiario</span></div>
       <div class="tab gmOnly" data-pane="pMusic" hidden title="Musica"><span class="ti">🎵</span><span class="tl">Musica</span></div>
-      <div class="tab" data-pane="pNotes" title="Note"><span class="ti">📝</span><span class="tl">Note</span></div>
     </div>
 
     <!-- DADI -->
@@ -183,32 +171,37 @@
 
     <!-- MAPPA (Master) -->
     <div class="pane" id="pMap">
-      <h3>Scene</h3>
+      <!-- sezioni a scomparsa: resta aperta l'ultima usata (mappa.js, tv_mapsec) -->
+      <details class="mapSec" data-k="scene"><summary>🎬 Scene</summary>
       <div id="sceneList"></div>
       <div class="row"><input type="text" id="newSceneName" maxlength="40" placeholder="Nome nuova scena (es. Cripta)"><button class="btn pri" id="addSceneBtn">＋ Crea</button></div>
       <div class="row"><label style="min-width:0"><input type="checkbox" id="copyMap"> Usa la stessa mappa della scena attuale</label></div>
       <div class="row"><input type="text" id="renameScene" maxlength="40" placeholder="Rinomina la scena"><button class="btn" id="renameBtn">Rinomina</button></div>
       <div class="row"><button class="btn" id="sceneUp" title="Sposta su">↑</button><button class="btn" id="sceneDown" title="Sposta giù">↓</button><button class="btn danger" id="delScene" style="margin-left:auto">Elimina questa scena</button></div>
-      <h3>Immagine della mappa</h3>
+      </details>
+      <details class="mapSec" data-k="img"><summary>🖼️ Immagine e griglia</summary>
       <div class="row"><input type="file" id="mapFile" accept="image/*"></div>
       <div class="row"><button class="btn danger" id="mapDel" hidden>Rimuovi mappa</button></div>
       <p class="small muted" id="mapState"></p>
-      <h3>Griglia</h3>
+      <h4>Griglia</h4>
       <div class="row"><label>Cella (px)</label><input type="number" id="gSize" min="10" max="500"></div>
       <div class="row"><label>Spost. X</label><input type="number" id="gOx" min="0"><label style="min-width:0">Y</label><input type="number" id="gOy" min="0"></div>
       <div class="row"><label style="min-width:0"><input type="checkbox" id="gShow"> Mostra la griglia</label></div>
-      <h3>Senza immagine</h3>
+      <h4>Senza immagine</h4>
       <div class="row"><label>Misure (px)</label><input type="number" id="gW" placeholder="larg."><input type="number" id="gH" placeholder="alt."><button class="btn" id="gWHBtn">OK</button></div>
       <p class="small muted">Una casella della griglia vale 1,5 m (regole 2024).</p>
-      <h3>Illuminazione</h3>
+      </details>
+      <details class="mapSec" data-k="luce"><summary>💡 Luce</summary>
       <div class="row"><label style="min-width:0"><input type="checkbox" id="dynOn"> Luce dinamica e linea di vista</label></div>
       <div class="row"><label style="min-width:0" title="Ogni giocatore vede anche quello che vedono le pedine dei compagni, mostri compresi. Spenta: ognuno vede solo con gli occhi della sua pedina."><input type="checkbox" id="sharedOn"> Vista condivisa tra i giocatori</label></div>
       <div class="row"><select id="lightLevel" style="flex:1"></select></div>
-      <h3>Nebbia di guerra</h3>
+      </details>
+      <details class="mapSec" data-k="fog"><summary>🌫 Nebbia di guerra</summary>
       <div class="row"><select id="fogMode" style="flex:1" title="A mano: la togli tu col pennello. Esplorazione: si toglie da sola dove le pedine dei giocatori vedono; le zone già viste restano in penombra. Memoria: come Esplorazione, ma le zone già viste restano scoperte. In tutte e due i mostri fuori vista non si vedono.">
         <option value="spenta">Nebbia spenta</option><option value="mano">Nebbia a mano</option><option value="esplora">Esplorazione</option><option value="memoria">Memoria</option></select></div>
       <div class="row" id="fogExplRow" hidden><button class="btn" id="fogExplReset" style="flex:1" title="Ricopre tutto quello che i giocatori hanno esplorato (le zone rivelate col pennello restano)">↺ Azzera l'esplorazione</button></div>
       <div class="row"><button class="btn" id="fogAllR" style="flex:1">Rivela tutto</button><button class="btn" id="fogAllC" style="flex:1">Copri tutto</button></div>
+      </details>
     </div>
 
     <!-- NOTE (Master) -->
@@ -330,12 +323,63 @@
 </div></div>
 <script type="module" src="js/gioco/main.js"></script>
 <script type="module" src="js/versione.js"></script>
-<!-- volume personale di musica, ambiente ed effetti (musica.js) -->
-<div id="audioPop" class="audioPop" hidden>
-  <div class="apNow" id="apNow"></div>
-  <label>🎵 Musica <input type="range" id="volM" min="0" max="100"></label>
-  <label>🌧 Ambiente <input type="range" id="volA" min="0" max="100"></label>
-  <label class="apMute"><input type="checkbox" id="volMute"> Silenzia tutto</label>
+<!-- impostazioni personali (impostazioni.js): valgono solo per chi le sceglie, in questo browser -->
+<div id="setWin" class="setWin" hidden>
+  <div class="setBox" role="dialog" aria-label="Impostazioni">
+    <nav class="setNav">
+      <div class="setTitle">⚙️ Impostazioni</div>
+      <button data-s="look" class="on">🎨 Aspetto</button>
+      <button data-s="map">🗺️ Mappa</button>
+      <button data-s="anim">✨ Animazioni</button>
+      <button data-s="audio">🔊 Audio</button>
+      <button data-s="keys">⌨️ Comandi</button>
+    </nav>
+    <div class="setBody">
+      <button class="setX" id="setX" title="Chiudi (Esc)">✕</button>
+      <section data-s="look">
+        <h3>Aspetto</h3>
+        <label class="setRow">Tema <select id="themeSel"><option value="dark">🌙 Scuro</option><option value="light">☀️ Chiaro</option><option value="auto">🌗 Come il sistema</option></select></label>
+      </section>
+      <section data-s="map" hidden>
+        <h3>Mappa</h3>
+        <div class="mi tog" id="namesBtn"><span class="chk"></span>🏷 Nomi sotto le pedine</div>
+        <div class="mi tog" id="bars2dBtn"><span class="chk"></span>📊 Barre sopra le pedine (2D e 3D)</div>
+        <div class="mi tog gmOnly" id="hidBars2dBtn"><span class="chk"></span>🙈 Barre invisibili ai giocatori (le vedi solo tu)</div>
+      </section>
+      <section data-s="anim" hidden>
+        <h3>Animazioni</h3>
+        <div class="mi tog" id="animBtn"><span class="chk"></span>✨ Animazioni (tutte)</div>
+        <div class="setSub">
+          <div class="mi tog" id="animFxBtn"><span class="chk"></span>🔥 Effetti animati delle aree (fuoco, fulmini, nebbia…)</div>
+          <div class="mi tog" id="animFireBtn"><span class="chk"></span>🕯 Fiamme e luci che tremolano (3D)</div>
+        </div>
+        <p class="small muted">Con «tutte» spento si fermano anche le pedine che camminano, i numeri dei danni e gli avvisi del turno.</p>
+      </section>
+      <section data-s="audio" hidden>
+        <h3>Audio</h3>
+        <div class="apNow" id="apNow"></div>
+        <label class="setRow">🎵 Musica <input type="range" id="volM" min="0" max="100"></label>
+        <label class="setRow">🌧 Ambiente <input type="range" id="volA" min="0" max="100"></label>
+        <label class="setRow apMute"><span><input type="checkbox" id="volMute"> Silenzia tutto</span></label>
+        <p class="small muted">Anche col pulsante 🔊 in alto.</p>
+      </section>
+      <section data-s="keys" hidden>
+        <h3>Comandi</h3>
+        <table class="setKeys">
+          <tr><td>W A S D, frecce</td><td>Muovi la vista (in 3D: cammina)</td></tr>
+          <tr><td>Rotella</td><td>Zoom</td></tr>
+          <tr><td>Tieni premuto</td><td>📍 Ping sulla mappa</td></tr>
+          <tr><td>Tasto destro sulla pedina</td><td>Menu della pedina</td></tr>
+          <tr><td>Esc</td><td>Torna a ✋ Sposta, chiude le finestre</td></tr>
+          <tr class="gmOnly"><td>Ctrl+Z / Ctrl+Y</td><td>Annulla / Ripeti</td></tr>
+          <tr class="gmOnly"><td>Tasto destro su un muro</td><td>Lo elimina (strumento muro)</td></tr>
+          <tr class="gmOnly"><td>R / Maiusc+R</td><td>Ruota l'oggetto</td></tr>
+          <tr class="gmOnly"><td>Alt + trascina</td><td>Seleziona più pedine</td></tr>
+          <tr class="gmOnly"><td>3D: trascina una pedina</td><td>La sposta (telecamera libera)</td></tr>
+        </table>
+      </section>
+    </div>
+  </div>
 </div>
 <button id="audioUnlock" class="audioUnlock" hidden>🔊 Attiva l'audio</button>
 </body>

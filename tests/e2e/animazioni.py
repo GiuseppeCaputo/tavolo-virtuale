@@ -85,7 +85,7 @@ with sync_playwright() as p:
     cr=B.evaluate("(()=>{const out=[];for(const c of ['max','min']){const d=document.createElement('div');d.className='rpop '+c;document.body.appendChild(d);out.push(getComputedStyle(d).animationName);d.remove()}return out})()")
     print('critici:',cr); assert cr==['critMax','critMin']
     # animazioni spente (solo per il giocatore): niente scivolata, niente anello, niente dissolvenza
-    B.click('#toolBtn'); B.click('.mgrp[data-g=view] .mhead'); B.click('#animBtn'); B.keyboard.press('Escape'); B.wait_for_timeout(200)
+    B.click('#setBtn'); B.click('.setNav [data-s=anim]'); B.click('#animBtn'); B.keyboard.press('Escape'); B.wait_for_timeout(200)
     A.evaluate("Promise.all([import('/js/firebase.js'),import('/js/gioco/stato.js')]).then(([f,s])=>f.updateDoc(f.doc(f.db,'tables',s.tid),{active:s.S.scene}))"); B.wait_for_timeout(1500)
     A.evaluate("import('/js/gioco/pedine.js').then(p=>import('/js/gioco/stato.js').then(s=>{const t=s.S.tokens.find(t=>t.name==='Brakkar');p.moveTo(t,9,8)}))"); B.wait_for_timeout(200)
     B.evaluate("(id)=>import('/js/gioco/stato.js').then(s=>{s.S.turnToks=new Set();s.emit('turno');s.S.turnToks=new Set([id]);s.emit('turno')})",pc); B.wait_for_timeout(100)

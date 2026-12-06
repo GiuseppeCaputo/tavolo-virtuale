@@ -67,20 +67,17 @@ $('audioUnlock').onclick = () => {
   [['m', M.now.music], ['a', M.now.amb]].forEach(([k, st]) => { const c = ch[k]; if (c && st && !st.paused) startEl(c, k, st); });
 };
 
-/* ---------- popup del volume (tutti) ---------- */
-const pop = $('audioPop');
+/* ---------- volumi (tutti): nelle ⚙️ Impostazioni → Audio ---------- */
 const nm = st => st ? st.name + (st.paused ? ' (in pausa)' : '') : '—';
 function showNow() {
   $('apNow').innerHTML = '🎵 ' + esc(nm(M.now.music)) + '<br>🌧 ' + esc(nm(M.now.amb));
   $('audioBtn').textContent = vol.mute ? '🔇' : '🔊';
+  $('audioBtn').title = vol.mute ? 'Audio silenziato: clicca per riattivarlo' : 'Silenzia musica e suoni (i volumi sono nelle ⚙️ Impostazioni)';
   $('audioBtn').classList.toggle('on', !!((M.now.music && !M.now.music.paused) || (M.now.amb && !M.now.amb.paused)));
   if (isGm()) renderCh();
 }
-$('audioBtn').onclick = e => {
-  e.stopPropagation(); pop.hidden = !pop.hidden;
-  if (!pop.hidden) { const r = $('audioBtn').getBoundingClientRect(); pop.style.left = Math.max(8, Math.min(innerWidth - 240, r.left)) + 'px'; pop.style.top = (r.bottom + 6) + 'px'; }
-};
-document.addEventListener('pointerdown', e => { if (!pop.hidden && !pop.contains(e.target) && e.target !== $('audioBtn')) pop.hidden = true; });
+// 🔊 in alto: silenzia o riattiva tutto con un clic (i volumi sono nelle ⚙️ Impostazioni → Audio)
+$('audioBtn').onclick = () => { vol.mute = !vol.mute; $('volMute').checked = vol.mute; saveVol(); elVolume(ch.m, 'm'); elVolume(ch.a, 'a'); showNow(); };
 [['volM', 'm'], ['volA', 'a']].forEach(([id, k]) => {
   const r = $(id); r.value = Math.round(vol[k] * 100);
   r.oninput = () => { vol[k] = r.value / 100; saveVol(); elVolume(ch.m, 'm'); elVolume(ch.a, 'a'); };

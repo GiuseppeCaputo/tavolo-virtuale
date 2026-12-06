@@ -9,6 +9,7 @@ export function applyTheme() {
   document.documentElement.dataset.theme = p === 'auto' ? (mq && mq.matches ? 'light' : 'dark') : p;
   document.querySelectorAll('.themeBtn').forEach(b => { b.textContent = ICON[p]; b.title = LABEL[p] + ' · clicca per cambiare'; });
 }
+export function setTheme(p) { if (!ORDER.includes(p)) return; try { localStorage.setItem(KEY, p); } catch (e) {} applyTheme(); }
 export function bindThemeButton(btn) {
   if (!btn) return;
   btn.classList.add('themeBtn');

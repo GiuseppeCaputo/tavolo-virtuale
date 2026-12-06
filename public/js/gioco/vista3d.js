@@ -489,8 +489,8 @@ function loop3D(now) {
     s.pivot.scale.setScalar(sc);
   });
   // fiamme e luci del fuoco che tremolano (ferme con le animazioni spente)
-  if (animOn()) { v3.fireT = (v3.fireT || 0) + Math.min(dt, .1); tickFlames(v3.fireT); }
-  flickerLights3D(animOn() ? v3.fireT : null);
+  if (animOn('fire')) { v3.fireT = (v3.fireT || 0) + Math.min(dt, .1); tickFlames(v3.fireT); }
+  flickerLights3D(animOn('fire') ? v3.fireT : null);
   (v3.slidingDoors || []).forEach(p => {            // porte che scorrono
     const d = p.userData.slide - p.position.x;
     if (Math.abs(d) > .001) p.position.x += d * Math.min(1, dt * 4); else p.position.x = p.userData.slide;
@@ -500,7 +500,7 @@ function loop3D(now) {
   ping3DTick(now);
   emaTick(now);
   fxTick3d(dt, now, cam);                        // particelle degli effetti delle aree
-  if (animOn()) [v3.drawGrp, v3.emaGrp].forEach(G => G && G.traverse(o => {   // il disegno a terra scorre piano
+  if (animOn('fx')) [v3.drawGrp, v3.emaGrp].forEach(G => G && G.traverse(o => {   // il disegno a terra scorre piano
     const m = o.material; if (m && m.map && m.userData.scroll) m.map.offset.y += m.userData.scroll * dt;
   }));
   if (v3.hl && v3.hl.on) {                       // la casella puntata pulsa
@@ -1049,7 +1049,4 @@ on('scena', () => {
   toast('Il Master ha cambiato scena: sei tornato alla vista 2D (🧊 Vista 3D per rientrare)');
 });
 // 📊 e 🙈 nella barra in alto (solo in 3D): le stesse opzioni del menu «Mostra / nascondi»
-$('bars3dBtn').onclick = () => $('bars2dBtn').click();
-$('hidBars3dBtn').onclick = () => $('hidBars2dBtn').click();
-const bars3dUI = () => { $('bars3dBtn').classList.toggle('on', view.bars); $('hidBars3dBtn').classList.toggle('on', view.hidBars); };
-on('pedine', bars3dUI); bars3dUI();
+
