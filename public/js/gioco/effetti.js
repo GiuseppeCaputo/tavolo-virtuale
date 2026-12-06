@@ -7,16 +7,16 @@
 
 // nome, colore di fondo, colore principale dei segni, opacità della sagoma
 export const FX = {
-  fuoco:     { n: '🔥 Fuoco', bg: '#ff5a14', c: '#ffd24a', c2: '#b81d08', op: 0.8 },
-  gelo:      { n: '❄️ Gelo', bg: '#6fc8f5', c: '#ffffff', c2: '#2f86c9', op: 0.72 },
-  fulmine:   { n: '⚡ Fulmine', bg: '#7b6cff', c: '#fff79a', c2: '#ffffff', op: 0.7 },
-  acido:     { n: '🧪 Acido/Veleno', bg: '#5fcf2e', c: '#e9ffb0', c2: '#2f7d12', op: 0.75 },
-  necrotico: { n: '💀 Necrotico', bg: '#2a1433', c: '#8dffa0', c2: '#6b3b80', op: 0.8 },
-  radioso:   { n: '✨ Radioso', bg: '#ffe98a', c: '#ffffff', c2: '#ffb93a', op: 0.7 },
-  forza:     { n: '🔮 Forza/Arcano', bg: '#5b62f0', c: '#d6dbff', c2: '#9aa2ff', op: 0.68 },
-  nebbia:    { n: '🌫 Nebbia', bg: '#c3c8d0', c: '#ffffff', c2: '#9aa0aa', op: .92 },
-  oscurita:  { n: '🌑 Oscurità', bg: '#050308', c: '#2a1d3a', c2: '#14101c', op: .9 },
-  ragnatela: { n: '🕸 Ragnatela/Rovi', bg: '#7d805c', c: '#f2f2e4', c2: '#4b5a2a', op: 0.75 },
+  fuoco:     { n: 'Fuoco', bg: '#ff5a14', c: '#ffd24a', c2: '#b81d08', op: 0.8 },
+  gelo:      { n: 'Gelo', bg: '#6fc8f5', c: '#ffffff', c2: '#2f86c9', op: 0.72 },
+  fulmine:   { n: 'Fulmine', bg: '#7b6cff', c: '#fff79a', c2: '#ffffff', op: 0.7 },
+  acido:     { n: 'Acido/Veleno', bg: '#5fcf2e', c: '#e9ffb0', c2: '#2f7d12', op: 0.75 },
+  necrotico: { n: 'Necrotico', bg: '#2a1433', c: '#8dffa0', c2: '#6b3b80', op: 0.8 },
+  radioso:   { n: 'Radioso', bg: '#ffe98a', c: '#ffffff', c2: '#ffb93a', op: 0.7 },
+  forza:     { n: 'Forza/Arcano', bg: '#5b62f0', c: '#d6dbff', c2: '#9aa2ff', op: 0.68 },
+  nebbia:    { n: 'Nebbia', bg: '#c3c8d0', c: '#ffffff', c2: '#9aa0aa', op: .92 },
+  oscurita:  { n: 'Oscurità', bg: '#050308', c: '#2a1d3a', c2: '#14101c', op: .9 },
+  ragnatela: { n: 'Ragnatela/Rovi', bg: '#7d805c', c: '#f2f2e4', c2: '#4b5a2a', op: 0.75 },
 };
 export const fxOf = d => (d && d.fx && FX[d.fx]) || null;
 

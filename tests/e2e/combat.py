@@ -86,7 +86,7 @@ with sync_playwright() as p:
     print('ordine Master:',[r.split(' ')[1] if False else r for r in rows(A)])
     A.click('#cbNext'); A.wait_for_timeout(900)
     print('Inizia → Master:',A.inner_text('#cbWin .cbTurn'),'| giocatore:',B.inner_text('#cbWin .cbTurn'))
-    rb=rows(B); print('il giocatore vede le iniziative delle creature:',rb); assert any(r.endswith('×2 🤢 18') for r in rb) and any(r.endswith('Creatura 5') for r in rb)
+    rb=rows(B); print('il giocatore vede le iniziative delle creature:',rb); assert any('×2' in r and r.endswith(' 18') for r in rb) and B.locator('#cbWin .ci .ic[data-ic=avvelenato]').count()>=1 and any(r.endswith('Creatura 5') for r in rb)
     A.click('#cbNext'); A.wait_for_timeout(900)
     print('Avanti → giocatore:',B.inner_text('#cbWin .cbTurn'),'| avviso',B.inner_text('#toast'))
     A.click('#cbNext'); A.wait_for_timeout(1000)

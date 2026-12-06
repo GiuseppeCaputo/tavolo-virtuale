@@ -2,6 +2,7 @@
 // Il Master li traccia a catena sugli angoli della griglia e li modifica; solo lui apre e chiude le porte.
 // I giocatori vedono sulla mappa solo i pulsanti delle porte (i muri sono già disegnati sull'immagine).
 // Le porte segrete, per i giocatori, sono muri qualsiasi finché il Master non le apre.
+import { svgIcon } from '../icone.js';
 import { db, doc, collection, writeBatch } from '../firebase.js';
 import { undoable } from './annulla.js';
 import { $, S, sp, isGm, grid, on, emit, tools, hooks, toast, errMsg, confirmInline, svgEl, SVGNS } from './stato.js';
@@ -95,7 +96,7 @@ function renderWalls() {
       // Master: le porte nella nebbia si vedono appena (i giocatori non le vedono proprio)
       const b = svgEl(grp, 'g', { class: 'doorbtn' + (isGm() && !segVisible(w) ? ' inFog' : ''), 'data-id': w.id });
       svgEl(b, 'circle', { cx: mx, cy: my, r, fill: w.open ? '#244d2b' : (w.locked ? '#5b2420' : '#3a2a16'), stroke: '#fff', 'stroke-width': 1.5 });
-      svgEl(b, 'text', { x: mx, y: my, 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': r * 1.1 }).textContent = !w.open && w.locked ? '🔒' : '🚪';
+      svgIcon(b, !w.open && w.locked ? 'lucchetto' : 'porta', mx, my, r * 1.25);
       b.appendChild(document.createElementNS(SVGNS, 'title')).textContent = (w.open ? 'Porta aperta' : w.locked ? 'Porta chiusa a chiave' : 'Porta chiusa') +
         (w.t === 'secret' ? ' (segreta)' : '') + (isGm() ? ' – clic per ' + (w.open ? 'chiudere' : 'aprire') : ' – solo il Master può aprirla');
       if (!isGm()) b.style.cursor = 'help';

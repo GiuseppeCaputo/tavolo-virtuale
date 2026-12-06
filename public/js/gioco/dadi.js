@@ -1,5 +1,6 @@
 // Dadi: formule (1d20+5, 4d6kh3, 2d20kl1…), storico condiviso e riquadro del risultato in basso.
 // I tiri li fa il server (functions/controlli.js): il browser manda solo la formula.
+import { ic } from '../icone.js';
 import { db, doc, writeBatch, chiama } from '../firebase.js';
 import { $, S, tid, on, emit, toast, errMsg, esc, confirmInline, memberName, userColor } from './stato.js';
 
@@ -30,7 +31,7 @@ export async function roll(formula, label, secret, opt) {
 function pendingPopup(formula, label) {
   const d = document.createElement('div');
   d.className = 'rpop wait'; d.style.borderLeftColor = userColor(S.user.uid);
-  d.innerHTML = '<span class="rt">🎲</span><span class="ri"><div class="rw"></div><div class="rd">tiro in corso…</div></span>';
+  d.innerHTML = '<span class="rt">' + ic('dadi') + '</span><span class="ri"><div class="rw"></div><div class="rd">tiro in corso…</div></span>';
   d.querySelector('.rw').textContent = (label ? label + ' · ' : '') + formula;
   $('rollPops').appendChild(d);
   return d;
@@ -100,7 +101,7 @@ function renderRolls() {
   });
   box.innerHTML = rolls.map(r => '<div class="roll' + (r.crit ? ' ' + r.crit : '') + '" style="border-left-color:' + userColor(r.by) + '">' +
     '<div class="top"><div><span class="who" style="color:' + userColor(r.by) + '">' + esc(r.name || memberName(r.by)) + '</span>' + (r.label ? '<span class="small muted"> · ' + esc(r.label) + '</span>' : '') +
-      (r.secret ? '<span class="badge">🔒 segreto</span>' : '') + (r.crit === 'max' ? '<span class="badge c">20 naturale!</span>' : r.crit === 'min' ? '<span class="badge">1 naturale</span>' : '') + '</div>' +
+      (r.secret ? '<span class="badge">' + ic('lucchetto') + ' segreto</span>' : '') + (r.crit === 'max' ? '<span class="badge c">20 naturale!</span>' : r.crit === 'min' ? '<span class="badge">1 naturale</span>' : '') + '</div>' +
     '<div class="tot">' + esc(r.total) + '</div></div><div class="det">' + esc(r.formula + ' → ' + detText(r)) + ' · ' + new Date(r.ts).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) + '</div></div>').join('') ||
     '<p class="small muted">Nessun tiro ancora.</p>';
 }
@@ -111,7 +112,7 @@ function rollPopup(r) {
   d.innerHTML = '<span class="rt"></span><span class="ri"><div class="rw"></div><div class="rd"></div></span>';
   d.querySelector('.rt').textContent = r.total;
   const w = d.querySelector('.rw'); w.style.color = userColor(r.by);
-  w.textContent = (r.name || memberName(r.by)) + (r.label ? ' · ' + r.label : '') + (r.secret ? '  🔒' : '') + (r.crit === 'max' ? '  · 20 naturale!' : r.crit === 'min' ? '  · 1 naturale' : '');
+  w.textContent = (r.name || memberName(r.by)) + (r.label ? ' · ' + r.label : '') + (r.secret ? '  · segreto' : '') + (r.crit === 'max' ? '  · 20 naturale!' : r.crit === 'min' ? '  · 1 naturale' : '');
   d.querySelector('.rd').textContent = r.parts.length ? r.formula + ' → ' + detText(r) : r.formula;
   const box = $('rollPops'); box.appendChild(d);
   while (box.children.length > 4) box.firstChild.remove();

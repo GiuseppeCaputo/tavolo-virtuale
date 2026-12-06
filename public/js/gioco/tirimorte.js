@@ -3,6 +3,7 @@
 // Dato pubblico della pedina: ds = { s: 0-3, f: 0-3 }; se è tutto a zero il campo non c'è.
 // «🎲 Tira» nel sottomenu dei pallini tira un d20 e segna da solo il risultato (regole 2024):
 // 10 o più = successo, meno di 10 = fallimento, 1 = due fallimenti, 20 = si riprende con 1 PF (contatore azzerato).
+import { ic } from '../icone.js';
 import { esc } from './stato.js';
 
 export function cleanDs(d) {
@@ -48,8 +49,8 @@ export function renderDsEd(box, t, change, onRoll) {
     for (let i = 1; i <= 3; i++) h += '<button class="dsDot ' + k + (i <= d[k] ? ' on' : '') + '" data-k="' + k + '" data-n="' + i + '" title="' + i + '"></button>';
     return h + '</div>';
   };
-  box.innerHTML = (onRoll ? '<button class="btn primary dsRoll">🎲 Tira contro la morte</button>' : '') + row('s', 'Successi') + row('f', 'Fallimenti') +
-    '<div class="dsState">' + (st === 'dead' ? '💀 Morto' : st === 'stable' ? '💚 Stabile' : '&nbsp;') + '</div>' +
+  box.innerHTML = (onRoll ? '<button class="btn primary dsRoll">' + ic('dadi') + ' Tira contro la morte</button>' : '') + row('s', 'Successi') + row('f', 'Fallimenti') +
+    '<div class="dsState">' + (st === 'dead' ? ic('morto') + ' Morto' : st === 'stable' ? ic('cura') + ' Stabile' : '&nbsp;') + '</div>' +
     '<button class="btn dsReset"' + (d.s || d.f ? '' : ' disabled') + '>Azzera</button>' +
     '<div class="dsHint">«Tira» segna da solo il risultato (1 = due fallimenti, 20 = 1 PF). Oppure clicca un pallino per segnarlo; cliccando l\'ultimo segnato lo togli.</div>';
   box.querySelectorAll('.dsDot').forEach(b => b.onclick = () => {

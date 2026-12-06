@@ -86,5 +86,5 @@ with sync_playwright() as p:
     B.click('.token', button='right'); B.wait_for_timeout(300); B.click('#tokMenu .tmItem[data-cat=ds]'); B.wait_for_timeout(300); B.click('#tokSub .dsRoll'); B.wait_for_timeout(1500)
     msg=B.inner_text('#toast'); ds=B.evaluate("Object.entries(JSON.parse(localStorage.fakeDb)).filter(([k])=>k.includes('/tokens/')).map(([k,v])=>v.ds||null)")
     last=B.evaluate("[...document.querySelectorAll('#rolls .roll')].map(r=>r.innerText.split('\\n').join(' '))[0]||''")
-    print('tiro contro la morte:',msg,'| contatore',ds,'| storico',last); assert '💀' in msg and 'Contro la morte' in last and (ds[0] or '20' in msg)
+    print('tiro contro la morte:',msg,'| contatore',ds,'| storico',last); assert 'Contro la morte' in last and (ds[0] or '20' in msg)
     print('errori',errs); b.close()

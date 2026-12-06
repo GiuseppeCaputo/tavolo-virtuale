@@ -76,6 +76,7 @@ export function initRail() {
   const bar = document.getElementById('toolbar'), btn = document.getElementById('railBtn');
   const icons = () => bar.querySelectorAll(':scope > .tb, :scope > .tbwrap > .tb').forEach(b => {
     if (b === btn) return;
+    if (b.querySelector('.ic')) { if (b.dataset.ic) delete b.dataset.ic; return; }   // ha già la sua icona disegnata
     const ic = (b.textContent || '').trim().split(/\s+/)[0] || '•';
     if (b.dataset.ic !== ic) b.dataset.ic = ic;
   });

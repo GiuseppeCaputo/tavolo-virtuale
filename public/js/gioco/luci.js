@@ -6,6 +6,7 @@
 // I giocatori vedono l'oscurità nera; il Master la vede leggera. In 3D: vista3d.js usa
 // lo stesso disegno sul pavimento, lightAt() per le sagome e sources() per le luci vere.
 // Dati: board/main.luce della scena, lights/{id} {x, y, b, d} (pixel della mappa, metri), pedine: luce {b, d}.
+import { ic, svgIcon } from '../icone.js';
 import { db, doc, collection, setDoc, deleteDoc } from '../firebase.js';
 import { undoable } from './annulla.js';
 import { $, S, sp, isGm, grid, on, emit, tools, hooks, toast, errMsg, svgEl } from './stato.js';
@@ -331,7 +332,7 @@ function drawMarks(src) {
   S.lights.forEach(l => {
     const gg = svgEl(sv, 'g', { class: 'lpt', 'data-id': l.id, transform: 'translate(' + l.x + ',' + l.y + ')' });
     svgEl(gg, 'circle', { r: g.size * .28 });
-    svgEl(gg, 'text', { 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': g.size * .32 }).textContent = '💡';
+    svgIcon(gg, 'luce', 0, 0, g.size * .34);
   });
 }
 ['pedine', 'muri', 'oggetti', 'luci', 'mappa', 'scena', 'disegni', 'nebbia'].forEach(ev => on(ev, renderLights));
@@ -354,11 +355,11 @@ const pop = $('lightPop');
 function closePop() { pop.hidden = true; }
 function openPop(l, cx, cy) {
   const opts = Object.entries(LUCI).map(([k, v]) => '<option value="' + k + '">' + v[0] + ' (' + v[1] + ' + ' + v[2] + ' m)</option>').join('');
-  pop.innerHTML = '<div class="row"><b>💡 Punto luce</b><button class="btn" id="lpX" style="margin-left:auto">✕</button></div>' +
+  pop.innerHTML = '<div class="row"><b>' + ic('luce') + ' Punto luce</b><button class="btn" id="lpX" style="margin-left:auto">✕</button></div>' +
     '<div class="row"><select id="lpPre"><option value="">Scegli…</option>' + opts + '</select></div>' +
     '<div class="row"><label style="min-width:0">Intensa</label><input type="number" id="lpB" min="0" max="36" step="1.5" style="width:62px"> m' +
     '<label style="min-width:0;margin-left:6px">Fioca</label><input type="number" id="lpD" min="0" max="36" step="1.5" style="width:62px"> m</div>' +
-    '<div class="row"><button class="btn danger" id="lpDel">🗑 Elimina</button></div>';
+    '<div class="row"><button class="btn danger" id="lpDel">' + ic('cestino') + ' Elimina</button></div>';
   const q = s => pop.querySelector(s);
   q('#lpB').value = l.b; q('#lpD').value = l.d;
   const save = f => undoable('Punto luce', [lref(l.id)], () => setDoc(lref(l.id), Object.assign({ x: l.x, y: l.y, b: l.b, d: l.d }, f))).catch(er => toast(errMsg(er), true));
@@ -390,9 +391,9 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && !pop.hidde
 export function lightRowHTML() {
   const opts = Object.entries(LUCI).map(([k, v]) => '<option value="' + k + '">' + v[0] + ' (' + v[1] + ' + ' + v[2] + ' m)</option>').join('');
   return '<div class="row lrow"><label>Luce</label><div class="lcol">' +
-    '<select id="eLight" title="Luce che la pedina porta con sé"><option value="">💡 Nessuna luce</option>' + opts + '<option value="custom">Personalizzata…</option></select>' +
+    '<select id="eLight" title="Luce che la pedina porta con sé"><option value="">Nessuna luce</option>' + opts + '<option value="custom">Personalizzata…</option></select>' +
     '<div class="lsub" id="eLightC" hidden><span>Intensa</span><input type="number" id="eLB" min="0" max="36" step="1.5"> m<span>Fioca</span><input type="number" id="eLD" min="0" max="36" step="1.5"> m</div>' +
-    '<select id="eDark" title="Scurovisione: il buio è luce fioca, la luce fioca è intensa"><option value="0">👁 Nessuna scurovisione</option><option value="18">👁 Scurovisione 18 m</option><option value="36">👁 Scurovisione 36 m</option><option value="custom">👁 Scurovisione personalizzata…</option></select>' +
+    '<select id="eDark" title="Scurovisione: il buio è luce fioca, la luce fioca è intensa"><option value="0">Nessuna scurovisione</option><option value="18">Scurovisione 18 m</option><option value="36">Scurovisione 36 m</option><option value="custom">Scurovisione personalizzata…</option></select>' +
     '<div class="lsub" id="eDarkC" hidden><span>Scurovisione</span><input type="number" id="eDarkM" min="0" max="72" step="1.5"> m</div></div></div>';
 }
 export function bindLightRow(ed, t, set) {

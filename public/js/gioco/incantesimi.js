@@ -1,6 +1,7 @@
 // Scheda del personaggio, pagina 2: incantesimi (CD e attacco, concentrazione, slot e slot del patto,
 // incantesimi per livello a scomparsa, ricerca, lancio con lo slot scelto, danni ai livelli superiori).
 // Usa lo stato e i pezzi di interfaccia della scheda (scheda.js).
+import { ic } from '../icone.js';
 import { S, isGm, toast, esc } from './stato.js';
 import * as R from './regole.js';
 import { W, num, SLV, inp, field, c, comp, E, panelHead, touch, render, tok, exh, roll } from './scheda.js';
@@ -51,7 +52,7 @@ export function spellPage() {
       '<div class="shSpGrid">' + items.map(([sp, i]) => E() ? spellForm(sp, i) : spellCard(sp, i)).join('') + '</div></details>');
   }
   return head + '<section class="shPanel">' + panelHead('Incantesimi', '<span class="small muted">C = concentrazione · R = rituale</span>') + tools +
-    (groups.join('') || '<p class="small muted">' + (s.spell.list.length ? 'Nessun incantesimo con questi filtri.' : 'Nessun incantesimo. ' + (E() ? '' : 'Aggiungili da ✏️ Modifica.')) + '</p>') +
+    (groups.join('') || '<p class="small muted">' + (s.spell.list.length ? 'Nessun incantesimo con questi filtri.' : 'Nessun incantesimo. ' + (E() ? '' : 'Aggiungili da ' + ic('modifica') + ' Modifica.')) + '</p>') +
     (E() ? '<button class="btn small" data-add="spell.list">+ Incantesimo</button>' : '') + '</section>';
 }
 function concBox() {

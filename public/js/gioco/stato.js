@@ -42,7 +42,7 @@ export function select(id) { S.selected = id; emit('selezione'); }
 
 /* ---------- utilità ---------- */
 export function toast(msg, err) {
-  const t = $('toast'); t.textContent = msg; t.className = 'show' + (err ? ' err' : '');
+  const t = $('toast'); t.textContent = String(msg).replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}]\uFE0F?(\u200D[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]\uFE0F?)*\s?/gu, '').trim(); t.className = 'show' + (err ? ' err' : '');
   clearTimeout(toast.t); toast.t = setTimeout(() => t.className = '', 2800);
 }
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

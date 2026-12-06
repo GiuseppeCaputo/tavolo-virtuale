@@ -5,6 +5,7 @@
 // Le immagini si caricano dal computer o dal telefono, ridotte nel browser (lato lungo 1600 px, JPEG),
 // in Storage sotto tables/{id}/handouts/.
 // Chi riceve una dispensa nuova la vede subito in una finestra; nella scheda «Chat» c'è l'elenco per riaprirle.
+import { ic } from '../icone.js';
 import { db, doc, collection, setDoc, deleteDoc, onSnapshot, query, where, storage, storageRef, uploadBytes, getDownloadURL, deleteObject } from '../firebase.js';
 import { $, S, tid, isGm, on, emit, esc, toast, errMsg, memberName, userColor, confirmInline, phone } from './stato.js';
 
@@ -61,8 +62,8 @@ function renderRecv(list) {
   box.hidden = !list.length;
   if (!list.length) { box.innerHTML = ''; return; }
   const was = box.querySelector('details'), op = was ? was.open : false;
-  box.innerHTML = '<details class="hoRecv"' + (op ? ' open' : '') + '><summary>📜 Dispense ricevute (' + list.length + ')</summary>' +
-    list.map(h => '<button class="hoItem" data-h="' + esc(h.id) + '">' + (h.img ? '<img src="' + esc(h.img) + '" alt="">' : '<span class="hoIc">📜</span>') +
+  box.innerHTML = '<details class="hoRecv"' + (op ? ' open' : '') + '><summary>' + ic('scheda') + ' Dispense ricevute (' + list.length + ')</summary>' +
+    list.map(h => '<button class="hoItem" data-h="' + esc(h.id) + '">' + (h.img ? '<img src="' + esc(h.img) + '" alt="">' : '<span class="hoIc">' + ic('scheda') + '</span>') +
       '<span>' + esc(h.title) + (h.ts > seenTs(h.id) ? ' <b class="cbadge">nuova</b>' : '') + '</span></button>').join('') + '</details>';
   box.querySelectorAll('[data-h]').forEach(b => b.onclick = () => { const h = list.find(x => x.id === b.dataset.h); if (h) openWin(h); });
 }
@@ -73,7 +74,7 @@ function openWin(h) {
   w.dataset.id = h.id;
   w.innerHTML = '<div class="hoWHead"><b></b><button class="cbIcon" id="hoX" title="Chiudi">✕</button></div><div class="hoWBody">' +
     (h.img ? '<img class="hoImg" alt="" title="Tocca per ingrandire">' : '') + (h.text ? '<div class="hoText"></div>' : '') + '</div>';
-  w.querySelector('b').textContent = '📜 ' + h.title;
+  w.querySelector('b').innerHTML = ic('scheda') + ' ' + esc(h.title);
   if (h.img) { const im = w.querySelector('.hoImg'); im.src = h.img; im.onclick = () => w.classList.toggle('zoom'); }
   if (h.text) w.querySelector('.hoText').textContent = h.text;
   w.classList.remove('zoom');
@@ -95,13 +96,13 @@ function renderGm() {
   const box = $('hoList');
   box.innerHTML = H.drafts.length ? H.drafts.map(h => {
     const sh = shownTo(h.id);
-    return '<div class="hoRow"><div class="hoTop">' + (h.img ? '<img src="' + esc(h.img) + '" alt="">' : '<span class="hoIc">📜</span>') +
-      '<span class="hoT"><b>' + esc(h.title) + '</b>' + (sh ? '<span class="small hoLive">👁 ' + esc(sh) + '</span>' : '<span class="small muted">non mostrata</span>') + '</span></div>' +
-      '<div class="hoBtns"><button class="btn small pri" data-show="' + esc(h.id) + '">👁 Mostra…</button>' +
+    return '<div class="hoRow"><div class="hoTop">' + (h.img ? '<img src="' + esc(h.img) + '" alt="">' : '<span class="hoIc">' + ic('scheda') + '</span>') +
+      '<span class="hoT"><b>' + esc(h.title) + '</b>' + (sh ? '<span class="small hoLive">' + ic('visibile') + ' ' + esc(sh) + '</span>' : '<span class="small muted">non mostrata</span>') + '</span></div>' +
+      '<div class="hoBtns"><button class="btn small pri" data-show="' + esc(h.id) + '">' + ic('visibile') + ' Mostra…</button>' +
       (sh ? '<button class="btn small" data-hide="' + esc(h.id) + '">Ritira</button>' : '') +
-      '<button class="btn small" data-view="' + esc(h.id) + '" title="Guarda come la vedono i giocatori">🔍</button>' +
-      '<button class="btn small" data-edit="' + esc(h.id) + '" title="Modifica">✏️</button>' +
-      '<button class="btn small danger" data-del="' + esc(h.id) + '" title="Elimina">🗑</button></div>' +
+      '<button class="btn small" data-view="' + esc(h.id) + '" title="Guarda come la vedono i giocatori">' + ic('cerca') + '</button>' +
+      '<button class="btn small" data-edit="' + esc(h.id) + '" title="Modifica">' + ic('modifica') + '</button>' +
+      '<button class="btn small danger" data-del="' + esc(h.id) + '" title="Elimina">' + ic('cestino') + '</button></div>' +
       (H.showFor === h.id ? showForm(h) : '') + '</div>';
   }).join('') : '<p class="small muted">Nessuna dispensa. Con «＋ Nuova» prepari una lettera, un ritratto o una mappa da mostrare ai giocatori quando serve.</p>';
   const byId = id => H.drafts.find(h => h.id === id);
@@ -119,7 +120,7 @@ function showForm(h) {
   return '<div class="hoShow"><label class="grpRow"><input type="checkbox" class="hoAll"' + (all ? ' checked' : '') + '><span><b>Tutti</b></span></label>' +
     players().map(pl => '<label class="grpRow"><input type="checkbox" class="hoTo" value="' + esc(pl.id) + '"' + (p && !p.all && p.to.includes(pl.id) ? ' checked' : '') + (all ? ' disabled' : '') +
       '><span style="color:' + userColor(pl.id) + '">' + esc(pl.name) + '</span></label>').join('') +
-    '<button class="btn pri wide hoGo">👁 Mostra ora</button></div>';
+    '<button class="btn pri wide hoGo">' + ic('visibile') + ' Mostra ora</button></div>';
 }
 function wireShow(f, h) {
   const allC = f.querySelector('.hoAll'), tos = [...f.querySelectorAll('.hoTo')];
@@ -150,7 +151,7 @@ function openEd(h) {
   ed.innerHTML = '<input type="text" id="hoTitle" maxlength="80" placeholder="Titolo (es. Lettera del barone)">' +
     '<textarea id="hoTextIn" rows="5" maxlength="5000" placeholder="Testo (facoltativo)"></textarea>' +
     '<div class="hoImgRow">' + (e.img ? '<img src="' + esc(e.img) + '" alt="">' : '') +
-    '<label class="btn small">🖼 ' + (e.img ? 'Cambia immagine' : 'Carica immagine') + '<input type="file" id="hoFile" accept="image/*" hidden></label>' +
+    '<label class="btn small">' + ic('immagine') + ' ' + (e.img ? 'Cambia immagine' : 'Carica immagine') + '<input type="file" id="hoFile" accept="image/*" hidden></label>' +
     (e.img ? '<button class="btn small ghost" id="hoNoImg">Togli immagine</button>' : '') + '</div>' +
     '<div class="hoBtns"><button class="btn pri" id="hoSave">Salva</button><button class="btn ghost" id="hoCancel">Annulla</button></div>' +
     (H.pub[e.id] ? '<p class="small muted">È già stata mostrata: salvando si aggiorna anche per chi l\'ha ricevuta.</p>' : '');

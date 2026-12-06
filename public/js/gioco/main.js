@@ -2,8 +2,9 @@
 // dei dati del tavolo su Firestore e avvisa i moduli quando cambiano.
 // I dati di mappa, muri, oggetti, disegni, ping e nebbia appartengono a una SCENA: il Master guarda la scena
 // che sta preparando, i giocatori sempre quella «in onda» (tables/{id}.active). Cambiando scena ci si ricollega.
+import { ic } from '../icone.js';
 import { auth, db, onAuthStateChanged, doc, collection, getDoc, onSnapshot, query, orderBy, limit, where } from '../firebase.js';
-import { $, S, tid, DEFAULT_BOARD, isGm, emit, toast, errMsg, hooks, sp, select } from './stato.js';
+import { $, S, tid, DEFAULT_BOARD, isGm, emit, toast, errMsg, hooks, sp, select, esc } from './stato.js';
 import './camera.js';
 import './mappa.js';
 import { setPubTokens, setPrivTokens, setHidTokens } from './pedine.js';
@@ -62,7 +63,7 @@ const T = (...p) => ['tables', tid, ...p];
 function listen() {
   onSnapshot(doc(db, ...T()), s => {
     if (!s.exists()) return leave('Il tavolo è stato eliminato');
-    S.table = s.data(); $('tableName').textContent = '⚔ ' + S.table.name; document.title = S.table.name + ' – Tavolo virtuale';
+    S.table = s.data(); $('tableName').innerHTML = ic('combattimento') + ' ' + esc(S.table.name); document.title = S.table.name + ' – Tavolo virtuale';
     const active = S.table.active;
     if (isGm()) {
       if (!active) { migrate(); return; }                         // tavolo di una versione precedente: diventa «Scena 1»

@@ -1,0 +1,6 @@
+{
+  "name": "icone-tavolo-virtuale",
+  "private": true,
+  "description": "Costruisce public/js/icone.js dalle icone di Game-icons.net (CC BY 3.0) e da poche icone disegnate qui",
+  "devDependencies": { "@iconify-json/game-icons": "^1.2.0" }
+}

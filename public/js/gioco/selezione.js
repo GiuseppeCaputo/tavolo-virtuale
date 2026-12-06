@@ -8,6 +8,7 @@
 // Senza selezione, Ctrl+C / Ctrl+D / Canc valgono per la pedina scelta (strumento Sposta).
 // Le copie dei mostri prendono il numero dopo («Goblin 3»), PF pieni, senza condizioni né gruppo.
 // Tutto passa dall'annulla (annulla.js): spostare, incollare, eliminare sono una sola azione ciascuno.
+import { ic } from '../icone.js';
 import { db, doc, collection, writeBatch } from '../firebase.js';
 import { $, vp, S, sp, tid, isGm, grid, on, tools, hooks, toast, errMsg, typing } from './stato.js';
 import { toWorld } from './camera.js';
@@ -41,10 +42,10 @@ function bar() {
   const tk = sel.tok.size, pr = sel.prop.size, toks = [...sel.tok].map(id => S.tokens.find(t => t.id === id)).filter(Boolean);
   const allHidden = toks.length && toks.every(t => t.hidden);
   b.innerHTML = '<span class="sbN">' + [tk ? tk + (tk === 1 ? ' pedina' : ' pedine') : '', pr ? pr + (pr === 1 ? ' oggetto' : ' oggetti') : ''].filter(Boolean).join(' · ') + '</span>' +
-    '<button class="btn small" data-a="copy" title="Copia (Ctrl+C)">📋 Copia</button>' +
+    '<button class="btn small" data-a="copy" title="Copia (Ctrl+C)">' + ic('copia') + ' Copia</button>' +
     '<button class="btn small" data-a="dup" title="Duplica (Ctrl+D)">⧉ Duplica</button>' +
-    (tk ? '<button class="btn small" data-a="vis" title="Mostra o nascondi ai giocatori">' + (allHidden ? '👁 Mostra' : '🙈 Nascondi') + '</button>' : '') +
-    '<button class="btn small danger" data-a="del" title="Elimina dalla mappa (Canc)">🗑 Elimina</button>' +
+    (tk ? '<button class="btn small" data-a="vis" title="Mostra o nascondi ai giocatori">' + (allHidden ? ic('visibile') + ' Mostra' : ic('nascosto') + ' Nascondi') + '</button>' : '') +
+    '<button class="btn small danger" data-a="del" title="Elimina dalla mappa (Canc)">' + ic('cestino') + ' Elimina</button>' +
     '<button class="cbIcon" data-a="none" title="Deseleziona (Esc)">✕</button>';
   b.querySelector('[data-a=copy]').onclick = () => copy();
   b.querySelector('[data-a=dup]').onclick = () => duplicate();

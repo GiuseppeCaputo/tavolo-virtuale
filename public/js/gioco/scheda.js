@@ -4,6 +4,7 @@
 // La compila il giocatore (proprietario della pedina); il Master può aprirla e correggerla.
 // Dati: tables/{tid}/sheets/{pedina} (li leggono il Master e il proprietario). I PF attuali, i tiri contro
 // la morte e l'Indebolimento sono quelli della pedina; i PF massimi calcolati si copiano sulla pedina.
+import { ic } from '../icone.js';
 import { db, doc, setDoc, onSnapshot } from '../firebase.js';
 import { $, S, tid, isGm, hooks, on, toast, errMsg, esc, confirmInline, phone } from './stato.js';
 import { roll as rollDice, detText } from './dadi.js';
@@ -59,7 +60,7 @@ export function openSheet(id) {
   close();
   W.id = id; W.s = null; W.adv = 0; W.tab = 'main'; W.lvSel = {}; W.spOpen = {}; W.spf = { q: '', prep: false };
   win.hidden = false; place();
-  win.innerHTML = '<div class="shHead"><b>📜 Scheda</b><span class="shGrow"></span><button class="cbIcon" id="shX" title="Chiudi">✕</button></div><div class="shBody"><p class="muted small" style="padding:12px">Caricamento…</p></div>';
+  win.innerHTML = '<div class="shHead"><b>' + ic('scheda') + ' Scheda</b><span class="shGrow"></span><button class="cbIcon" id="shX" title="Chiudi">✕</button></div><div class="shBody"><p class="muted small" style="padding:12px">Caricamento…</p></div>';
   win.querySelector('#shX').onclick = close;
   W.unsub = onSnapshot(ref(id), snap => {
     const tt = tok();
@@ -157,7 +158,7 @@ export async function roll(f, label, secret, opt) {
 function logHTML() {
   const a = logGet();
   return '<section class="shPanel shLog">' + panelHead('Risultati dei tiri', a.length ? '<button class="btn small ghost" id="shLogClr">Svuota</button>' : '') +
-    (a.length ? '<div class="shLogL">' + a.map(x => '<div class="shLogR' + (x.c ? ' ' + x.c : '') + '"><b>' + esc(x.t) + '</b><span><span class="shLogN">' + esc(x.l || x.f) + (x.s ? ' 🔒' : '') +
+    (a.length ? '<div class="shLogL">' + a.map(x => '<div class="shLogR' + (x.c ? ' ' + x.c : '') + '"><b>' + esc(x.t) + '</b><span><span class="shLogN">' + esc(x.l || x.f) + (x.s ? ' ' + ic('lucchetto') : '') +
       (x.c === 'max' ? ' · 20 naturale!' : x.c === 'min' ? ' · 1 naturale' : '') + '</span><small>' + esc(x.f + ' → ' + x.d) + ' · ' +
       new Date(x.ts).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) + '</small></span></div>').join('') + '</div>'
       : '<p class="small muted">I tiri fatti da questa scheda compaiono qui.</p>') + '</section>';
@@ -223,8 +224,8 @@ export function render() {
   win.innerHTML =
     '<div class="shHead"><b class="shTitle"></b>' + (gmOther ? '<span class="small muted">(Master)</span>' : '') + '<span class="shGrow"></span>' +
     (E() ? '' : '<span class="shAdv" title="Vale per il prossimo tiro">' + [[0, 'Normale'], [1, 'Vantaggio'], [-1, 'Svantaggio']].map(([v, l]) => '<button data-adv="' + v + '" class="' + (W.adv === v ? 'on' : '') + '">' + l + '</button>').join('') + '</span>') +
-    '<span class="shMode"><button data-mode="edit" class="' + (E() ? 'on' : '') + '">✏️ Modifica</button><button data-mode="play" class="' + (E() ? '' : 'on') + '">🎲 Gioca</button></span>' +
-    (E() ? '' : '<button class="cbIcon shSecBtn' + (secretOn() ? ' on' : '') + '" id="shSec" title="' + (secretOn() ? 'Tiri segreti: attivi (' + (isGm() ? 'li vedi solo tu' : 'li vedete tu e il Master') + ')' : 'Tiri segreti: no (li vedono tutti)') + '">' + (secretOn() ? '🔒' : '🔓') + '</button>') +
+    '<span class="shMode"><button data-mode="edit" class="' + (E() ? 'on' : '') + '">' + ic('modifica') + ' Modifica</button><button data-mode="play" class="' + (E() ? '' : 'on') + '">' + ic('dadi') + ' Gioca</button></span>' +
+    (E() ? '' : '<button class="cbIcon shSecBtn' + (secretOn() ? ' on' : '') + '" id="shSec" title="' + (secretOn() ? 'Tiri segreti: attivi (' + (isGm() ? 'li vedi solo tu' : 'li vedete tu e il Master') + ')' : 'Tiri segreti: no (li vedono tutti)') + '">' + (secretOn() ? ic('lucchetto') : ic('sblocca')) + '</button>') +
     '<button class="cbIcon" id="shTheme" title="Tema della scheda: ' + THEME_LABEL[shTheme()] + '">' + THEME_ICON[shTheme()] + '</button>' +
     '<button class="cbIcon" id="shX" title="Chiudi">✕</button></div>' +
     '<div class="shBody' + (E() ? ' editing' : '') + '">' + (W.tab === 'spells' && spellsTab ? spellPage() :
@@ -252,7 +253,7 @@ export function render() {
   win.querySelectorAll('.shLvSel').forEach(sl => sl.onchange = () => { W.lvSel[sl.dataset.i] = sl.value; render(); });
 }
 // tema solo della scheda: come il sito, chiaro o scuro
-const THEMES = ['site', 'light', 'dark'], THEME_LABEL = { site: 'come il sito', light: 'chiaro', dark: 'scuro' }, THEME_ICON = { site: '🌗', light: '☀️', dark: '🌙' };
+const THEMES = ['site', 'light', 'dark'], THEME_LABEL = { site: 'come il sito', light: 'chiaro', dark: 'scuro' }, THEME_ICON = { site: ic('auto'), light: ic('chiaro'), dark: ic('scuro') };
 // tiri segreti: la scheda usa la stessa casella 🔒 del pannello dei dadi (cambiarla da una parte la cambia anche dall'altra)
 const secretOn = () => { const c = document.getElementById('secret'); return !!(c && c.checked); };
 document.getElementById('secret').addEventListener('change', () => { if (win && !win.hidden && W.s) render(); });
@@ -312,7 +313,7 @@ function vitals(t) {
     '<div class="shStat"><span class="lbl">Velocità</span><span class="big">' + esc(s.speed || '—') + '</span><small>' + (x ? '−' + (x * R.EXH_SPEED).toLocaleString('it-IT') + ' m per Indebolimento' : esc(s.size || '')) + '</small></div>' +
     '<div class="shStat"><span class="lbl">Competenza</span><span class="big">' + c('pb') + '</span><small>' + c('cd') + '</small></div>' +
     '<div class="shStat"><span class="lbl">Percezione passiva</span><span class="big">' + c('pp') + '</span><small></small></div></section>' +
-    (x ? '<div class="shWarn">😩 Indebolimento ' + x + ': −' + (2 * x) + ' a tutti i tiri di d20 della scheda (già sottratto).</div>' : '');
+    (x ? '<div class="shWarn">' + ic('esausto') + ' Indebolimento ' + x + ': −' + (2 * x) + ' a tutti i tiri di d20 della scheda (già sottratto).</div>' : '');
 }
 function dsPips(t) {
   const d = cleanDs(t.ds) || { s: 0, f: 0 };
@@ -341,9 +342,9 @@ function band() {
     return '<div class="shCharges" title="' + esc(R.REST_LABEL[rest]) + '"><span class="lbl">' + esc(r.n || 'Carica') + '</span>' + pips + '<span class="shChN">' + left + '/' + m + '</span></div>';
   }).join('');
   const slots = slotsHTML();
-  return '<section class="shBand">' + (items || '<span class="small muted">Nessuna carica: aggiungile da ✏️ Modifica.</span>') +
+  return '<section class="shBand">' + (items || '<span class="small muted">Nessuna carica: aggiungile da ' + ic('modifica') + ' Modifica.</span>') +
     '<button class="shToggle' + (s.insp ? ' on' : '') + '" id="shInsp">Ispirazione eroica</button>' +
-    (slots || s.conc ? '<div class="shBandRow">' + (slots ? '<span class="lbl">Slot</span>' + slots : '') + (s.conc ? '<span class="shConcChip">🔆 Concentrazione: <b>' + esc(s.conc) + '</b> <button class="btn small ghost" id="shConcEnd">Termina</button></span>' : '') + '</div>' : '') + '</section>';
+    (slots || s.conc ? '<div class="shBandRow">' + (slots ? '<span class="lbl">Slot</span>' + slots : '') + (s.conc ? '<span class="shConcChip">' + ic('concentrazione') + ' Concentrazione: <b>' + esc(s.conc) + '</b> <button class="btn small ghost" id="shConcEnd">Termina</button></span>' : '') + '</div>' : '') + '</section>';
 }
 // colori dei rombi
 const COLORS = [['#e0525c', 'rosso'], ['#d4a24c', 'oro'], ['#e08a3c', 'arancio'], ['#5cbf7d', 'verde'], ['#5b9bd5', 'blu'], ['#a77bdb', 'viola'], ['#8fb3c9', 'acciaio'], ['#e5e1d8', 'bianco']];
@@ -389,7 +390,7 @@ function attacks() {
       '<button class="btn ghost" data-roll="crit:' + i + '">Critico</button></div>' +
       ((w.note || mt) ? '<p>' + esc([w.note, mt ? w.mast + ': ' + mt : ''].filter(Boolean).join(' ')) + '</p>' : '') + '</div>';
   }).join('');
-  return '<section class="shPanel">' + panelHead('Attacchi') + (list || '<p class="small muted">Nessun attacco. ' + (E() ? '' : 'Aggiungili da ✏️ Modifica.') + '</p>') +
+  return '<section class="shPanel">' + panelHead('Attacchi') + (list || '<p class="small muted">Nessun attacco. ' + (E() ? '' : 'Aggiungili da ' + ic('modifica') + ' Modifica.') + '</p>') +
     (E() ? '<button class="btn small" data-add="atk">+ Attacco</button>' : '') + '</section>';
 }
 // privilegi, tratti e talenti; competenze e lingue
@@ -399,7 +400,7 @@ function feats() {
     ? '<div class="shWeap form"><div class="shRowF">' + field('Nome', inp('featList.' + i + '.n', { max: 60 })) + field('Origine', inp('featList.' + i + '.src', { max: 30, ph: 'Barbaro 3, Nano, talento…', w: '150px' }), 'sm') +
       '<button class="btn shDel" data-del="featList.' + i + '" title="Togli">✕</button></div>' + inp('featList.' + i + '.d', { type: 'area', rows: 2, ph: 'Cosa fa' }) + '</div>'
     : '<details class="shFeat"><summary>' + esc(f.n || 'Privilegio') + '<span>' + esc(f.src || '') + '</span></summary><p>' + esc(f.d || '') + '</p></details>').join('');
-  return panelHead('Privilegi, tratti e talenti') + (list || '<p class="small muted">Niente ancora. ' + (E() ? '' : 'Aggiungili da ✏️ Modifica.') + '</p>') +
+  return panelHead('Privilegi, tratti e talenti') + (list || '<p class="small muted">Niente ancora. ' + (E() ? '' : 'Aggiungili da ' + ic('modifica') + ' Modifica.') + '</p>') +
     (E() ? '<button class="btn small" data-add="featList">+ Privilegio o talento</button>' : '') +
     '<div class="shSub">Competenze e lingue</div>' + (E()
       ? '<div class="shGrid g2">' + field('Armi', inp('prof.armi', { max: 200 })) + field('Armature', inp('prof.arm', { max: 200 })) + field('Strumenti', inp('prof.str', { max: 200 })) + field('Lingue', inp('prof.lin', { max: 200 })) + '</div>'

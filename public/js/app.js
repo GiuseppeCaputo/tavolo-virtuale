@@ -1,4 +1,5 @@
 // Tavolo virtuale – passo 1: account, "I miei tavoli", inviti.
+import { ic } from './icone.js';
 import {
   auth, db, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail,
   sendEmailVerification, updateProfile, signOut, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult,
@@ -152,7 +153,7 @@ function openTables() {
     const box = $('tableList');
     if (snap.empty) { box.innerHTML = '<p class="muted">Non hai ancora tavoli: creane uno qui sotto, oppure incolla il link di invito di un amico in «Unisciti a un tavolo».</p>'; return; }
     const rows = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.name.localeCompare(b.name));
-    box.innerHTML = rows.map(t => '<div class="item click" data-id="' + esc(t.id) + '"><span>' + (t.role === 'gm' ? '👑' : '🎲') + '</span>' +
+    box.innerHTML = rows.map(t => '<div class="item click" data-id="' + esc(t.id) + '"><span>' + ic(t.role === 'gm' ? 'master' : 'dadi') + '</span>' +
       '<span class="grow">' + esc(t.name) + '</span><span class="badge ' + (t.role === 'gm' ? '' : 'player') + '">' + (t.role === 'gm' ? 'Master' : 'Giocatore') + '</span></div>').join('');
     box.querySelectorAll('.item').forEach(el => el.onclick = () => { location.hash = '#/t/' + el.dataset.id; });
   }, er => toast(errMsg(er), true)));
@@ -226,7 +227,7 @@ function openTable(tid) {
     if (!table) return;
     $('tName').textContent = table.name;
     $('playLink').href = 'gioco.html?t=' + encodeURIComponent(tid);
-    $('tRole').textContent = myRole === 'gm' ? '👑 Master' : '🎲 Giocatore';
+    $('tRole').innerHTML = myRole === 'gm' ? ic('master') + ' Master' : ic('dadi') + ' Giocatore';
     $('tRole').className = 'badge ' + (myRole === 'gm' ? '' : 'player');
     const gm = myRole === 'gm', owner = table.ownerUid === user.uid;
     $('gmTools').hidden = !gm;
@@ -252,7 +253,7 @@ function openTable(tid) {
     // membri
     const ml = $('memberList');
     ml.innerHTML = members.sort((a, b) => (a.role === 'gm' ? -1 : 1) - (b.role === 'gm' ? -1 : 1) || a.name.localeCompare(b.name)).map(m =>
-      '<div class="item"><span>' + (m.role === 'gm' ? '👑' : '🎲') + '</span><span class="grow">' + esc(m.name) + (m.id === user.uid ? ' <span class="muted">(tu)</span>' : '') + '</span>' +
+      '<div class="item"><span>' + ic(m.role === 'gm' ? 'master' : 'dadi') + '</span><span class="grow">' + esc(m.name) + (m.id === user.uid ? ' <span class="muted">(tu)</span>' : '') + '</span>' +
       '<span class="badge ' + (m.role === 'gm' ? '' : 'player') + '">' + (m.role === 'gm' ? 'Master' : 'Giocatore') + '</span>' +
       (gm && m.role === 'player' ? '<button class="btn small danger" data-kick="' + esc(m.id) + '">Allontana</button>' : '') + '</div>').join('');
     ml.querySelectorAll('[data-kick]').forEach(b => b.onclick = async e => {

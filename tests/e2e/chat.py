@@ -46,9 +46,9 @@ with sync_playwright() as p:
     # ---- chat segreta del Master con Marco
     A.click('#chatAdd'); A.wait_for_timeout(200); A.locator('#chatNewList .grpRow:has-text("Marco") input').check(); A.click('#chatNewGo'); A.wait_for_timeout(800)
     print('Master, linguette:',tabs(A)); say(A,'Senti una voce nella tua testa…')
-    B.wait_for_timeout(1500); print('Marco, linguette:',tabs(B),B.evaluate("[...document.querySelectorAll('#rollPops .cpop')].map(p=>p.innerText)"),B.evaluate("Object.keys(localStorage).filter(k=>k.startsWith('tv_chatseen')).map(k=>k.slice(-12)+'='+localStorage[k])")); assert any('🔒 Master' in t and '1' in t for t in tabs(B))
-    print('Anna, linguette:',tabs(C)); assert not any('🔒' in t and 'Master' in t and 'Marco' in t for t in tabs(C)) and len([t for t in tabs(C) if t.startswith('🔒 Master')])==0
-    B.locator('#chatTabs .chatTab:has-text("🔒 Master")').click(); B.wait_for_timeout(300); print('Marco nella chat segreta:',log(B)); assert 'voce nella tua testa' in log(B)[0]
+    B.wait_for_timeout(1500); print('Marco, linguette:',tabs(B),B.evaluate("[...document.querySelectorAll('#rollPops .cpop')].map(p=>p.innerText)"),B.evaluate("Object.keys(localStorage).filter(k=>k.startsWith('tv_chatseen')).map(k=>k.slice(-12)+'='+localStorage[k])")); assert any(t.startswith('Master') and '1' in t for t in tabs(B))
+    print('Anna, linguette:',tabs(C)); assert not any('Master' in t and 'Marco' in t for t in tabs(C)) and len([t for t in tabs(C) if t=='Master'])==0
+    B.locator('#chatTabs .chatTab:not(.add)', has_text='Master').first.click(); B.wait_for_timeout(300); print('Marco nella chat segreta:',log(B)); assert 'voce nella tua testa' in log(B)[0]
     say(B,'Chi sei?'); A.wait_for_timeout(400); print('Master riceve:',log(A)); assert any('Chi sei?' in m for m in log(A))
     say(B,'/r 1d20 Saggezza'); g=[x for x in col(A,'gmRolls') if x.get('label')=='Saggezza']; print('/r nella chat segreta → tiro segreto:',len(g)==1); assert len(g)==1
     th=col(A,'threads'); print('chat segrete nel database:',[(t['_id'][:6],t['members']) for t in th])

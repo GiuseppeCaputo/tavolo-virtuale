@@ -65,7 +65,7 @@ with sync_playwright() as p:
     # 3D
     A.click('#view3dBtn'); A.wait_for_timeout(4000)
     ics=A.evaluate("[...document.querySelectorAll('#toolbar > *')].filter(b=>b.offsetParent).map(b=>b.id||b.dataset.ic)"); print('3D telefono, colonna:',ics)
-    assert '🎥' in ics and 'setBtn' in ics
+    assert 'setBtn' in ics and A.evaluate("!!document.querySelector('#toolbar > .selWrap.v3Only').offsetParent")
     A.screenshot(path=OUT+'pinch_hud.png')
     # telecamera libera: il pizzico avvicina davvero la telecamera (prima stringeva il campo visivo)
     fov="(async()=>{const m=await import('/js/gioco/modelli3d.js');return m.v3.viewer?[m.v3.fov,m.v3.yaw]:[m.v3.free.y,m.v3.yaw]})()"

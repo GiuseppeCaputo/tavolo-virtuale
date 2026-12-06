@@ -3,6 +3,7 @@
 // pavimento; il percorso gira intorno a muri, porte chiuse e (per i giocatori) oggetti. Master: telecamera libera (W A S D, Q/E),
 // clic su una pedina per selezionarla, clic su una porta per aprirla o chiuderla. Tieni premuto: ping.
 // La libreria three.js si scarica dal web solo quando si apre la vista 3D.
+import { ic, iconPaths } from '../icone.js';
 import { $, vp, S, isGm, grid, on, emit, select, toast, esc, initials, hooks } from './stato.js';
 import { v3, k3, WALL_H, WALL_T, EYE, cnv, stoneSet, buildProp, liftOf } from './modelli3d.js';
 import { wallPiece, wallBlock, doorPanel, pillar, pesoStile, stileMuro, stilePorta } from './muristili.js';
@@ -46,7 +47,7 @@ async function toggle3D() {
     if (!v3.renderer) init3D(T);
     v3.on = true; S.mode3d = true;
     vp.classList.add('mode3d');
-    $('view3dBtn').textContent = '🗺 Torna al 2D';
+    $('view3dBtn').innerHTML = ic('mappa') + ' Torna al 2D';
     setTool('move');
     v3.floorKey = ''; v3.wallsKey = ''; v3.propsKey = ''; v3.emaKey = ''; v3.drawKey = '';
     if (!isGm()) v3.fov = 95;                    // il giocatore entra con la visuale più larga (tutto «zoomato indietro»)
@@ -89,7 +90,7 @@ function exit3D() {
   v3.on = false; S.mode3d = false;
   clearHover3D(); cancelHold3D();
   vp.classList.remove('mode3d');
-  $('view3dBtn').textContent = '🧊 Vista 3D';
+  $('view3dBtn').innerHTML = ic('vista3d') + ' Vista 3D';
   if (S.tool === 'props') setTool('move');      // gli oggetti si modificano solo in 3D
   emit('modo3d');
 }
@@ -397,7 +398,7 @@ function syncTokens() {
 /* ---------- chi guarda ---------- */
 function viewerOptions() {
   const sel = $('viewSel'), mine = S.tokens.filter(t => isGm() || t.owner === S.user.uid);
-  const opts = (isGm() ? [['', '🎥 Telecamera libera']] : []).concat(mine.map(t => [t.id, '👁 ' + t.name]));
+  const opts = (isGm() ? [['', 'Telecamera libera']] : []).concat(mine.map(t => [t.id, t.name]));
   const key = JSON.stringify(opts);
   if (sel.dataset.k !== key) {
     sel.dataset.k = key;
@@ -551,7 +552,8 @@ function standeeConds(s, t) {
     x.fillStyle = 'rgba(15,12,8,.85)'; x.beginPath(); x.arc(cx, cy, CELL / 2 - 2, 0, 7); x.fill();
     x.lineWidth = 2.5; x.strokeStyle = k.secret ? '#d4a24c' : '#6b5b3e'; if (k.secret) x.setLineDash([5, 4]);
     x.beginPath(); x.arc(cx, cy, CELL / 2 - 2, 0, 7); x.stroke(); x.setLineDash([]);
-    x.font = '26px sans-serif'; x.fillText(k.i, cx, cy + 1);
+    x.save(); x.translate(cx - 14, cy - 14); x.scale(28 / 512, 28 / 512); x.fillStyle = k.secret ? '#d4a24c' : '#ece4d3';   // icona della condizione
+    iconPaths(k.i).forEach(d => x.fill(new Path2D(d))); x.restore();
     if (k.c === 'indebolimento') { x.font = 'bold 17px Inter, sans-serif'; x.lineWidth = 4; x.strokeStyle = '#000'; x.strokeText(k.lvl, cx + 14, cy + 14); x.fillStyle = '#fff'; x.fillText(k.lvl, cx + 14, cy + 14); }
   });
   const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace;
@@ -614,7 +616,7 @@ function standeeBars(s, t) {
     x.fillStyle = b.c; x.globalAlpha = b.vis === false ? .55 : 1;
     x.beginPath(); x.roundRect(8, y + 4, Math.max(0, (W - 16) * pct), RH - 8, 7); x.fill(); x.globalAlpha = 1;
     x.font = 'bold 23px Inter, sans-serif'; x.textBaseline = 'middle'; x.lineWidth = 5; x.strokeStyle = '#000';
-    const label = b.n + (b.vis === false ? ' 🙈' : ''), val = b.v + (b.m ? '/' + b.m : '');
+    const label = b.n + (b.vis === false ? ' (nascosta)' : ''), val = b.v + (b.m ? '/' + b.m : '');
     x.textAlign = 'left'; x.strokeText(label, 16, y + RH / 2); x.fillStyle = '#fff'; x.fillText(label, 16, y + RH / 2);
     x.textAlign = 'right'; x.strokeText(val, W - 16, y + RH / 2); x.fillText(val, W - 16, y + RH / 2);
   });
@@ -1046,7 +1048,7 @@ on('turno', () => { if (v3.on) syncTokens(); });
 on('scena', () => {
   if (!v3.on || isGm()) return;
   exit3D();
-  toast('Il Master ha cambiato scena: sei tornato alla vista 2D (🧊 Vista 3D per rientrare)');
+  toast('Il Master ha cambiato scena: sei tornato alla vista 2D («Vista 3D» per rientrare)');
 });
 // 📊 e 🙈 nella barra in alto (solo in 3D): le stesse opzioni del menu «Mostra / nascondi»
 

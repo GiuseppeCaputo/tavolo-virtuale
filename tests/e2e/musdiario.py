@@ -63,7 +63,7 @@ with sync_playwright() as p:
     B.check('#volMute'); B.wait_for_timeout(100); assert B.evaluate("import('/js/gioco/stato.js').then(s=>s.hooks.audioState().m.vol)")==0; B.uncheck('#volMute')
     B.click('#setX'); B.wait_for_timeout(100)
     # 🔊 in alto: silenzia e riattiva con un clic
-    B.click('#audioBtn'); B.wait_for_timeout(100); assert B.evaluate("import('/js/gioco/stato.js').then(s=>s.hooks.audioState().m.vol)")==0 and B.inner_text('#audioBtn')=='🔇'
+    B.click('#audioBtn'); B.wait_for_timeout(100); assert B.evaluate("import('/js/gioco/stato.js').then(s=>s.hooks.audioState().m.vol)")==0 and B.locator('#audioBtn .ic[data-ic=muto]').count()==1
     B.click('#audioBtn'); B.wait_for_timeout(1700); assert B.evaluate("import('/js/gioco/stato.js').then(s=>s.hooks.audioState().m.vol)")>0
     # pausa e ripresa con lo stesso pulsante
     A.click('#muPlayM'); A.wait_for_timeout(800)

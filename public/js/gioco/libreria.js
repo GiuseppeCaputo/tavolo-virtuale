@@ -4,6 +4,7 @@
 //
 // Dove stanno i dati: tables/{tavolo}/library/{id}
 //   { name, color, img, imgPath, size, ca, maxHp, hd (dadi vita: se c'è, i PF si tirano per ogni copia), mon, nv, hidden, folder, createdAt }
+import { ic } from '../icone.js';
 import { db, doc, collection, onSnapshot, setDoc, updateDoc, deleteDoc, writeBatch } from '../firebase.js';
 import { $, S, tid, isGm, on, toast, errMsg, esc, confirmInline, hooks, select } from './stato.js';
 import { openCrop, uploadTokenImage } from './immagini.js';
@@ -94,7 +95,7 @@ function renderModels(box) {
     if (f) {
       const h = document.createElement('div'); h.className = 'lfold' + (closed.has(f) ? ' shut' : '');
       h.innerHTML = '<span class="car">▾</span><span class="fn"></span><span class="meta"></span>';
-      h.querySelector('.fn').textContent = '📁 ' + f; h.querySelector('.meta').textContent = groups[f].length;
+      h.querySelector('.fn').innerHTML = ic('cartella') + ' ' + esc(f); h.querySelector('.meta').textContent = groups[f].length;
       h.onclick = () => { if (closed.has(f)) closed.delete(f); else closed.add(f); renderLib(); };
       box.appendChild(h);
       if (closed.has(f)) return;
@@ -138,7 +139,7 @@ function renderLibEd() {
     '<div class="lhead">Modello della libreria<button class="btn" id="lClose" title="Chiudi">✕</button></div>' +
     '<div class="row"><label>Nome</label><input type="text" id="lName" maxlength="40"><input type="color" id="lColor" title="Colore del contorno"></div>' +
     '<div class="row imgRow"><label>Immagine</label><img class="thumb" id="lThumb" alt="" hidden>' +
-    '<label class="btn" style="min-width:0;margin:0">🖼 Scegli…<input type="file" id="lImg" accept="image/*" hidden></label>' +
+    '<label class="btn" style="min-width:0;margin:0">' + ic('immagine') + ' Scegli…<input type="file" id="lImg" accept="image/*" hidden></label>' +
     '<button class="btn danger" id="lImgDel" title="Togli l\'immagine">✕</button></div>' +
     '<div class="row"><label>Taglia</label>' + sizeSelect('lSize') + '</div>' +
     '<div class="row"><label>CA</label><input type="number" id="lCa" style="width:70px;flex:none"><label style="min-width:0">PF</label><input type="number" id="lHp" min="0" style="width:70px;flex:none"></div>' +
@@ -147,7 +148,7 @@ function renderLibEd() {
     '<div class="row"><label style="min-width:0"><input type="checkbox" id="lNv"> Nome visibile ai giocatori</label></div>' +
     '<div class="row"><label style="min-width:0"><input type="checkbox" id="lHid"> Copie nascoste ai giocatori</label></div>' +
     '<div class="row"><button class="btn pri" id="lPlay" title="Mette una copia al centro della vista">▶ Sulla mappa</button>' +
-    '<button class="btn danger" id="lDel" style="margin-left:auto" title="Elimina il modello; le copie già sulla mappa restano">🗑 Elimina dalla libreria</button></div>';
+    '<button class="btn danger" id="lDel" style="margin-left:auto" title="Elimina il modello; le copie già sulla mappa restano">' + ic('cestino') + ' Elimina dalla libreria</button></div>';
   const q = s => ed.querySelector(s);
   q('#lName').value = e.name; q('#lColor').value = tokColor(Object.assign({}, e, { owner: '' }));
   q('#lSize').value = String(e.size || 1); q('#lCa').value = e.ca ?? ''; q('#lHp').value = e.maxHp || 0; q('#lHd').value = e.hd || '';

@@ -3,6 +3,7 @@
 // leggere tutti al tavolo (non modificare). Si salvano da sole 1,2 s dopo l'ultima modifica e quando si esce dal campo.
 // Il diario può contenere collegamenti alle note (diario.js): openNote() le apre, shareNote() le condivide.
 // Il vecchio blocco note unico del Master (gm/notes) diventa la sua prima nota.
+import { ic } from '../icone.js';
 import { db, doc, collection, setDoc, updateDoc, deleteDoc, onSnapshot, query, where, getDoc } from '../firebase.js';
 import { $, S, tid, isGm, toast, errMsg, emit, memberName, confirmInline, esc } from './stato.js';
 
@@ -23,7 +24,7 @@ function renderList() {
   $('ntList').innerHTML = list.length ? list.map(n => {
     const mine = n.owner === S.user.uid;
     return '<div class="ntRow" data-id="' + n.id + '"><span class="ntT">' + esc(n.title || 'Senza titolo') + '</span>' +
-      (n.shared ? '<span class="ntTag" title="Condivisa con il tavolo">👁</span>' : '<span class="ntTag" title="Segreta: la vedi solo tu">🔒</span>') +
+      (n.shared ? '<span class="ntTag" title="Condivisa con il tavolo">' + ic('visibile') + '</span>' : '<span class="ntTag" title="Segreta: la vedi solo tu">' + ic('lucchetto') + '</span>') +
       (mine ? '' : '<span class="small muted">' + esc(memberName(n.owner) || '') + '</span>') + '</div>';
   }).join('') : '<p class="small muted">Nessuna nota. Le tue note le vedi solo tu, a meno che tu non le condivida.</p>';
 }
@@ -37,7 +38,7 @@ export function openNote(id) {
   $('ntTitle').value = n.title || ''; $('ntText').value = n.text || ''; $('ntShared').checked = !!n.shared;
   $('ntTitle').readOnly = $('ntText').readOnly = !mine;
   $('ntShared').parentElement.hidden = !mine; $('ntDel').hidden = !mine;
-  $('ntOwner').hidden = mine; $('ntOwner').textContent = '👁 Nota condivisa da ' + (memberName(n.owner) || 'un giocatore') + ' (solo lettura)';
+  $('ntOwner').hidden = mine; $('ntOwner').innerHTML = ic('visibile') + ' Nota condivisa da ' + esc(memberName(n.owner) || 'un giocatore') + ' (solo lettura)';
   $('ntState').textContent = '';
   showEd(true);
   if (mine && !n.title) $('ntTitle').focus();

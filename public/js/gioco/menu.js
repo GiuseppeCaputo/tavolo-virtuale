@@ -1,6 +1,7 @@
 // Menu degli strumenti (in alto a sinistra): Sposta, Muri e porte… diviso in gruppi che si aprono uno alla volta.
 // Ogni voce ha data-tool (e facoltativi data-wt, data-label); la scelta finisce in S.tool e si avvisa con emit('strumento').
 import { $, vp, S, emit } from './stato.js';
+import { ic } from '../icone.js';
 
 let lastItem = null;
 export function setTool(tool, item) {
@@ -12,8 +13,9 @@ export function setTool(tool, item) {
   emit('strumento');
 }
 function updateToolUI() {
-  const label = lastItem ? (lastItem.dataset.label || lastItem.textContent.trim()) : '✋ Sposta';
-  $('toolBtn').textContent = label + ' ▾';
+  const label = lastItem ? (lastItem.dataset.label || lastItem.textContent.trim()) : 'Sposta';
+  const icn = lastItem ? lastItem.dataset.ic || 'sposta' : 'sposta';
+  $('toolBtn').innerHTML = ic(icn) + ' ' + label + ' ▾';
   document.querySelectorAll('#toolMenu [data-tool]').forEach(x => x.classList.toggle('on', x === lastItem));
   document.querySelectorAll('#toolMenu .mgrp').forEach(g => g.classList.toggle('active', !!(lastItem && g.contains(lastItem))));
 }

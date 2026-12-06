@@ -7,6 +7,7 @@
 // Master (members = [sé stesso]); le regole impediscono le chat tra giocatori.
 // «/r 1d20+5 furtività» tira i dadi: nella chat del tavolo un tiro normale, in una chat segreta un tiro segreto.
 // Non letti: si contano in questo browser (localStorage); numero sulla scheda «Chat» e riquadro in fondo alla mappa.
+import { ic } from '../icone.js';
 import { db, doc, collection, setDoc, deleteDoc, onSnapshot, query, orderBy, limit, where, writeBatch, getDocs } from '../firebase.js';
 import { $, S, tid, isGm, on, esc, toast, errMsg, memberName, userColor, confirmInline } from './stato.js';
 import { roll } from './dadi.js';
@@ -67,14 +68,14 @@ const linkify = t => esc(t).replace(/https?:\/\/[^\s<]+/g, u => '<a href="' + u 
 const hhmm = ts => new Date(ts).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
 function render() {
   // linguette: Tutti + le chat segrete (+ apri una chat segreta)
-  const tabs = [['all', '💬 Tutti']].concat(C.threads.slice().sort((a, b) => (b.ts || 0) - (a.ts || 0)).map(t => [t.id, '🔒 ' + threadName(t)]));
+  const tabs = [['all', 'Tutti', 'chat']].concat(C.threads.slice().sort((a, b) => (b.ts || 0) - (a.ts || 0)).map(t => [t.id, threadName(t), 'lucchetto']));
   const mineToGm = !isGm() && C.threads.some(t => t.id === S.user.uid);
-  $('chatTabs').innerHTML = tabs.map(([id, n]) => {
+  $('chatTabs').innerHTML = tabs.map(([id, n, icn]) => {
     const u = id === C.conv ? 0 : unread(id);
-    return '<button class="chatTab' + (id === C.conv ? ' on' : '') + '" data-c="' + esc(id) + '">' + esc(n) + (u ? ' <b class="cbadge">' + u + '</b>' : '') + '</button>';
+    return '<button class="chatTab' + (id === C.conv ? ' on' : '') + '" data-c="' + esc(id) + '">' + ic(icn) + ' ' + esc(n) + (u ? ' <b class="cbadge">' + u + '</b>' : '') + '</button>';
   }).join('') +
-    (isGm() ? '<button class="chatTab add" id="chatAdd" title="Apri una chat segreta con uno o più giocatori">＋ 🔒</button>'
-      : mineToGm ? '' : '<button class="chatTab add" id="chatAdd" title="Scrivi in privato al Master">＋ 🔒 Master</button>');
+    (isGm() ? '<button class="chatTab add" id="chatAdd" title="Apri una chat segreta con uno o più giocatori">＋ ' + ic('lucchetto') + '</button>'
+      : mineToGm ? '' : '<button class="chatTab add" id="chatAdd" title="Scrivi in privato al Master">＋ ' + ic('lucchetto') + ' Master</button>');
   $('chatTabs').querySelectorAll('[data-c]').forEach(b => b.onclick = () => openConv(b.dataset.c));
   const add = $('chatAdd');
   if (add) add.onclick = () => (isGm() ? toggleNew() : openThread([S.user.uid]));
@@ -84,7 +85,7 @@ function render() {
   const list = C.msgs[C.conv] || [], log = $('chatLog');
   const atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
   const th = C.threads.find(t => t.id === C.conv);
-  log.innerHTML = (th ? '<p class="small muted chatInfo">🔒 Chat segreta: la leggete solo ' + esc(isGm() ? 'tu e ' + threadName(th) : 'tu, il Master' + (th.members.length > 1 ? ' e ' + th.members.filter(u => u !== S.user.uid).map(memberName).join(', ') : '')) + '. Qui /r fa un tiro segreto.</p>' : '') +
+  log.innerHTML = (th ? '<p class="small muted chatInfo">' + ic('lucchetto') + ' Chat segreta: la leggete solo ' + esc(isGm() ? 'tu e ' + threadName(th) : 'tu, il Master' + (th.members.length > 1 ? ' e ' + th.members.filter(u => u !== S.user.uid).map(memberName).join(', ') : '')) + '. Qui /r fa un tiro segreto.</p>' : '') +
     (list.length ? list.map(m => '<div class="cmsg' + (m.by === S.user.uid ? ' me' : '') + '"><span class="cwho" style="color:' + userColor(m.by) + '">' + esc(m.name || memberName(m.by)) +
       '</span><span class="ctime">' + hhmm(m.ts) + '</span><div class="ctext">' + linkify(m.text) + '</div></div>').join('')
       : '<p class="small muted">' + (th ? 'Nessun messaggio.' : 'Nessun messaggio. Scrivi qui sotto; con /r 1d20+5 tiri i dadi.') + '</p>');
@@ -164,7 +165,7 @@ function chatPopup(m, c) {
   const th = C.threads.find(t => t.id === c);
   const d = document.createElement('div');
   d.className = 'rpop cpop'; d.style.borderLeftColor = userColor(m.by);
-  d.innerHTML = '<span class="rt">' + (th ? '🔒' : '💬') + '</span><span class="ri"><div class="rw"></div><div class="rd"></div></span>';
+  d.innerHTML = '<span class="rt">' + (th ? ic('lucchetto') : ic('chat')) + '</span><span class="ri"><div class="rw"></div><div class="rd"></div></span>';
   const w = d.querySelector('.rw'); w.style.color = userColor(m.by);
   w.textContent = (m.name || memberName(m.by)) + (th ? ' · chat segreta' : '');
   d.querySelector('.rd').textContent = m.text.length > 120 ? m.text.slice(0, 117) + '…' : m.text;

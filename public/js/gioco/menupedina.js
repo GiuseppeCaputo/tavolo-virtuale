@@ -2,6 +2,7 @@
 // si apre accanto il suo sottomenu. Ci sono «Scheda del personaggio», «Condizioni», «Tiri contro la morte» e, per il Master, Duplica, Elimina e i comandi del gruppo;
 // qui andranno le altre azioni rapide.
 // Lo apre il Master su qualsiasi pedina, il giocatore solo sulla propria.
+import { ic } from '../icone.js';
 import { $, S, isGm, hooks, toast } from './stato.js';
 import { renderCondEd, condList } from './condizioni.js';
 import { renderDsEd, dsCount, deathRollResult } from './tirimorte.js';
@@ -30,18 +31,18 @@ async function deathRoll(t) {
   toast('💀 ' + t.name + ' · ' + msg);
 }
 const CATS = [
-  { id: 'sheet', label: '📜 Scheda del personaggio', show: t => !t.mon, act: t => hooks.openCharSheet && hooks.openCharSheet(t.id) },
-  { id: 'conds', label: '🩹 Condizioni', count: t => condList(t).length, fill: (box, t) => renderCondEd(box, t, f => hooks.changeTok(t.id, f)) },
-  { id: 'ds', label: '💀 Tiri contro la morte', count: dsCount, fill: (box, t) => renderDsEd(box, t, f => hooks.changeTok(t.id, f), () => deathRoll(t)) },
+  { id: 'sheet', label: ic('scheda') + ' Scheda del personaggio', show: t => !t.mon, act: t => hooks.openCharSheet && hooks.openCharSheet(t.id) },
+  { id: 'conds', label: ic('benda') + ' Condizioni', count: t => condList(t).length, fill: (box, t) => renderCondEd(box, t, f => hooks.changeTok(t.id, f)) },
+  { id: 'ds', label: ic('morto') + ' Tiri contro la morte', count: dsCount, fill: (box, t) => renderDsEd(box, t, f => hooks.changeTok(t.id, f), () => deathRoll(t)) },
   // luce e scurovisione (le sceglie il Master): come nella scheda della pedina
-  { id: 'luce', label: '💡 Luce e scurovisione', show: () => isGm(), count: t => (t.luce ? 1 : 0) + (t.scuro > 0 ? 1 : 0), fill: (box, t) => { box.innerHTML = lightRowHTML(); bindLightRow(box, t, f => hooks.changeTok(t.id, f)); } },
+  { id: 'luce', label: ic('luce') + ' Luce e scurovisione', show: () => isGm(), count: t => (t.luce ? 1 : 0) + (t.scuro > 0 ? 1 : 0), fill: (box, t) => { box.innerHTML = lightRowHTML(); bindLightRow(box, t, f => hooks.changeTok(t.id, f)); } },
   // Duplica / Elimina: se la pedina fa parte di una selezione di più pedine, valgono per tutta la selezione
   { id: 'dup', label: t => '⧉ Duplica' + selLabel(t), show: () => isGm(), act: t => hooks.dupTok && hooks.dupTok(t.id) },
-  { id: 'del', label: t => '🗑 Elimina' + selLabel(t), show: () => isGm(), act: t => hooks.delTok && hooks.delTok(t.id) },
+  { id: 'del', label: t => ic('cestino') + ' Elimina' + selLabel(t), show: () => isGm(), act: t => hooks.delTok && hooks.delTok(t.id) },
   // gruppo: si scelgono le pedine con lo strumento «Seleziona», poi tasto destro su una di loro
-  { id: 'grpMk', label: t => '🔗 Raggruppa le ' + selN(t) + ' pedine', show: t => isGm() && selN(t) >= 2 && !sameGroup(t), act: t => hooks.groupSel && hooks.groupSel(t.id) },
-  { id: 'grpOut', label: '⛓️‍💥 Togli dal gruppo', show: t => isGm() && groupN(t) >= 3, act: t => hooks.ungroupTok && hooks.ungroupTok(t.id) },
-  { id: 'grpOff', label: t => '✂️ Sciogli il gruppo (' + groupN(t) + ')', show: t => isGm() && groupN(t) >= 2, act: t => hooks.dissolveGrp && hooks.dissolveGrp(t.id) },
+  { id: 'grpMk', label: t => ic('gruppo') + ' Raggruppa le ' + selN(t) + ' pedine', show: t => isGm() && selN(t) >= 2 && !sameGroup(t), act: t => hooks.groupSel && hooks.groupSel(t.id) },
+  { id: 'grpOut', label: ic('catene') + ' Togli dal gruppo', show: t => isGm() && groupN(t) >= 3, act: t => hooks.ungroupTok && hooks.ungroupTok(t.id) },
+  { id: 'grpOff', label: t => ic('forbici') + ' Sciogli il gruppo (' + groupN(t) + ')', show: t => isGm() && groupN(t) >= 2, act: t => hooks.dissolveGrp && hooks.dissolveGrp(t.id) },
 ];
 
 export function openTokMenu(id, clientX, clientY) {

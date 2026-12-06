@@ -8,6 +8,7 @@
 // Gruppo: grp = id del gruppo (il Master sceglie le pedine con «Seleziona», poi tasto destro → Raggruppa). Spostando una pedina si spostano tutte quelle
 // del gruppo; lo muove il Master e ogni giocatore che ci ha una pedina sua. Taglia ½ = minuscola (¼ di casella):
 // sta anche sulle mezze caselle, per esempio sull'angolo di una pedina più grande («in spalla», con un gruppo).
+import { ic } from '../icone.js';
 import { db, doc, collection, updateDoc, writeBatch, deleteField, chiama } from '../firebase.js';
 import { $, vp, S, tid, isGm, grid, on, emit, select, toast, errMsg, esc, confirmInline, memberName, initials, svgEl, hooks } from './stato.js';
 import { toWorld } from './camera.js';
@@ -297,7 +298,7 @@ export function renderTokens() {
     let el = layer.querySelector('[data-id="' + t.id + '"]');
     if (!el) {
       el = document.createElement('div'); el.className = 'token'; el.dataset.id = t.id;
-      el.innerHTML = '<img class="face" alt="" hidden draggable="false"><span class="ini"></span><span class="nm"></span><span class="eye" title="Nascosta ai giocatori">👁‍🗨</span><span class="grpMark">🔗</span><span class="bars"></span><span class="conds"></span><span class="ds"></span>';
+      el.innerHTML = '<img class="face" alt="" hidden draggable="false"><span class="ini"></span><span class="nm"></span><span class="eye" title="Nascosta ai giocatori">' + ic('nascosto') + '</span><span class="grpMark">' + ic('gruppo') + '</span><span class="bars"></span><span class="conds"></span><span class="ds"></span>';
       el.addEventListener('pointerdown', tokenDown);
       el.addEventListener('contextmenu', e => { e.preventDefault(); e.stopPropagation(); openTokMenu(el.dataset.id, e.clientX, e.clientY); });
       layer.appendChild(el); tokAppear(el);
@@ -550,12 +551,12 @@ function renderEditor() {
     ed.innerHTML =
       '<div class="row"><label>Nome</label><input type="text" id="eName" maxlength="40"><input type="color" id="eColor" title="Colore del contorno"><button class="btn" id="eColorDef" title="Contorno predefinito (verde)">↺</button></div>' +
       '<div class="row imgRow"><label>Immagine</label><img class="thumb" id="eThumb" alt="" hidden>' +
-      '<label class="btn" style="min-width:0;margin:0">🖼 Scegli…<input type="file" id="eImg" accept="image/*" hidden></label>' +
+      '<label class="btn" style="min-width:0;margin:0">' + ic('immagine') + ' Scegli…<input type="file" id="eImg" accept="image/*" hidden></label>' +
       '<button class="btn danger" id="eImgDel" title="Togli l\'immagine">✕</button></div>' +
       '<div class="row"><label>Taglia</label>' + sizeSelect('eSize') + '</div>' +
-      '<div class="row"><button class="btn wide" id="eChar">📜 Scheda del personaggio</button></div>' +
+      '<div class="row"><button class="btn wide" id="eChar">' + ic('scheda') + ' Scheda del personaggio</button></div>' +
       '<div id="barsEd"></div><p class="small muted">Condizioni: tasto destro sulla pedina.</p>' +
-      '<div class="row" style="margin-top:8px"><button class="btn danger" id="eDel" style="margin-left:auto">🗑 Elimina la mia pedina</button></div>';
+      '<div class="row" style="margin-top:8px"><button class="btn danger" id="eDel" style="margin-left:auto">' + ic('cestino') + ' Elimina la mia pedina</button></div>';
     const q = x => ed.querySelector(x);
     q('#eName').value = t.name; q('#eColor').value = tokColor(t); q('#eSize').value = String(t.size || 1);
     if (t.img) { q('#eThumb').src = t.img; q('#eThumb').hidden = false; }
@@ -585,17 +586,17 @@ function renderEditor() {
       '<div class="row"><label>Nome</label><input type="text" id="eName" maxlength="40"><input type="color" id="eColor" title="Colore del contorno"><button class="btn" id="eColorDef" title="Contorno predefinito (verde per i giocatori, rosso per le creature)">↺</button></div>' +
       '<div class="row"><label>CA</label><input type="number" id="eCa" style="width:80px;flex:none"><span class="small muted">vista solo da te e dal proprietario</span></div>' +
       '<div class="row imgRow"><label>Immagine</label><img class="thumb" id="eThumb" alt="" hidden>' +
-      '<label class="btn" style="min-width:0;margin:0">🖼 Scegli…<input type="file" id="eImg" accept="image/*" hidden></label>' +
+      '<label class="btn" style="min-width:0;margin:0">' + ic('immagine') + ' Scegli…<input type="file" id="eImg" accept="image/*" hidden></label>' +
       '<button class="btn danger" id="eImgDel" title="Togli l\'immagine">✕</button></div>' +
       (t.mon ? '<div class="row"><label style="min-width:0"><input type="checkbox" id="eImgAll" checked> Usa l\'immagine per tutte le creature di questo tipo</label></div>' +
-        '<div class="row"><button class="btn wide" id="eSheet">📖 Scheda della creatura e tiri</button></div>' : '') +
+        '<div class="row"><button class="btn wide" id="eSheet">' + ic('diario') + ' Scheda della creatura e tiri</button></div>' : '') +
       '<div class="row"><label>Taglia</label>' + sizeSelect('eSize') + '</div>' + lightRowHTML() +
       '<div class="row"><label>Controllata da</label><select id="eOwner">' + opts + '</select></div>' +
       (isPlayer(t.owner) ? '' : '<div class="row"><label style="min-width:0"><input type="checkbox" id="eNv"> Nome visibile ai giocatori</label></div>') +
       '<div class="row"><label style="min-width:0"><input type="checkbox" id="eAll"> Presente in tutte le scene (PG, compagni)</label></div>' +
       '<div class="row"><label style="min-width:0"><input type="checkbox" id="eHid"> Nascosta ai giocatori' + (t.fogHidden ? ' (dalla nebbia)' : '') + '</label>' +
       '</div><div class="row">' + (isPlayer(t.owner) ? '' : '<button class="btn" id="eLib" title="Crea nella libreria un modello uguale a questa pedina, da trascinare sulla mappa quando serve">⤒ Salva nella libreria</button>') +
-      '<button class="btn danger" id="eDel" style="margin-left:auto" title="Toglie la pedina dalla mappa (Canc); il modello nella libreria resta">🗑 Elimina</button></div>' +
+      '<button class="btn danger" id="eDel" style="margin-left:auto" title="Toglie la pedina dalla mappa (Canc); il modello nella libreria resta">' + ic('cestino') + ' Elimina</button></div>' +
       '<div id="barsEd"></div>';
     ed.querySelector('#eName').value = t.name; ed.querySelector('#eColor').value = tokColor(t);
     ed.querySelector('#eCa').value = t.ca ?? ''; ed.querySelector('#eSize').value = String(t.size || 1);

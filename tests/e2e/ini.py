@@ -40,7 +40,7 @@ with sync_playwright() as p:
     assert B.is_visible('#secret')
     B.check('#secret'); B.fill('#rollLabel','Furtività'); B.click('#rollGo'); B.wait_for_timeout(2000)
     print('storico Marco:',hist(B)); print('storico Master:',hist(A)); print('storico Anna:',hist(C))
-    assert 'Furtività' in hist(B)[0] and '🔒' in hist(B)[0]
+    assert 'Furtività' in hist(B)[0] and 'segreto' in hist(B)[0]
     assert 'Furtività' in hist(A)[0] and '?' != hist(A)[0].split()[-1]
     assert len(hist(C))==0, 'gli altri giocatori non devono sapere nemmeno che c\'è stato un tiro segreto'
     assert len(hist(A))==1 and len(hist(B))==1

@@ -4,6 +4,7 @@
 // tutti nello stesso punto del brano, anche chi entra dopo (t0 = quando è partito; il punto si ricava dall'ora).
 // Ogni scena può avere la sua musica e il suo ambiente («🎬 Collega alla scena»): partono quando va in onda.
 // Volume personale (musica, ambiente, silenzia) salvato nel browser.
+import { ic } from '../icone.js';
 import { db, doc, collection, setDoc, deleteDoc, onSnapshot, updateDoc, storage, storageRef, uploadBytes, getDownloadURL, deleteObject } from '../firebase.js';
 import { $, S, tid, isGm, on, esc, toast, errMsg, confirmInline, hooks } from './stato.js';
 
@@ -70,9 +71,9 @@ $('audioUnlock').onclick = () => {
 /* ---------- volumi (tutti): nelle ⚙️ Impostazioni → Audio ---------- */
 const nm = st => st ? st.name + (st.paused ? ' (in pausa)' : '') : '—';
 function showNow() {
-  $('apNow').innerHTML = '🎵 ' + esc(nm(M.now.music)) + '<br>🌧 ' + esc(nm(M.now.amb));
-  $('audioBtn').textContent = vol.mute ? '🔇' : '🔊';
-  $('audioBtn').title = vol.mute ? 'Audio silenziato: clicca per riattivarlo' : 'Silenzia musica e suoni (i volumi sono nelle ⚙️ Impostazioni)';
+  $('apNow').innerHTML = ic('musica') + ' ' + esc(nm(M.now.music)) + '<br>' + ic('ambiente') + ' ' + esc(nm(M.now.amb));
+  $('audioBtn').innerHTML = ic(vol.mute ? 'muto' : 'volume');
+  $('audioBtn').title = vol.mute ? 'Audio silenziato: clicca per riattivarlo' : 'Silenzia musica e suoni (i volumi sono nelle Impostazioni)';
   $('audioBtn').classList.toggle('on', !!((M.now.music && !M.now.music.paused) || (M.now.amb && !M.now.amb.paused)));
   if (isGm()) renderCh();
 }
@@ -124,7 +125,7 @@ function renderLib() {
   $('muList').innerHTML = M.lib.length ? M.lib.map(t => '<div class="muRow" data-id="' + t.id + '">' +
     '<input type="text" class="muName" maxlength="80" value="' + esc(t.name) + '" title="Nome del brano">' +
     '<select class="muCat" title="Musica o ambiente"><option value="m"' + ((t.cat || 'm') === 'm' ? ' selected' : '') + '>🎵</option><option value="a"' + (t.cat === 'a' ? ' selected' : '') + '>🌧</option></select>' +
-    '<button class="cbIcon" data-act="del" title="Elimina il brano">🗑</button></div>').join('')
+    '<button class="cbIcon" data-act="del" title="Elimina il brano">' + ic('cestino') + '</button></div>').join('')
     : '<p class="small muted">Nessun brano caricato.</p>';
   renderCh();
 }
@@ -132,7 +133,7 @@ function sceneTxt() {
   const sc = (S.scenes || []).find(x => x.id === S.scene), a = (sc && sc.audio) || {};
   const n = id => { const t = id && byId(id); return t ? esc(t.name) : ''; };
   const parts = [n(a.music), n(a.amb)].filter(Boolean);
-  $('muScTxt').innerHTML = '🎬 Questa scena: ' + (parts.length ? parts.join(' · ') : 'niente');
+  $('muScTxt').innerHTML = ic('scena') + ' Questa scena: ' + (parts.length ? parts.join(' · ') : 'niente');
   $('muScClr').hidden = !parts.length;
 }
 async function linkScene(clear) {

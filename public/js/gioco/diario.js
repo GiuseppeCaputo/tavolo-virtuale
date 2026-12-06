@@ -8,6 +8,7 @@
 // si può condividere lì per lì. Chi clicca un collegamento le apre, se può; le altre compaiono con il lucchetto.
 // Nel collegamento: data-note = id della nota, oppure «h:» + id della dispensa.
 // Le sessioni si scelgono da un elenco con la ricerca (titolo o data), non da un menu a tendina.
+import { ic } from '../icone.js';
 import { db, doc, collection, setDoc, updateDoc, deleteDoc, onSnapshot, query, orderBy, getDocs } from '../firebase.js';
 import { $, S, tid, isGm, esc, toast, errMsg, confirmInline, on } from './stato.js';
 import { notesList, noteById, openNote, shareNote } from './note.js';
@@ -94,10 +95,10 @@ function notePicker() {
       else if (ev.target.closest('[data-keep]')) onYes.keep();
     };
   };
-  pop.innerHTML = '<div class="dnpH">📎 Collega <button class="cbIcon" data-x>✕</button></div>' +
-    '<div class="dnpS">📝 Note</div>' + (notes.length ? notes.map(n => '<div class="dnpR" data-n="' + n.id + '">' + (n.shared ? '👁 ' : '🔒 ') + esc(n.title || 'Senza titolo') + '</div>').join('')
-      : '<p class="small muted">Nessuna nota: creale nella scheda 📝 Note.</p>') +
-    '<div class="dnpS">📜 Dispense</div>' + (hos.length ? hos.map(h => '<div class="dnpR" data-h="' + h.id + '">📜 ' + esc(h.title) + (h.shown ? '' : ' <span class="small muted">(non mostrata)</span>') + '</div>').join('')
+  pop.innerHTML = '<div class="dnpH">' + ic('collega') + ' Collega <button class="cbIcon" data-x>✕</button></div>' +
+    '<div class="dnpS">' + ic('note') + ' Note</div>' + (notes.length ? notes.map(n => '<div class="dnpR" data-n="' + n.id + '">' + (n.shared ? ic('visibile') + ' ' : ic('lucchetto') + ' ') + esc(n.title || 'Senza titolo') + '</div>').join('')
+      : '<p class="small muted">Nessuna nota: creale nella scheda ' + ic('note') + ' Note.</p>') +
+    '<div class="dnpS">' + ic('scheda') + ' Dispense</div>' + (hos.length ? hos.map(h => '<div class="dnpR" data-h="' + h.id + '">' + ic('scheda') + ' ' + esc(h.title) + (h.shown ? '' : ' <span class="small muted">(non mostrata)</span>') + '</div>').join('')
       : '<p class="small muted">' + (isGm() ? 'Nessuna dispensa.' : 'Nessuna dispensa ricevuta.') + '</p>');
   pop.hidden = false;
   pop.onclick = e => {
@@ -105,17 +106,17 @@ function notePicker() {
     const r = e.target.closest('.dnpR'); if (!r) return;
     if (r.dataset.h) {
       const h = handoutById(r.dataset.h); if (!h) return;
-      if (h.shown) return insert('h:' + h.id, h.title, '📜');
+      if (h.shown) return insert('h:' + h.id, h.title, ic('scheda'));
       // dispensa del Master non ancora mostrata: i giocatori la apriranno quando la mostrerà
-      const go = () => insert('h:' + h.id, h.title, '📜'); go.keep = go;
-      return ask('<div class="dnpH">📜 «' + esc(h.title) + '» non è ancora mostrata</div><p class="small">I giocatori vedranno il collegamento ma potranno aprirla solo dopo che l\'avrai mostrata.</p>', go, '');
+      const go = () => insert('h:' + h.id, h.title, ic('scheda')); go.keep = go;
+      return ask('<div class="dnpH">' + ic('scheda') + ' «' + esc(h.title) + '» non è ancora mostrata</div><p class="small">I giocatori vedranno il collegamento ma potranno aprirla solo dopo che l\'avrai mostrata.</p>', go, '');
     }
     const n = noteById(r.dataset.n); if (!n) return;
-    if (n.owner !== S.user.uid || n.shared) return insert(n.id, n.title, '📎');
+    if (n.owner !== S.user.uid || n.shared) return insert(n.id, n.title, ic('collega'));
     // nota segreta: condividerla con il tavolo, o collegarla lo stesso (la potrà aprire solo chi l'ha scritta)
-    const share = async () => { if (await shareNote(n.id)) insert(n.id, n.title, '📎'); };
-    share.keep = () => insert(n.id, n.title, '📎');
-    ask('<div class="dnpH">🔒 «' + esc(n.title) + '» è segreta</div><p class="small">Se non la condividi, gli altri vedranno il collegamento ma non potranno aprirla.</p>', share, '👁 Condividila con il tavolo');
+    const share = async () => { if (await shareNote(n.id)) insert(n.id, n.title, ic('collega')); };
+    share.keep = () => insert(n.id, n.title, ic('collega'));
+    ask('<div class="dnpH">' + ic('lucchetto') + ' «' + esc(n.title) + '» è segreta</div><p class="small">Se non la condividi, gli altri vedranno il collegamento ma non potranno aprirla.</p>', share, ic('visibile') + ' Condividila con il tavolo');
   };
 }
 

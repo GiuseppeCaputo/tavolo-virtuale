@@ -11,6 +11,7 @@
 // vale l'ultimo tiro, tranne se il Master ha scritto il valore a mano); le altre le scrive il Master. I turni li fa avanzare il Master; il giocatore di turno
 // può premere «Termina turno»: lascia una richiesta in scenes/{sid}/combatReq/{uid} e la pagina del Master,
 // dopo aver controllato che sia davvero il suo turno, passa al successivo.
+import { ic } from '../icone.js';
 import { db, doc, collection, setDoc, deleteDoc, onSnapshot } from '../firebase.js';
 import { $, S, tid, sp, isGm, on, emit, toast, errMsg, esc, confirmInline, initials, phone } from './stato.js';
 import { centerOn } from './camera.js';
@@ -303,7 +304,7 @@ function render() {
   if (!docked) applySize(fresh);
   win.classList.toggle('min', C.min);
   if (C.min) { if (!docked) placeWin(); return renderPill(gm, g, p, mine); }
-  let h = '<div class="cbHead" id="cbHead"><span>⚔ Combattimento' + (!gm && !mine ? ' <span class="muted small">· non partecipi</span>' : '') + '</span>' +
+  let h = '<div class="cbHead" id="cbHead"><span>' + ic('combattimento') + ' Combattimento' + (!gm && !mine ? ' <span class="muted small">· non partecipi</span>' : '') + '</span>' +
     '<button class="cbIcon" id="cbDockBtn" title="' + (docked ? 'Sgancia: torna finestra fluttuante' : 'Aggancia al pannello di destra') + '">' + (docked ? '⇱' : '⇥') + '</button>' +
     '<button class="cbIcon" id="cbMin" title="Riduci">–</button></div>';
   if (gm && C.mode) h += setupHTML();
@@ -328,7 +329,7 @@ function renderPill(gm, g, p, mine) {
   const started = gm ? !!(g && g.turn) : p.started, turn = gm ? g && g.turn : p.turn, round = gm ? g && g.round : p.round;
   const txt = gm && (C.mode || !g) ? (C.mode === 'add' ? 'Aggiunta di partecipanti' : 'Preparazione') : turnLine(list, turn, round, started, mine, gm, gm ? '' : p.next).replace(/<[^>]+>/g, '');
   const me = mine && turn === mine.id;
-  win.innerHTML = '<div class="cbPill' + (me ? ' me' : '') + '" id="cbHead"><span>⚔ ' + esc(txt) + (!gm && !mine ? ' · non partecipi' : '') + '</span>' +
+  win.innerHTML = '<div class="cbPill' + (me ? ' me' : '') + '" id="cbHead"><span>' + ic('combattimento') + ' ' + esc(txt) + (!gm && !mine ? ' · non partecipi' : '') + '</span>' +
     (!gm && myTurn(p, mine) ? endBtn(p) : '') + '<button class="cbIcon" id="cbMax" title="Apri">▴</button></div>';
   win.querySelector('#cbMax').onclick = () => { C.min = false; saveMin(); render(); };
   const eb = win.querySelector('.cbEndTurn'); if (eb) eb.onclick = endTurn;
@@ -342,7 +343,7 @@ function gmHTML(g) {
     const hidden = e.toks.every(id => { const t = tok(id); return !t || t.hidden; }), dd = dead(e);
     h += '<div class="cbRow gm' + (g.turn === e.id ? ' cur' : '') + (dd ? ' dead' : '') + (hidden ? ' hid' : '') + '" data-id="' + e.id + '" data-i="' + i + '">' +
       avatar(e.toks[0]) +
-      '<span class="cbName" title="Centra sulla mappa"><span class="nmT">' + (dd ? '💀 ' : '') + (hidden ? '👁‍🗨 ' : '') + esc(entryName(e)) + (e.bonus != null ? ' <span class="muted small">(' + (e.bonus >= 0 ? '+' : '') + e.bonus + ')</span>' : '') +
+      '<span class="cbName" title="Centra sulla mappa"><span class="nmT">' + (dd ? ic('morto') + ' ' : '') + (hidden ? ic('nascosto') + ' ' : '') + esc(entryName(e)) + (e.bonus != null ? ' <span class="muted small">(' + (e.bonus >= 0 ? '+' : '') + e.bonus + ')</span>' : '') +
       '</span><span class="cbConds">' + condsOf(e.toks) + '</span></span>' +
       '<input class="cbIni' + (e.roll && !e.manual ? ' fromSheet' : '') + '" type="number" value="' + (e.ini ?? '') + '" placeholder="…" title="' + (e.roll && !e.manual ? 'Iniziativa tirata dalla scheda (scrivendo un valore lo fissi tu)' : 'Iniziativa') + '">' +
       '<span class="cbAct">' +
@@ -360,7 +361,7 @@ function playerHTML(p, mine) {
   p.entries.forEach(e => {
     const me = mine && e.id === mine.id;
     h += '<div class="cbRow' + (p.turn === e.id ? ' cur' : '') + (e.dead ? ' dead' : '') + (me ? ' mine' : '') + '" data-id="' + e.id + '">' + avatar(e.toks[0]) +
-      '<span class="cbName"><span class="nmT">' + (e.dead ? '💀 ' : '') + esc(e.name) + (me ? ' (tu)' : '') + '</span><span class="cbConds">' + condsOf(e.toks) + '</span></span>' +
+      '<span class="cbName"><span class="nmT">' + (e.dead ? ic('morto') + ' ' : '') + esc(e.name) + (me ? ' (tu)' : '') + '</span><span class="cbConds">' + condsOf(e.toks) + '</span></span>' +
       '<span class="cbIniV">' + (e.ini ?? '…') + '</span></div>';
   });
   h += '</div>' + (waiting.length ? '<div class="cbWait">In attesa di iniziativa: ' + esc(waiting.join(', ')) + '</div>' : '');
@@ -370,7 +371,7 @@ function playerHTML(p, mine) {
 // «Termina turno»: solo per il giocatore di turno; dopo il clic resta in attesa finché il turno non passa
 const myTurn = (p, mine) => !!(p && p.started && mine && p.turn === mine.id);
 const endKey = p => p.round + '|' + p.turn;
-const endBtn = p => C.ended === endKey(p) ? '<button class="btn pri cbEndTurn" disabled>Turno terminato…</button>' : '<button class="btn pri cbEndTurn">✅ Termina turno</button>';
+const endBtn = p => C.ended === endKey(p) ? '<button class="btn pri cbEndTurn" disabled>Turno terminato…</button>' : '<button class="btn pri cbEndTurn">' + ic('ok') + ' Termina turno</button>';
 async function endTurn() {
   const p = C.pub, mine = myEntry(p);
   if (!myTurn(p, mine) || C.ended === endKey(p)) return;
@@ -388,12 +389,12 @@ function setupHTML() {
   list.forEach(t => {
     const pre = adding ? S.selected === t.id : (!t.hidden || S.selected === t.id);
     h += '<label class="cbRow cbPick">' + '<input type="checkbox" value="' + t.id + '"' + (pre ? ' checked' : '') + '>' + avatar(t.id) +
-      '<span class="cbName">' + (t.hidden ? '👁‍🗨 ' : '') + esc(t.name) + (isPlayerTok(t) ? ' <span class="muted small">· PG</span>' : t.mon ? ' <span class="muted small">· bestiario</span>' : '') + '</span></label>';
+      '<span class="cbName">' + (t.hidden ? ic('nascosto') + ' ' : '') + esc(t.name) + (isPlayerTok(t) ? ' <span class="muted small">· PG</span>' : t.mon ? ' <span class="muted small">· bestiario</span>' : '') + '</span></label>';
   });
   h += '</div>';
   h += '<label class="cbOpt"><input type="checkbox" id="cbGroup"' + (adding && C.gm.group ? ' checked' : '') + '> Raggruppa le creature uguali (un solo tiro)</label>';
   if (!adding) h += '<label class="cbOpt"><input type="checkbox" id="cbHideNew"> Nascondi il combattimento a chi non partecipa</label>';
-  h += '<div class="cbFoot"><button class="btn" id="cbCancel">Annulla</button><button class="btn pri" id="cbGo">' + (adding ? 'Aggiungi' : '⚔ Inizia il combattimento') + '</button></div>';
+  h += '<div class="cbFoot"><button class="btn" id="cbCancel">Annulla</button><button class="btn pri" id="cbGo">' + (adding ? 'Aggiungi' : ic('combattimento') + ' Inizia il combattimento') + '</button></div>';
   return h;
 }
 function wire(gm) {

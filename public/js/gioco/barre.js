@@ -2,6 +2,7 @@
 // 👁 = visibile sopra la pedina a tutti · 🙈 = invisibile sulla mappa per tutti i giocatori, proprietario compreso
 // (la vede e la modifica solo nella scheda). Il Master sceglie se vedere sulla mappa le barre 🙈; i PF delle creature con 🙈 invece sono nascosti anche a lui.
 // Qui ci sono anche le opzioni «Mostra / nascondi» (nomi, barre), che valgono solo per chi le sceglie.
+import { ic } from '../icone.js';
 import { $, isGm, esc, confirmInline, emit } from './stato.js';
 
 export const BAR_PRESETS = [
@@ -43,7 +44,7 @@ export function barRows(t) {
 }
 export function barsHTML(rows) {
   return rows.map(b => '<b class="' + (b.vis === false ? 'priv' : '') + '"><i style="width:' + (b.m > 0 ? Math.max(0, Math.min(1, b.v / b.m)) * 100 : 0) + '%;background:' + esc(b.c) + '"></i>' +
-    '<span>' + esc(b.n) + (b.vis === false ? ' 🙈' : '') + '</span><span>' + esc(b.v) + (b.m ? '/' + esc(b.m) : '') + '</span></b>').join('');
+    '<span>' + esc(b.n) + (b.vis === false ? ' ' + ic('nascosto') : '') + '</span><span>' + esc(b.v) + (b.m ? '/' + esc(b.m) : '') + '</span></b>').join('');
 }
 
 /* ---------- scheda: modifica di PF e barre ---------- */
@@ -57,13 +58,13 @@ export function renderBarsEd(box, t, change) {
     : (monHp ? 'Visibile sulla mappa solo a te (clic: nascondila anche a te)' : 'Visibile sulla mappa (clic: invisibile)');
   box.innerHTML = '<h3 style="margin:12px 0 6px">Barre</h3>' +
     '<div class="barRow" id="hpRow"><div class="l1"><span class="hpDot" style="background:' + col + '"></span><b style="flex:1">Punti ferita</b>' +
-      (hpVisBtn ? '<button class="btn bvis' + (t.hpHide ? ' off' : '') + '" title="' + hpTitle + '">' + (t.hpHide ? '🙈' : '👁') + '</button>' : '') + '</div>' +
+      (hpVisBtn ? '<button class="btn bvis' + (t.hpHide ? ' off' : '') + '" title="' + hpTitle + '">' + (t.hpHide ? ic('nascosto') : ic('visibile')) + '</button>' : '') + '</div>' +
     '<div class="l2"><button class="btn bm" title="−1">−</button><input type="number" class="bv"><span class="small">/</span>' +
       (gm ? '<input type="number" class="bx" title="Massimo">' : '<b class="bx">' + (t.maxHp || 0) + '</b>') +
       '<button class="btn bp" title="+1">＋</button><span class="track"><i style="width:' + pct * 100 + '%;background:' + col + '"></i></span></div></div>' +
     bars.map((b, i) => '<div class="barRow" data-i="' + i + '"><div class="l1">' +
       '<input type="color" class="bc" title="Colore"><input type="text" class="bn" maxlength="24">' +
-      '<button class="btn bvis' + (b.vis ? '' : ' off') + '" title="' + (b.vis ? 'Visibile sulla mappa (clic: invisibile)' : 'Invisibile sulla mappa (clic: visibile)') + '">' + (b.vis ? '👁' : '🙈') + '</button>' +
+      '<button class="btn bvis' + (b.vis ? '' : ' off') + '" title="' + (b.vis ? 'Visibile sulla mappa (clic: invisibile)' : 'Invisibile sulla mappa (clic: visibile)') + '">' + (b.vis ? ic('visibile') : ic('nascosto')) + '</button>' +
       '<button class="btn danger bdel" title="Elimina la barra">✕</button></div>' +
       '<div class="l2"><button class="btn bm" title="−1">−</button><input type="number" class="bv"><span class="small">/</span><input type="number" class="bx" title="Massimo">' +
       '<button class="btn bp" title="+1">＋</button><span class="track"><i style="width:' + (b.m > 0 ? Math.max(0, Math.min(1, b.v / b.m)) * 100 : 0) + '%;background:' + esc(b.c) + '"></i></span></div></div>').join('') +

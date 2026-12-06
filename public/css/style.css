@@ -64,3 +64,7 @@ html[data-theme=light],html[data-theme=light] body{background:radial-gradient(ci
 html[data-theme=light] header{background:rgba(251,248,242,.85)}
 html[data-theme=light] .card{box-shadow:0 8px 24px rgba(60,45,20,.12)}
 html[data-theme=light] .btn.pri{color:#fff}
+/* icone (icone.js: Game-icons.net, CC BY 3.0, più poche nostre) */
+.ic{display:inline-block;width:1.2em;height:1.2em;vertical-align:-.24em;flex:none;line-height:0}
+.ic svg{width:100%;height:100%;display:block;fill:currentColor}
+.brand .ic{color:var(--gold, #d4a24c)}

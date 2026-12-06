@@ -14,4 +14,6 @@ CHROME = {'executable_path': '/usr/bin/google-chrome'} if os.path.exists('/usr/b
 # Le prove girano con le animazioni spente (le pedine sarebbero ancora in cammino quando la prova ne misura la posizione);
 # animazioni.py e reattivita.py le lasciano accese. Si usa con ctx.add_init_script(NOANIM).
 # Anche: tutte le sezioni della scheda Mappa aperte (tv_mapsec = '*'), così le prove trovano subito i campi.
-NOANIM = "if (localStorage.getItem('tv_anim') === null) localStorage.setItem('tv_anim', '0'); if (localStorage.getItem('tv_mapsec') === null) localStorage.setItem('tv_mapsec', '*')"
+# E un controllo: se un'icona finisce scritta come testo (HTML «escapato»), errore nella pagina.
+NOANIM = ("if (localStorage.getItem('tv_anim') === null) localStorage.setItem('tv_anim', '0'); if (localStorage.getItem('tv_mapsec') === null) localStorage.setItem('tv_mapsec', '*');"
+  "setInterval(() => { const t = document.body && document.body.innerText; if (t && t.includes('<i class=\"ic')) { const i = t.indexOf('<i class=\"ic'); throw new Error('icona scritta come testo: ' + t.slice(Math.max(0, i - 40), i + 30)); } }, 700);")

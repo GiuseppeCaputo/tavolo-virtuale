@@ -1,6 +1,7 @@
 // Scene (solo Master): più mappe preparate in anticipo, ognuna con griglia, muri, oggetti, disegni e nebbia.
 // I giocatori vedono solo la scena «in onda» (tables/{id}.active); il Master può lavorare su un'altra
 // e poi mostrarla con «📢 Mostra ai giocatori». Qui c'è anche la conversione dei tavoli creati prima delle scene.
+import { ic } from '../icone.js';
 import { deleteTokenImage } from './immagini.js';
 import { db, doc, collection, getDocs, updateDoc, writeBatch, storage, storageRef, deleteObject } from '../firebase.js';
 import { $, S, tid, isGm, on, toast, errMsg, esc, confirmInline, hooks } from './stato.js';
@@ -58,11 +59,11 @@ export async function mapUsedElsewhere(path, exceptSid) {
 function render() {
   if (!isGm()) return;
   const sel = $('sceneSel'), active = S.table && S.table.active;
-  sel.innerHTML = S.scenes.map(s => '<option value="' + esc(s.id) + '">' + (s.id === active ? '📢 ' : '🎬 ') + esc(s.name) + '</option>').join('');
+  sel.innerHTML = S.scenes.map(s => '<option value="' + esc(s.id) + '">' + (s.id === active ? '● ' : '') + esc(s.name) + '</option>').join('');
   sel.value = S.scene || '';
   const live = S.scene && S.scene === active;
   $('showBtn').classList.toggle('live', !!live);
-  $('showBtn').textContent = live ? '📢 In onda' : '📢 Mostra ai giocatori';
+  $('showBtn').innerHTML = ic('inonda') + (live ? ' In onda' : ' Mostra ai giocatori');
   $('sceneList').innerHTML = S.scenes.map(s => '<div class="scn' + (s.id === S.scene ? ' cur' : '') + '" data-id="' + esc(s.id) + '"><span class="n">' + esc(s.name) + '</span>' +
     (s.id === active ? '<span class="live">IN ONDA</span>' : '') + '</div>').join('');
   $('sceneList').querySelectorAll('.scn').forEach(d => d.onclick = () => go(d.dataset.id));

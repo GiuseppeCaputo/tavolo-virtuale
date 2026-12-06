@@ -1,6 +1,7 @@
 // Oggetti di scena (colonne, tavoli, forzieri…): il Master li piazza, sposta, ruota e ridimensiona nella vista 2D.
 // Tutti li vedono dall'alto; per i giocatori le caselle occupate da un oggetto sono ostacoli.
 // La stessa forma e la stessa rotazione verranno usate dalla vista 3D.
+import { ic } from '../icone.js';
 import { db, doc, collection, setDoc, updateDoc, deleteDoc, writeBatch } from '../firebase.js';
 import { $, vp, S, sp, isGm, grid, on, emit, toast, errMsg, confirmInline, svgEl, SVGNS, hooks } from './stato.js';
 import { setTool } from './menu.js';
@@ -11,21 +12,22 @@ import { MODELLI, SOSTITUTI } from './catalogo3d.js';
 // Oggetti fatti a mano (forme di three.js, vedi modelli3d.js) e modelli 3D dei pacchetti Quaternius (catalogo3d.js).
 // PROP_FOOT: ingombro visto dall'alto in metri [x, z], forma ('c' = rotonda), lato frontale, non blocca il passaggio
 const FATTI = {
-  colonna: [[.95, .95, 'r', 0, 0], '🏛️', 'Colonna'], altare: [[1.8, 1.0, 'r', 1, 0], '⛩️', 'Altare'], statua: [[1.05, 1.05, 'r', 1, 0], '🗿', 'Statua'],
-  braciere: [[.75, .75, 'c', 0, 0], '🔥', 'Braciere'], sarcofago: [[1.05, 2.2, 'r', 1, 0], '⚰️', 'Sarcofago'], ceppo: [[.8, .8, 'c', 0, 0], '🪵', 'Ceppo'],
+  colonna: [[.95, .95, 'r', 0, 0], '', 'Colonna'], altare: [[1.8, 1.0, 'r', 1, 0], '', 'Altare'], statua: [[1.05, 1.05, 'r', 1, 0], '', 'Statua'],
+  braciere: [[.75, .75, 'c', 0, 0], '', 'Braciere'], sarcofago: [[1.05, 2.2, 'r', 1, 0], '', 'Sarcofago'], ceppo: [[.8, .8, 'c', 0, 0], '', 'Ceppo'],
 };
 const MOD = Object.fromEntries(MODELLI.map(m => [m.id, m]));
 export const PROP_FOOT = Object.assign(Object.fromEntries(Object.entries(FATTI).map(([k, v]) => [k, v[0]])),
   Object.fromEntries(MODELLI.map(m => [m.id, [m.foot[0], m.foot[1], m.tonda ? 'c' : 'r', m.fronte, m.pass]])));
 export const PROP_INFO = Object.assign(Object.fromEntries(Object.entries(FATTI).map(([k, v]) => [k, [v[1], v[2]]])),
   Object.fromEntries(MODELLI.map(m => [m.id, ['', m.nome]])));
-const icon = k => 'modelli/icone/' + k + '.webp';            // vista dall'alto del modello (per il 2D e il pannello)
+const icon = k => 'modelli/icone/' + k + '.webp';            // vista dall'alto del modello (per la mappa 2D)
+const icon34 = k => 'modelli/icone34/' + k + '.webp';        // vista di tre quarti (pannello degli oggetti; icone34.py)
 // categorie del pannello degli oggetti
 export const PROP_CATS = [
-  ['piante', '🌳', 'Piante e alberi'], ['pietre', '🪨', 'Pietre e rocce'], ['mobili', '🪑', 'Mobili'], ['contenitori', '📦', 'Contenitori'],
-  ['statue', '🗿', 'Statue e monumenti'], ['luci', '🕯️', 'Luci'], ['esterni', '🏪', 'Esterni e mercato'], ['armi', '⚔️', 'Armi e attrezzi'],
-  ['libri', '📜', 'Libri e carte'], ['oggetti', '💰', 'Tesori e oggetti'],
-].map(([id, ic, nome]) => [id, ic, nome, MODELLI.filter(m => m.cat === id).map(m => m.id)]);
+  ['piante', 'piante', 'Piante e alberi'], ['pietre', 'pietre', 'Pietre e rocce'], ['mobili', 'mobili', 'Mobili'], ['contenitori', 'contenitori', 'Contenitori'],
+  ['statue', 'statue', 'Statue e monumenti'], ['luci', 'luci', 'Luci'], ['esterni', 'esterni', 'Esterni e mercato'], ['armi', 'armi', 'Armi e attrezzi'],
+  ['libri', 'libri', 'Libri e carte'], ['oggetti', 'tesori', 'Tesori e oggetti'],
+].map(([id, icn, nome]) => [id, ic(icn), nome, MODELLI.filter(m => m.cat === id).map(m => m.id)]);   // c[1]: icona (icone.js)
 [['piante', 'ceppo'], ['statue', 'statua'], ['statue', 'altare'], ['statue', 'sarcofago'], ['statue', 'colonna'], ['luci', 'braciere']]
   .forEach(([c, k]) => PROP_CATS.find(x => x[0] === c)[3].push(k));
 const MAX_OGGETTI = 300;
@@ -162,7 +164,7 @@ function palUI() {
   const c = PROP_CATS.find(x => x[0] === cat);
   $('propCats').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.c === cat));
   $('propCatName').textContent = c[2];
-  $('propPal').innerHTML = c[3].map(k => '<button data-k="' + k + '" title="' + PROP_INFO[k][1] + '"' + (k === kind ? ' class="on"' : '') + '>' + (PROP_INFO[k][0] || '<img src="' + icon(k) + '" alt="" loading="lazy">') + '<span>' + PROP_INFO[k][1] + '</span></button>').join('');
+  $('propPal').innerHTML = c[3].map(k => '<button data-k="' + k + '" title="' + PROP_INFO[k][1] + '"' + (k === kind ? ' class="on"' : '') + '>' + '<img src="' + icon34(k) + '" alt="" loading="lazy">' + '<span>' + PROP_INFO[k][1] + '</span></button>').join('');
   $('propRotLbl').textContent = rotP + '°' + (kind && sP !== 1 ? ' · ×' + sP : '');
 }
 $('propCats').onclick = e => {

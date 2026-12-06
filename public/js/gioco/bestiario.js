@@ -7,6 +7,7 @@
 //   users/{uid}/creatureImgs/{idCreatura}    immagine usata per tutte le creature di quel tipo
 //   Storage users/{uid}/creatures/{file}     i file di quelle immagini
 // Sulla pedina la creatura è il campo «mon», nei dati riservati: i giocatori non sanno che mostro è.
+import { ic } from '../icone.js';
 import { db, doc, collection, getDocs, setDoc, deleteDoc } from '../firebase.js';
 import { $, S, tid, isGm, on, toast, errMsg, esc, confirmInline, hooks, phone } from './stato.js';
 import { roll } from './dadi.js';
@@ -68,7 +69,7 @@ function renderList() {
   res.slice(0, 400).forEach(m => {
     const d = document.createElement('div');
     d.className = 'bitem' + (B.sel === m.id ? ' sel' : '');
-    d.innerHTML = '<span class="nn"></span>' + (m.custom ? '<span class="p">personale</span>' : '') + (B.imgs[m.id] ? '<span class="pi" title="Ha un\'immagine per il tipo">🖼</span>' : '') + '<span class="m"></span>';
+    d.innerHTML = '<span class="nn"></span>' + (m.custom ? '<span class="p">personale</span>' : '') + (B.imgs[m.id] ? '<span class="pi" title="Ha un\'immagine per il tipo">' + ic('immagine') + '</span>' : '') + '<span class="m"></span>';
     d.querySelector('.nn').textContent = m.n;
     d.querySelector('.m').textContent = (m.t || '') + ' · GS ' + m.cr;
     d.onclick = () => { B.sel = m.id; renderList(); renderPrev(); };
@@ -90,7 +91,7 @@ function renderPrev() {
     '<div class="bBtns"><button class="btn pri" id="bAdd" title="Mette le pedine sulla mappa, al centro della vista">▶ Sulla mappa</button>' +
     '<button class="btn" id="bLib" title="Aggiunge la creatura alla libreria della scheda Pedine: poi la trascini sulla mappa quante volte vuoi">＋ Nella libreria</button></div></div>' +
     '<div class="bEditRow">' + (m.custom
-      ? '<button class="btn small" id="bEdit">✎ Modifica</button><button class="btn small danger" id="bDel">Elimina</button>'
+      ? '<button class="btn small" id="bEdit">' + ic('modifica') + ' Modifica</button><button class="btn small danger" id="bDel">Elimina</button>'
       : '<button class="btn small" id="bDup">Duplica e modifica</button>') + '</div>' +
     '<p class="small muted">I tiri dalla scheda qui sotto sono segreti (li vedi solo tu).</p>' +
     statblockHTML(m, m.n);
@@ -188,7 +189,7 @@ async function openSheet(t) {
   const sc = !first && mbWin.dataset.tok === t.id ? (mbWin.querySelector('.mbBody') || {}).scrollTop || 0 : 0;
   mbWin.dataset.tok = t.id;
   mbWin.innerHTML = '<div class="mbHead"><b class="mbName"></b><span class="small mbHp"></span><span class="shGrow"></span>' +
-    '<label class="small" style="min-width:0"><input type="checkbox" id="mbSecret"' + (sheetSecret ? ' checked' : '') + '> 🔒 Tiri segreti</label>' +
+    '<label class="small" style="min-width:0"><input type="checkbox" id="mbSecret"' + (sheetSecret ? ' checked' : '') + '> ' + ic('lucchetto') + ' Tiri segreti</label>' +
     '<button class="cbIcon" id="mbX" title="Chiudi">✕</button></div><div class="mbBody">' + statblockHTML(m, t.name) + '</div>';
   mbHead();
   mbWin.hidden = false;

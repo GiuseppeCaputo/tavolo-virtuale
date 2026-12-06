@@ -1,6 +1,7 @@
 // Chi è al tavolo e chi è in linea (pallino verde). Ogni browser aperto sul tavolo scrive ogni minuto
 // l'ora in tables/{id}/presence/{uid}; è «in linea» chi si è fatto sentire negli ultimi 3 minuti.
 // Chiudendo la pagina si prova a segnare subito l'uscita (non sempre il browser fa in tempo).
+import { ic } from '../icone.js';
 import { db, doc, collection, setDoc, onSnapshot } from '../firebase.js';
 import { $, S, tid, on, emit, userColor, esc } from './stato.js';
 
@@ -28,7 +29,7 @@ function render() {
   box.innerHTML = list.map(m => {
     const onl = isOnline(m.id);
     return '<span class="pp' + (onl ? ' on' : '') + '" title="' + esc(m.name) + (onl ? ' · in linea' : ' · non collegato') + '">' +
-      '<i></i><b style="color:' + userColor(m.id) + '">' + (m.role === 'gm' ? '👑 ' : '') + esc(m.name) + '</b></span>';
+      '<i></i><b style="color:' + userColor(m.id) + '">' + (m.role === 'gm' ? ic('master') + ' ' : '') + esc(m.name) + '</b></span>';
   }).join('');
 }
 on('membri', render);
