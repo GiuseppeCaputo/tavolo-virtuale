@@ -336,8 +336,14 @@ test('diario: tutti creano sessioni e scrivono nel foglio, il Master fa l\'istan
   await assertSucceeds(getDocs(collection(db('p1'), T + '/diary/s1/ups')));
   await assertFails(deleteDoc(doc(db('p2'), T + '/diary/s1/ups/u1')));
   await assertSucceeds(deleteDoc(doc(db('gm'), T + '/diary/s1/ups/u1')));
-  await assertFails(deleteDoc(doc(db('p1'), T + '/diary/s1')));
-  await assertSucceeds(deleteDoc(doc(db('gm'), T + '/diary/s1')));
+  // chi ha creato la sessione la elimina (prima gli aggiornamenti di tutti, poi lei); gli altri giocatori no
+  await assertSucceeds(setDoc(doc(db('p2'), T + '/diary/s1/ups/u4'), { u: 'AQID', by: 'p2', ts: 4 }));
+  await assertFails(deleteDoc(doc(db('p2'), T + '/diary/s1/ups/u4')));
+  await assertFails(deleteDoc(doc(db('p2'), T + '/diary/s1')));
+  await assertSucceeds(deleteDoc(doc(db('p1'), T + '/diary/s1/ups/u4')));
+  await assertSucceeds(deleteDoc(doc(db('p1'), T + '/diary/s1')));
+  await assertSucceeds(setDoc(doc(db('p2'), T + '/diary/s5'), { title: 'Di Marco', by: 'p2', ts: 5 }));
+  await assertSucceeds(deleteDoc(doc(db('gm'), T + '/diary/s5')));
 });
 
 test('note: segrete per chi le scrive (anche per il Master), condivise le leggono tutti', async () => {

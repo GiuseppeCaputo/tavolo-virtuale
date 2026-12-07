@@ -5,12 +5,19 @@
 // lanterna e fuochi la posizione dipende dalla forma dell'oggetto. Con le animazioni spente restano ferme.
 
 // tipo di fiamma per oggetto: c = una fiamma per candela (cera del modello), top = in cima, lan = dentro la lanterna,
-// fire = fuoco grande (più fiamme insieme)
+// cand = candeliere vuoto: ci mettiamo noi una candela di cera (CANDELA) e la fiamma in cima; fire = fuoco grande (più fiamme insieme)
 // (top: altezza della fiamma in metri; fire: altezza rispetto alla larghezza, dove cercare la legna, punto della legna da cui parte)
 export const FUOCO = {
-  candela: 'c', candela_2: 'c', candela_3: 'c', candeliere: ['top', .12], candeliere_a_tre_bracci: 'c', candelabro: 'c',
+  candela: 'c', candela_2: 'c', candela_3: 'c', candeliere: ['cand', .12], candeliere_a_tre_bracci: 'c', candelabro: 'c',
   lampadario: 'c', lampadario_grande: 'c', lanterna: 'lan', torcia: ['top', .42], focolare: ['fire', .8, .62, .9], fuoco_col_treppiede: ['fire', .55, .04, .6],
 };
+
+// candela messa da noi sul candeliere (metri)
+export const CANDELA = { r: .018, h: .1 };
+export function makeCandle(T, x, yTop) {
+  const m = new T.Mesh(new T.CylinderGeometry(CANDELA.r, CANDELA.r * 1.05, CANDELA.h, 14), new T.MeshStandardMaterial({ color: 0xefe6cf, roughness: .55 }));
+  m.position.set(x[0], yTop - CANDELA.h / 2, x[1]); m.castShadow = true; return m;
+}
 
 const VS = `
 attribute float aSeed;
@@ -86,6 +93,14 @@ export function flameSpots(T, root, kind) {
   if (kind === 'top') {        // torcia: al centro della parte più alta (il cesto), non del supporto attaccato al muro
     const hi = verts(null).filter(q => q[1] > box.max.y - sz.y * .08);
     return [[hi.length ? mid(hi, 0) : c.x, box.max.y - sz.y * .07, hi.length ? mid(hi, 2) : c.z, a1]];
+  }
+  if (kind === 'cand') {       // candeliere: la candela va nel piattino in cima, la fiamma sulla candela
+    // il piattino è al centro della base (il manico, più alto, sta di lato): centro dalla base, bordo del piattino = punto
+    // più alto vicino a quel centro; la candela affonda di 1 cm nel piattino
+    const all = verts(null), base = all.filter(q => q[1] < box.min.y + sz.y * .15);
+    const x = base.length ? mid(base, 0) : c.x, z = base.length ? mid(base, 2) : c.z;
+    const near = all.filter(q => Math.hypot(q[0] - x, q[2] - z) < .045), rim = near.length ? Math.max(...near.map(q => q[1])) : box.max.y;
+    return [[x, rim - .01 + CANDELA.h, z, a1]];
   }
   if (kind === 'lan') {        // lanterna da muro: la gabbia è la parte più bassa del modello
     const low = verts(null, box.min.y + sz.y * .25);

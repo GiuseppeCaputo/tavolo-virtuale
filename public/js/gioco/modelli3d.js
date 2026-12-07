@@ -2,7 +2,7 @@
 // nessun file da scaricare. Portati dal vecchio Tavolo D&D. Li usa vista3d.js.
 import { grid } from './stato.js';
 import { MODELLI } from './catalogo3d.js';
-import { FUOCO, flameSpots, makeFlame } from './fiamme3d.js';
+import { FUOCO, flameSpots, makeFlame, makeCandle } from './fiamme3d.js';
 
 // stato della vista 3D, condiviso con vista3d.js
 export const WALL_H = 3, WALL_T = 0.2, EYE = 1.6;
@@ -215,6 +215,7 @@ function buildModel(o, lift) {
     if (FUOCO[o.k]) {
       if (!sc.userData.flames) sc.userData.flames = flameSpots(v3.T, sc, FUOCO[o.k]);
       sc.userData.flames.forEach(([x, y, z, h, w], i) => G.add(makeFlame(v3.T, x, y, z, h, ((o.id || '').charCodeAt(0) || 0) * .13 + i * .37, w)));
+      if (FUOCO[o.k][0] === 'cand') sc.userData.flames.forEach(([x, y, z]) => G.add(makeCandle(v3.T, [x, z], y)));
     }
   }, () => {
     G.add(new T.Mesh(new T.BoxGeometry(md.foot[0], Math.max(.1, md.h - md.y), md.foot[1]), new T.MeshStandardMaterial({ color: 0x6b5a44, roughness: .9 })));

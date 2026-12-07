@@ -136,7 +136,7 @@ function renderSel() {
     if (document.activeElement !== $('dyTitle')) $('dyTitle').value = s.title;
     $('dyTitle').disabled = !(isGm() || s.by === S.user.uid);
     $('dyDate').textContent = dataIt(s.ts);
-    $('dyDel').hidden = !isGm();
+    $('dyDel').hidden = !(isGm() || s.by === S.user.uid);   // elimina: il Master e chi ha creato la sessione
   }
   if (!$('dySessPop').hidden) renderSessList();
 }

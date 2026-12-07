@@ -60,6 +60,7 @@ with sync_playwright() as p:
     reg(A,'Giuseppe','g@t.it'); A.fill('#newTableName','Icone');A.click('#newTableForm button');A.wait_for_timeout(700)
     A.click('#playLink'); A.wait_for_timeout(1500); A.click('#view3dBtn'); A.wait_for_timeout(4000)
     ks=A.evaluate("import('/js/gioco/oggetti.js').then(o=>o.PROP_CATS.flatMap(c=>c[3]))")
+    if len(sys.argv)>1: ks=[k for k in ks if k in sys.argv[1:]]   # solo gli oggetti indicati (es.: python3 icone34.py candeliere)
     tot=0
     for k in ks:
         url=A.evaluate(JS,[k,320])

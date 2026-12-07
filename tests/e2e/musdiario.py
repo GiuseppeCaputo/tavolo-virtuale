@@ -157,8 +157,13 @@ with sync_playwright() as p:
     A.fill('#dySessFind',''); A.press('#dySessFind','Escape'); assert A.evaluate("document.querySelector('#dyEditor .ql-editor').classList.contains('ql-blank')")
     first=[s['_id'] for s in col(A,'diary') if s.get('title')=='Le miniere di Phandelver'][0]
     A.click('#dySessBtn'); A.fill('#dySessFind','miniere'); A.press('#dySessFind','Enter'); A.wait_for_timeout(1200); assert 'Piove a dirotto' in ed(A) and A.inner_text('#dySessName')=='Le miniere di Phandelver'
-    # il Master elimina una sessione (con i suoi aggiornamenti)
-    A.click('#dyDel'); A.click('#dyDel'); A.wait_for_timeout(1200)
+    # chi ha creato la sessione (Marco) la elimina, con gli aggiornamenti di tutti; il Master può sempre
+    assert A.is_visible('#dyDel')
+    B.click('#dySessBtn'); B.fill('#dySessFind','miniere'); B.press('#dySessFind','Enter'); B.wait_for_timeout(800)
+    print('Marco può eliminare la sua sessione:',B.is_visible('#dyDel')); assert B.is_visible('#dyDel')
+    B.click('#dyDel'); B.click('#dyDel'); B.wait_for_timeout(1200)
     left=[s.get('title') for s in col(A,'diary')]; ups=[k for k in A.evaluate("Object.keys(JSON.parse(localStorage.fakeDb))") if '/diary/'+first+'/' in k]
     print('dopo l\'eliminazione:',left,'| aggiornamenti rimasti',len(ups)); assert left==['Il castello Cragmaw'] and not ups
+    B.click('#dySessBtn'); B.fill('#dySessFind','castello'); B.press('#dySessFind','Enter'); B.wait_for_timeout(800)
+    print('Marco sulla sessione del Master, elimina visibile:',B.is_visible('#dyDel')); assert not B.is_visible('#dyDel')
     print('errori',errs); assert not errs; b.close()
