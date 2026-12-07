@@ -116,6 +116,7 @@ with sync_playwright() as p:
     B.click('#dyBar .ql-list[value=bullet]'); B.wait_for_timeout(300)
     B.keyboard.press('Home'); B.click('#dyBar .ql-header .ql-picker-label'); B.click('#dyBar .ql-header .ql-picker-item[data-value="3"]'); B.wait_for_timeout(1200)
     h=ed(A); print('formattazione:',h[-200:]); assert '<u' in h and 'background-color: rgb(255, 255, 0)' in h and '<h3>' in h
+    A.screenshot(path=OUT+'diario.png')
     # 📎 collegamento a una nota segreta: Marco la condivide al momento
     B.keyboard.press('End'); B.keyboard.press('Enter'); B.keyboard.type('Vedi ')
     B.click('#dyBar .ql-notelink'); B.wait_for_timeout(200)

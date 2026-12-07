@@ -143,19 +143,36 @@ function renderProps() {
   const key = JSON.stringify([list, g.size, selId, editing(), isGm() ? 0 : S.fog, msel]);
   if (key === lastKey) { placeSel(); return; }
   lastKey = key;
-  sv.querySelectorAll('.pl').forEach(e => e.remove());
+  // si rifanno solo gli oggetti cambiati: gli altri restano (rifare tutte le immagini costava molto, per esempio a ogni
+  // passo di un giocatore con la nebbia Esplorazione o spostando un solo oggetto)
+  const keep = new Map(), next = [];
   list.forEach(o => {
-    const grp = propShape(sv, o.k, o.x, o.y, o.rot || 0, o.s || 1, false);
-    grp.setAttribute('class', 'pl'); grp.dataset.id = o.id;
-    grp.appendChild(document.createElementNS(SVGNS, 'title')).textContent = (PROP_INFO[o.k] || ['', o.k])[1];
-    if (hooks.isMsel && hooks.isMsel('prop', o.id)) {           // nella selezione multipla (strumento Seleziona)
-      const [W, D] = propSize(o.k, o.s), pad = g.size * .1;
-      const m = svgEl(sv, 'g', { class: 'pl', transform: 'translate(' + o.x + ' ' + o.y + ') rotate(' + (o.rot || 0) + ')' });
-      svgEl(m, 'rect', { x: -W / 2 - pad, y: -D / 2 - pad, width: W + pad * 2, height: D + pad * 2, rx: pad, fill: 'rgba(255,210,122,.12)', stroke: '#ffd27a', 'stroke-width': 3 });
+    const msel = !!(hooks.isMsel && hooks.isMsel('prop', o.id));
+    const sig = [o.k, o.x, o.y, o.rot || 0, o.s || 1, g.size, msel].join('|');
+    let el = propEls.get(o.id);
+    if (!el || el.sig !== sig) {
+      if (el) el.nodes.forEach(n => n.remove());
+      const grp = propShape(sv, o.k, o.x, o.y, o.rot || 0, o.s || 1, false), nodes = [grp];
+      grp.setAttribute('class', 'pl'); grp.dataset.id = o.id;
+      grp.appendChild(document.createElementNS(SVGNS, 'title')).textContent = (PROP_INFO[o.k] || ['', o.k])[1];
+      if (msel) {           // nella selezione multipla (strumento Seleziona)
+        const [W, D] = propSize(o.k, o.s), pad = g.size * .1;
+        const m = svgEl(sv, 'g', { class: 'pl', transform: 'translate(' + o.x + ' ' + o.y + ') rotate(' + (o.rot || 0) + ')' });
+        svgEl(m, 'rect', { x: -W / 2 - pad, y: -D / 2 - pad, width: W + pad * 2, height: D + pad * 2, rx: pad, fill: 'rgba(255,210,122,.12)', stroke: '#ffd27a', 'stroke-width': 3 });
+        nodes.push(m);
+      }
+      el = { sig, nodes };
     }
+    keep.set(o.id, el); next.push(...el.nodes);
   });
+  propEls.forEach((el, id) => { if (!keep.has(id)) el.nodes.forEach(n => n.remove()); });
+  propEls = keep;
+  // stesso ordine dell'elenco (chi sta sopra a chi); appendChild sposta i nodi senza ricaricare le immagini
+  const cur = [...sv.querySelectorAll(':scope > .pl')];
+  if (cur.length !== next.length || cur.some((n, i) => n !== next[i])) next.forEach(n => sv.appendChild(n));
   placeSel();
 }
+let propEls = new Map();      // id → { sig, nodes } degli oggetti disegnati in 2D
 /* ---------- pannello e barra dell'oggetto selezionato ---------- */
 let cat = (() => { try { return localStorage.getItem('tv_propcat') || ''; } catch { return ''; } })();
 if (!PROP_CATS.some(c => c[0] === cat)) cat = (PROP_CATS.find(c => c[3].includes(kind)) || PROP_CATS[0])[0];

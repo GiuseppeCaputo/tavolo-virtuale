@@ -5,12 +5,68 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
 <title>Tavolo virtuale – al tavolo</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/quill.snow.css">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- caratteri: non bloccano la prima schermata (finché arrivano si usa quello di sistema) -->
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="css/gioco.css">
 <!-- la libreria 3D (three.js) si scarica solo quando si apre la vista 3D; questo dice dove trovarla ai caricatori dei modelli -->
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js"}}</script>
 <script>try{var p=localStorage.getItem('tv_theme')||'dark';document.documentElement.dataset.theme=p==='auto'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):p}catch(e){}</script>
+<!-- precarica: moduli (strumenti/precarica.py) -->
+<link rel="modulepreload" href="js/icone.js">
+<link rel="modulepreload" href="js/firebase.js">
+<link rel="modulepreload" href="js/gioco/stato.js">
+<link rel="modulepreload" href="js/gioco/camera.js">
+<link rel="modulepreload" href="js/gioco/mappa.js">
+<link rel="modulepreload" href="js/gioco/pedine.js">
+<link rel="modulepreload" href="js/gioco/dadi.js">
+<link rel="modulepreload" href="js/gioco/menu.js">
+<link rel="modulepreload" href="js/gioco/muri.js">
+<link rel="modulepreload" href="js/gioco/luci.js">
+<link rel="modulepreload" href="js/gioco/oggetti.js">
+<link rel="modulepreload" href="js/gioco/disegni.js">
+<link rel="modulepreload" href="js/gioco/nebbia.js">
+<link rel="modulepreload" href="js/gioco/scene.js">
+<link rel="modulepreload" href="js/gioco/vista3d.js">
+<link rel="modulepreload" href="js/gioco/costruisci3d.js">
+<link rel="modulepreload" href="js/gioco/bestiario.js">
+<link rel="modulepreload" href="js/gioco/libreria.js">
+<link rel="modulepreload" href="js/gioco/presenza.js">
+<link rel="modulepreload" href="js/gioco/note.js">
+<link rel="modulepreload" href="js/gioco/combattimento.js">
+<link rel="modulepreload" href="js/gioco/righello.js">
+<link rel="modulepreload" href="js/gioco/scheda.js">
+<link rel="modulepreload" href="js/gioco/annulla.js">
+<link rel="modulepreload" href="js/gioco/selezione.js">
+<link rel="modulepreload" href="js/gioco/chat.js">
+<link rel="modulepreload" href="js/gioco/dispense.js">
+<link rel="modulepreload" href="js/gioco/musica.js">
+<link rel="modulepreload" href="js/gioco/diario.js">
+<link rel="modulepreload" href="js/gioco/impostazioni.js">
+<link rel="modulepreload" href="js/gioco/pannello.js">
+<link rel="modulepreload" href="js/gioco/barre.js">
+<link rel="modulepreload" href="js/gioco/immagini.js">
+<link rel="modulepreload" href="js/gioco/condizioni.js">
+<link rel="modulepreload" href="js/gioco/tirimorte.js">
+<link rel="modulepreload" href="js/gioco/menupedina.js">
+<link rel="modulepreload" href="js/gioco/animazioni.js">
+<link rel="modulepreload" href="js/gioco/muristili.js">
+<link rel="modulepreload" href="js/gioco/effetti.js">
+<link rel="modulepreload" href="js/gioco/catalogo3d.js">
+<link rel="modulepreload" href="js/gioco/modelli3d.js">
+<link rel="modulepreload" href="js/gioco/fx3d.js">
+<link rel="modulepreload" href="js/gioco/percorso.js">
+<link rel="modulepreload" href="js/gioco/luci3d.js">
+<link rel="modulepreload" href="js/gioco/fiamme3d.js">
+<link rel="modulepreload" href="js/gioco/regole.js">
+<link rel="modulepreload" href="js/gioco/incantesimi.js">
+<link rel="modulepreload" href="js/tema.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.4.0/firebase-storage.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.4.0/firebase-functions.js">
+<!-- /precarica -->
 </head>
 <body>
 <div id="app">

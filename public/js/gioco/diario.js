@@ -26,7 +26,13 @@ const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 /* ---------- editor (caricato la prima volta che serve) ---------- */
 async function editor() {
   if (D.quill) return D.quill;
-  D.lib = await import('../lib/editor.bundle.js');
+  // lo stile dell'editor si scarica insieme all'editor (non all'apertura del tavolo)
+  const css = new Promise(res => {
+    if (document.getElementById('quillCss')) return res();
+    const l = Object.assign(document.createElement('link'), { id: 'quillCss', rel: 'stylesheet', href: 'css/quill.snow.css', onload: res, onerror: res });
+    document.head.insertBefore(l, document.querySelector('link[href="css/gioco.css"]'));   // prima di gioco.css, che lo corregge
+  });
+  [D.lib] = await Promise.all([import('../lib/editor.bundle.js'), css]);
   // icone dei collegamenti (CSS mask): graffetta per le note, pergamena per le dispense, lucchetto per quelli chiusi
   const url = n => 'url("data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">' + ICONE[n] + '</svg>') + '")';
   [['--icNote', 'collega'], ['--icHo', 'scheda'], ['--icLock', 'lucchetto']].forEach(([v, n]) => document.documentElement.style.setProperty(v, url(n)));

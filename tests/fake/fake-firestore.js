@@ -38,8 +38,13 @@ export function writeBatch(){ const ops = []; return {
   update(r, d){ ops.push(() => { if (!(r.path in DB)) throw { code:'not-found' }; applyUpd(DB[r.path], d); }); },
   delete(r){ ops.push(() => { delete DB[r.path]; }); },
   async commit(){ ops.forEach(f => f()); persist(); } }; }
+// conteggi per le misure (strumenti/misure): ascolti aperti e documenti letti alla prima risposta di ciascuno
+// (su Firestore vero ogni documento della prima risposta è una lettura pagata)
+const ST = globalThis.__fs = { ascolti: 0, letture: 0, perRaccolta: {} };
 export function onSnapshot(r, cb){
-  let last = null;
-  const run = () => { const s = r.type === 'doc' ? snapDoc(r.path) : snapCol(r.path, r); const k = JSON.stringify(r.type === 'doc' ? [s.exists(), s.data()] : s.docs.map(d => [d.id, d.data()])); if (k !== last) { last = k; cb(s); } };
+  let last = null, first = true; ST.ascolti++;
+  const run = () => { const s = r.type === 'doc' ? snapDoc(r.path) : snapCol(r.path, r); const k = JSON.stringify(r.type === 'doc' ? [s.exists(), s.data()] : s.docs.map(d => [d.id, d.data()]));
+    if (first) { first = false; const n = r.type === 'doc' ? 1 : Math.max(1, s.docs.length), c = r.path.split('/').filter((_, i) => i % 2 === 0).pop(); ST.letture += n; ST.perRaccolta[c] = (ST.perRaccolta[c] || 0) + n; }
+    if (k !== last) { last = k; cb(s); } };
   subs.add(run); setTimeout(run); return () => subs.delete(run);
 }

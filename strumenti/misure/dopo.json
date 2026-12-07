@@ -1,0 +1,119 @@
+{
+ "apertura_prima_volta": {
+  "ms": 732,
+  "richieste": 180,
+  "KB": 1415,
+  "rivalidate_304": 0,
+  "ms_tutte": [
+   679,
+   707,
+   732,
+   735,
+   750
+  ]
+ },
+ "apertura_dopo": {
+  "ms": 561,
+  "richieste": 180,
+  "KB": 2,
+  "rivalidate_304": 51,
+  "ms_tutte": [
+   525,
+   547,
+   561,
+   566,
+   573
+  ]
+ },
+ "apertura_telefono": {
+  "ms": 1046,
+  "richieste": 180,
+  "KB": 2,
+  "rivalidate_304": 51,
+  "ms_tutte": [
+   909,
+   1046,
+   1064
+  ],
+  "JS_ms": 92,
+  "lavoro_totale_ms": 989
+ },
+ "firestore_apertura": {
+  "ascolti": 32,
+  "letture": 303,
+  "perRaccolta": {
+   "tables": 1,
+   "members": 1,
+   "scenes": 1,
+   "tokens": 40,
+   "tokenPriv": 40,
+   "gmTokens": 1,
+   "library": 1,
+   "rolls": 1,
+   "gmRolls": 1,
+   "chat": 1,
+   "threads": 1,
+   "gmHandouts": 1,
+   "handoutsPub": 1,
+   "audio": 1,
+   "music": 1,
+   "diary": 1,
+   "combat": 1,
+   "combatGm": 1,
+   "combatReq": 1,
+   "rulers": 1,
+   "board": 1,
+   "fog": 2,
+   "walls": 70,
+   "secretWalls": 1,
+   "props": 120,
+   "draws": 1,
+   "pings": 1,
+   "lights": 6,
+   "presence": 1,
+   "notes": 2
+  }
+ },
+ "sposta_un_oggetto_lavoro_ms": 82,
+ "2D_zoom_spostamento": {
+  "fotogrammi": 240,
+  "fps": 60,
+  "mediana_ms": 16.7,
+  "p95_ms": 16.8,
+  "peggiore_ms": 33
+ },
+ "2D_fermo": {
+  "fotogrammi": 180,
+  "fps": 60,
+  "mediana_ms": 16.7,
+  "p95_ms": 16.7,
+  "peggiore_ms": 17
+ },
+ "apertura_3D_primo_fotogramma_ms": 827,
+ "apertura_3D_modelli_pronti_ms": 2210,
+ "3D_fermo": {
+  "fotogrammi": 67,
+  "fps": 17,
+  "mediana_ms": 66.6,
+  "p95_ms": 83.3,
+  "peggiore_ms": 83
+ },
+ "3D_disegno": {
+  "chiamate": 61,
+  "triangoli": 22801,
+  "geometrie": 143,
+  "texture": 64,
+  "programmi": 14,
+  "mesh_visibili": 549,
+  "luci": 3
+ },
+ "3D_telecamera_che_gira": {
+  "fotogrammi": 73,
+  "fps": 18,
+  "mediana_ms": 50,
+  "p95_ms": 83.3,
+  "peggiore_ms": 100
+ },
+ "memoria_JS_MB": 42,
+ "errori": []
+}
