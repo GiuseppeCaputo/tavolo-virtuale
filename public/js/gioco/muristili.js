@@ -2,6 +2,8 @@
 // Ogni muro ha il campo st (stile). Senza st è «pietra», come prima.
 // Texture in /modelli/tex/muri/ (strumenti/modelli3d/muri.py, base CC0 di Quaternius Medieval Village).
 
+import { mats } from './modelli3d.js';
+
 export const STILI_MURO = [
   ['pietra', 'Pietra (dungeon)'], ['pietre', 'Pietre irregolari'], ['mattoni', 'Mattoni'], ['mattoni_rossi', 'Mattoni rossi'],
   ['intonaco', 'Intonaco'], ['rovinato', 'Intonaco scrostato'], ['graticcio', 'Graticcio (travi e intonaco)'],
@@ -180,8 +182,12 @@ export function doorPanel(T, v3, st, w, h) {
       const o = assiV('porta', aw - .015, hh, .06, 1, m.portaVecchia()); o.position.set(-w / 2 + aw * (i + .5), hh / 2, 0); o.rotation.z += (hash(i, 2, 7) - .5) * .05; G.add(o);
     }
     for (const y of [.35, h * .7]) add(boxUV(T, w * .98, .12, .05, 1), m.portaVecchia(), 0, y, .055, (hash(y, 1, 1) - .5) * .12);
+  } else if (st !== 'rinforzata') {
+    // Legno: la porta delle prime versioni (scelta di Giuseppe), con le due bande di ferro, le borchie e la maniglia ad anello
+    // disegnate nella texture (makeDoorMat in modelli3d.js)
+    add(new T.BoxGeometry(w, h, .08), mats().door, 0, h / 2, 0);
   } else {
-    // legno realistico (porta.webp, strumenti/modelli3d/porta.py): assi da circa 25 cm, traverse più scure
+    // rinforzata: legno realistico (porta.webp, strumenti/modelli3d/porta.py): assi da circa 25 cm, traverse più scure
     const o = assiV('porta', w, h, .07, 1); o.position.set(0, h / 2, 0); G.add(o);
     for (const z of [-.045, .045]) for (const y of [.3, h - .3]) add(boxUV(T, w * .94, .12, .025, 1), st === 'rinforzata' ? m.ferro : m.portaScura(), 0, y, z);
     if (st === 'rinforzata') {
