@@ -123,7 +123,7 @@ with sync_playwright() as p:
     B.locator('#dyNotePop .dnpR',has_text='Sildar').click(); B.wait_for_timeout(150)
     assert 'segreta' in B.inner_text('#dyNotePop'); B.click('#dyNotePop [data-yes]'); B.wait_for_timeout(1200)
     print('collegamento nel foglio del Master:',A.evaluate("[...document.querySelectorAll('#dyEditor a.noteLink')].map(a=>a.textContent+(a.classList.contains('locked')?' (chiusa)':''))"))
-    assert A.locator('#dyEditor a.noteLink:not(.locked)').count()==1
+    assert A.locator('#dyEditor a.noteLink:not(.locked)').count()==1 and A.inner_text('#dyEditor a.noteLink').strip()=='PNG: Sildar'   # l'icona la mette il CSS
     A.click('#dyEditor a.noteLink'); A.wait_for_timeout(400)
     print('il Master apre la nota:',A.input_value('#ntTitle'),'|',A.input_value('#ntText'),'| sola lettura',A.evaluate("document.getElementById('ntText').readOnly")); assert A.input_value('#ntTitle')=='PNG: Sildar' and A.evaluate("document.getElementById('ntText').readOnly")
     # nota segreta collegata senza condividerla: per gli altri resta chiusa

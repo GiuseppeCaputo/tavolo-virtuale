@@ -37,9 +37,7 @@ with sync_playwright() as p:
     A.wait_for_timeout(800)
     print('chi è al tavolo (Master):',ppl(A),'| (giocatore):',ppl(B))
     print('giocatore: scheda Note',B.is_visible('.tab[data-pane=pNotes]'),'| Master:',A.is_visible('.tab[data-pane=pNotes]'))
-    A.click('.tab[data-pane=pNotes]'); A.fill('#notes','Il cultista nasconde la chiave nel sarcofago.'); A.wait_for_timeout(2200)
-    print('note:',A.inner_text('#notesState'),'| db',[v.get('text') for k,v in A.evaluate("Object.entries(JSON.parse(localStorage.fakeDb))") if k.endswith('/gm/notes')])
-    A.reload(); A.wait_for_timeout(2500); A.click('.tab[data-pane=pNotes]'); print('dopo ricarica:',A.input_value('#notes'))
+    # le note del Master ora sono nella scheda Note come le altre (prova «note»)
     # niente mappa da link (tolta); carica e rimuovi
     A.click('.tab[data-pane=pMap]'); print('rimuovi visibile senza mappa:',A.is_visible('#mapDel'))
     assert A.locator('#mapUrl').count()==0, 'il campo del link non c\'è più'

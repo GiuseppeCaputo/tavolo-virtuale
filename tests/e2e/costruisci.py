@@ -38,7 +38,11 @@ with sync_playwright() as p:
     # senza oggetto scelto il clic non piazza niente
     A.mouse.click(cx,cy); A.wait_for_timeout(400); assert props_db()==[]
     A.click('#propCats [data-c=mobili]'); A.click('#propPal [data-k=tavolo]')
-    A.mouse.move(cx,cy); A.mouse.move(cx+3,cy+2); A.wait_for_timeout(1500)
+    A.mouse.move(cx,cy); A.mouse.move(cx+3,cy+2)
+    # il modello si scarica: su GitHub a volte ci mette più di un secondo e mezzo
+    for _ in range(30):
+        A.wait_for_timeout(250)
+        if A.evaluate("import('/js/gioco/modelli3d.js').then(m=>{const g=m.v3.scene.children.find(c=>c.userData.styled!==undefined);return !!(g&&g.children.length)})"): break
     gh=A.evaluate("import('/js/gioco/modelli3d.js').then(m=>{const g=m.v3.scene.children.find(c=>c.userData.styled!==undefined);return g?[g.children.length>0,g.userData.bad]:null})")
     print('fantasma:',gh); assert gh and gh[0] and gh[1]==False
     A.mouse.click(cx+3,cy+2); A.wait_for_timeout(1200); pr=props_db(); print('piazzato:',pr); assert len(pr)==1 and pr[0][0]=='tavolo'

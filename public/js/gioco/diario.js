@@ -8,7 +8,7 @@
 // si può condividere lì per lì. Chi clicca un collegamento le apre, se può; le altre compaiono con il lucchetto.
 // Nel collegamento: data-note = id della nota, oppure «h:» + id della dispensa.
 // Le sessioni si scelgono da un elenco con la ricerca (titolo o data), non da un menu a tendina.
-import { ic } from '../icone.js';
+import { ic, ICONE } from '../icone.js';
 import { db, doc, collection, setDoc, updateDoc, deleteDoc, onSnapshot, query, orderBy, getDocs } from '../firebase.js';
 import { $, S, tid, isGm, esc, toast, errMsg, confirmInline, on } from './stato.js';
 import { notesList, noteById, openNote, shareNote } from './note.js';
@@ -27,6 +27,9 @@ const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 async function editor() {
   if (D.quill) return D.quill;
   D.lib = await import('../lib/editor.bundle.js');
+  // icone dei collegamenti (CSS mask): graffetta per le note, pergamena per le dispense, lucchetto per quelli chiusi
+  const url = n => 'url("data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">' + ICONE[n] + '</svg>') + '")';
+  [['--icNote', 'collega'], ['--icHo', 'scheda'], ['--icLock', 'lucchetto']].forEach(([v, n]) => document.documentElement.style.setProperty(v, url(n)));
   const { Quill } = D.lib;
   // collegamento a una nota: <a class="noteLink" data-note="id">📎 Titolo</a>
   const Inline = Quill.import('blots/inline');
@@ -70,7 +73,11 @@ async function editor() {
 // collegamenti a note che non posso aprire: lucchetto
 function markLinks() {
   if (!D.quill) return;
-  D.quill.root.querySelectorAll('a.noteLink').forEach(a => { const id = a.dataset.note; a.classList.toggle('locked', !(id.startsWith('h:') ? handoutById(id.slice(2)) : noteById(id))); });
+  // collegamenti fatti con la v .08: l'icona era finita nel testo come HTML; la togliamo (una volta, poi non c'è più)
+  const txt = D.quill.getText(), re = /<i class="ic"[^>]*>(?:<svg[\s\S]*?<\/svg>)?<\/i> ?/g; let m; const cut = [];
+  while ((m = re.exec(txt))) cut.push([m.index, m[0].length]);
+  cut.reverse().forEach(([i, l]) => D.quill.deleteText(i, l, 'api'));
+  D.quill.root.querySelectorAll('a.noteLink').forEach(a => { const id = a.dataset.note; a.classList.toggle('locked', !(id.startsWith('h:') ? handoutById(id.slice(2)) : noteById(id))); a.classList.toggle('ho', id.startsWith('h:')); });
 }
 on('note', markLinks); on('dispense', markLinks);
 
@@ -79,8 +86,8 @@ function notePicker() {
   const q = D.quill, pop = $('dyNotePop'), range = q.getSelection(true);
   const notes = notesList(), hos = handoutsList();
   const close = () => { pop.hidden = true; q.focus(); };
-  const insert = (key, title, ic) => {
-    const at = range ? range.index : q.getLength() - 1, label = ic + ' ' + title;
+  const insert = (key, title) => {
+    const at = range ? range.index : q.getLength() - 1, label = title;   // l'icona la mette il CSS (data-k)
     if (range && range.length) q.deleteText(at, range.length, 'user');
     q.insertText(at, label, { notelink: key }, 'user');
     q.insertText(at + label.length, ' ', { notelink: false }, 'user');

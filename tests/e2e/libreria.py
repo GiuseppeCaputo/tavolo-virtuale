@@ -41,6 +41,7 @@ with sync_playwright() as p:
     # trascinare un modello sulla mappa: una copia dove la lasci (la pedina vera sotto il cursore); di nuovo: copia numerata
     g=A.evaluate("import('/js/gioco/stato.js').then(s=>{const g=s.grid();return [g.ox,g.oy,g.size]})"); ox,oy,gs=g
     def dragLib(name,cx,cy):
+        A.locator('#llist .titem:has-text("%s") .n'%name).scroll_into_view_if_needed()   # la scheda della copia appena messa spinge giù l'elenco
         it=A.locator('#llist .titem:has-text("%s") .n'%name).bounding_box(); tx,ty=scr(A,ox+cx*gs,oy+cy*gs)
         A.mouse.move(it['x']+10,it['y']+8); A.mouse.down(); A.mouse.move(it['x']-40,it['y']+8,steps=4); A.mouse.move(tx,ty,steps=10)
         tr=A.evaluate("getComputedStyle(document.querySelector('#tokens .listGhost')).transitionDuration"); A.mouse.up(); A.wait_for_timeout(1200); return tr
