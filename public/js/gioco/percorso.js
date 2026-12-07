@@ -64,14 +64,3 @@ export function stepField(x0, y0, sz, maxSteps, ok, stop) {
   }
   return { dist, prev };
 }
-
-// strada più breve da a b (elenco di caselle, partenza compresa); null se non c'è entro maxSteps passi
-export function pathBetween(a, b, sz, maxSteps) {
-  if (a[0] === b[0] && a[1] === b[1]) return [a];
-  const { prev } = stepField(a[0], a[1], sz, maxSteps, null, b);
-  let k = b[0] + ',' + b[1];
-  if (!prev.has(k)) return null;
-  const out = [];
-  while (k) { const [x, y] = k.split(',').map(Number); out.unshift([x, y]); k = prev.get(k); }
-  return out;
-}
