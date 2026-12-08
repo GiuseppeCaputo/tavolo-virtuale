@@ -202,6 +202,7 @@ export function comp(key) {
     case 'atk': return R.fmt(R.atkBonus(s, s.atk[a] || {}));
     case 'dmg': return R.dmgFormula(s, s.atk[a] || {});
     case 'dc': return s.spell.ab ? String(R.spellDC(s)) : '—';
+    case 'resmax': return String(s.res[a] ? R.resMax(s, s.res[a]) : 0);
     case 'satk': return s.spell.ab ? R.fmt(R.spellAtk(s)) : '—';
     case 'cd': return s.spell.ab ? 'CD incantesimi ' + R.spellDC(s) : '';
     case 'hd': { const cl = s.classes[a] || {}; return Math.max(0, num(cl.lv) - num(cl.used)) + '/' + num(cl.lv) + ' d' + (num(cl.hd) || 8); }
@@ -330,7 +331,8 @@ function band() {
       (s.res.length ? '' : '<p class="small muted">Nessuna carica. Con le classi dell\'SRD compaiono da sole; puoi aggiungerne altre (oggetti magici, talenti…).</p>') +
       s.res.map((r, i) => r.auto
         ? '<div class="shRowF shResEd"><b>' + esc(r.n) + '</b><span class="small muted">massimo ' + R.resMax(s, r) + ' · ' + R.REST_LABEL[R.resRest(s, r)] + ' (dal regolamento)</span><span class="shGrow"></span>' + swatches(i) + '<button class="btn shDel" data-del="res.' + i + '" title="Togli">✕</button></div>'
-        : '<div class="shRowF shResEd">' + field('Nome', inp('res.' + i + '.n', { max: 40 })) + field('Massimo', inp('res.' + i + '.m', { type: 'num', min: 0, max: 99, rerender: true }), 'sm') +
+        : '<div class="shRowF shResEd">' + field('Nome', inp('res.' + i + '.n', { max: 40 })) + field('Massimo', inp('res.' + i + '.mx', { type: 'select', rerender: true, opts: R.RES_MX }), 'sm') +
+          (r.mx ? '<span class="small muted shResMx">= ' + c('resmax:' + i) + '</span>' : field('Quante', inp('res.' + i + '.m', { type: 'num', min: 0, max: 99, rerender: true }), 'sm')) +
           field('Si ricarica', inp('res.' + i + '.rest', { type: 'select', opts: [['short1', '1 al breve, tutte al lungo'], ['short', 'Riposo breve'], ['long', 'Riposo lungo'], ['', 'A mano']] }), 'sm') +
           swatches(i) + '<button class="btn shDel" data-del="res.' + i + '" title="Togli">✕</button></div>').join('') +
       '<div class="shRowF"><button class="btn small" data-add="res">+ Carica</button>' +
@@ -352,13 +354,19 @@ const COLORS = [['#e0525c', 'rosso'], ['#d4a24c', 'oro'], ['#e08a3c', 'arancio']
 const PRESET_COL = { ira: '#e0525c', ispbard: '#a77bdb', incdivc: '#d4a24c', formasel: '#5cbf7d', recen: '#e08a3c', azimp: '#e08a3c', indom: '#8fb3c9', focus: '#5b9bd5', imposiz: '#d4a24c', incdivp: '#d4a24c', nemico: '#5cbf7d', stregInn: '#a77bdb', puntistr: '#a77bdb', recarc: '#5b9bd5', astmag: '#a77bdb', pietra: '#8fb3c9' };
 const resColor = r => (COLORS.some(x => x[0] === r.col) ? r.col : null) || PRESET_COL[r.auto] || '#e0525c';
 const swatches = i => '<span class="shSw">' + COLORS.map(([h, n]) => '<button class="shSwB' + (resColor(W.s.res[i]) === h ? ' on' : '') + '" style="--c:' + h + '" data-col="' + i + '.' + h + '" title="' + n + '"></button>').join('') + '</span>';
+let svArm = {};
+// tiro salvezza che la prima classe dà per regolamento (nome della classe, oppure '')
+function classSave(k) {
+  const n = String((W.s.classes[0] || {}).n || '').trim(), ci = R.classInfo(n);
+  return ci && ci.sv.includes(k) ? n : '';
+}
 // caratteristiche, ognuna con il suo tiro salvezza e le sue abilità (come sulla scheda ufficiale)
 function abilities() {
   const s = W.s, DOT = ['', ' on', ' exp'];
   return panelHead('Caratteristiche e abilità', '<span class="small muted">' + (E() ? 'clicca il pallino: ○ niente · ● competenza · ◉ maestria' : 'clicca un nome per tirare') + '</span>') +
     '<div class="shAbils">' + R.ABIL.map(([k, n]) => {
-      const rows = ['<div class="shRow">' + (E() ? '<button class="shDot' + (s.sv[k] ? ' on' : '') + '" data-sv="' + k + '" title="Competenza"></button>' : '<span class="shDot' + (s.sv[k] ? ' on' : '') + '"></span>') +
-        (E() ? '<span class="shRowN"><b>Tiro salvezza</b></span>' + inp('svx.' + k, { type: 'num', cls: 'xIn', ph: '±' }) + c('sv:' + k)
+      const rows = ['<div class="shRow">' + (E() ? '<button class="shDot' + (s.sv[k] ? ' on' : '') + '" data-sv="' + k + '" title="Competenza' + (classSave(k) ? ' (dalla classe ' + esc(classSave(k)) + ')' : '') + '"></button>' : '<span class="shDot' + (s.sv[k] ? ' on' : '') + '"></span>') +
+        (E() ? '<span class="shRowN"><b>Tiro salvezza</b>' + (classSave(k) ? ' <span class="shFrom">' + esc(classSave(k)) + '</span>' : '') + '</span>' + inp('svx.' + k, { type: 'num', cls: 'xIn', ph: '±' }) + c('sv:' + k)
           : '<button class="shRollRow" data-roll="sv:' + k + '"><span><b>Tiro salvezza</b></span><b>' + comp('sv:' + k) + '</b></button>') + '</div>']
         .concat(R.SKILLS.filter(z => z[2] === k).map(([sk, sn]) => {
           const p = num(s.sk[sk]);
@@ -459,7 +467,10 @@ function onEdit(el, full) {
     const ci = R.classInfo(v);
     if (ci) {
       W.s.classes[m[1]].hd = ci.hd;
-      if (m[1] === '0' && !Object.values(W.s.sv).some(Boolean)) ci.sv.forEach(a => { W.s.sv[a] = true; });
+      if (m[1] === '0' && !Object.values(W.s.sv).some(Boolean)) {
+        ci.sv.forEach(a => { W.s.sv[a] = true; });
+        toast('Tiri salvezza di ' + ci.sv.map(a => R.ABIL_NAME[a]).join(' e ') + ' segnati dalla classe ' + String(v).trim());
+      }
       if (ci.ab && !W.s.spell.ab) W.s.spell.ab = ci.ab;
     }
   }
@@ -498,7 +509,14 @@ win.addEventListener('click', async e => {
   }
   if (b.id === 'shPresets') { R.presetsFor(s).forEach(p => { s.resOff = s.resOff.filter(k => k !== p.k); }); autoPresets(); touch(); return render(); }
   if (b.dataset.lvl) { const cl = s.classes[0]; cl.lv = Math.max(1, Math.min(20, num(cl.lv) + Number(b.dataset.lvl))); cl.used = Math.min(num(cl.used), cl.lv); autoPresets(); touch(); return render(); }
-  if (b.dataset.sv) { s.sv[b.dataset.sv] = !s.sv[b.dataset.sv]; touch(); return render(); }
+  if (b.dataset.sv) {
+    const k = b.dataset.sv, from = classSave(k);
+    if (s.sv[k] && from && !(svArm.k === k && Date.now() - svArm.t < 4000)) {   // competenza data dalla classe: il primo clic avvisa
+      svArm = { k, t: Date.now() };
+      return toast('La competenza nel TS di ' + R.ABIL_NAME[k] + ' viene dalla classe ' + from + ': clicca di nuovo per toglierla', true);
+    }
+    s.sv[k] = !s.sv[k]; touch(); return render();
+  }
   if (b.dataset.prof) { s.sk[b.dataset.prof] = (num(s.sk[b.dataset.prof]) + 1) % 3; touch(); return render(); }
   if (b.dataset.hp) return setHp(num(t.hp) + Number(b.dataset.hp));
   if (b.dataset.ds) {
@@ -565,6 +583,7 @@ function rest(long) {
     else if (!long && how === 'short1') r.u = Math.max(0, num(r.u) - 1);
   });
   s.spell.pact.u = 0;
+  s.spell.list.forEach(sp => { if (sp.free && (long || sp.free === 'short')) sp.fu = 0; });   // lanci gratuiti
   if (long) {
     s.spell.slots.forEach(sl => { sl.u = 0; });
     s.classes.forEach(cl => { cl.used = 0; });

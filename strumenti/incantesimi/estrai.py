@@ -59,12 +59,12 @@ def meccanica(sp, desc):
     ts = re.search(r'tiro salvezza su (Forza|Destrezza|Costituzione|Intelligenza|Saggezza|Carisma)', d)
     if m and (not ts or m.start() < ts.start()): sp['kind'] = 'atk'
     elif ts: sp['kind'] = 'save'; sp['sab'] = CAR[ts.group(1)]
-    # cura: «recupera … punti ferita pari a 2d8 più il modificatore…»
-    h = re.search(r'recupera\w* (?:un (?:numero|ammontare) di )?punti ferita pari a (\d+d\d+)( (?:più|\+) il modificatore di caratteristica da incantatore)?', d)
+    # cura: «recupera … punti ferita pari a 2d8 più il modificatore…» oppure «recuperano 2d8 punti ferita»
+    h = re.search(r'recupera\w* (?:(?:un (?:numero|ammontare) di )?punti ferita pari a (\d+d\d+)|(\d+d\d+) punti ferita)( (?:più|\+) il modificatore di caratteristica da incantatore)?', d)
     dm = re.search(r'(\d+d\d+(?: \+ \d+)?) danni', d)
     if h and (not dm or h.start() < dm.start()):
-        sp['f'] = h.group(1); sp['heal'] = True
-        if h.group(2): sp['addMod'] = True
+        sp['f'] = h.group(1) or h.group(2); sp['heal'] = True
+        if h.group(3): sp['addMod'] = True
     elif dm:
         sp['f'] = dm.group(1).replace(' ', '')
         if re.search(re.escape(dm.group(0)) + r'[^.]{0,40}\+ il modificatore di caratteristica da incantatore', d): sp['addMod'] = True

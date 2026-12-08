@@ -152,7 +152,15 @@ export const RES_PRESETS = [
 ];
 const preset = r => r && r.auto ? RES_PRESETS.find(p => p.k === r.auto) : null;
 const presetLevel = (s, p) => p.cls ? classLevel(s, p.cls) : level(s);
-export function resMax(s, r) { const p = preset(r); return p ? p.max(presetLevel(s, p), s) : Math.max(0, num(r.m)); }
+export function resMax(s, r) { const p = preset(r); return p ? p.max(presetLevel(s, p), s) : r.mx ? resFormula(s, r.mx) : Math.max(0, num(r.m)); }
+// massimo di una carica scritta a mano che segue un valore: competenza, modificatore (minimo 1) o livello
+export function resFormula(s, mx) {
+  if (mx === 'prof') return prof(s);
+  if (mx === 'lv') return level(s);
+  const m = /^mod:(\w+)$/.exec(mx || ''); return m ? Math.max(1, mod(s, m[1])) : 0;
+}
+export const RES_MX = [['', 'Numero fisso'], ['prof', 'Bonus di competenza'], ['mod:for', 'Mod. di Forza (min. 1)'], ['mod:des', 'Mod. di Destrezza (min. 1)'], ['mod:cos', 'Mod. di Costituzione (min. 1)'],
+  ['mod:int', 'Mod. di Intelligenza (min. 1)'], ['mod:sag', 'Mod. di Saggezza (min. 1)'], ['mod:car', 'Mod. di Carisma (min. 1)'], ['lv', 'Livello del personaggio']];
 export function resRest(s, r) { const p = preset(r); return p ? (typeof p.rest === 'function' ? p.rest(presetLevel(s, p)) : p.rest) : (r.rest || ''); }
 export const resLeft = (s, r) => Math.max(0, resMax(s, r) - num(r.u));
 // risorse della classe (e della specie) che il personaggio ha a questo livello

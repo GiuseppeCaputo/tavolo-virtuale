@@ -19,9 +19,11 @@ export function slotsHTML() {
 }
 export const hasSpells = s => !!(s.spell.ab || s.spell.list.length || R.pactMax(s).n || Array.from({ length: 9 }, (_, i) => R.slotMax(s, i)).some(Boolean));
 const TIMES = ['1 azione', '1 azione bonus', '1 reazione', '1 minuto', '10 minuti', '1 ora', '8 ore', '12 ore', '24 ore'];
-// livelli di slot con cui si può lanciare un incantesimo di livello lv (anche quelli del patto)
-function castLevels(lv) {
+// livelli di slot con cui si può lanciare un incantesimo di livello lv (anche quelli del patto); prima il lancio
+// gratuito, se l'incantesimo ne ha uno (talenti e tratti: «una volta per riposo lungo senza slot»)
+function castLevels(lv, sp) {
   const s = W.s, out = [];
+  if (sp && sp.free && lv) out.push({ k: 'f', lv, left: num(sp.fu) ? 0 : 1, label: 'gratis' });
   for (let i = Math.max(1, lv); i <= 9; i++) { const m = R.slotMax(s, i - 1); if (m) out.push({ k: 's' + i, lv: i, left: m - Math.min(num(s.spell.slots[i - 1].u), m), label: 'slot ' + i + '°' }); }
   const pm = R.pactMax(s);
   if (pm.n && pm.lv >= lv) out.push({ k: 'p', lv: pm.lv, left: pm.n - num(s.spell.pact.u), label: 'patto ' + pm.lv + '°' });
@@ -80,10 +82,10 @@ export function spellFormula(sp, lv, crit) {
   return f;
 }
 function spellCard(sp, i) {
-  const s = W.s, l = num(sp.lv), opts = l ? castLevels(l) : [];
+  const s = W.s, l = num(sp.lv), opts = l ? castLevels(l, sp) : [];
   let sel = W.lvSel[i]; if (!opts.some(o => o.k === sel)) sel = (opts.find(o => o.left > 0) || opts[0] || {}).k;
   const cur = opts.find(o => o.k === sel), clv = cur ? cur.lv : l;
-  const tags = (sp.conc ? '<span class="shTag">C</span>' : '') + (sp.rit ? '<span class="shTag">R</span>' : '') + (l && !sp.prep ? '<span class="shTag dim">non preparato</span>' : '');
+  const tags = (sp.conc ? '<span class="shTag">C</span>' : '') + (sp.rit ? '<span class="shTag">R</span>' : '') + (l && !sp.prep ? '<span class="shTag dim">non preparato</span>' : '') + (l && sp.free ? '<span class="shTag" title="Una volta per riposo ' + (sp.free === 'short' ? 'breve' : 'lungo') + ' senza slot">gratis ' + (num(sp.fu) ? '0/1' : '1/1') + '</span>' : '');
   const meta = [sp.t, sp.r, sp.kind === 'save' ? 'TS ' + (R.ABIL_NAME[sp.sab] || '') : sp.kind === 'atk' ? 'attacco' : ''].filter(Boolean).join(' · ');
   const fml = spellFormula(sp, clv);
   return '<div class="shSp' + (s.conc && s.conc === sp.n ? ' conc' : '') + '"><div class="shWeapH"><h4>' + esc(sp.n || 'Incantesimo') + tags + '</h4><span>' + esc(meta) + '</span></div><div class="shWeapB">' +
@@ -103,7 +105,8 @@ function spellForm(sp, i) {
     '<div class="shRowF">' + field(sp.heal ? 'Cura (dadi)' : 'Danni (dadi)', inp(p + 'f', { max: 40, ph: '8d6', w: '80px' }), 'sm') + field('Per livello in più', inp(p + 'up', { max: 10, ph: '1d6', w: '70px' }), 'sm') +
     '<label class="shChk">' + inp(p + 'heal', { type: 'check', rerender: true }) + ' È una cura</label><label class="shChk">' + inp(p + 'addMod', { type: 'check' }) + ' + caratteristica</label>' +
     (num(sp.lv) === 0 ? '<label class="shChk">' + inp(p + 'scale', { type: 'check' }) + ' Cresce ai livelli 5, 11, 17</label>' : '') + '</div>' +
-    '<div class="shRowF"><label class="shChk">' + inp(p + 'prep', { type: 'check' }) + ' Preparato</label><label class="shChk">' + inp(p + 'conc', { type: 'check' }) + ' Concentrazione</label><label class="shChk">' + inp(p + 'rit', { type: 'check' }) + ' Rituale</label></div>' +
+    '<div class="shRowF"><label class="shChk">' + inp(p + 'prep', { type: 'check' }) + ' Preparato</label><label class="shChk">' + inp(p + 'conc', { type: 'check' }) + ' Concentrazione</label><label class="shChk">' + inp(p + 'rit', { type: 'check' }) + ' Rituale</label>' +
+    (num(sp.lv) ? field('Lancio gratuito', inp(p + 'free', { type: 'select', opts: [['', 'No'], ['long', '1 volta per riposo lungo'], ['short', '1 volta per riposo breve']] }), 'sm') : '') + '</div>' +
     '<div class="shRowF">' + field('Componenti', inp(p + 'comp', { max: 200 })) + field('Durata', inp(p + 'dur', { max: 60 })) + '</div>' +
     inp(p + 'd', { type: 'area', rows: 2, ph: 'Descrizione o promemoria' }) + '</div>';
 }
@@ -173,13 +176,14 @@ export function wireCatalog(win) {
 // lancio: usa lo slot scelto (o del patto), segna la concentrazione, tira l'attacco o ricorda la CD
 export async function castSpell(i) {
   const s = W.s, sp = s.spell.list[i]; if (!sp) return;
-  const l = num(sp.lv); let lv = l;
+  const l = num(sp.lv); let lv = l, free = false;
   if (l) {
-    const opts = castLevels(l); let sel = W.lvSel[i]; if (!opts.some(o => o.k === sel)) sel = (opts.find(o => o.left > 0) || {}).k;
+    const opts = castLevels(l, sp); let sel = W.lvSel[i]; if (!opts.some(o => o.k === sel)) sel = (opts.find(o => o.left > 0) || {}).k;
     const o = opts.find(x => x.k === sel);
     if (!o || o.left <= 0) return toast('Nessuno slot libero a quel livello', true);
-    if (o.k === 'p') s.spell.pact.u = num(s.spell.pact.u) + 1; else s.spell.slots[o.lv - 1].u = num(s.spell.slots[o.lv - 1].u) + 1;
-    lv = o.lv;
+    if (o.k === 'f') sp.fu = 1;
+    else if (o.k === 'p') s.spell.pact.u = num(s.spell.pact.u) + 1; else s.spell.slots[o.lv - 1].u = num(s.spell.slots[o.lv - 1].u) + 1;
+    lv = o.lv; free = o.k === 'f';
   }
   if (sp.conc) { if (s.conc && s.conc !== sp.n) toast(s.conc + ' termina: ora sei concentrato su ' + sp.n); s.conc = sp.n; }
   touch(); render();
@@ -188,5 +192,5 @@ export async function castSpell(i) {
     const adv = W.adv; if (W.adv) { W.adv = 0; render(); }
     await roll(R.d20(R.spellAtk(s), adv, exh()), ((gm ? (s.nome || '').split(' ')[0] + ': ' : '') + (sp.n || 'Incantesimo') + ': attacco').slice(0, 40));
   } else if (sp.kind === 'save' && s.spell.ab) toast((sp.n || 'Incantesimo') + (lv > l ? ' (' + lv + '°)' : '') + ': TS su ' + (R.ABIL_NAME[sp.sab] || '?') + ', CD ' + R.spellDC(s));
-  else toast((sp.n || 'Incantesimo') + ' lanciato' + (l ? ' (slot di ' + lv + '°)' : ''));
+  else toast((sp.n || 'Incantesimo') + ' lanciato' + (free ? ' (gratis)' : l ? ' (slot di ' + lv + '°)' : ''));
 }

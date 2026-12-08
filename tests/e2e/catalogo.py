@@ -47,8 +47,24 @@ with sync_playwright() as p:
     def fillk(pg,k,v):
         el=pg.locator('#shWin [data-k="%s"]'%k); el.fill(str(v)); el.dispatch_event('change'); pg.wait_for_timeout(150)
     def selk(pg,k,v): pg.select_option('#shWin [data-k="%s"]'%k, v); pg.wait_for_timeout(150)
-    fillk(B,'nome','KumBa Turdumeo'); fillk(B,'specie','Goliath'); fillk(B,'classes.0.n','Chierico'); fillk(B,'classes.0.lv','7')
+    fillk(B,'nome','KumBa Turdumeo'); fillk(B,'specie','Goliath'); fillk(B,'classes.0.n','Chierico')
+    print('avviso TS:',B.inner_text('#toast')); assert 'segnati dalla classe' in B.inner_text('#toast')
+    fillk(B,'classes.0.lv','7')
     for k,v in [('for',10),('des',14),('cos',16),('int',8),('sag',18),('car',8)]: fillk(B,'ab.'+k,v)
+    def sheet(): return col(B,'sheets')[0]
+    # TS dati dalla classe: segnati con il nome della classe; il primo clic avvisa, il secondo toglie
+    print('segno classe:',B.inner_text('#shWin .shFrom >> nth=0')); assert B.locator('#shWin .shFrom').count()==2
+    B.click('#shWin [data-sv="sag"]'); B.wait_for_timeout(1200); assert sheet()['sv'].get('sag') is True, 'tolta al primo clic'
+    print('avviso:',B.inner_text('#toast'))
+    B.click('#shWin [data-sv="sag"]'); B.wait_for_timeout(1200); assert sheet()['sv'].get('sag') is False
+    B.click('#shWin [data-sv="sag"]'); B.wait_for_timeout(1200); assert sheet()['sv'].get('sag') is True
+    # carica che segue il modificatore di Saggezza
+    B.click('#shWin [data-add="res"]'); B.wait_for_timeout(200)
+    ri=B.evaluate("Math.max(...[...document.querySelectorAll('#shWin [data-k$=\".mx\"]')].map(e=>+e.dataset.k.split('.')[1]))")
+    fillk(B,'res.%d.n'%ri,'Bagliore di interdizione'); selk(B,'res.%d.mx'%ri,'mod:sag')
+    band=B.inner_text('#shWin .shBand').replace('\n',' '); assert '= 4' in band, band
+    fillk(B,'ab.sag',20); band=B.inner_text('#shWin .shBand').replace('\n',' '); assert '= 5' in band, band
+    fillk(B,'ab.sag',18)
     B.click('#shWin [data-tab=spells] >> nth=0'); B.wait_for_timeout(300)
     # catalogo: si apre in Modifica, filtro di partenza = classe della scheda
     B.click('#shCatBtn'); B.wait_for_timeout(1200)
@@ -81,4 +97,20 @@ with sync_playwright() as p:
     i=[x['n'] for x in sh].index('Palla di fuoco')
     print('danni palla:',B.inner_text('#shWin [data-roll^="spell:%d:"]'%i))
     assert B.locator('#shWin .shSpInfo:has-text("Durata: istantanea")').count()>=1
+    # lancio gratuito: Scudo una volta per riposo lungo senza slot
+    B.click('#shWin [data-mode=edit]'); B.wait_for_timeout(300)
+    si=[x['n'] for x in sh].index('Scudo'); selk(B,'spell.list.%d.free'%si,'long')
+    B.click('#shWin [data-mode=play]'); B.wait_for_timeout(400)
+    slots=lambda: B.inner_text('#shWin .shSlotsRow').replace('\n',' ')
+    s0=slots(); B.locator('#shWin [data-cast="%d"]'%si).dispatch_event('click'); B.wait_for_timeout(500)
+    print('Scudo gratis:',B.inner_text('#toast'),'|',slots()); assert '(gratis)' in B.inner_text('#toast') and slots()==s0
+    B.locator('#shWin [data-cast="%d"]'%si).dispatch_event('click'); B.wait_for_timeout(500)
+    print('Scudo di nuovo:',B.inner_text('#toast'),'|',slots()); assert 'slot di 1°' in B.inner_text('#toast') and slots()!=s0
+    B.click('#shWin [data-tab=main] >> nth=0'); B.wait_for_timeout(300)
+    band=B.inner_text('#shWin .shBand').replace('\n',' ').upper(); print('banda in gioco:',band[:120]); assert 'BAGLIORE DI INTERDIZIONE 4/4' in band, band
+    B.click('#shLong'); B.click('#shLong'); B.wait_for_timeout(1200)
+    assert not sheet()['spell']['list'][si].get('fu'), 'lancio gratuito non tornato col riposo lungo'
+    # catalogo: Preghiera di guarigione cura 2d8
+    import json as _j; cat={x['n']:x for x in _j.load(open(os.path.join(ROOT,'public','data','incantesimi_it.json'),encoding='utf-8'))['incantesimi']}
+    assert cat['Preghiera di guarigione'].get('heal') and cat['Preghiera di guarigione'].get('f')=='2d8'
     print('errori',errs); b.close()

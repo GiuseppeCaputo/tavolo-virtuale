@@ -1025,3 +1025,5 @@ body.noanimfx #drawsLayer .draw.fxIn{animation:none}
 .shCatList li:first-child{border-top:0}
 .shCatList li>div{display:flex;flex-direction:column;min-width:0}
 .shCatFonte{font-size:11px;margin:0}
+.shFrom{font-size:10.5px;color:var(--gold);border:1px solid var(--line);border-radius:999px;padding:0 6px;margin-left:4px;font-weight:400}
+.shResMx{align-self:center}
