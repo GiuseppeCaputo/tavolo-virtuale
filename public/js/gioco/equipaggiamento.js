@@ -20,10 +20,11 @@ export function loadEquip() {
 const kg = t => { const m = /^([\d,.]+) kg$/.exec(String(t || '').trim()); return m ? Number(m[1].replace(',', '.')) : 0; };
 const toBag = () => { try { return localStorage.getItem('tv_zaino') !== '0'; } catch (e) { return true; } };
 const setToBag = v => { try { localStorage.setItem('tv_zaino', v ? '1' : '0'); } catch (e) { /* niente */ } };
-// mette un oggetto nello zaino: se c'è già con lo stesso nome ne aumenta la quantità
-function addToBag(n, w, q = 1) {
-  const items = W.s.inv.items, it = items.find(x => String(x.n).toLowerCase() === n.toLowerCase());
-  if (it) { it.q = Math.max(0, Number(it.q) || 0) + q; if (!Number(it.w) && w) it.w = w; } else items.push({ n, q, w, att: false, note: '' });
+// mette un oggetto nello zaino (g = gruppo, per esempio la dotazione): se c'è già con lo stesso nome nello stesso
+// gruppo ne aumenta la quantità
+function addToBag(n, w, q = 1, g = '') {
+  const items = W.s.inv.items, it = items.find(x => String(x.n).toLowerCase() === n.toLowerCase() && String(x.g || '') === g);
+  if (it) { it.q = Math.max(0, Number(it.q) || 0) + q; if (!Number(it.w) && w) it.w = w; } else items.push({ n, q, w, att: false, note: '', g });
 }
 const bagBox = () => '<label class="shChk"><input type="checkbox" class="shToBag"' + (toBag() ? ' checked' : '') + '> Metti anche nello zaino</label>';
 
@@ -108,7 +109,7 @@ export function wireEquip(win) {
   const iff = win.querySelector('.shICatF'); if (iff) iff.onchange = () => { W.icat.f = iff.value; render(); };
   win.querySelectorAll('[data-iadd]').forEach(x => x.onclick = () => {
     const o = itemList().find(z => z.n === x.dataset.iadd); if (!o) return;
-    if (o.items) o.items.forEach(([n, q]) => addToBag(n, (EQ.oggetti.find(z => z.n === n) || {}).peso || 0, q));   // dotazione: i singoli oggetti
+    if (o.items) o.items.forEach(([n, q]) => addToBag(n, (EQ.oggetti.find(z => z.n === n) || {}).peso || 0, q, o.n));   // dotazione: i singoli oggetti, nel suo gruppo
     else addToBag(o.n, o.w || 0);
     touch(); render(); toast(o.n + ' nello zaino');
   });

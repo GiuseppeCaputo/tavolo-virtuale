@@ -95,8 +95,10 @@ with sync_playwright() as p:
     B.click('#shWin [data-iadd="Torcia"]'); B.wait_for_timeout(300)
     B.locator('#shWin .shCat:has(.shICatQ)').screenshot(path=OUT+'zaino_cat.png')
     fillk(B,'inv.coins.mo',100); B.wait_for_timeout(1200)
-    inv={x['n']:x for x in sheet()['inv']['items']}
-    assert inv['Torcia']['q']==11 and inv['Razioni']['q']==10 and inv['Zaino']['w']==2.5, inv
+    items=sheet()['inv']['items']; tor=[(x['q'],x.get('g')) for x in items if x['n']=='Torcia']; print('torce:',tor)
+    assert sorted(tor)==[(1,''),(10,'Dotazione da esploratore')], tor
+    assert any(x['n']=='Zaino' and x['w']==2.5 and x['g']=='Dotazione da esploratore' for x in items)
+    grp=B.inner_text('#shWin details.shInvGrp > summary').replace('\n',' '); print('gruppo:',grp); assert 'Dotazione da esploratore' in grp and '8 oggetti' in grp and '27,5 kg' in grp, grp
     peso=B.inner_text('#shWin .shWeightTop').replace('\n',' '); print('peso:',peso); assert '92,5 / 75 kg' in peso, peso
     B.check('#shWin [data-k="inv.noCoins"]'); B.wait_for_timeout(300); B.check('#shWin [data-k="inv.big"]'); B.wait_for_timeout(300)
     peso=B.inner_text('#shWin .shWeightTop').replace('\n',' '); print('senza monete, taglia in più:',peso); assert '91,5 / 150 kg' in peso, peso
@@ -105,7 +107,12 @@ with sync_playwright() as p:
     B.fill('#shWin .shWCatQ','pugnale'); B.select_option('#shWin .shWCatF',''); B.wait_for_timeout(300); B.click('#shWin [data-wadd="Pugnale"]'); B.wait_for_timeout(1200)
     assert not any(x['n']=='Pugnale' for x in sheet()['inv']['items']) and any(w['n']=='Pugnale' for w in sheet()['atk'])
     fillk(B,'inv.items.0.w','4.25'); B.wait_for_timeout(1200); assert sheet()['inv']['items'][0]['w']==4.25
-    B.screenshot(path=OUT+'zaino.png')
+    B.click('#shWin details.shInvGrp > summary'); B.wait_for_timeout(200)
+    B.locator('#shWin details.shInvGrp').scroll_into_view_if_needed(); B.screenshot(path=OUT+'zaino.png')
+    B.click('#shWin [data-mode=play]'); B.wait_for_timeout(300); B.locator('#shWin details.shInvGrp').scroll_into_view_if_needed(); B.screenshot(path=OUT+'zaino_gioca.png')
+    assert B.evaluate("document.querySelector('#shWin details.shInvGrp').open"), 'gruppo richiuso'
+    assert 'Note di campagna' not in B.inner_text('#shWin .shBody')
+    B.click('#shWin [data-mode=edit]'); B.wait_for_timeout(300)
     # padronanze delle vecchie schede: nomi ufficiali
     print('campi mast:',B.evaluate("[...document.querySelectorAll('#shWin [data-k$=\".mast\"]')].map(e=>e.dataset.k+'='+e.value)"))
     fillk(B,'atk.0.mast','Ribaltare'); B.click('#shWin [data-mode=play]'); B.wait_for_timeout(400)

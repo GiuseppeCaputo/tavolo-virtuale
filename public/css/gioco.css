@@ -1033,3 +1033,13 @@ body.noanimfx #drawsLayer .draw.fxIn{animation:none}
 .shWeightTop{display:flex;justify-content:space-between;align-items:baseline;font-size:13px}
 #shWin .shCat input.shICatQ{flex:1 1 200px;min-width:160px;padding:5px 8px;width:auto}
 #shWin .shCat select.shICatF{width:auto;flex:0 0 auto}
+.shInvHead{display:grid;grid-template-columns:1fr 56px 70px 84px;gap:6px;padding:0 9px;margin-top:4px}
+.shInvRow{border:1px solid var(--line);border-radius:6px;background:var(--bg);padding:6px 8px;margin:5px 0;display:flex;flex-direction:column;gap:4px}
+.shInvL1{display:grid;grid-template-columns:1fr 56px 70px auto auto;gap:6px;align-items:center}
+.shInvL2{display:grid;grid-template-columns:1fr 160px;gap:6px}
+#shWin .shInvL1 input,#shWin .shInvL2 input{width:100%;min-width:0}
+#shWin .shInvL2 input{font-size:12px;padding:3px 6px}
+details.shInvGrp{border:1px solid var(--line);border-radius:6px;margin:6px 0;padding:4px 8px;background:var(--panel2)}
+details.shInvGrp>summary{cursor:pointer;display:flex;gap:10px;align-items:baseline;padding:3px 0}
+details.shInvGrp[open]>summary{border-bottom:1px solid var(--line);margin-bottom:4px}
+details.shInvGrp .shItem:last-child{border-bottom:0}
