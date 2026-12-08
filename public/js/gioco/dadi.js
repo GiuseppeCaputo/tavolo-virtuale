@@ -2,7 +2,7 @@
 // I tiri li fa il server (functions/controlli.js): il browser manda solo la formula.
 import { ic } from '../icone.js';
 import { db, doc, writeBatch, chiama } from '../firebase.js';
-import { $, S, tid, on, emit, toast, errMsg, esc, confirmInline, memberName, userColor } from './stato.js';
+import { $, S, tid, on, emit, toast, errMsg, esc, confirmInline, memberName, userColor, hooks } from './stato.js';
 
 // Il tiro lo fa il server (funzione «tira»): nessuno può truccare il risultato dal proprio browser.
 // secret: tiro segreto, salvato in gmRolls. Del Master: lo vede solo lui. Di un giocatore: lo vedono lui e il Master,
@@ -39,6 +39,8 @@ function pendingPopup(formula, label) {
 // all'apertura del tavolo e poi ogni 10 minuti (con la pagina in primo piano) si «sveglia» il server dei dadi,
 // così il primo tiro non aspetta qualche secondo che parta
 function warm() { if (document.visibilityState === 'visible') { chiama('tira', { warm: true }).catch(() => {}); chiama('muovi', { warm: true }).catch(() => {}); } }
+hooks.roll = (...a) => roll(...a);
+hooks.detText = r => detText(r);
 setTimeout(warm, 1500);
 setInterval(warm, 10 * 60 * 1000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') warm(); });

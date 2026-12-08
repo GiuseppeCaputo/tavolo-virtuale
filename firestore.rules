@@ -24,6 +24,10 @@ service cloud.firestore {
         && (!('imgPath' in d) || (d.imgPath is string && d.imgPath.size() < 300))
         && (!('size' in d) || d.size in [0.5, 1, 2, 3, 4]);
     }
+    // collegamento della pedina a un personaggio dell'account: solo a un personaggio proprio
+    function okChar(d) {
+      return !('char' in d) || (d.char is map && d.char.keys().hasOnly(['u', 'c']) && d.char.u == me() && d.char.c is string && d.char.c.size() <= 40);
+    }
     // pedina nuova creata da un giocatore: sua, nella scena in onda, senza campi del Master
     function myNewTok(tid, d) {
       return isMember(tid) && d.owner == me() && d.scene == activeScene(tid) && okLook(d)
@@ -46,6 +50,19 @@ service cloud.firestore {
       match /creatures/{c} {
         allow read, delete: if signedIn() && me() == uid;
         allow create, update: if signedIn() && me() == uid && okName(request.resource.data.n, 60);
+      }
+      // personaggi dell'account: la scheda intera più immagine e ritaglio per la pedina. Li scrive il proprietario;
+      // il Master del tavolo dove il personaggio è in gioco (campo table) li legge e li corregge, senza cambiare
+      // tavolo né proprietario
+      match /chars/{c} {
+        function charTable() { return resource.data.get('table', ''); }
+        function gmOfChar() { return charTable() is string && charTable() != '' && isGm(charTable()); }
+        allow read: if signedIn() && (me() == uid || gmOfChar());
+        allow create: if signedIn() && me() == uid && request.resource.data.get('owner', '') == uid;
+        allow update: if signedIn() && ((me() == uid && request.resource.data.get('owner', '') == uid)
+          || (gmOfChar() && request.resource.data.get('table', '') == charTable()
+              && request.resource.data.get('owner', '') == resource.data.get('owner', '')));
+        allow delete: if signedIn() && me() == uid;
       }
       match /creatureImgs/{m} {
         allow read, delete: if signedIn() && me() == uid;
@@ -94,12 +111,14 @@ service cloud.firestore {
       match /tokenPriv/{k} {
         allow read: if signedIn() && (isGm(tid) || resource.data.owner == me());
         allow create: if signedIn() && (isGm(tid) || (isMember(tid) && request.resource.data.owner == me()
-          && request.resource.data.keys().hasOnly(['owner', 'hp', 'maxHp', 'hpHide', 'bars'])
+          && request.resource.data.keys().hasOnly(['owner', 'hp', 'maxHp', 'hpHide', 'bars', 'char'])
+          && okChar(request.resource.data)
           && request.resource.data.bars is list && request.resource.data.bars.size() <= 6));
         allow delete: if signedIn() && (isGm(tid) || resource.data.owner == me());
         allow update: if signedIn() && (isGm(tid) ||
           (resource.data.owner == me()
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hp', 'maxHp', 'hpHide', 'bars'])
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hp', 'maxHp', 'hpHide', 'bars', 'char'])
+            && okChar(request.resource.data)
             && request.resource.data.bars is list && request.resource.data.bars.size() <= 6));
       }
       // Scheda del personaggio (una per pedina): la leggono e la scrivono il Master e il proprietario della pedina

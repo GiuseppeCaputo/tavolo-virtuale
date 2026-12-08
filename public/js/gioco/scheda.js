@@ -5,9 +5,8 @@
 // Dati: tables/{tid}/sheets/{pedina} (li leggono il Master e il proprietario). I PF attuali, i tiri contro
 // la morte e l'Indebolimento sono quelli della pedina; i PF massimi calcolati si copiano sulla pedina.
 import { ic } from '../icone.js';
-import { db, doc, setDoc, onSnapshot } from '../firebase.js';
+import { db, doc, setDoc, updateDoc, deleteDoc, onSnapshot, collection } from '../firebase.js';
 import { $, S, tid, isGm, hooks, on, toast, errMsg, esc, confirmInline, phone } from './stato.js';
-import { roll as rollDice, detText } from './dadi.js';
 import * as R from './regole.js';
 import { cleanDs } from './tirimorte.js';
 import { slotsHTML, hasSpells, spellPage, spellFormula, castSpell, wireCatalog } from './incantesimi.js';
@@ -15,23 +14,18 @@ import { weaponCatalogHTML, armorSelectHTML, itemCatalogHTML, wireEquip, armorWo
 
 const win = $('shWin');
 export const W = { id: null, s: null, unsub: null, mode: 'play', tab: 'main', adv: 0, saveT: 0, dirty: false, remote: null, lvSel: {}, spOpen: {}, spf: { q: '', prep: false }, cat: { open: false, q: '', cl: null, lv: '' }, wcat: { open: false, q: '', f: '' }, icat: { open: false, q: '', f: '' }, invOpen: {} };
+// dove sta la scheda: nell'account del giocatore se la pedina è collegata a un suo personaggio (t.char = { u, c }),
+// altrimenti nel tavolo (tables/{tid}/sheets/{pedina})
 const ref = id => doc(db, 'tables', tid, 'sheets', id);
-export const tok = () => S.tokens.find(t => t.id === W.id);
+const charRef = ch => doc(db, 'users', ch.u, 'chars', ch.c);
+const sheetRef = t => t && t.char && t.char.u && t.char.c ? charRef(t.char) : ref(t.id);
+// fuori dal tavolo (pagina del personaggio) non c'è una pedina: se ne usa una finta, con i PF al massimo
+export const tok = () => W.solo ? W.fake : S.tokens.find(t => t.id === W.id);
 export const num = v => { const n = Math.round(Number(v)); return Number.isFinite(n) ? n : 0; };
 const SIZES = ['Minuscola', 'Piccola', 'Media', 'Grande', 'Enorme', 'Mastodontica'];
 export const SLV = ['Trucchetto', '1°', '2°', '3°', '4°', '5°', '6°', '7°', '8°', '9°'];
 
-function blank(t) {
-  return {
-    v: 1, owner: t.owner || '', nome: t.name || '', specie: '', bg: '', all: '', size: 'Media', speed: '9 m',
-    classes: [{ n: '', sub: '', lv: 1, hd: 8, used: 0 }],
-    ab: { for: 10, des: 10, cos: 10, int: 10, sag: 10, car: 10 }, sv: {}, svx: {}, sk: {}, skx: {}, jack: false,
-    ini: { alert: false, adv: false, x: 0 }, ac: { mode: 'manual', manual: 10, base: 11, maxDex: 2, shield: false, x: 0 },
-    hp: { auto: true, extra: 0, manual: 10 }, insp: false, passX: 0, prof: { armi: '', arm: '', str: '', lin: '' },
-    atk: [], spell: { ab: '', x: 0, slotAuto: true, slots: Array.from({ length: 9 }, () => ({ m: 0, u: 0 })), pact: { m: 0, lv: 0, u: 0 }, list: [] },
-    res: [], resOff: [], inv: { items: [], coins: { mr: 0, ma: 0, me: 0, mo: 0, mp: 0 } }, featList: [], notes: '',
-  };
-}
+const blank = t => R.blankSheet(t.name, t.owner);
 // completa una scheda salvata con i campi che mancano (schede vecchie o parziali)
 function fill(s, t) {
   const b = blank(t || {});
@@ -64,9 +58,11 @@ export function openSheet(id) {
   win.hidden = false; place();
   win.innerHTML = '<div class="shHead"><b>' + ic('scheda') + ' Scheda</b><span class="shGrow"></span><button class="cbIcon" id="shX" title="Chiudi">✕</button></div><div class="shBody"><p class="muted small" style="padding:12px">Caricamento…</p></div>';
   win.querySelector('#shX').onclick = close;
-  W.unsub = onSnapshot(ref(id), snap => {
+  W.ref = sheetRef(t); W.char = t.char || null;
+  W.unsub = onSnapshot(W.ref, snap => {
     const tt = tok();
     if (!snap.exists()) {
+      if (W.char && !W.s) { toast('Il personaggio collegato a questa pedina non c\'è più', true); W.char = null; W.ref = ref(id); }
       if (!W.s) { W.s = blank(tt || {}); W.mode = 'edit'; render(); }
       return;
     }
@@ -82,7 +78,37 @@ export function openSheet(id) {
   }, er => { toast(errMsg(er), true); close(); });
 }
 hooks.openCharSheet = openSheet;
+// pagina del personaggio (personaggio.html): la scheda dell'account, solo in Modifica, a tutta pagina
+export function openAccountSheet(u, c) {
+  W.solo = true; W.id = 'solo'; W.mode = 'edit'; W.s = null; W.char = { u, c }; W.ref = charRef(W.char);
+  W.fake = { id: 'solo', owner: u, name: '', hp: 0 };
+  hooks.changeTok = hooks.changeTok || ((id, f) => { Object.assign(W.fake, f); render(); });
+  win.hidden = false; win.classList.add('solo');
+  win.innerHTML = '<div class="shBody"><p class="muted small" style="padding:12px">Caricamento…</p></div>';
+  W.unsub = onSnapshot(W.ref, snap => {
+    if (!snap.exists()) { win.innerHTML = '<div class="shBody"><p class="muted" style="padding:16px">Personaggio non trovato.</p></div>'; return; }
+    const data = fill(snap.data(), W.fake);
+    if (!W.s) { W.s = data; render(); return; }
+    if (W.dirty || (snap.metadata && snap.metadata.hasPendingWrites)) return;
+    if (win.contains(document.activeElement) && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { W.remote = data; return; }
+    W.s = data; render();
+  }, er => toast(errMsg(er), true));
+}
+// la scheda di una pedina diventa un personaggio dell'account (resta collegata alla pedina di questo tavolo)
+async function toAccount(t) {
+  const u = S.user.uid, c = doc(collection(db, 'users', u, 'chars')).id;
+  const data = Object.assign(JSON.parse(JSON.stringify(W.s)), { owner: u, table: tid, img: W.s.img || '', imgPath: W.s.imgPath || '', tokImg: t.img || '', tokImgPath: t.imgPath || '', ts: Date.now() });
+  try {
+    await setDoc(charRef({ u, c }), data);
+    await updateDoc(doc(db, 'tables', tid, 'tokenPriv', t.id), { char: { u, c } });
+    await deleteDoc(ref(t.id)).catch(() => {});
+    t.char = { u, c };
+    W.dirty = false; const id = t.id; close(); openSheet(id);
+    toast('Scheda salvata nei tuoi personaggi');
+  } catch (er) { toast(errMsg(er), true); }
+}
 export function close() {
+  if (W.solo) { if (W.dirty) save(true); location.href = 'index.html'; return; }
   if (W.unsub) W.unsub(); W.unsub = null;
   if (W.dirty) save(true);
   W.id = null; W.s = null; win.hidden = true; win.innerHTML = '';
@@ -99,8 +125,8 @@ async function save(now) {
   if (!W.s || !W.id) return;
   const id = W.id, data = JSON.parse(JSON.stringify(W.s));
   W.dirty = false;
-  try { await setDoc(ref(id), data); } catch (er) { toast(errMsg(er), true); }
-  syncTok(data, id);
+  try { await setDoc(W.ref || ref(id), data); } catch (er) { toast(errMsg(er), true); }
+  if (!W.solo) syncTok(data, id);
 }
 // PF massimi calcolati → pedina
 function syncTok(s, id) {
@@ -115,7 +141,7 @@ function syncTok(s, id) {
 const POS = () => 'tv_shpos_' + tid, SIZE = () => 'tv_shsize_' + tid;
 // sul telefono la scheda è centrata e occupa lo schermo (la mette il CSS): niente posizione salvata né trascinamento
 function place() {
-  if (phone()) return;
+  if (phone() || W.solo) return;
   try { const z = JSON.parse(localStorage.getItem(SIZE()) || 'null'); if (z) { win.style.width = z.w + 'px'; win.style.height = z.h + 'px'; } } catch (e) {}
   let p = null; try { p = JSON.parse(localStorage.getItem(POS()) || 'null'); } catch (e) {}
   const r = win.getBoundingClientRect();
@@ -151,9 +177,10 @@ function logGet() { try { const a = JSON.parse(localStorage.getItem(logKey()) ||
 function logSet(a) { try { localStorage.setItem(logKey(), JSON.stringify(a.slice(0, LOG_MAX))); } catch (e) { /* niente */ } }
 // tiro dalla scheda: come quello del pannello dei dadi, più la riga tra i risultati della scheda
 export async function roll(f, label, secret, opt) {
-  const id = W.id, r = await rollDice(f, label, secret, opt);
+  if (!hooks.roll) { toast('I tiri si fanno al tavolo da gioco'); return null; }
+  const id = W.id, r = await hooks.roll(f, label, secret, opt);
   if (r && r.total !== undefined && id && W.id === id) {
-    logSet([{ l: r.label, f: r.formula, t: r.total, d: detText(r), c: r.crit || '', s: !!r.secret, ts: r.ts }].concat(logGet()));
+    logSet([{ l: r.label, f: r.formula, t: r.total, d: hooks.detText(r), c: r.crit || '', s: !!r.secret, ts: r.ts }].concat(logGet()));
     const box = win.querySelector('.shLog'); if (box) { box.outerHTML = logHTML(); wireLog(); }
   }
   return r;
@@ -222,6 +249,7 @@ function updateComputed() {
 /* ---------- disegno ---------- */
 export function render() {
   if (!W.s) return;
+  if (W.solo) Object.assign(W.fake, { name: W.s.nome || '', hp: R.hpMax(W.s), maxHp: R.hpMax(W.s) });
   const t = tok();
   if (!t) { close(); return; }
   const sc = win.querySelector('.shBody') ? win.querySelector('.shBody').scrollTop : 0;
@@ -230,7 +258,8 @@ export function render() {
   win.innerHTML =
     '<div class="shHead"><b class="shTitle"></b>' + (gmOther ? '<span class="small muted">(Master)</span>' : '') + '<span class="shGrow"></span>' +
     (E() ? '' : '<span class="shAdv" title="Vale per il prossimo tiro">' + [[0, 'Normale'], [1, 'Vantaggio'], [-1, 'Svantaggio']].map(([v, l]) => '<button data-adv="' + v + '" class="' + (W.adv === v ? 'on' : '') + '">' + l + '</button>').join('') + '</span>') +
-    '<span class="shMode"><button data-mode="edit" class="' + (E() ? 'on' : '') + '">' + ic('modifica') + ' Modifica</button><button data-mode="play" class="' + (E() ? '' : 'on') + '">' + ic('dadi') + ' Gioca</button></span>' +
+    (W.solo ? '' : '<span class="shMode"><button data-mode="edit" class="' + (E() ? 'on' : '') + '">' + ic('modifica') + ' Modifica</button><button data-mode="play" class="' + (E() ? '' : 'on') + '">' + ic('dadi') + ' Gioca</button></span>') +
+    (E() && !W.solo && !W.char && t.owner === S.user.uid ? '<button class="btn small" id="shToAcc" title="Sposta questa scheda nei tuoi personaggi: la ritrovi in tutti i tavoli">' + ic('scheda') + ' Salva nei miei personaggi</button>' : '') +
     (E() ? '' : '<button class="cbIcon shSecBtn' + (secretOn() ? ' on' : '') + '" id="shSec" title="' + (secretOn() ? 'Tiri segreti: attivi (' + (isGm() ? 'li vedi solo tu' : 'li vedete tu e il Master') + ')' : 'Tiri segreti: no (li vedono tutti)') + '">' + (secretOn() ? ic('lucchetto') : ic('sblocca')) + '</button>') +
     '<button class="cbIcon" id="shTheme" title="Tema della scheda: ' + THEME_LABEL[shTheme()] + '">' + THEME_ICON[shTheme()] + '</button>' +
     '<button class="cbIcon" id="shX" title="Chiudi">✕</button></div>' +
@@ -243,7 +272,8 @@ export function render() {
     '<datalist id="shMastList">' + Object.keys(R.MASTERIES).map(k => '<option value="' + k + '">').join('') + '</datalist>';
   updateComputed();
   win.querySelector('.shBody').scrollTop = sc;
-  dragHead(win.querySelector('.shHead'));
+  if (!W.solo) dragHead(win.querySelector('.shHead'));
+  const ta = win.querySelector('#shToAcc'); if (ta) ta.onclick = () => toAccount(t);
   win.querySelector('#shX').onclick = close;
   wireLog();
   win.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { W.mode = b.dataset.mode; render(); });
@@ -689,4 +719,4 @@ if (btn) btn.onclick = () => {
   if (!win.hidden && W.id === sel.id) return close();
   openSheet(sel.id);
 };
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && !win.hidden && !win.contains(document.activeElement)) close(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !W.solo && !win.hidden && !win.contains(document.activeElement)) close(); });

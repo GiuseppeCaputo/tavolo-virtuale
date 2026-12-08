@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tavolo virtuale – personaggio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="css/gioco.css">
+<script>try{var p=localStorage.getItem('tv_theme')||'dark';document.documentElement.dataset.theme=p==='auto'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):p}catch(e){}</script>
+<!-- precarica: moduli (strumenti/precarica.py) -->
+<link rel="modulepreload" href="js/firebase.js">
+<link rel="modulepreload" href="js/gioco/stato.js">
+<link rel="modulepreload" href="js/gioco/scheda.js">
+<link rel="modulepreload" href="js/gioco/immagini.js">
+<link rel="modulepreload" href="js/icone.js">
+<link rel="modulepreload" href="js/gioco/regole.js">
+<link rel="modulepreload" href="js/gioco/tirimorte.js">
+<link rel="modulepreload" href="js/gioco/incantesimi.js">
+<link rel="modulepreload" href="js/gioco/equipaggiamento.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.4.0/firebase-storage.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.4.0/firebase-functions.js">
+<!-- /precarica -->
+</head>
+<body class="pgPage">
+<!-- Pagina di un personaggio dell'account (personaggio.js): immagine, ritaglio per la pedina e scheda completa in Modifica -->
+<header class="pgTop">
+  <a class="btn small" href="index.html">← I miei personaggi</a>
+  <span class="pgBrand">Tavolo virtuale</span>
+</header>
+<section id="pgImg" class="pgImg">
+  <div class="pgPortrait" id="pgPortrait"><span class="muted small">Nessuna immagine</span></div>
+  <div class="pgSide">
+    <div class="pgTok" id="pgTok" title="Immagine della pedina"></div>
+    <p class="small muted">L'immagine a figura intera si vede nella plancia del personaggio; il cerchio è quello della pedina sulla mappa.</p>
+    <label class="btn pri" id="pgUpLbl"><input type="file" id="pgFile" accept="image/*" hidden> Carica immagine</label>
+    <button class="btn" id="pgRecrop" hidden>Cambia il ritaglio della pedina</button>
+    <button class="btn danger" id="pgImgDel" hidden>Togli l'immagine</button>
+  </div>
+</section>
+<div id="shWin" hidden></div>
+<input type="checkbox" id="secret" hidden>
+<div id="rollPops"></div>
+<div id="toast"></div>
+<div id="cropBox" hidden tabindex="-1"><div id="cropCard">
+  <h3>Ritaglia l'immagine della pedina</h3>
+  <p class="small muted">Trascina per spostare, rotellina o cursore per lo zoom. Il cerchio è ciò che si vede sulla pedina.</p>
+  <canvas id="cropCv" width="600" height="600"></canvas>
+  <div class="row"><span class="small">Zoom</span><input type="range" id="cropZoom" min="1" max="5" step="0.01" value="1"></div>
+  <div class="row"><button class="btn" id="cropCancel" style="flex:1">Annulla</button><button class="btn pri" id="cropOk" style="flex:1">Applica</button></div>
+</div></div>
+<script type="module" src="js/personaggio.js"></script>
+<script type="module" src="js/versione.js"></script>
+</body>
+</html>

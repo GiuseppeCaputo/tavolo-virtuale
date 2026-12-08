@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Elenco dei moduli JavaScript da scaricare subito (<link rel="modulepreload">) in gioco.html e index.html.
+# Elenco dei moduli JavaScript da scaricare subito (<link rel="modulepreload">) in gioco.html, index.html e personaggio.html.
 # Senza elenco il browser scopre i moduli a catena (main.js → pedine.js → stato.js …): ogni livello aspetta il
 # precedente, e con la rete del telefono ogni attesa costa. Con l'elenco li chiede tutti insieme all'inizio.
 # Entrano solo i moduli importati in modo fisso (import … from '…'); quelli caricati quando servono
@@ -8,7 +8,7 @@
 #       python3 strumenti/precarica.py --controlla  dice soltanto se l'elenco è da aggiornare (prova «precarica»)
 import os, re, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); PUB = os.path.join(ROOT, 'public')
-PAGINE = {'gioco.html': ['js/gioco/main.js', 'js/versione.js'], 'index.html': ['js/app.js', 'js/versione.js']}
+PAGINE = {'gioco.html': ['js/gioco/main.js', 'js/versione.js'], 'index.html': ['js/app.js', 'js/versione.js'], 'personaggio.html': ['js/personaggio.js', 'js/versione.js']}
 INIZIO, FINE = '<!-- precarica: moduli (strumenti/precarica.py) -->', '<!-- /precarica -->'
 RX = re.compile(r'''(?:^|[;\n])\s*(?:import|export)\s+(?:[\w*{}\s,$]+\s+from\s+)?['"]([^'"]+)['"]''')
 

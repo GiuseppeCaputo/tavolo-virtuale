@@ -1,4 +1,4 @@
-# L'elenco dei moduli da scaricare subito (modulepreload) in gioco.html e index.html è aggiornato?
+# L'elenco dei moduli da scaricare subito (modulepreload) in gioco.html, index.html e personaggio.html è aggiornato?
 # Se fallisce: python3 strumenti/precarica.py (aggiunge i moduli nuovi e toglie quelli spariti), poi ricarica su GitHub.
 import os, subprocess, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))

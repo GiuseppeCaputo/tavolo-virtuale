@@ -7,8 +7,9 @@ mappa condivisa con pedine, dadi, muri, porte, oggetti di scena, disegni, aree e
 
 ```
 public/                  le pagine pubblicate su Firebase Hosting
-  index.html             accesso, "I miei tavoli", inviti
+  index.html             accesso, "I miei tavoli", "I miei personaggi", inviti
   gioco.html             il tavolo da gioco
+  personaggio.html       un personaggio dell'account: immagine, ritaglio per la pedina, scheda completa (js/personaggio.js)
   css/
     style.css            stile delle pagine account e tavoli
     gioco.css            stile del tavolo da gioco
@@ -90,6 +91,7 @@ lo si importa in `main.js` e ci si iscrive agli avvisi necessari.
 |---|---|---|
 | `users/{uid}` | nome visibile agli altri | solo l'utente |
 | `users/{uid}/tables/{id}` | elenco "I miei tavoli" (nome, ruolo) | solo l'utente |
+| `users/{uid}/chars/{id}` | personaggi dell'account: scheda intera, ritratto (img), ritaglio per la pedina (tokImg), tavolo dove è in gioco (table) | il proprietario; il Master di quel tavolo legge e corregge |
 | `users/{uid}/creatures/{id}` | creature personalizzate del bestiario (valgono in tutti i tavoli dell'utente) | solo l'utente |
 | `users/{uid}/creatureImgs/{creatura}` | immagine usata per tutte le creature di quel tipo | solo l'utente |
 | Storage `users/{uid}/creatures/…` | i file delle immagini per tipo di creatura | le carica solo l'utente |

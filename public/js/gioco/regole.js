@@ -1,6 +1,19 @@
 // Regole D&D 2024 (SRD 5.2) per la scheda del personaggio: solo calcoli, niente interfaccia.
 // Tutte le funzioni ricevono la scheda (oggetto salvato in tables/{tid}/sheets/{pedina}).
 
+// scheda vuota (al tavolo per una pedina, o nell'account per un personaggio nuovo)
+export function blankSheet(name, owner) {
+  return {
+    v: 1, owner: owner || '', nome: name || '', specie: '', bg: '', all: '', size: 'Media', speed: '9 m',
+    classes: [{ n: '', sub: '', lv: 1, hd: 8, used: 0 }],
+    ab: { for: 10, des: 10, cos: 10, int: 10, sag: 10, car: 10 }, sv: {}, svx: {}, sk: {}, skx: {}, jack: false,
+    ini: { alert: false, adv: false, x: 0 }, ac: { mode: 'manual', manual: 10, base: 11, maxDex: 2, shield: false, x: 0 },
+    hp: { auto: true, extra: 0, manual: 10 }, insp: false, passX: 0, prof: { armi: '', arm: '', str: '', lin: '' },
+    atk: [], spell: { ab: '', x: 0, slotAuto: true, slots: Array.from({ length: 9 }, () => ({ m: 0, u: 0 })), pact: { m: 0, lv: 0, u: 0 }, list: [] },
+    res: [], resOff: [], inv: { items: [], coins: { mr: 0, ma: 0, me: 0, mo: 0, mp: 0 } }, featList: [], notes: '',
+  };
+}
+
 export const ABIL = [['for', 'Forza', 'For'], ['des', 'Destrezza', 'Des'], ['cos', 'Costituzione', 'Cos'],
   ['int', 'Intelligenza', 'Int'], ['sag', 'Saggezza', 'Sag'], ['car', 'Carisma', 'Car']];
 export const ABIL_NAME = Object.fromEntries(ABIL.map(a => [a[0], a[1]]));

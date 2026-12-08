@@ -3,10 +3,11 @@ import { ic } from './icone.js';
 import {
   auth, db, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail,
   sendEmailVerification, updateProfile, signOut, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult,
-  doc, collection, getDoc, setDoc, updateDoc, onSnapshot, writeBatch, serverTimestamp, getDocs,
+  doc, collection, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, writeBatch, serverTimestamp, getDocs,
   storage, storageRef, deleteObject,
 } from './firebase.js';
 import { bindThemeButton } from './tema.js';
+import { blankSheet } from './gioco/regole.js';
 
 const $ = id => document.getElementById(id);
 bindThemeButton($('themeBtn'));
@@ -155,9 +156,60 @@ function openTables() {
     const rows = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.name.localeCompare(b.name));
     box.innerHTML = rows.map(t => '<div class="item click" data-id="' + esc(t.id) + '"><span>' + ic(t.role === 'gm' ? 'master' : 'dadi') + '</span>' +
       '<span class="grow">' + esc(t.name) + '</span><span class="badge ' + (t.role === 'gm' ? '' : 'player') + '">' + (t.role === 'gm' ? 'Master' : 'Giocatore') + '</span></div>').join('');
+    tableNames = Object.fromEntries(rows.map(t => [t.id, t.name]));
     box.querySelectorAll('.item').forEach(el => el.onclick = () => { location.hash = '#/t/' + el.dataset.id; });
+    drawChars();
+  }, er => toast(errMsg(er), true)));
+  unsubs.push(onSnapshot(collection(db, 'users', user.uid, 'chars'), snap => {
+    chars = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => String(a.nome || '').localeCompare(String(b.nome || '')));
+    drawChars();
   }, er => toast(errMsg(er), true)));
 }
+
+/* ---------- I MIEI PERSONAGGI (users/{uid}/chars/{id}: scheda intera, ritratto e ritaglio per la pedina) ---------- */
+let chars = null, tableNames = {};
+function drawChars() {
+  const box = $('charList'); if (!box || !chars) return;
+  if (!chars.length) { box.innerHTML = '<p class="muted">Nessun personaggio: creane uno qui sotto, compila la scheda e carica la sua immagine.</p>'; return; }
+  box.innerHTML = chars.map(c => {
+    const cl = (c.classes || []).filter(x => x.n).map(x => x.n + ' ' + (x.lv || 1)).join(' / ');
+    const where = c.table ? (tableNames[c.table] ? 'al tavolo ' + tableNames[c.table] : 'in un tavolo') : '';
+    return '<div class="item click charRow" data-id="' + esc(c.id) + '"><span class="charPic"' + (c.tokImg ? ' style="background-image:url(&quot;' + esc(c.tokImg) + '&quot;)"' : '') + '></span>' +
+      '<span class="grow"><b>' + esc(c.nome || 'Senza nome') + '</b><br><span class="muted small">' + esc([c.specie, cl, where].filter(Boolean).join(' · ')) + '</span></span>' +
+      '<button class="btn small" data-dup="' + esc(c.id) + '">Duplica</button><button class="btn small danger" data-del="' + esc(c.id) + '">Elimina</button></div>';
+  }).join('');
+  box.querySelectorAll('.charRow').forEach(el => el.onclick = e => { if (!e.target.closest('button')) location.href = 'personaggio.html?c=' + encodeURIComponent(el.dataset.id); });
+  box.querySelectorAll('[data-dup]').forEach(b => b.onclick = async () => {
+    const c = chars.find(x => x.id === b.dataset.dup); if (!c) return;
+    const copy = { ...c }; delete copy.id;
+    try {
+      await setDoc(doc(collection(db, 'users', user.uid, 'chars')), Object.assign(copy, { nome: (String(c.nome || 'Personaggio') + ' (copia)').slice(0, 40), table: '', ts: Date.now() }));
+      toast('Copia creata');
+    } catch (er) { toast(errMsg(er), true); }
+  });
+  box.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
+    if (!confirmInline(b, 'Elimino?')) return;
+    const c = chars.find(x => x.id === b.dataset.del); if (!c) return;
+    try {
+      await deleteDoc(doc(db, 'users', user.uid, 'chars', c.id));
+      // immagini: si cancellano se nessun altro personaggio (per esempio una copia) le usa
+      [c.imgPath, c.tokImgPath].filter(Boolean).forEach(pth => {
+        if (pth.startsWith('users/' + user.uid + '/chars/') && !chars.some(x => x.id !== c.id && (x.imgPath === pth || x.tokImgPath === pth))) deleteObject(storageRef(storage, pth)).catch(() => {});
+      });
+      toast('Personaggio eliminato');
+    } catch (er) { toast(errMsg(er), true); }
+  });
+}
+$('newCharForm').onsubmit = async e => {
+  e.preventDefault();
+  const name = $('newCharName').value.trim().slice(0, 40);
+  if (!name) return toast('Dai un nome al personaggio', true);
+  try {
+    const r = doc(collection(db, 'users', user.uid, 'chars'));
+    await setDoc(r, Object.assign(blankSheet(name, user.uid), { table: '', img: '', imgPath: '', tokImg: '', tokImgPath: '', ts: Date.now() }));
+    location.href = 'personaggio.html?c=' + encodeURIComponent(r.id);
+  } catch (er) { toast(errMsg(er), true); }
+};
 $('newTableForm').onsubmit = async e => {
   e.preventDefault();
   const name = $('newTableName').value.trim().slice(0, 60);

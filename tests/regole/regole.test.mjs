@@ -374,3 +374,40 @@ test('Storage: brani musicali solo per i membri, li carica il Master (audio, mas
   await assertFails(getBytes(ref(st('x'), 'tables/T/music/a.mp3')));
   await assertSucceeds(deleteObject(ref(st('gm'), 'tables/T/music/a.mp3')));
 });
+
+test('personaggi dell\'account: il proprietario sempre, il Master del tavolo dove è in gioco', async () => {
+  await env.withSecurityRulesDisabled(async c => {
+    await setDoc(doc(c.firestore(), 'users/p1/chars/k1'), { owner: 'p1', nome: 'KumBa', table: 'T' });
+    await setDoc(doc(c.firestore(), 'users/p1/chars/k2'), { owner: 'p1', nome: 'Brakkar', table: '' });
+  });
+  const ch = (uid, id) => doc(db(uid), 'users/p1/chars/' + id);
+  await assertSucceeds(getDoc(ch('p1', 'k1')));
+  await assertSucceeds(getDoc(ch('gm', 'k1')));                                   // in gioco nel tavolo T
+  await assertFails(getDoc(ch('gm', 'k2')));                                      // in nessun tavolo
+  await assertFails(getDoc(ch('p2', 'k1')));
+  await assertFails(getDoc(ch('x', 'k1')));
+  await assertSucceeds(updateDoc(ch('gm', 'k1'), { nome: 'KumBa Turdumeo' }));
+  await assertFails(updateDoc(ch('gm', 'k1'), { table: 'ALTRO' }));
+  await assertFails(updateDoc(ch('gm', 'k1'), { owner: 'gm' }));
+  await assertFails(deleteDoc(ch('gm', 'k1')));
+  await assertSucceeds(setDoc(ch('p1', 'k3'), { owner: 'p1', nome: 'Nuovo', table: '' }));
+  await assertFails(setDoc(ch('p1', 'k4'), { owner: 'p2', nome: 'Nuovo', table: '' }));
+  await assertFails(setDoc(ch('p2', 'k5'), { owner: 'p1', nome: 'Intruso', table: '' }));
+  await assertSucceeds(updateDoc(ch('p1', 'k2'), { table: 'T' }));
+  await assertSucceeds(deleteDoc(ch('p1', 'k3')));
+  // collegamento della pedina: solo a un personaggio proprio
+  await assertSucceeds(updateDoc(doc(db('p1'), T + '/tokenPriv/marco'), { char: { u: 'p1', c: 'k1' } }));
+  await assertFails(updateDoc(doc(db('p1'), T + '/tokenPriv/marco'), { char: { u: 'p2', c: 'k9' } }));
+  await assertSucceeds(setDoc(doc(db('p2'), T + '/tokenPriv/nuova'), { owner: 'p2', hp: 5, maxHp: 5, hpHide: false, bars: [], char: { u: 'p2', c: 'z1' } }));
+  await assertFails(setDoc(doc(db('p2'), T + '/tokenPriv/nuova2'), { owner: 'p2', hp: 5, maxHp: 5, hpHide: false, bars: [], char: { u: 'p1', c: 'k1' } }));
+});
+
+test('Storage: immagini dei personaggi, solo il proprietario le carica', async () => {
+  const st = uid => env.authenticatedContext(uid).storage();
+  const img = new Uint8Array([255, 216, 255, 224]);
+  await assertSucceeds(uploadBytes(ref(st('p1'), 'users/p1/chars/k1-ritratto.jpg'), img, { contentType: 'image/jpeg' }));
+  await assertFails(uploadBytes(ref(st('p2'), 'users/p1/chars/k1-x.jpg'), img, { contentType: 'image/jpeg' }));
+  await assertSucceeds(getBytes(ref(st('gm'), 'users/p1/chars/k1-ritratto.jpg')));
+  await assertFails(deleteObject(ref(st('p2'), 'users/p1/chars/k1-ritratto.jpg')));
+  await assertSucceeds(deleteObject(ref(st('p1'), 'users/p1/chars/k1-ritratto.jpg')));
+});

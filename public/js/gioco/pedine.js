@@ -9,7 +9,8 @@
 // del gruppo; lo muove il Master e ogni giocatore che ci ha una pedina sua. Taglia ½ = minuscola (¼ di casella):
 // sta anche sulle mezze caselle, per esempio sull'angolo di una pedina più grande («in spalla», con un gruppo).
 import { ic } from '../icone.js';
-import { db, doc, collection, updateDoc, writeBatch, deleteField, chiama } from '../firebase.js';
+import { db, doc, collection, updateDoc, setDoc, writeBatch, deleteField, chiama, onSnapshot } from '../firebase.js';
+import { hpMax } from './regole.js';
 import { $, vp, S, tid, isGm, grid, on, emit, select, toast, errMsg, esc, confirmInline, memberName, initials, svgEl, hooks } from './stato.js';
 import { toWorld } from './camera.js';
 import { onProp } from './oggetti.js';
@@ -113,6 +114,7 @@ const privForm = t => {
   if (t.mon) o.mon = String(t.mon).slice(0, 80);     // creatura del bestiario: la sa solo il Master
   const sc = cleanConds(t.scond);
   if (Object.keys(sc).length) o.scond = sc;           // condizioni segrete del Master
+  if (t.char && t.char.u && t.char.c) o.char = { u: t.char.u, c: t.char.c };   // personaggio dell'account collegato
   return o;
 };
 const fullForm = t => Object.assign(pubForm(t), privForm(t), { hidden: true }, t.fogHidden ? { fogHidden: true } : {});
@@ -482,6 +484,59 @@ function renderMyList(box) {
   const p = document.createElement('p'); p.className = 'small muted thint';
   p.textContent = mine.length ? 'Clic su una pedina per cambiarne nome, immagine e barre o aprire la scheda del personaggio.' : 'Crea la pedina del tuo personaggio: comparirà al centro della mappa, poi la muovi tu.';
   box.appendChild(p);
+  charsSection(box, mine);
+}
+/* ---------- personaggi dell'account: «Porta al tavolo» ---------- */
+// I personaggi stanno in users/{uid}/chars/{id} (la scheda intera, più immagine e ritaglio per la pedina).
+// Portarlo al tavolo crea una pedina collegata (tokenPriv.char = { u, c }) e segna nel personaggio il tavolo (table),
+// così il Master di quel tavolo può leggere e correggere la scheda. Un personaggio già in un altro tavolo si duplica
+// (copia indipendente) oppure si sposta.
+const CH = { list: null, unsub: null };
+function watchChars() {
+  if (CH.unsub || !S.user) return;
+  CH.unsub = onSnapshot(collection(db, 'users', S.user.uid, 'chars'), sn => {
+    CH.list = sn.docs.map(d => Object.assign({ id: d.id }, d.data())).sort((a, b) => String(a.nome || '').localeCompare(String(b.nome || '')));
+    if (!isGm()) renderTokList();
+  }, () => { CH.list = []; });
+}
+function charsSection(box, mine) {
+  watchChars();
+  const here = new Set(S.tokens.filter(t => t.char).map(t => t.char.c));
+  const free = (CH.list || []).filter(c => !here.has(c.id));
+  if (!free.length || mine.length >= MAX_MINE) return;
+  const h = document.createElement('div'); h.className = 'tsec'; h.textContent = 'I miei personaggi'; box.appendChild(h);
+  free.forEach(c => {
+    const d = document.createElement('div'); d.className = 'titem charItem';
+    const other = c.table && c.table !== tid;
+    d.innerHTML = '<span class="sw"></span><span class="n"></span><span class="charBtns"></span>';
+    d.querySelector('.sw').style.background = c.tokImg ? 'center/cover url("' + c.tokImg.replace(/"/g, '%22') + '")' : 'var(--panel2)';
+    d.querySelector('.n').textContent = c.nome || 'Senza nome';
+    const bt = (label, fn, title) => { const b = document.createElement('button'); b.className = 'btn small'; b.textContent = label; b.title = title || ''; b.onclick = e => { e.stopPropagation(); fn(); }; d.querySelector('.charBtns').appendChild(b); };
+    if (other) {
+      bt('Duplica qui', () => bringChar(c, true), 'È già in un altro tavolo: qui arriva una copia indipendente');
+      bt('Sposta qui', () => bringChar(c, false), 'Lo togli dall\'altro tavolo e lo porti in questo');
+    } else bt('Porta al tavolo', () => bringChar(c, false));
+    box.appendChild(d);
+  });
+}
+async function bringChar(c, dup) {
+  const u = S.user.uid;
+  let cid = c.id;
+  try {
+    if (dup) {                                     // copia indipendente per questo tavolo (stesse immagini)
+      cid = doc(collection(db, 'users', u, 'chars')).id;
+      const copy = Object.assign({}, c); delete copy.id;
+      await setDoc(doc(db, 'users', u, 'chars', cid), Object.assign(copy, { table: tid, ts: Date.now() }));
+    } else await updateDoc(doc(db, 'users', u, 'chars', cid), { table: tid });
+    const id = doc(collection(db, 'tables', tid, 'tokens')).id, cell = freeCellNearCenter(1), mx = hpMax(c);
+    const t = { id, name: String(c.nome || 'Personaggio').slice(0, 40), color: '', x: cell.x, y: cell.y, size: 1, owner: u, scene: S.scene, hp: mx, maxHp: mx, hpHide: false, bars: [],
+      createdAt: Date.now(), char: { u, c: cid } };
+    if (c.tokImg) { t.img = c.tokImg; t.imgPath = c.tokImgPath || ''; }
+    const b = writeBatch(db);
+    b.set(ref('tokens', id), pubForm(t)); b.set(ref('tokenPriv', id), privForm(t));
+    await b.commit();
+    select(id); toast((c.nome || 'Il personaggio') + ' è al tavolo');
+  } catch (er) { toast(errMsg(er), true); }
 }
 // pedina nuova del giocatore: nella scena in onda, nella casella libera più vicina al centro della sua vista
 async function createMine(n) {
@@ -500,6 +555,7 @@ async function deleteMine(t) {
   const b = writeBatch(db);
   b.delete(ref('tokens', t.id)); b.delete(ref('tokenPriv', t.id)); b.delete(ref('sheets', t.id));
   await b.commit();
+  if (t.char && t.char.u === S.user.uid) updateDoc(doc(db, 'users', t.char.u, 'chars', t.char.c), { table: '' }).catch(() => {});   // il personaggio resta nell'account
   dropImage(t.imgPath, t.id);
 }
 // sezioni della scheda Pedine che si riducono con un clic sull'intestazione (si ricordano su questo dispositivo)

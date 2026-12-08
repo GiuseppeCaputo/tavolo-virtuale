@@ -1049,3 +1049,18 @@ details.shInvGrp .shItem:last-child{border-bottom:0}
 .shDef{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 10px}
 .shDefT{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:2px 9px;background:var(--panel2)}
 .shDefT.dimm b{color:var(--good)}.shDefT.dvul b{color:var(--rage)}.shDefT.dres b{color:var(--gold)}
+/* pagina di un personaggio dell'account (personaggio.html) */
+html:has(body.pgPage),body.pgPage{overflow:auto;height:auto}
+body.pgPage{padding:0 12px 40px}
+.pgTop{display:flex;align-items:center;gap:12px;max-width:1000px;margin:12px auto}
+.pgBrand{font-family:Cinzel,serif;color:var(--gold);margin-left:auto}
+.pgImg{display:flex;gap:16px;max-width:1000px;margin:0 auto 14px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+.pgPortrait{flex:0 0 220px;height:300px;border-radius:8px;background:var(--bg);display:flex;align-items:center;justify-content:center;overflow:hidden;border:1px solid var(--line)}
+.pgPortrait img{max-width:100%;max-height:100%;object-fit:contain}
+.pgSide{display:flex;flex-direction:column;gap:8px;align-items:flex-start;max-width:340px}
+.pgTok{width:96px;height:96px;border-radius:50%;border:3px solid var(--gold);background:var(--bg) center/cover no-repeat}
+#shWin.solo{position:static;width:auto;height:auto;max-width:1000px;max-height:none;margin:0 auto;resize:none;overflow:visible}
+#shWin.solo .shHead{cursor:default}
+#shWin.solo .shBody{overflow:visible}
+@media (max-width:700px){.pgImg{flex-direction:column}.pgPortrait{flex:0 0 auto;width:100%;height:260px}}
+.pgTop a.btn{color:var(--text);text-decoration:none}
