@@ -67,6 +67,7 @@ with sync_playwright() as p:
     B.click('#shWin [data-hp="1"]'); B.wait_for_timeout(500); assert big()==h0-4
     B.click('#shThp'); B.fill('#shWin .shThpIn','6'); B.press('#shWin .shThpIn','Enter'); B.wait_for_timeout(500)
     B.locator('#shWin .shVitals').screenshot(path=OUT+'pftemp.png'); B.evaluate("document.querySelector('#shWin .shBody').scrollTop=0"); B.screenshot(path=OUT+'pftemp_full.png')
-    B.click('#shLong'); B.click('#shLong'); B.wait_for_timeout(1200)
+    B.wait_for_timeout(600)                      # il campo dei PF temporanei si chiude e la scheda si ridisegna
+    B.click('#shLong'); B.wait_for_timeout(150); B.click('#shLong'); B.wait_for_timeout(1200)
     assert not sheet().get('thp') and big()==h0, (sheet().get('thp'), big())
     print('errori',errs); b.close()
