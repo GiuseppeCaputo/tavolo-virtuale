@@ -304,6 +304,8 @@ function setup() {
     '<div class="shSub">Altri bonus</div><div class="shRowF">' + field('Iniziativa', inp('ini.x', { type: 'num' }), 'sm') + '<label class="shChk">' + inp('ini.alert', { type: 'check' }) + ' Talento Allerta (+ competenza)</label>' +
       '<label class="shChk">' + inp('ini.adv', { type: 'check' }) + ' Vantaggio all\'iniziativa</label>' + field('Percezione passiva', inp('passX', { type: 'num' }), 'sm') + '</div>' +
     '<label class="shChk wrap">' + inp('concAdv', { type: 'check' }) + ' Vantaggio ai TS di concentrazione (talento Incantatore di guerra)</label>' +
+    '<div class="shSub">Resistenze e immunità ai danni</div><div class="shRowF">' + field('Resistenze', inp('dres', { max: 80, ph: 'veleno' })) +
+      field('Immunità', inp('dimm', { max: 80 })) + field('Vulnerabilità', inp('dvul', { max: 80 })) + '</div>' +
     '<label class="shChk wrap">' + inp('jack', { type: 'check' }) + ' Factotum (bardo): metà competenza alle prove di abilità senza competenza</label></section>';
 }
 // riga dei valori principali
@@ -312,7 +314,7 @@ function vitals(t) {
   const d = cleanDs(t.ds), showDs = hp <= 0 || d;
   const acNote = (R.AC_MODES.find(m => m[0] === (s.ac.mode || 'manual')) || [])[1] || '';
   return '<section class="shVitals">' +
-    '<div class="shStat hp"><span class="lbl">Punti ferita</span><div class="shHpTop"><span class="big">' + hp + '</span><span>/ <b>' + c('hpmax') + '</b> massimi</span></div>' +
+    '<div class="shStat hp"><span class="lbl">Punti ferita</span><div class="shHpTop"><span class="big">' + hp + '</span><span>/ <b>' + c('hpmax') + '</b> massimi</span>' + thpHTML() + '</div>' +
       '<div class="shBar"><i class="' + (pct <= 25 ? 'crit' : pct <= 50 ? 'low' : '') + '" style="width:' + pct + '%"></i></div>' +
       '<div class="shHp"><button class="btn" data-hp="-1">−1</button><input type="number" class="shHpIn" value="' + hp + '" title="PF attuali"><button class="btn" data-hp="1">+1</button></div>' +
       (showDs ? '<div class="shDeath"><span class="lbl">Tiri contro la morte</span>' + dsPips(t) + '</div>' : '') + '</div>' +
@@ -321,8 +323,20 @@ function vitals(t) {
     '<div class="shStat">' + (E() ? '<span class="lbl">Iniziativa</span><span class="big">' + c('ini') + '</span>' : '<button class="shStatRoll" data-roll="ini"><span class="lbl">Iniziativa</span><span class="big">' + comp('ini') + '</span></button>') + '<small>' + (R.initAdv(s) ? 'con vantaggio' : '') + '</small></div>' +
     '<div class="shStat"><span class="lbl">Velocità</span><span class="big">' + esc(s.speed || '—') + '</span><small>' + (x ? '−' + (x * R.EXH_SPEED).toLocaleString('it-IT') + ' m per Indebolimento' : esc(s.size || '')) + '</small></div>' +
     '<div class="shStat"><span class="lbl">Competenza</span><span class="big">' + c('pb') + '</span><small>' + c('cd') + '</small></div>' +
-    '<div class="shStat"><span class="lbl">Percezione passiva</span><span class="big">' + c('pp') + '</span><small></small></div></section>' +
+    '<div class="shStat"><span class="lbl">Percezione passiva</span><span class="big">' + c('pp') + '</span><small></small></div></section>' + (E() ? '' : defensesHTML()) +
     (x ? '<div class="shWarn">' + ic('esausto') + ' Indebolimento ' + x + ': −' + (2 * x) + ' a tutti i tiri di d20 della scheda (già sottratto).</div>' : '');
+}
+// PF temporanei (nella scheda): «+ temp» quando sono zero, «+8» quando ci sono; un clic apre il campo per cambiarli
+function thpHTML() {
+  const n = num(W.s.thp);
+  if (W.thpEd) return '<input type="number" min="0" class="shThpIn" value="' + (n || '') + '" placeholder="0" title="PF temporanei">';
+  return n ? '<button class="shThp on" id="shThp" title="PF temporanei: si consumano per primi">+' + n + ' temp</button>'
+    : '<button class="shThp" id="shThp" title="Aggiungi PF temporanei">+ temp</button>';
+}
+// resistenze, immunità e vulnerabilità ai danni: solo promemoria, in Gioca solo se scritte
+function defensesHTML() {
+  const s = W.s, d = [['dres', 'Res.'], ['dimm', 'Imm.'], ['dvul', 'Vuln.']].filter(([k]) => String(s[k] || '').trim());
+  return d.length ? '<div class="shDef">' + d.map(([k, l]) => '<span class="shDefT ' + k + '"><b>' + l + '</b> ' + esc(s[k]) + '</span>').join('') + '</div>' : '';
 }
 function dsPips(t) {
   const d = cleanDs(t.ds) || { s: 0, f: 0 };
@@ -520,20 +534,26 @@ function onEdit(el, full) {
   touch();
   if (full || el.dataset.r) render(); else updateComputed();
 }
+win.addEventListener('focusout', e => { if (e.target.classList && e.target.classList.contains('shThpIn') && W.thpEd) setTimeout(() => { if (W.thpEd) { W.thpEd = false; render(); } }, 150); });
 win.addEventListener('input', e => {
   const el = e.target;
-  if (el.classList.contains('shHpIn')) return;
+  if (el.classList.contains('shHpIn') || el.classList.contains('shThpIn')) return;
   if (el.dataset && el.dataset.k && !el.dataset.r && el.tagName !== 'SELECT' && el.type !== 'checkbox') onEdit(el);
 });
 win.addEventListener('change', e => {
   const el = e.target;
   if (el.classList.contains('shHpIn')) return setHp(num(el.value));
+  if (el.classList.contains('shThpIn')) { W.s.thp = Math.max(0, num(el.value)); W.thpEd = false; touch(); return render(); }
   if (el.dataset && el.dataset.k && (el.dataset.r || el.tagName === 'SELECT' || el.type === 'checkbox')) onEdit(el, el.dataset.r);
 });
 
 function setHp(v) {
   const t = tok(); if (!t) return;
-  const mx = R.hpMax(W.s);
+  const mx = R.hpMax(W.s), cur = num(t.hp), tmp = num(W.s.thp);
+  if (v < cur && tmp > 0) {                       // danni: prima i PF temporanei
+    const use = Math.min(tmp, cur - v);
+    W.s.thp = tmp - use; v += use; touch(); render();
+  }
   hooks.changeTok(t.id, { hp: Math.max(0, Math.min(mx, v)) });
 }
 const newItem = { classes: () => ({ n: '', sub: '', lv: 1, hd: 8, used: 0 }), atk: () => ({ n: '', ab: 'for', prof: true, mag: 0, dmg: '1d8', dmg2: '', addMod: true, type: '', mast: '', note: '' }),
@@ -571,6 +591,7 @@ win.addEventListener('click', async e => {
     r.u = Math.max(0, Math.min(m, j < left ? m - j : m - j - 1)); touch(); return render();
   }
   if (b.dataset.use) { const [i, d] = b.dataset.use.split('.').map(Number), r = s.res[i]; r.u = Math.max(0, Math.min(R.resMax(s, r), num(r.u) + d)); touch(); return render(); }
+  if (b.id === 'shThp') { W.thpEd = true; render(); const n = win.querySelector('.shThpIn'); if (n) { n.focus(); n.select(); } return; }
   if (b.id === 'shInsp') { s.insp = !s.insp; touch(); return render(); }
   if (b.dataset.col) { const [i, h] = b.dataset.col.split('.'); s.res[i].col = h; touch(); return render(); }
   if (b.id === 'shConcEnd') { toast(s.conc + ': concentrazione terminata'); s.conc = ''; touch(); return render(); }
@@ -632,7 +653,7 @@ function rest(long) {
   if (long) {
     s.spell.slots.forEach(sl => { sl.u = 0; });
     s.classes.forEach(cl => { cl.used = 0; });
-    s.conc = '';
+    s.conc = ''; s.thp = 0;
     const f = { hp: R.hpMax(s), ds: { s: 0, f: 0 } };
     const cd = Object.assign({}, t.conds || {});
     if (cd.indebolimento) { if (cd.indebolimento > 1) cd.indebolimento--; else delete cd.indebolimento; f.conds = cd; }

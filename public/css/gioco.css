@@ -1043,3 +1043,9 @@ details.shInvGrp{border:1px solid var(--line);border-radius:6px;margin:6px 0;pad
 details.shInvGrp>summary{cursor:pointer;display:flex;gap:10px;align-items:baseline;padding:3px 0}
 details.shInvGrp[open]>summary{border-bottom:1px solid var(--line);margin-bottom:4px}
 details.shInvGrp .shItem:last-child{border-bottom:0}
+.shThp{border:1px dashed var(--line);background:none;color:var(--muted);border-radius:999px;padding:1px 8px;font-size:12px;cursor:pointer;margin-left:6px}
+.shThp.on{border-style:solid;border-color:#5b9bd5;color:#5b9bd5;font-weight:600}
+#shWin input.shThpIn{width:64px;margin-left:6px;padding:2px 6px}
+.shDef{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 10px}
+.shDefT{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:2px 9px;background:var(--panel2)}
+.shDefT.dimm b{color:var(--good)}.shDefT.dvul b{color:var(--rage)}.shDefT.dres b{color:var(--gold)}
