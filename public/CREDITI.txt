@@ -8,7 +8,7 @@ disegnate per il Tavolo virtuale nello stesso stile. Preparate con strumenti/ico
 
 Modelli 3D: vedi modelli/CREDITI.txt (Quaternius, CC0).
 
-Regole di gioco (creature del bestiario e catalogo degli incantesimi della scheda): questo lavoro include materiale
+Regole di gioco (creature del bestiario, cataloghi di incantesimi, armi e armature della scheda): questo lavoro include materiale
 tratto dal System Reference Document 5.2.1 ("SRD 5.2.1") di Wizards of the Coast LLC, disponibile su
 https://www.dndbeyond.com/srd. L'SRD 5.2.1 è concesso in licenza secondo la Creative Commons Attribuzione 4.0
 Internazionale (https://creativecommons.org/licenses/by/4.0/legalcode.it). Testi riadattati per la scheda

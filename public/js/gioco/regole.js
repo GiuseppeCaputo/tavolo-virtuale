@@ -171,14 +171,21 @@ export function presetsFor(s) {
 export const REST_LABEL = { short: 'tutte al riposo breve', short1: '1 al riposo breve, tutte al lungo', long: 'al riposo lungo', '': 'a mano' };
 
 // maestrie delle armi (regole 2024)
+// proprietà di padronanza delle armi (regole 2024), con i nomi ufficiali dell'SRD 5.2.1 in italiano
 export const MASTERIES = {
-  Ribaltare: 'il bersaglio colpito fa un TS su Costituzione (CD {CD}) o cade prono.',
-  Fiaccare: 'il bersaglio colpito ha svantaggio al suo prossimo tiro per colpire prima del tuo turno successivo.',
-  Spingere: 'spingi il bersaglio colpito (Grande o più piccolo) di 3 m lontano da te.',
-  Rallentare: 'la velocità del bersaglio colpito cala di 3 m fino all\'inizio del tuo prossimo turno.',
-  Irritare: 'hai vantaggio al prossimo tiro per colpire contro quel bersaglio, entro la fine del tuo prossimo turno.',
-  Sfiorare: 'se manchi, il bersaglio subisce comunque danni pari al tuo modificatore di caratteristica.',
-  Fendente: 'se colpisci, fai un secondo attacco contro un\'altra creatura entro 1,5 m dal primo bersaglio, senza modificatore ai danni. Una volta per turno.',
-  'Doppio colpo': 'l\'attacco extra della lotta con due armi rientra nell\'azione Attacco.',
+  Rovesciamento: 'il bersaglio colpito fa un TS su Costituzione (CD {CD}) o cade prono.',
+  Fiaccare: 'il bersaglio colpito ha svantaggio al suo prossimo tiro per colpire prima dell\'inizio del tuo prossimo turno.',
+  Spinta: 'spingi il bersaglio colpito (Grande o più piccolo) fino a 3 m lontano da te.',
+  Lentezza: 'se colpisci e infliggi danni, la velocità del bersaglio cala di 3 m fino all\'inizio del tuo prossimo turno (non si somma).',
+  Vessazione: 'se colpisci e infliggi danni, hai vantaggio al prossimo tiro per colpire contro quel bersaglio prima della fine del tuo prossimo turno.',
+  'Colpo di striscio': 'se manchi, il bersaglio subisce comunque danni pari al modificatore usato per colpire, dello stesso tipo dell\'arma.',
+  'Doppio fendente': 'se colpisci in mischia, fai un secondo attacco contro un\'altra creatura entro 1,5 m dal primo bersaglio, senza modificatore ai danni. Una volta per turno.',
+  Graffio: 'l\'attacco extra della proprietà Leggera rientra nell\'azione Attacco invece che nell\'azione bonus. Una volta per turno.',
 };
-export const masteryText = (s, w) => { const m = MASTERIES[String(w.mast || '').trim()]; return m ? m.replace('{CD}', 8 + atkMod(s, w) + prof(s)) : ''; };
+// nomi usati dalle prime versioni della scheda → nomi ufficiali
+const MAST_OLD = { ribaltare: 'Rovesciamento', spingere: 'Spinta', rallentare: 'Lentezza', irritare: 'Vessazione', sfiorare: 'Colpo di striscio', fendente: 'Doppio fendente', 'doppio colpo': 'Graffio' };
+export function masteryName(n) {
+  const k = String(n || '').trim(), l = k.toLowerCase();
+  return MAST_OLD[l] || Object.keys(MASTERIES).find(x => x.toLowerCase() === l) || k;
+}
+export const masteryText = (s, w) => { const m = MASTERIES[masteryName(w.mast)]; return m ? m.replace('{CD}', 8 + atkMod(s, w) + prof(s)) : ''; };

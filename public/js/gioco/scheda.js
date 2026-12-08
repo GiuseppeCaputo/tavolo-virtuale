@@ -11,9 +11,10 @@ import { roll as rollDice, detText } from './dadi.js';
 import * as R from './regole.js';
 import { cleanDs } from './tirimorte.js';
 import { slotsHTML, hasSpells, spellPage, spellFormula, castSpell, wireCatalog } from './incantesimi.js';
+import { weaponCatalogHTML, armorSelectHTML, wireEquip, armorWorn, stealthDis, strengthShort } from './equipaggiamento.js';
 
 const win = $('shWin');
-export const W = { id: null, s: null, unsub: null, mode: 'play', tab: 'main', adv: 0, saveT: 0, dirty: false, remote: null, lvSel: {}, spOpen: {}, spf: { q: '', prep: false }, cat: { open: false, q: '', cl: null, lv: '' } };
+export const W = { id: null, s: null, unsub: null, mode: 'play', tab: 'main', adv: 0, saveT: 0, dirty: false, remote: null, lvSel: {}, spOpen: {}, spf: { q: '', prep: false }, cat: { open: false, q: '', cl: null, lv: '' }, wcat: { open: false, q: '', f: '' } };
 const ref = id => doc(db, 'tables', tid, 'sheets', id);
 export const tok = () => S.tokens.find(t => t.id === W.id);
 export const num = v => { const n = Math.round(Number(v)); return Number.isFinite(n) ? n : 0; };
@@ -41,6 +42,7 @@ function fill(s, t) {
   // versione precedente: risorse con «c» (rimaste) → «u» (usate); privilegi e talenti in testo libero → elenco
   s.spell.list.forEach(sp => { ['kind', 'up'].forEach(k => { if (sp[k] === undefined) sp[k] = ''; }); if (!sp.sab) sp.sab = 'des'; if (sp.scale === undefined) sp.scale = true; });
   if (typeof s.conc !== 'string') s.conc = '';
+  s.atk.forEach(w => { if (w.mast) w.mast = R.masteryName(w.mast); });     // padronanze con i nomi ufficiali
   s.res.forEach(r => { if (r.u === undefined) { r.u = Math.max(0, (Number(r.m) || 0) - (Number(r.c) || 0)); delete r.c; } });
   if (typeof s.features === 'string' || typeof s.feats === 'string') {
     if (s.feats) s.featList.push({ n: 'Talenti', src: '', d: s.feats });
@@ -58,7 +60,7 @@ export function openSheet(id) {
   if (t.mon) return hooks.openSheet && hooks.openSheet(t);       // creatura del bestiario: la sua scheda
   if (W.id === id && !win.hidden) return;
   close();
-  W.id = id; W.s = null; W.adv = 0; W.tab = 'main'; W.lvSel = {}; W.spOpen = {}; W.spf = { q: '', prep: false }; W.cat = { open: false, q: '', cl: null, lv: '' };
+  W.id = id; W.s = null; W.adv = 0; W.tab = 'main'; W.lvSel = {}; W.spOpen = {}; W.spf = { q: '', prep: false }; W.cat = { open: false, q: '', cl: null, lv: '' }; W.wcat = { open: false, q: '', f: '' };
   win.hidden = false; place();
   win.innerHTML = '<div class="shHead"><b>' + ic('scheda') + ' Scheda</b><span class="shGrow"></span><button class="cbIcon" id="shX" title="Chiudi">✕</button></div><div class="shBody"><p class="muted small" style="padding:12px">Caricamento…</p></div>';
   win.querySelector('#shX').onclick = close;
@@ -86,11 +88,12 @@ export function close() {
   W.id = null; W.s = null; win.hidden = true; win.innerHTML = '';
 }
 win.addEventListener('focusout', () => setTimeout(() => {
-  if (W.remote && !win.contains(document.activeElement)) { W.s = W.remote; W.remote = null; render(); }
+  if (W.remote && !W.dirty && !win.contains(document.activeElement)) { W.s = W.remote; W.remote = null; render(); }
 }, 0));
 
 /* ---------- salvataggio ---------- */
-export function touch() { W.dirty = true; clearTimeout(W.saveT); W.saveT = setTimeout(() => save(), 700); }
+// una modifica mia rende vecchia la copia remota messa da parte mentre scrivevo (si salva comunque la scheda intera)
+export function touch() { W.dirty = true; W.remote = null; clearTimeout(W.saveT); W.saveT = setTimeout(() => save(), 700); }
 async function save(now) {
   clearTimeout(W.saveT);
   if (!W.s || !W.id) return;
@@ -252,7 +255,7 @@ export function render() {
   if (q) q.oninput = () => { W.spf.q = q.value; const pos = q.selectionStart; render(); const n = win.querySelector('.shSpQ'); n.focus(); n.setSelectionRange(pos, pos); };
   const pr = win.querySelector('.shSpPrep'); if (pr) pr.onchange = () => { W.spf.prep = pr.checked; render(); };
   win.querySelectorAll('.shLvSel').forEach(sl => sl.onchange = () => { W.lvSel[sl.dataset.i] = sl.value; render(); });
-  wireCatalog(win);
+  wireCatalog(win); wireEquip(win);
 }
 // tema solo della scheda: come il sito, chiaro o scuro
 const THEMES = ['site', 'light', 'dark'], THEME_LABEL = { site: 'come il sito', light: 'chiaro', dark: 'scuro' }, THEME_ICON = { site: ic('auto'), light: ic('chiaro'), dark: ic('scuro') };
@@ -286,12 +289,12 @@ function setup() {
       field('Dado vita', inp('classes.' + i + '.hd', { type: 'select', num: true, rerender: true, opts: [[6, 'd6'], [8, 'd8'], [10, 'd10'], [12, 'd12']] }), 'sm') +
       (s.classes.length > 1 ? '<button class="btn shDel" data-del="classes.' + i + '" title="Togli">✕</button>' : '') + '</div>').join('') +
     '<button class="btn small" data-add="classes">+ Classe</button>' +
-    '<div class="shSub">Classe Armatura</div><div class="shRowF">' + field('Calcolo', inp('ac.mode', { type: 'select', rerender: true, opts: R.AC_MODES })) +
+    '<div class="shSub">Classe Armatura</div><div class="shRowF">' + armorSelectHTML() + field('Calcolo', inp('ac.mode', { type: 'select', rerender: true, opts: R.AC_MODES })) +
       (s.ac.mode === 'manual' ? field('CA', inp('ac.manual', { type: 'num' }), 'sm')
-        : (['light', 'medium', 'heavy'].includes(s.ac.mode) ? field('Base armatura', inp('ac.base', { type: 'num' }), 'sm') : '') +
-          (s.ac.mode === 'medium' ? field('Des massima', inp('ac.maxDex', { type: 'num' }), 'sm') : '') +
+        : (['light', 'medium', 'heavy'].includes(s.ac.mode) ? field('Base armatura', inp('ac.base', { type: 'num', rerender: true }), 'sm') : '') +
+          (s.ac.mode === 'medium' ? field('Des massima', inp('ac.maxDex', { type: 'num', rerender: true }), 'sm') : '') +
           field('Bonus magici', inp('ac.x', { type: 'num' }), 'sm') + (s.ac.mode !== 'monk' ? '<label class="shChk">' + inp('ac.shield', { type: 'check', rerender: true }) + ' Scudo (+2)</label>' : '')) + '</div>' +
-    '<p class="small muted">Armature dell\'SRD: imbottita 11, cuoio 11, cuoio borchiato 12 (leggere); pelle 12, giaco di maglia 13, scaglie 14, corazza di piastre 14, mezza armatura 15 (medie); anelli 14, cotta di maglia 16, stecche 17, armatura completa 18 (pesanti).</p>' +
+    (armorWorn(s) ? '<p class="small muted">' + esc(s.ac.arm) + (s.ac.furt ? ': svantaggio alle prove di Furtività' : '') + (s.ac.forReq ? (s.ac.furt ? '; ' : ': ') + 'serve Forza ' + s.ac.forReq + ', altrimenti velocità −3 m' : '') + '.</p>' : '') +
     '<div class="shSub">Punti ferita massimi</div><div class="shRowF">' + field('Calcolo', inp('hp.auto', { type: 'select', rerender: true, opts: [['true', 'Media fissa (automatico)'], ['false', 'A mano']] })) +
       (s.hp.auto === false ? field('PF massimi', inp('hp.manual', { type: 'num', min: 1 }), 'sm') : field('PF extra per livello', inp('hp.extra', { type: 'num' }), 'sm')) + '</div>' +
     (s.hp.auto !== false ? '<p class="small muted">1° livello: massimo del dado; poi metà + 1. Più Costituzione a ogni livello. PF extra: Robustezza nanica +1, talento Robusto +2.</p>' : '') +
@@ -310,7 +313,8 @@ function vitals(t) {
       '<div class="shBar"><i class="' + (pct <= 25 ? 'crit' : pct <= 50 ? 'low' : '') + '" style="width:' + pct + '%"></i></div>' +
       '<div class="shHp"><button class="btn" data-hp="-1">−1</button><input type="number" class="shHpIn" value="' + hp + '" title="PF attuali"><button class="btn" data-hp="1">+1</button></div>' +
       (showDs ? '<div class="shDeath"><span class="lbl">Tiri contro la morte</span>' + dsPips(t) + '</div>' : '') + '</div>' +
-    '<div class="shStat"><span class="lbl">Classe Armatura</span><span class="big">' + c('ac') + '</span><small>' + esc(s.ac.mode === 'manual' ? '' : acNote.replace(/ \(.*\)/, '')) + (s.ac.shield && s.ac.mode !== 'monk' ? ' · scudo' : '') + '</small></div>' +
+    '<div class="shStat"><span class="lbl">Classe Armatura</span><span class="big">' + c('ac') + '</span><small>' + esc(s.ac.mode === 'manual' ? '' : armorWorn(s) ? s.ac.arm : acNote.replace(/ \(.*\)/, '')) + (s.ac.shield && s.ac.mode !== 'monk' ? ' · scudo' : '') +
+      (strengthShort(s) ? '<br><span class="warn">Forza ' + s.ac.forReq + ' richiesta: velocità −3 m</span>' : '') + '</small></div>' +
     '<div class="shStat">' + (E() ? '<span class="lbl">Iniziativa</span><span class="big">' + c('ini') + '</span>' : '<button class="shStatRoll" data-roll="ini"><span class="lbl">Iniziativa</span><span class="big">' + comp('ini') + '</span></button>') + '<small>' + (R.initAdv(s) ? 'con vantaggio' : '') + '</small></div>' +
     '<div class="shStat"><span class="lbl">Velocità</span><span class="big">' + esc(s.speed || '—') + '</span><small>' + (x ? '−' + (x * R.EXH_SPEED).toLocaleString('it-IT') + ' m per Indebolimento' : esc(s.size || '')) + '</small></div>' +
     '<div class="shStat"><span class="lbl">Competenza</span><span class="big">' + c('pb') + '</span><small>' + c('cd') + '</small></div>' +
@@ -371,8 +375,8 @@ function abilities() {
         .concat(R.SKILLS.filter(z => z[2] === k).map(([sk, sn]) => {
           const p = num(s.sk[sk]);
           return '<div class="shRow">' + (E() ? '<button class="shDot' + DOT[p] + '" data-prof="' + sk + '" title="Competenza / maestria"></button>' : '<span class="shDot' + DOT[p] + '"></span>') +
-            (E() ? '<span class="shRowN">' + sn + '</span>' + inp('skx.' + sk, { type: 'num', cls: 'xIn', ph: '±' }) + c('sk:' + sk)
-              : '<button class="shRollRow" data-roll="sk:' + sk + '"><span>' + sn + (p === 2 ? '<span class="shTag">MAE</span>' : '') + '</span><b>' + comp('sk:' + sk) + '</b></button>') + '</div>';
+            (E() ? '<span class="shRowN">' + sn + (sk === 'furtivita' && stealthDis(s) ? ' <span class="shFrom">svantaggio</span>' : '') + '</span>' + inp('skx.' + sk, { type: 'num', cls: 'xIn', ph: '±' }) + c('sk:' + sk)
+              : '<button class="shRollRow" data-roll="sk:' + sk + '"><span>' + sn + (p === 2 ? '<span class="shTag">MAE</span>' : '') + (sk === 'furtivita' && stealthDis(s) ? '<span class="shTag dim" title="' + esc(s.ac.arm) + '">SVA</span>' : '') + '</span><b>' + comp('sk:' + sk) + '</b></button>') + '</div>';
         }));
       return '<div class="shAbil"><div class="shAbilTop"><span class="shAbilN">' + n + '</span>' +
         (E() ? inp('ab.' + k, { type: 'num', min: 1, max: 30, cls: 'abIn' }) : '<span class="small muted">' + R.score(s, k) + '</span>') +
@@ -389,18 +393,18 @@ function attacks() {
       '<button class="btn shDel" data-del="atk.' + i + '" title="Togli">✕</button></div><div class="shRowF">' +
       field('Danni', inp('atk.' + i + '.dmg', { max: 30, ph: '1d8', w: '80px' }), 'sm') + field('A due mani (versatile)', inp('atk.' + i + '.dmg2', { max: 30, ph: '1d10', w: '80px' }), 'sm') +
       field('Tipo', inp('atk.' + i + '.type', { max: 20, ph: 'taglienti', w: '100px' }), 'sm') + field('Bonus magico', inp('atk.' + i + '.mag', { type: 'num' }), 'sm') +
-      field('Maestria', inp('atk.' + i + '.mast', { max: 30, list: 'shMastList', w: '110px' }), 'sm') + '</div><div class="shRowF">' +
+      field('Padronanza', inp('atk.' + i + '.mast', { max: 30, list: 'shMastList', w: '110px' }), 'sm') + '</div><div class="shRowF">' +
       '<label class="shChk">' + inp('atk.' + i + '.prof', { type: 'check' }) + ' Competenza</label><label class="shChk">' + inp('atk.' + i + '.addMod', { type: 'check' }) + ' Modificatore ai danni</label>' +
       field('Note', inp('atk.' + i + '.note', { max: 120, ph: 'Da lancio (6/18 m), portata…' })) + '</div>' +
       '<div class="small muted">Colpire ' + c('atk:' + i) + ' · danni ' + c('dmg:' + i) + '</div></div>';
     const two = R.twoHanded(s, w), mt = R.masteryText(s, w);
-    return '<div class="shWeap"><div class="shWeapH"><h4>' + esc(w.n || 'Attacco') + '</h4><span>' + esc([w.mast, w.type, w.dmg2 ? (two ? 'a due mani' : 'a una mano') : ''].filter(Boolean).join(' · ')) + '</span></div>' +
+    return '<div class="shWeap"><div class="shWeapH"><h4>' + esc(w.n || 'Attacco') + '</h4><span>' + esc([R.masteryName(w.mast), w.type, w.dmg2 ? (two ? 'a due mani' : 'a una mano') : ''].filter(Boolean).join(' · ')) + '</span></div>' +
       '<div class="shWeapB"><button class="btn" data-roll="atk:' + i + '">Colpire <b>' + comp('atk:' + i) + '</b></button><button class="btn" data-roll="dmg:' + i + '">Danni <b>' + comp('dmg:' + i) + '</b></button>' +
       '<button class="btn ghost" data-roll="crit:' + i + '">Critico</button></div>' +
-      ((w.note || mt) ? '<p>' + esc([w.note, mt ? w.mast + ': ' + mt : ''].filter(Boolean).join(' ')) + '</p>' : '') + '</div>';
+      ((w.note || mt) ? '<p>' + esc([w.note, mt ? R.masteryName(w.mast) + ': ' + mt : ''].filter(Boolean).join(' ')) + '</p>' : '') + '</div>';
   }).join('');
   return '<section class="shPanel">' + panelHead('Attacchi') + (list || '<p class="small muted">Nessun attacco. ' + (E() ? '' : 'Aggiungili da ' + ic('modifica') + ' Modifica.') + '</p>') +
-    (E() ? '<button class="btn small" data-add="atk">+ Attacco</button>' : '') + '</section>';
+    (E() ? '<div class="shRowF"><button class="btn small" data-add="atk">+ Attacco</button><button class="btn small' + (W.wcat.open ? ' on' : '') + '" id="shWCatBtn">' + ic('armi') + (W.wcat.open ? ' Chiudi il catalogo' : ' Aggiungi dal catalogo SRD') + '</button></div>' + (W.wcat.open ? weaponCatalogHTML() : '') : '') + '</section>';
 }
 // privilegi, tratti e talenti; competenze e lingue
 function feats() {
@@ -475,6 +479,7 @@ function onEdit(el, full) {
     }
   }
   if (/^classes\.|^specie$/.test(k)) autoPresets();
+  if (/^ac\.(mode|base|maxDex)$/.test(k)) { delete W.s.ac.arm; delete W.s.ac.furt; delete W.s.ac.forReq; }   // valori a mano: non è più l'armatura del catalogo
   touch();
   if (full || el.dataset.r) render(); else updateComputed();
 }
@@ -548,7 +553,10 @@ async function doRoll(key, btn) {
   switch (k) {
     case 'ab': f = R.d20(R.mod(s, a), adv, x); label = 'Prova di ' + R.ABIL_NAME[a]; break;
     case 'sv': f = R.d20(R.saveBonus(s, a), adv, x); label = 'TS ' + R.ABIL_NAME[a]; break;
-    case 'sk': f = R.d20(R.skillBonus(s, a), adv, x); label = (R.SKILLS.find(z => z[0] === a) || [])[1]; break;
+    case 'sk': {
+      const arm = a === 'furtivita' && stealthDis(s); if (arm) adv = adv > 0 ? 0 : -1;   // armatura: svantaggio (con vantaggio si annullano)
+      f = R.d20(R.skillBonus(s, a), adv, x); label = (R.SKILLS.find(z => z[0] === a) || [])[1] + (arm ? ' (armatura)' : ''); break;
+    }
     case 'ini': if (R.initAdv(s)) adv = Math.min(1, adv + 1); f = R.d20(R.initBonus(s), adv, x); label = 'Iniziativa'; break;
     case 'atk': f = R.d20(R.atkBonus(s, s.atk[a]), adv, x); label = (s.atk[a].n || 'Attacco') + ': colpire'; break;
     case 'dmg': f = R.dmgFormula(s, s.atk[a]); label = (s.atk[a].n || 'Attacco') + ': danni'; break;
