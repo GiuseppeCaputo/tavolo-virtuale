@@ -189,3 +189,15 @@ export function masteryName(n) {
   return MAST_OLD[l] || Object.keys(MASTERIES).find(x => x.toLowerCase() === l) || k;
 }
 export const masteryText = (s, w) => { const m = MASTERIES[masteryName(w.mast)]; return m ? m.replace('{CD}', 8 + atkMod(s, w) + prof(s)) : ''; };
+
+// peso trasportato (SRD 5.2.1, «Capacità di trasporto»): Forza × 7,5 kg per taglia Piccola o Media, doppio per ogni
+// taglia in più (metà per Minuscola); «conta come una taglia più grande» (Goliath) raddoppia. 50 monete = 0,5 kg.
+const SIZE_MULT = { Minuscola: 0.5, Piccola: 1, Media: 1, Grande: 2, Enorme: 4, Mastodontica: 8 };
+export const carryMax = s => score(s, 'for') * 7.5 * (SIZE_MULT[s.size] || 1) * ((s.inv || {}).big ? 2 : 1);
+export const coinCount = s => Object.values(((s.inv || {}).coins) || {}).reduce((t, v) => t + Math.max(0, num(v)), 0);
+export function invWeight(s) {
+  const inv = s.inv || {};
+  const items = (inv.items || []).reduce((t, it) => t + Math.max(0, Number(it.w) || 0) * Math.max(0, num(it.q)), 0);
+  return items + (inv.noCoins ? 0 : coinCount(s) / 100);
+}
+export const fmtKg = n => String(Math.round(n * 100) / 100).replace('.', ',');

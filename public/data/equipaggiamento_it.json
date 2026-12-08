@@ -564,5 +564,951 @@
 "peso": "3 kg",
 "costo": "10 mo"
 }
+],
+"oggetti": [
+{
+"n": "Abiti da viaggiatore",
+"peso": 2.0,
+"costo": "2 mo",
+"cat": "avventura"
+},
+{
+"n": "Abiti eleganti",
+"peso": 3.0,
+"costo": "15 mo",
+"cat": "avventura"
+},
+{
+"n": "Acciarino e pietra focaia",
+"peso": 0.5,
+"costo": "5 ma",
+"cat": "avventura"
+},
+{
+"n": "Acido",
+"peso": 0.5,
+"costo": "25 mo",
+"cat": "avventura"
+},
+{
+"n": "Acqua santa",
+"peso": 0.5,
+"costo": "25 mo",
+"cat": "avventura"
+},
+{
+"n": "Aghi (50)",
+"peso": 0.5,
+"costo": "1 mo",
+"cat": "munizioni"
+},
+{
+"n": "Ampolla",
+"peso": 0.5,
+"costo": "2 mr",
+"cat": "avventura"
+},
+{
+"n": "Amuleto (simbolo sacro)",
+"peso": 0.5,
+"costo": "5 mo",
+"cat": "focus"
+},
+{
+"n": "Antitossina",
+"peso": 0,
+"costo": "50 mo",
+"cat": "avventura"
+},
+{
+"n": "Ariete portatile",
+"peso": 17.5,
+"costo": "4 mo",
+"cat": "avventura"
+},
+{
+"n": "Arnesi da falsario",
+"peso": 2.5,
+"costo": "15 mo",
+"cat": "strumenti"
+},
+{
+"n": "Arnesi da scasso",
+"peso": 0.5,
+"costo": "25 mo",
+"cat": "strumenti"
+},
+{
+"n": "Asta",
+"peso": 3.5,
+"costo": "5 mr",
+"cat": "avventura"
+},
+{
+"n": "Attrezzi da scalatore",
+"peso": 6.0,
+"costo": "25 mo",
+"cat": "avventura"
+},
+{
+"n": "Bacchetta (focus arcano)",
+"peso": 0.5,
+"costo": "10 mo",
+"cat": "focus"
+},
+{
+"n": "Bacchetta in legno di tasso (focus druidico)",
+"peso": 0.5,
+"costo": "10 mo",
+"cat": "focus"
+},
+{
+"n": "Barile",
+"peso": 35.0,
+"costo": "2 mo",
+"cat": "avventura"
+},
+{
+"n": "Bastone (focus arcano)",
+"peso": 2,
+"costo": "5 mo",
+"cat": "focus"
+},
+{
+"n": "Bastone di legno (focus druidico)",
+"peso": 2,
+"costo": "5 mo",
+"cat": "focus"
+},
+{
+"n": "Borsa",
+"peso": 0.5,
+"costo": "5 ma",
+"cat": "avventura"
+},
+{
+"n": "Borsa da erborista",
+"peso": 1.5,
+"costo": "5 mo",
+"cat": "strumenti"
+},
+{
+"n": "Borsa del guaritore",
+"peso": 1.5,
+"costo": "5 mo",
+"cat": "avventura"
+},
+{
+"n": "Borsa per componenti",
+"peso": 1.0,
+"costo": "25 mo",
+"cat": "avventura"
+},
+{
+"n": "Bottiglia di vetro",
+"peso": 1.0,
+"costo": "2 mo",
+"cat": "avventura"
+},
+{
+"n": "Brocca",
+"peso": 2.0,
+"costo": "2 mr",
+"cat": "avventura"
+},
+{
+"n": "Campanella",
+"peso": 0,
+"costo": "1 mo",
+"cat": "avventura"
+},
+{
+"n": "Candela",
+"peso": 0,
+"costo": "1 mr",
+"cat": "avventura"
+},
+{
+"n": "Cannocchiale",
+"peso": 0.5,
+"costo": "1.000 mo",
+"cat": "avventura"
+},
+{
+"n": "Carrucola e paranco",
+"peso": 2.5,
+"costo": "1 mo",
+"cat": "avventura"
+},
+{
+"n": "Carta",
+"peso": 0,
+"costo": "2 ma",
+"cat": "avventura"
+},
+{
+"n": "Catena",
+"peso": 5.0,
+"costo": "5 mo",
+"cat": "avventura"
+},
+{
+"n": "Cesto",
+"peso": 1.0,
+"costo": "4 ma",
+"cat": "avventura"
+},
+{
+"n": "Coperta",
+"peso": 1.5,
+"costo": "5 ma",
+"cat": "avventura"
+},
+{
+"n": "Corda",
+"peso": 2.5,
+"costo": "1 mo",
+"cat": "avventura"
+},
+{
+"n": "Costume",
+"peso": 2.0,
+"costo": "5 mo",
+"cat": "avventura"
+},
+{
+"n": "Cristallo (focus arcano)",
+"peso": 0.5,
+"costo": "10 mo",
+"cat": "focus"
+},
+{
+"n": "Custodia per mappe o pergamene",
+"peso": 0.5,
+"costo": "1 mo",
+"cat": "avventura"
+},
+{
+"n": "Custodia per quadrelli da balestra",
+"peso": 0.5,
+"costo": "1 mo",
+"cat": "avventura"
+},
+{
+"n": "Emblema (simbolo sacro)",
+"peso": 0,
+"costo": "5 mo",
+"cat": "focus"
+},
+{
+"n": "Faretra",
+"peso": 0.5,
+"costo": "1 mo",
+"cat": "avventura"
+},
+{
+"n": "Fiala",
+"peso": 0,
+"costo": "1 mo",
+"cat": "avventura"
+},
+{
+"n": "Fischietto da richiamo",
+"peso": 0,
+"costo": "5 mr",
+"cat": "avventura"
+},
+{
+"n": "Forziere",
+"peso": 12.5,
+"costo": "5 mo",
+"cat": "avventura"
+},
+{
+"n": "Frecce (20)",
+"peso": 0.5,
+"costo": "1 mo",
+"cat": "munizioni"
+},
+{
+"n": "Giaciglio",
+"peso": 3.5,
+"costo": "1 mo",
+"cat": "avventura"
+},
+{
+"n": "Globo (focus arcano)",
+"peso": 1.5,
+"costo": "20 mo",
+"cat": "focus"
+},
+{
+"n": "Inchiostro",
+"peso": 0,
+"costo": "10 mo",
+"cat": "avventura"
+},
+{
+"n": "Lampada",
+"peso": 0.5,
+"costo": "5 ma",
+"cat": "avventura"
+},
+{
+"n": "Lanterna a lente sporgente",
+"peso": 1.0,
+"costo": "10 mo",
+"cat": "avventura"
+},
+{
+"n": "Lanterna schermabile",
+"peso": 1.0,
+"costo": "5 mo",
+"cat": "avventura"
+},
+{
+"n": "Lente d'ingrandimento",
+"peso": 0,
+"costo": "100 mo",
+"cat": "avventura"
+},
+{
+"n": "Libro",
+"peso": 2.5,
+"costo": "25 mo",
+"cat": "avventura"
+},
+{
+"n": "Manette",
+"peso": 3.0,
+"costo": "2 mo",
+"cat": "avventura"
+},
+{
+"n": "Mappa",
+"peso": 0,
+"costo": "1 mo",
+"cat": "avventura"
+},
+{
+"n": "Olio",
+"peso": 0.5,
+"costo": "1 ma",
+"cat": "avventura"
+},
+{
+"n": "Otre",
+"peso": 2.5,
+"costo": "2 ma",
+"cat": "avventura"
+},
+{
+"n": "Pala",
+"peso": 2.5,
+"costo": "2 mo",
+"cat": "avventura"
+},
+{
+"n": "Pennino",
+"peso": 0,
+"costo": "2 mr",
+"cat": "avventura"
+},
+{
+"n": "Pentola di ferro",
+"peso": 5.0,
+"costo": "2 mo",
+"cat": "avventura"
+},
+{
+"n": "Pergamena",
+"peso": 0,
+"costo": "1 ma",
+"cat": "avventura"
+},
+{
+"n": "Pergamena magica (livello 1)",
+"peso": 0,
+"costo": "50 mo",
+"cat": "avventura"
+},
+{
+"n": "Pergamena magica (trucchetto)",
+"peso": 0,
+"costo": "30 mo",
+"cat": "avventura"
+},
+{
+"n": "Piede di porco",
+"peso": 2.5,
+"costo": "2 mo",
+"cat": "avventura"
+},
+{
+"n": "Pozione di guarigione",
+"peso": 0.25,
+"costo": "50 mo",
+"cat": "avventura"
+},
+{
+"n": "Profumo",
+"peso": 0,
+"costo": "5 mo",
+"cat": "avventura"
+},
+{
+"n": "Proiettili da fionda (20)",
+"peso": 0.75,
+"costo": "4 mr",
+"cat": "munizioni"
+},
+{
+"n": "Proiettili per armi da fuoco (10)",
+"peso": 1,
+"costo": "3 mo",
+"cat": "munizioni"
+},
+{
+"n": "Quadrelli (20)",
+"peso": 0.75,
+"costo": "1 mo",
+"cat": "munizioni"
+},
+{
+"n": "Rametto di vischio (focus druidico)",
+"peso": 0,
+"costo": "1 mo",
+"cat": "focus"
+},
+{
+"n": "Rampino",
+"peso": 2.0,
+"costo": "2 mo",
+"cat": "avventura"
+},
+{
+"n": "Razioni",
+"peso": 1.0,
+"costo": "5 ma",
+"cat": "avventura"
+},
+{
+"n": "Reliquiario (simbolo sacro)",
+"peso": 1,
+"costo": "5 mo",
+"cat": "focus"
+},
+{
+"n": "Rete",
+"peso": 1.5,
+"costo": "1 mo",
+"cat": "avventura"
+},
+{
+"n": "Sacco",
+"peso": 0.25,
+"costo": "1 mr",
+"cat": "avventura"
+},
+{
+"n": "Scala a pioli",
+"peso": 12.5,
+"costo": "1 ma",
+"cat": "avventura"
+},
+{
+"n": "Scorte da alchimista",
+"peso": 4.0,
+"costo": "50 mo",
+"cat": "strumenti"
+},
+{
+"n": "Scorte da birraio",
+"peso": 4.5,
+"costo": "20 mo",
+"cat": "strumenti"
+},
+{
+"n": "Scorte da calligrafo",
+"peso": 2.5,
+"costo": "10 mo",
+"cat": "strumenti"
+},
+{
+"n": "Secchio",
+"peso": 1.0,
+"costo": "5 mr",
+"cat": "avventura"
+},
+{
+"n": "Serratura",
+"peso": 0.5,
+"costo": "10 mo",
+"cat": "avventura"
+},
+{
+"n": "Sfere metalliche",
+"peso": 1.0,
+"costo": "1 mo",
+"cat": "avventura"
+},
+{
+"n": "Sostanze da avvelenatore",
+"peso": 1.0,
+"costo": "50 mo",
+"cat": "strumenti"
+},
+{
+"n": "Spago",
+"peso": 0,
+"costo": "1 ma",
+"cat": "avventura"
+},
+{
+"n": "Specchio",
+"peso": 0.25,
+"costo": "5 mo",
+"cat": "avventura"
+},
+{
+"n": "Spuntoni di ferro",
+"peso": 2.5,
+"costo": "1 mo",
+"cat": "avventura"
+},
+{
+"n": "Strumenti da calzolaio",
+"peso": 2.5,
+"costo": "5 mo",
+"cat": "strumenti"
+},
+{
+"n": "Strumenti da cartografo",
+"peso": 3.0,
+"costo": "15 mo",
+"cat": "strumenti"
+},
+{
+"n": "Strumenti da conciatore",
+"peso": 2.5,
+"costo": "5 mo",
+"cat": "strumenti"
+},
+{
+"n": "Strumenti da fabbro",
+"peso": 4.0,
+"costo": "20 mo",
+"cat": "strumenti"
+},
+{
+"n": "Strumenti da falegname",
+"peso": 3.0,
+"costo": "8 mo",
+"cat": "strumenti"
+},
+{
+"n": "Strumenti da gioielliere",
+"peso": 1.0,
+"costo": "25 mo",
+"cat": "strumenti"
+},
+{
+"n": "Strumenti da intagliatore",
+"peso": 2.5,
+"costo": "1 mo",
+"cat": "strumenti"
+},
+{
+"n": "Strumenti da inventore",
+"peso": 5.0,
+"costo": "50 mo",
+"cat": "strumenti"
+},
+{
+"n": "Strumenti da muratore",
+"peso": 4.0,
+"costo": "10 mo",
+"cat": "strumenti"
+},
+{
+"n": "Strumenti da navigatore",
+"peso": 1.0,
+"costo": "25 mo",
+"cat": "strumenti"
+},
+{
+"n": "Strumenti da pittore",
+"peso": 2.5,
+"costo": "10 mo",
+"cat": "strumenti"
+},
+{
+"n": "Strumenti da soffiatore",
+"peso": 2.5,
+"costo": "30 mo",
+"cat": "strumenti"
+},
+{
+"n": "Strumenti da tessitore",
+"peso": 2.5,
+"costo": "1 mo",
+"cat": "strumenti"
+},
+{
+"n": "Strumenti da vasaio",
+"peso": 1.5,
+"costo": "10 mo",
+"cat": "strumenti"
+},
+{
+"n": "Tagliola",
+"peso": 12.5,
+"costo": "5 mo",
+"cat": "avventura"
+},
+{
+"n": "Tenda",
+"peso": 10.0,
+"costo": "2 mo",
+"cat": "avventura"
+},
+{
+"n": "Torcia",
+"peso": 0.5,
+"costo": "1 mr",
+"cat": "avventura"
+},
+{
+"n": "Triboli",
+"peso": 1.0,
+"costo": "1 mo",
+"cat": "avventura"
+},
+{
+"n": "Tunica",
+"peso": 2.0,
+"costo": "1 mo",
+"cat": "avventura"
+},
+{
+"n": "Utensili da cuoco",
+"peso": 4.0,
+"costo": "1 mo",
+"cat": "strumenti"
+},
+{
+"n": "Veleno, base",
+"peso": 0,
+"costo": "100 mo",
+"cat": "avventura"
+},
+{
+"n": "Verga (focus arcano)",
+"peso": 1,
+"costo": "10 mo",
+"cat": "focus"
+},
+{
+"n": "Zaino",
+"peso": 2.5,
+"costo": "2 mo",
+"cat": "avventura"
+}
+],
+"dotazioni": [
+{
+"n": "Dotazione da avventuriero",
+"costo": "12 mo",
+"items": [
+[
+"Zaino",
+1
+],
+[
+"Triboli",
+1
+],
+[
+"Piede di porco",
+1
+],
+[
+"Olio",
+2
+],
+[
+"Razioni",
+10
+],
+[
+"Corda",
+1
+],
+[
+"Acciarino e pietra focaia",
+1
+],
+[
+"Torcia",
+10
+],
+[
+"Otre",
+1
+]
+]
+},
+{
+"n": "Dotazione da diplomatico",
+"costo": "39 mo",
+"items": [
+[
+"Forziere",
+1
+],
+[
+"Abiti eleganti",
+1
+],
+[
+"Inchiostro",
+1
+],
+[
+"Pennino",
+5
+],
+[
+"Lampada",
+1
+],
+[
+"Custodia per mappe o pergamene",
+2
+],
+[
+"Olio",
+4
+],
+[
+"Carta",
+5
+],
+[
+"Pergamena",
+5
+],
+[
+"Profumo",
+1
+],
+[
+"Acciarino e pietra focaia",
+1
+]
+]
+},
+{
+"n": "Dotazione da esploratore",
+"costo": "10 mo",
+"items": [
+[
+"Zaino",
+1
+],
+[
+"Giaciglio",
+1
+],
+[
+"Olio",
+2
+],
+[
+"Razioni",
+10
+],
+[
+"Corda",
+1
+],
+[
+"Acciarino e pietra focaia",
+1
+],
+[
+"Torcia",
+10
+],
+[
+"Otre",
+1
+]
+]
+},
+{
+"n": "Dotazione da intrattenitore",
+"costo": "40 mo",
+"items": [
+[
+"Zaino",
+1
+],
+[
+"Giaciglio",
+1
+],
+[
+"Campanella",
+1
+],
+[
+"Lanterna a lente sporgente",
+1
+],
+[
+"Costume",
+3
+],
+[
+"Specchio",
+1
+],
+[
+"Olio",
+8
+],
+[
+"Razioni",
+9
+],
+[
+"Otre",
+1
+]
+]
+},
+{
+"n": "Dotazione da sacerdote",
+"costo": "33 mo",
+"items": [
+[
+"Zaino",
+1
+],
+[
+"Coperta",
+1
+],
+[
+"Acqua santa",
+1
+],
+[
+"Lampada",
+1
+],
+[
+"Razioni",
+7
+],
+[
+"Tunica",
+1
+],
+[
+"Acciarino e pietra focaia",
+1
+]
+]
+},
+{
+"n": "Dotazione da scassinatore",
+"costo": "16 mo",
+"items": [
+[
+"Zaino",
+1
+],
+[
+"Sfere metalliche",
+1
+],
+[
+"Campanella",
+1
+],
+[
+"Candela",
+10
+],
+[
+"Piede di porco",
+1
+],
+[
+"Lanterna schermabile",
+1
+],
+[
+"Olio",
+7
+],
+[
+"Razioni",
+5
+],
+[
+"Corda",
+1
+],
+[
+"Acciarino e pietra focaia",
+1
+],
+[
+"Otre",
+1
+]
+]
+},
+{
+"n": "Dotazione da studioso",
+"costo": "40 mo",
+"items": [
+[
+"Zaino",
+1
+],
+[
+"Libro",
+1
+],
+[
+"Inchiostro",
+1
+],
+[
+"Pennino",
+1
+],
+[
+"Lampada",
+1
+],
+[
+"Olio",
+10
+],
+[
+"Pergamena",
+10
+],
+[
+"Acciarino e pietra focaia",
+1
+]
+]
+}
 ]
 }

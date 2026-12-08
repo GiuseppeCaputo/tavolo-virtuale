@@ -1029,3 +1029,7 @@ body.noanimfx #drawsLayer .draw.fxIn{animation:none}
 .shResMx{align-self:center}
 #shWin .shCat select.shWCatF{width:auto;flex:0 0 auto}
 #shWin .shCat input.shWCatQ{flex:1 1 200px;min-width:160px;padding:5px 8px;width:auto}
+.shWeight{display:flex;flex-direction:column;gap:4px;margin:4px 0 8px}
+.shWeightTop{display:flex;justify-content:space-between;align-items:baseline;font-size:13px}
+#shWin .shCat input.shICatQ{flex:1 1 200px;min-width:160px;padding:5px 8px;width:auto}
+#shWin .shCat select.shICatF{width:auto;flex:0 0 auto}

@@ -83,6 +83,29 @@ with sync_playwright() as p:
     # valori a mano: l'armatura del catalogo si dimentica
     B.click('#shWin [data-mode=edit]'); B.wait_for_timeout(300); fillk(B,'ac.base',17); B.wait_for_timeout(1200)
     assert 'arm' not in sheet()['ac'], sheet()['ac']
+    # zaino: armi e armature messe anche nello zaino (casella attiva di base), catalogo, dotazioni, peso
+    B.click('#shWin [data-mode=edit]'); B.wait_for_timeout(300)
+    inv={x['n']:x for x in sheet()['inv']['items']}; print('zaino:',[(x['n'],x['q'],x['w']) for x in inv.values()])
+    assert inv['Ascia bipenne']['w']==3.5 and inv['Corazza a scaglie']['w']==22.5 and inv['Armatura a piastre']['w']==32.5, inv
+    B.click('#shICatBtn'); B.wait_for_timeout(500)
+    B.select_option('#shWin .shICatF','dotazioni'); B.wait_for_timeout(200)
+    B.click('#shWin [data-iadd="Dotazione da esploratore"]'); B.wait_for_timeout(300)
+    B.select_option('#shWin .shICatF',''); B.fill('#shWin .shICatQ','torcia'); B.wait_for_timeout(300)
+    assert B.evaluate("document.activeElement.classList.contains('shICatQ')"), 'fuoco perso'
+    B.click('#shWin [data-iadd="Torcia"]'); B.wait_for_timeout(300)
+    B.locator('#shWin .shCat:has(.shICatQ)').screenshot(path=OUT+'zaino_cat.png')
+    fillk(B,'inv.coins.mo',100); B.wait_for_timeout(1200)
+    inv={x['n']:x for x in sheet()['inv']['items']}
+    assert inv['Torcia']['q']==11 and inv['Razioni']['q']==10 and inv['Zaino']['w']==2.5, inv
+    peso=B.inner_text('#shWin .shWeightTop').replace('\n',' '); print('peso:',peso); assert '92,5 / 75 kg' in peso, peso
+    B.check('#shWin [data-k="inv.noCoins"]'); B.wait_for_timeout(300); B.check('#shWin [data-k="inv.big"]'); B.wait_for_timeout(300)
+    peso=B.inner_text('#shWin .shWeightTop').replace('\n',' '); print('senza monete, taglia in più:',peso); assert '91,5 / 150 kg' in peso, peso
+    # casella tolta: l'arma va solo negli attacchi
+    B.uncheck('#shWin .shToBag >> nth=0'); B.wait_for_timeout(100)
+    B.fill('#shWin .shWCatQ','pugnale'); B.select_option('#shWin .shWCatF',''); B.wait_for_timeout(300); B.click('#shWin [data-wadd="Pugnale"]'); B.wait_for_timeout(1200)
+    assert not any(x['n']=='Pugnale' for x in sheet()['inv']['items']) and any(w['n']=='Pugnale' for w in sheet()['atk'])
+    fillk(B,'inv.items.0.w','4.25'); B.wait_for_timeout(1200); assert sheet()['inv']['items'][0]['w']==4.25
+    B.screenshot(path=OUT+'zaino.png')
     # padronanze delle vecchie schede: nomi ufficiali
     print('campi mast:',B.evaluate("[...document.querySelectorAll('#shWin [data-k$=\".mast\"]')].map(e=>e.dataset.k+'='+e.value)"))
     fillk(B,'atk.0.mast','Ribaltare'); B.click('#shWin [data-mode=play]'); B.wait_for_timeout(400)

@@ -11,10 +11,10 @@ import { roll as rollDice, detText } from './dadi.js';
 import * as R from './regole.js';
 import { cleanDs } from './tirimorte.js';
 import { slotsHTML, hasSpells, spellPage, spellFormula, castSpell, wireCatalog } from './incantesimi.js';
-import { weaponCatalogHTML, armorSelectHTML, wireEquip, armorWorn, stealthDis, strengthShort } from './equipaggiamento.js';
+import { weaponCatalogHTML, armorSelectHTML, itemCatalogHTML, wireEquip, armorWorn, stealthDis, strengthShort } from './equipaggiamento.js';
 
 const win = $('shWin');
-export const W = { id: null, s: null, unsub: null, mode: 'play', tab: 'main', adv: 0, saveT: 0, dirty: false, remote: null, lvSel: {}, spOpen: {}, spf: { q: '', prep: false }, cat: { open: false, q: '', cl: null, lv: '' }, wcat: { open: false, q: '', f: '' } };
+export const W = { id: null, s: null, unsub: null, mode: 'play', tab: 'main', adv: 0, saveT: 0, dirty: false, remote: null, lvSel: {}, spOpen: {}, spf: { q: '', prep: false }, cat: { open: false, q: '', cl: null, lv: '' }, wcat: { open: false, q: '', f: '' }, icat: { open: false, q: '', f: '' } };
 const ref = id => doc(db, 'tables', tid, 'sheets', id);
 export const tok = () => S.tokens.find(t => t.id === W.id);
 export const num = v => { const n = Math.round(Number(v)); return Number.isFinite(n) ? n : 0; };
@@ -60,7 +60,7 @@ export function openSheet(id) {
   if (t.mon) return hooks.openSheet && hooks.openSheet(t);       // creatura del bestiario: la sua scheda
   if (W.id === id && !win.hidden) return;
   close();
-  W.id = id; W.s = null; W.adv = 0; W.tab = 'main'; W.lvSel = {}; W.spOpen = {}; W.spf = { q: '', prep: false }; W.cat = { open: false, q: '', cl: null, lv: '' }; W.wcat = { open: false, q: '', f: '' };
+  W.id = id; W.s = null; W.adv = 0; W.tab = 'main'; W.lvSel = {}; W.spOpen = {}; W.spf = { q: '', prep: false }; W.cat = { open: false, q: '', cl: null, lv: '' }; W.wcat = { open: false, q: '', f: '' }; W.icat = { open: false, q: '', f: '' };
   win.hidden = false; place();
   win.innerHTML = '<div class="shHead"><b>' + ic('scheda') + ' Scheda</b><span class="shGrow"></span><button class="cbIcon" id="shX" title="Chiudi">✕</button></div><div class="shBody"><p class="muted small" style="padding:12px">Caricamento…</p></div>';
   win.querySelector('#shX').onclick = close;
@@ -174,6 +174,7 @@ const get = (path) => path.split('.').reduce((o, k) => (o == null ? o : o[k]), W
 export function inp(path, o = {}) {           // campo collegato alla scheda (data-k = percorso, data-t = tipo)
   const v = get(path), t = o.type || 'text';
   const cls = 'shIn' + (o.cls ? ' ' + o.cls : ''), r = o.rerender ? ' data-r="1"' : '';
+  if (t === 'dec') return '<input class="' + cls + '" type="number" step="any" min="0" data-k="' + path + '" data-t="d" value="' + esc(v ?? '') + '"' + r + (o.w ? ' style="width:' + o.w + '"' : '') + (o.ph ? ' placeholder="' + esc(o.ph) + '"' : '') + '>';
   if (t === 'check') return '<input type="checkbox" class="' + cls + '" data-k="' + path + '" data-t="b"' + (v ? ' checked' : '') + r + (o.title ? ' title="' + esc(o.title) + '"' : '') + '>';
   if (t === 'area') return '<textarea class="' + cls + '" data-k="' + path + '" data-t="s" rows="' + (o.rows || 4) + '" placeholder="' + esc(o.ph || '') + '">' + esc(v) + '</textarea>';
   if (t === 'select') return '<select class="' + cls + '" data-k="' + path + '" data-t="' + (o.num ? 'n' : 's') + '"' + r + '>' + o.opts.map(([k, l]) => '<option value="' + esc(k) + '"' + (String(v ?? '') === String(k) ? ' selected' : '') + '>' + esc(l) + '</option>').join('') + '</select>';
@@ -205,6 +206,7 @@ export function comp(key) {
     case 'atk': return R.fmt(R.atkBonus(s, s.atk[a] || {}));
     case 'dmg': return R.dmgFormula(s, s.atk[a] || {});
     case 'dc': return s.spell.ab ? String(R.spellDC(s)) : '—';
+    case 'invw': return R.fmtKg(R.invWeight(s)) + ' / ' + R.fmtKg(R.carryMax(s)) + ' kg';
     case 'resmax': return String(s.res[a] ? R.resMax(s, s.res[a]) : 0);
     case 'satk': return s.spell.ab ? R.fmt(R.spellAtk(s)) : '—';
     case 'cd': return s.spell.ab ? 'CD incantesimi ' + R.spellDC(s) : '';
@@ -406,6 +408,14 @@ function attacks() {
   return '<section class="shPanel">' + panelHead('Attacchi') + (list || '<p class="small muted">Nessun attacco. ' + (E() ? '' : 'Aggiungili da ' + ic('modifica') + ' Modifica.') + '</p>') +
     (E() ? '<div class="shRowF"><button class="btn small" data-add="atk">+ Attacco</button><button class="btn small' + (W.wcat.open ? ' on' : '') + '" id="shWCatBtn">' + ic('armi') + (W.wcat.open ? ' Chiudi il catalogo' : ' Aggiungi dal catalogo SRD') + '</button></div>' + (W.wcat.open ? weaponCatalogHTML() : '') : '') + '</section>';
 }
+// peso trasportato rispetto alla capacità (solo indicazione: niente avvisi né velocità cambiata)
+function weightBar() {
+  const s = W.s, w = R.invWeight(s), m = R.carryMax(s), pct = m ? Math.min(100, w / m * 100) : 0;
+  return '<div class="shWeight"><div class="shWeightTop"><span class="lbl">Peso trasportato</span><b>' + c('invw') + '</b></div>' +
+    '<div class="shBar"><i class="' + (w > m ? 'crit' : '') + '" style="width:' + pct + '%"></i></div>' +
+    (E() ? '<div class="shRowF"><label class="shChk">' + inp('inv.big', { type: 'check', rerender: true }) + ' Conta come una taglia più grande (es. Goliath)</label>' +
+      '<label class="shChk">' + inp('inv.noCoins', { type: 'check', rerender: true }) + ' Escludi il peso delle monete</label></div>' : '') + '</div>';
+}
 // privilegi, tratti e talenti; competenze e lingue
 function feats() {
   const s = W.s;
@@ -428,14 +438,15 @@ function restInv() {
     s.classes.map((cl, i) => '<div class="shHd">Dadi vita' + (s.classes.length > 1 ? ' (' + esc(cl.n || 'classe') + ')' : '') + ': <b>' + c('hd:' + i) + '</b>' +
       (E() ? '' : ' <button class="btn small" data-roll="hd:' + i + '"' + (num(cl.lv) - num(cl.used) > 0 ? '' : ' disabled') + '>Spendi un dado vita</button>') + '</div>').join('') +
     '<p class="small muted">Riposo breve: si spendono i dadi vita e tornano le cariche «riposo breve» e gli slot del patto. Riposo lungo: PF al massimo, tutti i dadi vita, slot e cariche, Indebolimento −1, tiri contro la morte azzerati.</p>' +
-    '<div class="shCoins">' + co.map(([k, l]) => field(l, inp('inv.coins.' + k, { type: 'num', min: 0 }), 'sm')).join('') + '</div>' +
-    '<div class="shSub">Equipaggiamento <span class="small ' + (att > 3 ? 'warn' : 'muted') + '">sintonia ' + att + '/3</span></div>' +
+    '<div class="shCoins">' + co.map(([k, l]) => field(l, inp('inv.coins.' + k, { type: 'num', min: 0, rerender: true }), 'sm')).join('') + '</div>' +
+    '<div class="shSub">Equipaggiamento <span class="small ' + (att > 3 ? 'warn' : 'muted') + '">sintonia ' + att + '/3</span></div>' + weightBar() +
     (s.inv.items.length ? '' : '<p class="muted small">Nessun oggetto.</p>') +
     s.inv.items.map((it, i) => E()
-      ? '<div class="shRowF">' + field('Oggetto', inp('inv.items.' + i + '.n', { max: 60 })) + field('Q.tà', inp('inv.items.' + i + '.q', { type: 'num', min: 0 }), 'sm') +
+      ? '<div class="shRowF">' + field('Oggetto', inp('inv.items.' + i + '.n', { max: 60 })) + field('Q.tà', inp('inv.items.' + i + '.q', { type: 'num', min: 0, rerender: true }), 'sm') +
+        field('Kg (uno)', inp('inv.items.' + i + '.w', { type: 'dec', rerender: true, w: '70px' }), 'sm') +
         '<label class="shChk">' + inp('inv.items.' + i + '.att', { type: 'check', rerender: true }) + ' Sintonia</label>' + field('Note', inp('inv.items.' + i + '.note', { max: 80 })) + '<button class="btn shDel" data-del="inv.items.' + i + '" title="Togli">✕</button></div>'
-      : '<div class="shItem"><span>' + (it.att ? '✦ ' : '') + esc(it.n || 'Oggetto') + (num(it.q) > 1 ? ' ×' + num(it.q) : '') + '</span><span class="small muted">' + esc(it.note || '') + '</span></div>').join('') +
-    (E() ? '<button class="btn small" data-add="inv.items">+ Oggetto</button>' : '') +
+      : '<div class="shItem"><span>' + (it.att ? '✦ ' : '') + esc(it.n || 'Oggetto') + (num(it.q) > 1 ? ' ×' + num(it.q) : '') + '</span><span class="small muted">' + esc([it.note, Number(it.w) ? R.fmtKg(Number(it.w) * Math.max(1, num(it.q))) + ' kg' : ''].filter(Boolean).join(' · ')) + '</span></div>').join('') +
+    (E() ? '<div class="shRowF"><button class="btn small" data-add="inv.items">+ Oggetto</button><button class="btn small' + (W.icat.open ? ' on' : '') + '" id="shICatBtn">' + ic('contenitori') + (W.icat.open ? ' Chiudi il catalogo' : ' Aggiungi dal catalogo SRD') + '</button></div>' + (W.icat.open ? itemCatalogHTML() : '') : '') +
     '<div class="shSub">Note di campagna</div>' + inp('notes', { type: 'area', rows: 4, ph: 'PNG, indizi, luoghi…' });
 }
 
@@ -449,6 +460,7 @@ function readInput(el) {
   const t = el.dataset.t;
   if (t === 'b') return el.checked;
   if (t === 'n') return el.value === '' ? 0 : num(el.value);
+  if (t === 'd') { const d = Number(String(el.value).replace(',', '.')); return Number.isFinite(d) && d > 0 ? Math.round(d * 1000) / 1000 : 0; }
   if (el.dataset.k === 'hp.auto' || el.dataset.k === 'spell.slotAuto') return el.value !== 'false';
   return el.value;
 }
@@ -501,7 +513,7 @@ function setHp(v) {
 }
 const newItem = { classes: () => ({ n: '', sub: '', lv: 1, hd: 8, used: 0 }), atk: () => ({ n: '', ab: 'for', prof: true, mag: 0, dmg: '1d8', dmg2: '', addMod: true, type: '', mast: '', note: '' }),
   'spell.list': () => ({ n: '', lv: 1, prep: true, conc: false, rit: false, t: '1 azione', r: '', kind: '', sab: 'des', f: '', up: '', heal: false, addMod: false, scale: true, d: '' }), res: () => ({ n: '', m: 1, u: 0, rest: 'long' }),
-  'inv.items': () => ({ n: '', q: 1, att: false, note: '' }), featList: () => ({ n: '', src: '', d: '' }) };
+  'inv.items': () => ({ n: '', q: 1, w: 0, att: false, note: '' }), featList: () => ({ n: '', src: '', d: '' }) };
 
 win.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b || !W.s || !win.contains(b)) return;
