@@ -10,10 +10,10 @@ import { $, S, tid, isGm, hooks, on, toast, errMsg, esc, confirmInline, phone } 
 import { roll as rollDice, detText } from './dadi.js';
 import * as R from './regole.js';
 import { cleanDs } from './tirimorte.js';
-import { slotsHTML, hasSpells, spellPage, spellFormula, castSpell } from './incantesimi.js';
+import { slotsHTML, hasSpells, spellPage, spellFormula, castSpell, wireCatalog } from './incantesimi.js';
 
 const win = $('shWin');
-export const W = { id: null, s: null, unsub: null, mode: 'play', tab: 'main', adv: 0, saveT: 0, dirty: false, remote: null, lvSel: {}, spOpen: {}, spf: { q: '', prep: false } };
+export const W = { id: null, s: null, unsub: null, mode: 'play', tab: 'main', adv: 0, saveT: 0, dirty: false, remote: null, lvSel: {}, spOpen: {}, spf: { q: '', prep: false }, cat: { open: false, q: '', cl: null, lv: '' } };
 const ref = id => doc(db, 'tables', tid, 'sheets', id);
 export const tok = () => S.tokens.find(t => t.id === W.id);
 export const num = v => { const n = Math.round(Number(v)); return Number.isFinite(n) ? n : 0; };
@@ -58,7 +58,7 @@ export function openSheet(id) {
   if (t.mon) return hooks.openSheet && hooks.openSheet(t);       // creatura del bestiario: la sua scheda
   if (W.id === id && !win.hidden) return;
   close();
-  W.id = id; W.s = null; W.adv = 0; W.tab = 'main'; W.lvSel = {}; W.spOpen = {}; W.spf = { q: '', prep: false };
+  W.id = id; W.s = null; W.adv = 0; W.tab = 'main'; W.lvSel = {}; W.spOpen = {}; W.spf = { q: '', prep: false }; W.cat = { open: false, q: '', cl: null, lv: '' };
   win.hidden = false; place();
   win.innerHTML = '<div class="shHead"><b>' + ic('scheda') + ' Scheda</b><span class="shGrow"></span><button class="cbIcon" id="shX" title="Chiudi">✕</button></div><div class="shBody"><p class="muted small" style="padding:12px">Caricamento…</p></div>';
   win.querySelector('#shX').onclick = close;
@@ -251,6 +251,7 @@ export function render() {
   if (q) q.oninput = () => { W.spf.q = q.value; const pos = q.selectionStart; render(); const n = win.querySelector('.shSpQ'); n.focus(); n.setSelectionRange(pos, pos); };
   const pr = win.querySelector('.shSpPrep'); if (pr) pr.onchange = () => { W.spf.prep = pr.checked; render(); };
   win.querySelectorAll('.shLvSel').forEach(sl => sl.onchange = () => { W.lvSel[sl.dataset.i] = sl.value; render(); });
+  wireCatalog(win);
 }
 // tema solo della scheda: come il sito, chiaro o scuro
 const THEMES = ['site', 'light', 'dark'], THEME_LABEL = { site: 'come il sito', light: 'chiaro', dark: 'scuro' }, THEME_ICON = { site: ic('auto'), light: ic('chiaro'), dark: ic('scuro') };

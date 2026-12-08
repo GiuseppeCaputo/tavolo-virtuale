@@ -1013,3 +1013,15 @@ body.noanimfx #drawsLayer .draw.fxIn{animation:none}
 #propCats button .ic{width:19px;height:19px;vertical-align:middle}
 #propCats button.on .ic{color:var(--gold)}
 #propPal button img{width:46px;height:46px}
+.shSpInfo{font-size:12px;color:var(--muted);margin-top:2px}
+.shCat{border:1px solid var(--line);border-radius:6px;padding:8px 10px;margin-top:8px;background:var(--bg);display:flex;flex-direction:column;gap:6px}
+.shCat input.shCatQ{flex:1;min-width:160px;padding:5px 8px}
+.shCat .shRowF{flex-wrap:wrap;flex-direction:row}
+#shWin .shCat .shRowF>*{width:auto}
+.shCat .shRowF>input.shCatQ{flex:1 1 200px}
+.shCat select{padding:4px 6px;flex:0 0 auto}
+.shCatList{list-style:none;margin:0;padding:0;max-height:340px;overflow:auto}
+.shCatList li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:5px 2px;border-top:1px solid var(--line)}
+.shCatList li:first-child{border-top:0}
+.shCatList li>div{display:flex;flex-direction:column;min-width:0}
+.shCatFonte{font-size:11px;margin:0}

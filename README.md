@@ -14,6 +14,8 @@ public/                  le pagine pubblicate su Firebase Hosting
     gioco.css            stile del tavolo da gioco
   data/
     bestiario_it.json    le 341 creature dell'SRD 5.2 in italiano (licenza CC BY 4.0, attribuzione nella scheda Bestiario)
+    incantesimi_it.json  i 339 incantesimi dell'SRD 5.2.1 in italiano (CC BY 4.0, attribuzione nel catalogo della scheda;
+                         si rigenera dal PDF con strumenti/incantesimi/estrai.py)
   js/
     firebase.js          collegamento a Firebase (configurazione pubblica)
     versione.js          numero di versione e avviso «È disponibile un aggiornamento»
@@ -44,7 +46,7 @@ public/                  le pagine pubblicate su Firebase Hosting
       menupedina.js      menu della pedina con il tasto destro (2D e 3D): condizioni e tiri contro la morte
       tirimorte.js       contatore manuale dei tiri salvezza contro la morte (pallini su pedina, 3D, combattimento)
       righello.js        righello condiviso: distanza in metri, gli altri la vedono nel tuo colore
-      incantesimi.js     scheda del personaggio, pagina 2: incantesimi (slot, concentrazione, lancio, danni ai livelli superiori)
+      incantesimi.js     scheda del personaggio, pagina 2: incantesimi (slot, concentrazione, lancio, danni ai livelli superiori, catalogo SRD)
       scheda.js          scheda del personaggio (pagina 1 come la scheda ufficiale + pagina 2 Incantesimi da sfogliare; Modifica/Gioca, cariche colorate, slot, concentrazione, tiri, riposi, tema; anche in 3D)
       regole.js          calcoli delle regole 2024 per la scheda (competenza, TS, abilità, CA, PF, slot, cariche delle classi, maestrie)
       pannello.js        pannello a destra allargabile (bordo sinistro)

@@ -18,7 +18,7 @@ export function slotsHTML() {
   return row;
 }
 export const hasSpells = s => !!(s.spell.ab || s.spell.list.length || R.pactMax(s).n || Array.from({ length: 9 }, (_, i) => R.slotMax(s, i)).some(Boolean));
-const TIMES = ['1 azione', '1 azione bonus', '1 reazione', '1 minuto', '10 minuti', '1 ora', '8 ore'];
+const TIMES = ['1 azione', '1 azione bonus', '1 reazione', '1 minuto', '10 minuti', '1 ora', '8 ore', '12 ore', '24 ore'];
 // livelli di slot con cui si può lanciare un incantesimo di livello lv (anche quelli del patto)
 function castLevels(lv) {
   const s = W.s, out = [];
@@ -52,6 +52,7 @@ export function spellPage() {
       '<div class="shSpGrid">' + items.map(([sp, i]) => E() ? spellForm(sp, i) : spellCard(sp, i)).join('') + '</div></details>');
   }
   return head + '<section class="shPanel">' + panelHead('Incantesimi', '<span class="small muted">C = concentrazione · R = rituale</span>') + tools +
+    (E() ? '<div class="shRowF"><button class="btn small' + (W.cat.open ? ' on' : '') + '" id="shCatBtn">' + ic('libri') + (W.cat.open ? ' Chiudi il catalogo' : ' Aggiungi dal catalogo SRD') + '</button></div>' + (W.cat.open ? catalogHTML() : '') : '') +
     (groups.join('') || '<p class="small muted">' + (s.spell.list.length ? 'Nessun incantesimo con questi filtri.' : 'Nessun incantesimo. ' + (E() ? '' : 'Aggiungili da ' + ic('modifica') + ' Modifica.')) + '</p>') +
     (E() ? '<button class="btn small" data-add="spell.list">+ Incantesimo</button>' : '') + '</section>';
 }
@@ -90,7 +91,7 @@ function spellCard(sp, i) {
     '<button class="btn pri" data-cast="' + i + '"' + (l && !(cur && cur.left > 0) ? ' disabled' : '') + '>Lancia' + (sp.kind === 'atk' && s.spell.ab ? ' e colpisci <b>' + comp('satk') + '</b>' : sp.kind === 'save' && s.spell.ab ? ' · CD ' + comp('dc') : '') + '</button>' +
     (fml ? '<button class="btn" data-roll="spell:' + i + ':' + clv + '">' + (sp.heal ? 'Cura' : 'Danni') + ' <b>' + esc(fml) + '</b></button>' : '') +
     (fml && sp.kind === 'atk' ? '<button class="btn ghost" data-roll="scrit:' + i + ':' + clv + '">Critico</button>' : '') + '</div>' +
-    (sp.d ? '<details class="shSpD"><summary>Descrizione</summary><p>' + esc(sp.d) + '</p></details>' : '') + '</div>';
+    (sp.d || sp.comp || sp.dur ? '<details class="shSpD"><summary>Descrizione</summary>' + spellInfo(sp) + (sp.d ? '<p>' + esc(sp.d) + '</p>' : '') + '</details>' : '') + '</div>';
 }
 function spellForm(sp, i) {
   const p = 'spell.list.' + i + '.';
@@ -103,7 +104,70 @@ function spellForm(sp, i) {
     '<label class="shChk">' + inp(p + 'heal', { type: 'check', rerender: true }) + ' È una cura</label><label class="shChk">' + inp(p + 'addMod', { type: 'check' }) + ' + caratteristica</label>' +
     (num(sp.lv) === 0 ? '<label class="shChk">' + inp(p + 'scale', { type: 'check' }) + ' Cresce ai livelli 5, 11, 17</label>' : '') + '</div>' +
     '<div class="shRowF"><label class="shChk">' + inp(p + 'prep', { type: 'check' }) + ' Preparato</label><label class="shChk">' + inp(p + 'conc', { type: 'check' }) + ' Concentrazione</label><label class="shChk">' + inp(p + 'rit', { type: 'check' }) + ' Rituale</label></div>' +
+    '<div class="shRowF">' + field('Componenti', inp(p + 'comp', { max: 200 })) + field('Durata', inp(p + 'dur', { max: 60 })) + '</div>' +
     inp(p + 'd', { type: 'area', rows: 2, ph: 'Descrizione o promemoria' }) + '</div>';
+}
+
+// scuola, componenti e durata (ci sono negli incantesimi presi dal catalogo; si possono anche scrivere a mano)
+const spellInfo = sp => [sp.sc ? (num(sp.lv) ? sp.sc + ' di ' + sp.lv + '° livello' : 'Trucchetto di ' + sp.sc) : '', sp.comp ? 'Componenti: ' + sp.comp : '', sp.dur ? 'Durata: ' + sp.dur : '']
+  .filter(Boolean).map(x => '<div class="shSpInfo">' + esc(x) + '</div>').join('');
+
+/* ---------- catalogo SRD 5.2.1 (data/incantesimi_it.json, caricato alla prima apertura) ----------
+   Si cerca per nome, si filtra per classe e livello; «Aggiungi» mette nella scheda l'incantesimo già compilato
+   (tempo, gittata, tiro, danni o cura, livelli superiori, concentrazione, rituale, descrizione). */
+const CAT = { list: null, fonte: '', err: '', loading: null };
+const CAT_KEYS = ['n', 'lv', 'sc', 't', 'r', 'comp', 'dur', 'kind', 'sab', 'f', 'up', 'heal', 'addMod', 'scale', 'conc', 'rit', 'd'];
+const CAT_CLASSES = ['bardo', 'chierico', 'druido', 'mago', 'paladino', 'ranger', 'stregone', 'warlock'];
+const CAT_MAX = 40;
+export function loadCatalog() {
+  if (CAT.list || CAT.loading) return CAT.loading;
+  CAT.loading = fetch('data/incantesimi_it.json').then(r => { if (!r.ok) throw new Error('incantesimi_it.json non trovato'); return r.json(); })
+    .then(j => { CAT.list = j.incantesimi; CAT.fonte = j.fonte; }).catch(e => { CAT.err = e.message; CAT.loading = null; })
+    .then(() => { if (W.s && W.cat.open) render(); });
+  return CAT.loading;
+}
+// spell del catalogo → voce della scheda (i campi che mancano prendono i valori di un incantesimo nuovo)
+export function fromCatalog(c) {
+  const sp = { n: '', lv: 1, prep: true, conc: false, rit: false, t: '1 azione', r: '', kind: '', sab: 'des', f: '', up: '', heal: false, addMod: false, scale: false, d: '' };
+  CAT_KEYS.forEach(k => { if (c[k] !== undefined) sp[k] = c[k]; });
+  if (!TIMES.includes(sp.t)) { sp.d = 'Tempo di lancio: ' + sp.t + '.\n' + sp.d; sp.t = '1 azione'; }
+  return sp;
+}
+// classe di partenza del filtro: la prima classe da incantatore della scheda
+function defaultClass() {
+  const k = (W.s.classes || []).map(x => String(x.n || '').trim().toLowerCase()).find(n => CAT_CLASSES.includes(n));
+  return k || '';
+}
+function catalogHTML() {
+  const f = W.cat;
+  if (f.cl === null) f.cl = defaultClass();
+  if (!CAT.list) { loadCatalog(); return '<div class="shCat"><p class="small muted">' + (CAT.err ? 'Catalogo non disponibile: ' + esc(CAT.err) : 'Carico il catalogo…') + '</p></div>'; }
+  const q = f.q.trim().toLowerCase(), have = new Set(W.s.spell.list.map(x => String(x.n).toLowerCase()));
+  const hits = CAT.list.filter(c => (!q || c.n.toLowerCase().includes(q)) && (!f.cl || c.cl.includes(f.cl)) && (f.lv === '' || c.lv === Number(f.lv)));
+  const row = c => {
+    const got = have.has(c.n.toLowerCase());
+    const meta = [c.lv ? c.lv + '°' : 'trucchetto', c.sc, c.t, c.r, c.conc ? 'C' : '', c.rit ? 'R' : ''].filter(Boolean).join(' · ');
+    return '<li><div><b>' + esc(c.n) + '</b><span class="small muted">' + esc(meta) + '</span></div>' +
+      '<button class="btn small' + (got ? '' : ' pri') + '" data-catadd="' + esc(c.n) + '"' + (got ? ' disabled' : '') + '>' + (got ? 'Già nella scheda' : 'Aggiungi') + '</button></li>';
+  };
+  return '<div class="shCat"><div class="shRowF"><input class="shCatQ" placeholder="Cerca nel catalogo…" value="' + esc(f.q) + '">' +
+    '<select class="shCatCl"><option value="">Tutte le classi</option>' + CAT_CLASSES.map(k => '<option value="' + k + '"' + (k === f.cl ? ' selected' : '') + '>' + k[0].toUpperCase() + k.slice(1) + '</option>').join('') + '</select>' +
+    '<select class="shCatLv"><option value="">Tutti i livelli</option>' + SLV.map((l, j) => '<option value="' + j + '"' + (String(j) === String(f.lv) ? ' selected' : '') + '>' + (j ? 'Livello ' + l : 'Trucchetti') + '</option>').join('') + '</select></div>' +
+    '<p class="small muted">' + hits.length + (hits.length === 1 ? ' incantesimo' : ' incantesimi') + (hits.length > CAT_MAX ? ' · ne mostro ' + CAT_MAX + ', restringi la ricerca' : '') + '</p>' +
+    '<ul class="shCatList">' + hits.slice(0, CAT_MAX).map(row).join('') + '</ul>' +
+    '<p class="shCatFonte small muted">' + esc(CAT.fonte) + '</p></div>';
+}
+export function wireCatalog(win) {
+  const b = win.querySelector('#shCatBtn');
+  if (b) b.onclick = () => { W.cat.open = !W.cat.open; render(); };
+  const q = win.querySelector('.shCatQ');
+  if (q) q.oninput = () => { W.cat.q = q.value; const pos = q.selectionStart; render(); const n = win.querySelector('.shCatQ'); n.focus(); n.setSelectionRange(pos, pos); };
+  const cl = win.querySelector('.shCatCl'); if (cl) cl.onchange = () => { W.cat.cl = cl.value; render(); };
+  const lv = win.querySelector('.shCatLv'); if (lv) lv.onchange = () => { W.cat.lv = lv.value; render(); };
+  win.querySelectorAll('[data-catadd]').forEach(x => x.onclick = () => {
+    const c = (CAT.list || []).find(z => z.n === x.dataset.catadd); if (!c) return;
+    W.s.spell.list.push(fromCatalog(c)); W.spOpen[c.lv] = true; touch(); render(); toast(c.n + ' aggiunto alla scheda');
+  });
 }
 
 // lancio: usa lo slot scelto (o del patto), segna la concentrazione, tira l'attacco o ricorda la CD
