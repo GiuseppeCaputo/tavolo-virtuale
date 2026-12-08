@@ -12,9 +12,9 @@ LATO = 96
 
 # chiave: (immagine di partenza, rotazione in gradi in senso antiorario)
 OGGETTI = {
-    'spada': ('spada_d_acciaio', 30), 'spada_antica': ('spada', 30), 'pugnale': ('pugnale_d_acciaio', 30),
-    'ascia': ('ascia_d_acciaio', 40), 'ascia_bipenne': ('ascia_bipenne', 40), 'martello': ('martelletto', 40),
-    'maglio': ('martello_grande', 40), 'piccone': ('piccone_d_acciaio', 40), 'pala': ('pala', 40),
+    'spada_antica': ('spada', 30), 
+    
+    'piccone': ('piccone_d_acciaio', 40), 'pala': ('pala', 40),
     'scudo_ferro': ('scudo_di_ferro', 0),
     'pozione_rubino': ('pozione_2', 0), 'pozione_verde': ('pozione', 0),
     'pozione_viola': ('pozione_3', 0), 'pozione_blu': ('pozione_6', 0), 'pozione_arancio': ('pozione_5', 0),

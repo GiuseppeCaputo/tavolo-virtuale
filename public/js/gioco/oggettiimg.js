@@ -13,11 +13,16 @@ import { openCrop } from './immagini.js';
 
 const DIR = 'modelli/oggetti/';
 export const GALLERIA = [
+  ['pugnale', 'Pugnale'], ['spada_corta', 'Spada corta'], ['spada', 'Spada lunga'], ['stocco', 'Stocco'], ['scimitarra', 'Scimitarra'], ['spadone', 'Spadone'],
+  ['ascia', 'Ascia'], ['ascia_bipenne', 'Ascia bipenne'], ['martello', 'Martello leggero'], ['martello_guerra', 'Martello da guerra'], ['maglio', 'Maglio'],
+  ['mazza', 'Mazza'], ['mazza_chiodata', 'Mazza chiodata'], ['mazzafrusto', 'Mazzafrusto'], ['randello', 'Randello'], ['randello_pesante', 'Randello pesante'],
+  ['bastone', 'Bastone'], ['falcetto', 'Falcetto'], ['giavellotto', 'Giavellotto'], ['picca', 'Picca'], ['alabarda', 'Alabarda'], ['falcione', 'Falcione'],
+  ['lancia_cavaliere', 'Lancia da cavaliere'], ['frusta', 'Frusta'], ['arco_corto', 'Arco corto'], ['balestra_mano', 'Balestra a mano'], ['balestra_pesante', 'Balestra pesante'],
+  ['fionda', 'Fionda'], ['cerbottana', 'Cerbottana'], ['dardi', 'Dardi'], ['piccone_guerra', 'Piccone da guerra'], ['guanto_chiodato', 'Guanto chiodato'],
   ['tridente', 'Tridente'], ['arco_lungo', 'Arco'], ['lancia', 'Lancia'], ['balestra', 'Balestra'], ['armatura_cuoio', 'Armatura di cuoio'],
   ['giaco_maglia', 'Maglia di ferro'], ['armatura_piastre', 'Armatura di piastre'], ['bacchetta', 'Bacchetta'], ['amuleto', 'Amuleto'], ['anello', 'Anello'],
   ['faretra', 'Faretra'], ['torcia', 'Torcia'],
-  ['spada', 'Spada'], ['spada_antica', 'Spada antica'], ['pugnale', 'Pugnale'], ['ascia', 'Ascia'], ['ascia_bipenne', 'Ascia bipenne'],
-  ['martello', 'Martello'], ['maglio', 'Maglio'], ['piccone', 'Piccone'], ['pala', 'Pala'], ['scudo', 'Scudo di legno'], ['scudo_ferro', 'Scudo di ferro'],
+  ['spada_antica', 'Spada antica'], ['piccone', 'Piccone'], ['pala', 'Pala'], ['scudo', 'Scudo di legno'], ['scudo_ferro', 'Scudo di ferro'],
   ['pozione_rossa', 'Pozione rossa'], ['pozione_rubino', 'Pozione scura'], ['pozione_verde', 'Pozione verde'], ['pozione_viola', 'Pozione viola'],
   ['pozione_blu', 'Pozione blu'], ['pozione_arancio', 'Pozione arancione'], ['pozione_cuore', 'Pozione a cuore'], ['fiala', 'Fiala'], ['boccette', 'Boccette'],
   ['bottiglia', 'Bottiglia'], ['bottiglia_scura', 'Bottiglia scura'], ['anfora', 'Anfora'], ['boccale', 'Boccale'], ['calice_oro', 'Calice d\'oro'], ['calice', 'Calice'],
@@ -30,7 +35,13 @@ export const GALLERIA = [
 const KEYS = new Set(GALLERIA.map(g => g[0]));
 // parole del nome → immagine (vince la prima che corrisponde)
 const PAROLE = [
-  [/tridente/i, 'tridente'], [/\barco\b/i, 'arco_lungo'], [/balestr|quadrell/i, 'balestra'], [/\blancia\b|picca|giavellott/i, 'lancia'],
+  [/spada corta/i, 'spada_corta'], [/stocco/i, 'stocco'], [/scimitarr/i, 'scimitarra'], [/spadone/i, 'spadone'],
+  [/martello da guerra/i, 'martello_guerra'], [/mazza chiodata|morning/i, 'mazza_chiodata'], [/mazzafrust/i, 'mazzafrusto'], [/\bmazza\b/i, 'mazza'],
+  [/randello pesante/i, 'randello_pesante'], [/randell/i, 'randello'], [/\bbastone\b/i, 'bastone'], [/falcett/i, 'falcetto'], [/giavellott/i, 'giavellotto'],
+  [/\bpicca\b/i, 'picca'], [/alabard/i, 'alabarda'], [/falcion/i, 'falcione'], [/lancia da cavaliere/i, 'lancia_cavaliere'], [/frusta/i, 'frusta'],
+  [/arco corto/i, 'arco_corto'], [/balestra a mano/i, 'balestra_mano'], [/balestra pesante/i, 'balestra_pesante'], [/fionda/i, 'fionda'],
+  [/cerbottana|\baghi\b/i, 'cerbottana'], [/\bdard/i, 'dardi'], [/piccone da guerra/i, 'piccone_guerra'], [/guanto chiodato|guanto d.arme/i, 'guanto_chiodato'],
+  [/tridente/i, 'tridente'], [/\barco\b/i, 'arco_lungo'], [/balestr|quadrell/i, 'balestra'], [/\blancia\b/i, 'lancia'],
   [/cuoio|armatura di pelle|imbottit/i, 'armatura_cuoio'], [/giaco|maglia|anelli\b|scaglie/i, 'giaco_maglia'],
   [/piastre|corazza|mezza armatura|strisce/i, 'armatura_piastre'],
   [/bacchetta|verga/i, 'bacchetta'], [/amuleto|simbolo sacro|emblema|reliquiario|collana|medaglion/i, 'amuleto'], [/\banell/i, 'anello'],
