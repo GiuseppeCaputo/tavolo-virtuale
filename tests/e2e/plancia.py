@@ -69,8 +69,15 @@ with sync_playwright() as p:
     B.click('#plancia [data-act="fav:res:0"]'); B.wait_for_timeout(1000); assert sheet()['res'][0]['u']==1, sheet()['res'][0]
     # zaino: pozione usata
     i=[x['n'] for x in sheet()['inv']['items']].index('Pozione di guarigione')
-    B.click('#plancia [data-act="item:%d"]'%i); B.wait_for_timeout(300); B.click('#plancia [data-act="use:%d"]'%i); B.wait_for_timeout(1500)
+    B.click('#plancia [data-act="item:%d"]'%i); B.wait_for_timeout(200); assert B.locator('#plancia .plCtx').count()==0, 'clic sinistro: niente menu'
+    B.click('#plancia [data-act="item:%d"]'%i, button='right'); B.wait_for_timeout(300); assert B.locator('#plancia .plCtx').count()==1
+    B.locator('#plancia').screenshot(path=OUT+'plancia_ctx.png'); B.click('#plancia .plCtx [data-act="use:%d"]'%i); B.wait_for_timeout(1500)
     assert sheet()['inv']['items'][i]['q']==1, sheet()['inv']['items'][i]
+    # menu: metti in una casella
+    k=[x['n'] for x in sheet()['inv']['items']].index('Zaino')
+    B.click('#plancia [data-act="item:%d"]'%k, button='right'); B.wait_for_timeout(200); B.click('#plancia .plCtx [data-act=ctxSlots]'); B.wait_for_timeout(200)
+    B.click('#plancia .plCtx [data-act="eq:mantello:%d"]'%k); B.wait_for_timeout(800); assert sheet()['hud']['eq']['mantello']=='Zaino' and B.locator('#plancia .plCtx').count()==0
+    B.click('#plancia [data-act="item:%d"]'%k, button='right'); B.wait_for_timeout(200); B.keyboard.press('Escape'); B.wait_for_timeout(200); assert B.locator('#plancia .plCtx').count()==0
     # PF temporanei e danni
     B.click('#plancia [data-act=thp]'); B.fill('#plancia .plThpIn','5'); B.click('#plancia [data-act=thpOk]'); B.wait_for_timeout(800)
     B.click('#plancia [data-act="hp:-1"]'); B.wait_for_timeout(1000); assert sheet()['thp']==4, sheet().get('thp')
@@ -98,12 +105,12 @@ with sync_playwright() as p:
     assert B.locator('#plancia .plStrip [data-act=sheet]').count()==1
     # immagine scelta dalla galleria
     j=[x['n'] for x in its].index('Corda')
-    B.click('#plancia [data-act="item:%d"]'%j); B.wait_for_timeout(200); B.click('#plancia [data-act="img:%d"]'%j); B.wait_for_timeout(300)
+    B.click('#plancia [data-act="item:%d"]'%j, button='right'); B.wait_for_timeout(200); B.click('#plancia .plCtx [data-act="img:%d"]'%j); B.wait_for_timeout(300)
     assert B.is_visible('.oiBox .oiGrid'); B.click('.oiBox [data-oi="k:teschio"]'); B.wait_for_timeout(900)
     assert sheet()['inv']['items'][j].get('ik')=='teschio', sheet()['inv']['items'][j]
     assert 'teschio' in B.get_attribute('#plancia [data-act="item:%d"] img'%j,'src')
     # immagine propria: file caricato e ritagliato quadrato
-    B.click('#plancia [data-act="item:%d"]'%j); B.wait_for_timeout(200); B.click('#plancia [data-act="img:%d"]'%j); B.wait_for_timeout(300)
+    B.click('#plancia [data-act="item:%d"]'%j, button='right'); B.wait_for_timeout(200); B.click('#plancia .plCtx [data-act="img:%d"]'%j); B.wait_for_timeout(300)
     B.set_input_files('.oiBox .oiFile', ROOT+'/public/modelli/oggetti/forziere.webp'); B.wait_for_timeout(700)
     assert B.is_visible('#cropBox'); B.click('#cropOk'); B.wait_for_timeout(1500)
     it=sheet()['inv']['items'][j]; print('immagine propria:',it.get('imgPath')); assert it.get('img','').startswith('data:') and '/tokens/u_' in it.get('imgPath','') and not it.get('ik'), it
