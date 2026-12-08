@@ -9,12 +9,17 @@ def routes(pg):
 with sync_playwright() as p:
     b=p.chromium.launch(**CHROME); pg=b.new_page(); errs=[]; pg.on('pageerror',lambda e:errs.append(str(e))); routes(pg)
     pg.goto('http://localhost:8123/'); pg.wait_for_timeout(800)
-    print('versione mostrata:',pg.evaluate("[...document.body.children].filter(e=>e.textContent.startsWith('v ')).map(e=>e.textContent)"))
+    mostrata=pg.evaluate("[...document.body.children].filter(e=>e.textContent.startsWith('v ')).map(e=>e.textContent)"); print('versione mostrata:',mostrata)
+    import json as _j, re as _re
+    pub=_j.load(open(PUB+'version.json'))['v']; js=_re.search(r"VERSION = '([^']+)'", open(PUB+'js/versione.js').read())
+    assert js and js.group(1)==pub, ('versione.js e version.json diversi o vuoti', pub, js and js.group(1))
+    assert mostrata==['v '+pub], mostrata
     print('avviso prima:',pg.evaluate("document.body.innerText.includes('aggiornamento')"))
     orig=open(PUB+'version.json').read()                       # alla fine si rimette com'era
     open(PUB+'version.json','w').write('{ "v": "2099-01-01.1" }\n')
     pg.evaluate("document.dispatchEvent(new Event('visibilitychange'))"); pg.wait_for_timeout(800)
-    print('avviso dopo una nuova pubblicazione:',pg.evaluate("[...document.body.children].filter(e=>e.textContent.includes('aggiornamento')).map(e=>e.innerText)"))
+    avv=pg.evaluate("[...document.body.children].filter(e=>e.textContent.includes('aggiornamento')).map(e=>e.innerText)"); print('avviso dopo una nuova pubblicazione:',avv)
+    assert avv and 'Ricarica' in avv[0], avv
     pg.screenshot(path=OUT+'ver.png')
     open(PUB+'version.json','w').write(orig)
     print('errori',errs); b.close()
