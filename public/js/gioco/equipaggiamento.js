@@ -8,6 +8,27 @@ import * as R from './regole.js';
 import { W, touch, render } from './scheda.js';
 
 const EQ = { armi: null, armature: null, oggetti: null, dotazioni: null, fonte: '', err: '', loading: null };
+// oggetti magici (data/oggetti_magici_it.json): si caricano quando servono (filtro «Oggetti magici» o ricerca)
+const MAG = { list: null, err: '', loading: null };
+function loadMagic() {
+  if (MAG.list || MAG.loading) return MAG.loading;
+  MAG.loading = fetch('data/oggetti_magici_it.json').then(r => { if (!r.ok) throw new Error('oggetti_magici_it.json non trovato'); return r.json(); })
+    .then(j => { MAG.list = j.oggetti; }).catch(e => { MAG.err = e.message; MAG.loading = null; })
+    .then(() => {
+      if (!W.s) return;
+      const a = document.activeElement, typing = a && a.classList.contains('shICatQ'), pos = typing ? a.selectionStart : 0;
+      render();
+      if (typing) { const n = document.querySelector('#shWin .shICatQ'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } }   // si stava scrivendo: il cursore resta lì
+    });
+  return MAG.loading;
+}
+export const RARITA = { comune: '#b9b2a6', 'non comune': '#6fbf73', raro: '#5b9bd5', 'molto raro': '#b07ce0', leggendario: '#e8973c', artefatto: '#e05a4f', variabile: '#d9b56a' };
+// immagine di base per un oggetto magico (cat: le parole del nome vengono prima): tipo e sottotipo del manuale
+function magicBase(o) {
+  if (o.tipo === 'Arma') return /qualsiasi|munizione/i.test(o.sub) ? (/munizion/i.test(o.sub) ? 'frecce' : 'spada lunga') : o.sub.split(/,| o /)[0];
+  if (o.tipo === 'Armatura') return /scudo/i.test(o.sub) ? 'scudo' : /^(leggera|media)/i.test(o.sub) ? 'armatura a piastre' : o.sub.split(/,| o /)[0];
+  return { Anello: 'anello', Bacchetta: 'bacchetta', Bastone: 'bastone arcano', Verga: 'verga', Pozione: 'pozione', Pergamena: 'pergamena magica' }[o.tipo] || '';
+}
 export function loadEquip() {
   if (EQ.armi || EQ.loading) return EQ.loading;
   EQ.loading = fetch('data/equipaggiamento_it.json').then(r => { if (!r.ok) throw new Error('equipaggiamento_it.json non trovato'); return r.json(); })
@@ -79,17 +100,24 @@ export const strengthShort = s => armorWorn(s) && s.ac.forReq > 0 && R.score(s, 
 
 /* ---------- catalogo dello zaino ---------- */
 const IFILTRI = [['', 'Tutto'], ['avventura', 'Equipaggiamento d\'avventura'], ['dotazioni', 'Dotazioni'], ['strumenti', 'Strumenti'], ['focus', 'Focus e simboli sacri'],
-  ['munizioni', 'Munizioni'], ['armi', 'Armi'], ['armature', 'Armature e scudo']];
+  ['munizioni', 'Munizioni'], ['armi', 'Armi'], ['armature', 'Armature e scudo'], ['magici', 'Oggetti magici']];
 function itemList() {
   return [].concat(
     EQ.oggetti.map(o => ({ n: o.n, w: o.peso, costo: o.costo, cat: o.cat })),
     EQ.dotazioni.map(d => ({ n: d.n, costo: d.costo, cat: 'dotazioni', items: d.items, w: d.items.reduce((t, [n, q]) => t + q * ((EQ.oggetti.find(o => o.n === n) || {}).peso || 0), 0) })),
     EQ.armi.map(a => ({ n: a.n, w: kg(a.peso), costo: a.costo, cat: 'armi' })),
-    EQ.armature.map(a => ({ n: a.n, w: kg(a.peso), costo: a.costo, cat: 'armature' })));
+    EQ.armature.map(a => ({ n: a.n, w: kg(a.peso), costo: a.costo, cat: 'armature' })),
+    (MAG.list || []).map(o => ({ n: o.n, cat: 'magici', mag: o })));
 }
+const magRow = o => { const m = o.mag;
+  return '<li class="shCatMag"><div><b>' + esc(o.n) + '</b><span class="small"><span style="color:' + (RARITA[m.rar] || '#ccc') + '">' + esc(m.rarTxt || m.rar) + '</span>' +
+    '<span class="muted"> · ' + esc(m.tipo + (m.sub ? ' (' + m.sub + ')' : '')) + (m.sint ? ' · richiede sintonia' + (m.sintCon ? ' ' + m.sintCon : '') : '') + '</span></span>' +
+    '<details class="shCatD"><summary class="small">Descrizione</summary><p class="small">' + esc(m.d).replace(/\n/g, '<br>') + '</p></details></div>' +
+    '<button class="btn small pri" data-madd="' + esc(o.n) + '">Aggiungi</button></li>'; };
 export function itemCatalogHTML() {
   const f = W.icat;
   if (!EQ.armi) { loadEquip(); return '<div class="shCat"><p class="small muted">' + (EQ.err ? 'Catalogo non disponibile: ' + esc(EQ.err) : 'Carico il catalogo…') + '</p></div>'; }
+  if ((f.f === 'magici' || f.q.trim()) && !MAG.list && !MAG.err) loadMagic();
   const q = f.q.trim().toLowerCase();
   const hits = itemList().filter(o => (!q || o.n.toLowerCase().includes(q)) && (!f.f || o.cat === f.f)).sort((a, b) => a.n.localeCompare(b.n, 'it'));
   const row = o => '<li><div><b>' + esc(o.n) + '</b><span class="small muted">' + esc([o.w ? R.fmtKg(o.w) + ' kg' : '—', o.costo, o.items ? o.items.map(([n, k]) => (k > 1 ? k + ' ' : '') + n.toLowerCase()).join(', ') : ''].filter(Boolean).join(' · ')) + '</span></div>' +
@@ -97,7 +125,7 @@ export function itemCatalogHTML() {
   return '<div class="shCat"><div class="shRowF"><input class="shICatQ" placeholder="Cerca un oggetto…" value="' + esc(f.q) + '">' +
     '<select class="shICatF">' + IFILTRI.map(([k, l]) => '<option value="' + k + '"' + (k === f.f ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></div>' +
     '<p class="small muted">' + hits.length + (hits.length === 1 ? ' oggetto' : ' oggetti') + (hits.length > 60 ? ' · ne mostro 60, restringi la ricerca' : '') + '</p>' +
-    '<ul class="shCatList">' + hits.slice(0, 60).map(row).join('') + '</ul><p class="shCatFonte small muted">' + esc(EQ.fonte) + '</p></div>';
+    '<ul class="shCatList">' + hits.slice(0, 60).map(o => o.mag ? magRow(o) : row(o)).join('') + '</ul>' + (f.f === 'magici' && !MAG.list ? '<p class="small muted">' + (MAG.err ? 'Oggetti magici non disponibili: ' + esc(MAG.err) : 'Carico gli oggetti magici…') + '</p>' : '') + '<p class="shCatFonte small muted">' + esc(EQ.fonte) + '</p></div>';
 }
 
 export function wireEquip(win) {
@@ -112,6 +140,12 @@ export function wireEquip(win) {
     if (o.items) o.items.forEach(([n, q]) => addToBag(n, (EQ.oggetti.find(z => z.n === n) || {}).peso || 0, q, o.n));   // dotazione: i singoli oggetti, nel suo gruppo
     else addToBag(o.n, o.w || 0);
     touch(); render(); toast(o.n + ' nello zaino');
+  });
+  win.querySelectorAll('[data-madd]').forEach(x => x.onclick = () => {
+    const o = (MAG.list || []).find(z => z.n === x.dataset.madd); if (!o) return;
+    const base = magicBase(o), arm = EQ.armature.find(a => a.n.toLowerCase() === base.toLowerCase()), wpn = EQ.armi.find(a => a.n.toLowerCase() === base.toLowerCase());
+    W.s.inv.items.push({ n: o.n, q: 1, w: arm ? kg(arm.peso) : wpn ? kg(wpn.peso) : 0, att: false, note: o.sint ? 'Richiede sintonia' : '', g: '', cat: base, mag: 1, rar: o.rar, d: o.d });
+    touch(); render(); toast(o.n + ' nello zaino' + (o.sint ? ' (per usarlo serve la sintonia: ✦)' : ''));
   });
   const b = win.querySelector('#shWCatBtn');
   if (b) b.onclick = () => { W.wcat.open = !W.wcat.open; render(); };

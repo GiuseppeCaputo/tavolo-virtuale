@@ -116,6 +116,11 @@ FOCUS = [('Bacchetta (focus arcano)', .5, '10 mo'), ('Bastone (focus arcano)', 2
 MUNIZIONI = [('Aghi', 50, .5, '1 mo'), ('Frecce', 20, .5, '1 mo'), ('Proiettili per armi da fuoco', 10, 1, '3 mo'),
              ('Proiettili da fionda', 20, .75, '4 mr'), ('Quadrelli', 20, .75, '1 mo')]
 # contenuto delle dotazioni (testo delle voci «Dotazione da…» a pagina 109), con i nomi della tabella
+# strumenti con varianti (giochi e strumenti musicali) e trucchi per il camuffamento: nel PDF sono testo, non tabella
+VARIANTI = [('Dadi', 0, '1 ma'), ('Scacchi dei draghi', 0, '1 mo'), ('Carte da gioco', 0, '5 ma'), ('Tre draghi al buio', 0, '1 mo'),
+            ('Cornamusa', 3, '30 mo'), ('Tamburo', 1.5, '6 mo'), ('Dulcimer', 5, '25 mo'), ('Flauto', .5, '2 mo'), ('Corno', 1, '3 mo'),
+            ('Liuto', 1, '35 mo'), ('Lira', 1, '30 mo'), ('Flauto di pan', 1, '12 mo'), ('Ciaramella', .5, '2 mo'), ('Viola', .5, '30 mo'),
+            ('Trucchi per il camuffamento', 1.5, '25 mo')]
 DOTAZIONI = {
     'Dotazione da avventuriero': [('Zaino', 1), ('Triboli', 1), ('Piede di porco', 1), ('Olio', 2), ('Razioni', 10), ('Corda', 1), ('Acciarino e pietra focaia', 1), ('Torcia', 10), ('Otre', 1)],
     'Dotazione da diplomatico': [('Forziere', 1), ('Abiti eleganti', 1), ('Inchiostro', 1), ('Pennino', 5), ('Lampada', 1), ('Custodia per mappe o pergamene', 2), ('Olio', 4), ('Carta', 5), ('Pergamena', 5), ('Profumo', 1), ('Acciarino e pietra focaia', 1)],
@@ -150,7 +155,8 @@ def main():
     righe = testo(pdf).splitlines()
     a, b = armi(righe), armature(righe)
     ogg = avventura(pdf) + [{'n': n, 'peso': w, 'costo': c, 'cat': 'focus'} for n, w, c in FOCUS] + \
-        [{'n': '%s (%d)' % (n, q), 'peso': w, 'costo': c, 'cat': 'munizioni'} for n, q, w, c in MUNIZIONI] + strumenti(pdf)
+        [{'n': '%s (%d)' % (n, q), 'peso': w, 'costo': c, 'cat': 'munizioni'} for n, q, w, c in MUNIZIONI] + strumenti(pdf) + \
+        [{'n': n, 'peso': w, 'costo': c, 'cat': 'strumenti'} for n, w, c in VARIANTI]
     ogg.sort(key=lambda o: o['n'].lower())
     nomi = {o['n'] for o in ogg}
     for d, items in DOTAZIONI.items():

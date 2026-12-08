@@ -747,6 +747,12 @@
 "cat": "avventura"
 },
 {
+"n": "Carte da gioco",
+"peso": 0,
+"costo": "5 ma",
+"cat": "strumenti"
+},
+{
 "n": "Catena",
 "peso": 5.0,
 "costo": "5 mo",
@@ -759,6 +765,12 @@
 "cat": "avventura"
 },
 {
+"n": "Ciaramella",
+"peso": 0.5,
+"costo": "2 mo",
+"cat": "strumenti"
+},
+{
 "n": "Coperta",
 "peso": 1.5,
 "costo": "5 ma",
@@ -769,6 +781,18 @@
 "peso": 2.5,
 "costo": "1 mo",
 "cat": "avventura"
+},
+{
+"n": "Cornamusa",
+"peso": 3,
+"costo": "30 mo",
+"cat": "strumenti"
+},
+{
+"n": "Corno",
+"peso": 1,
+"costo": "3 mo",
+"cat": "strumenti"
 },
 {
 "n": "Costume",
@@ -795,6 +819,18 @@
 "cat": "avventura"
 },
 {
+"n": "Dadi",
+"peso": 0,
+"costo": "1 ma",
+"cat": "strumenti"
+},
+{
+"n": "Dulcimer",
+"peso": 5,
+"costo": "25 mo",
+"cat": "strumenti"
+},
+{
 "n": "Emblema (simbolo sacro)",
 "peso": 0,
 "costo": "5 mo",
@@ -817,6 +853,18 @@
 "peso": 0,
 "costo": "5 mr",
 "cat": "avventura"
+},
+{
+"n": "Flauto",
+"peso": 0.5,
+"costo": "2 mo",
+"cat": "strumenti"
+},
+{
+"n": "Flauto di pan",
+"peso": 1,
+"costo": "12 mo",
+"cat": "strumenti"
 },
 {
 "n": "Forziere",
@@ -877,6 +925,18 @@
 "peso": 2.5,
 "costo": "25 mo",
 "cat": "avventura"
+},
+{
+"n": "Lira",
+"peso": 1,
+"costo": "30 mo",
+"cat": "strumenti"
+},
+{
+"n": "Liuto",
+"peso": 1,
+"costo": "35 mo",
+"cat": "strumenti"
 },
 {
 "n": "Manette",
@@ -1009,6 +1069,12 @@
 "peso": 0.25,
 "costo": "1 mr",
 "cat": "avventura"
+},
+{
+"n": "Scacchi dei draghi",
+"peso": 0,
+"costo": "1 mo",
+"cat": "strumenti"
 },
 {
 "n": "Scala a pioli",
@@ -1167,6 +1233,12 @@
 "cat": "avventura"
 },
 {
+"n": "Tamburo",
+"peso": 1.5,
+"costo": "6 mo",
+"cat": "strumenti"
+},
+{
 "n": "Tenda",
 "peso": 10.0,
 "costo": "2 mo",
@@ -1179,10 +1251,22 @@
 "cat": "avventura"
 },
 {
+"n": "Tre draghi al buio",
+"peso": 0,
+"costo": "1 mo",
+"cat": "strumenti"
+},
+{
 "n": "Triboli",
 "peso": 1.0,
 "costo": "1 mo",
 "cat": "avventura"
+},
+{
+"n": "Trucchi per il camuffamento",
+"peso": 1.5,
+"costo": "25 mo",
+"cat": "strumenti"
 },
 {
 "n": "Tunica",
@@ -1207,6 +1291,12 @@
 "peso": 1,
 "costo": "10 mo",
 "cat": "focus"
+},
+{
+"n": "Viola",
+"peso": 0.5,
+"costo": "30 mo",
+"cat": "strumenti"
 },
 {
 "n": "Zaino",

@@ -10,7 +10,7 @@ import { $, S, isGm, hooks, on, toast, errMsg, esc } from './stato.js';
 import * as R from './regole.js';
 import { fill, sheetRef, restSheet } from './scheda.js';
 import { spellFormula } from './incantesimi.js';
-import { stealthDis } from './equipaggiamento.js';
+import { stealthDis, RARITA } from './equipaggiamento.js';
 import { itemIcon, itemPic, pickItemImage, applyPick } from './oggettiimg.js';
 
 const box = $('plancia');
@@ -255,7 +255,8 @@ function menuHTML() {
     inner = '<b class="small">' + esc(it.n) + (num(it.q) > 1 ? ' ×' + num(it.q) : '') + '</b><button class="btn small pri" data-act="use:' + m.i + '"' + (num(it.q) > 0 ? '' : ' disabled') + '>Usa</button>' +
       '<button class="btn small" data-act="favT:item:' + m.i + '">' + (fav ? '★ Nella barra' : '☆ Barra rapida') + '</button>' +
       '<button class="btn small" data-act="img:' + m.i + '">Immagine…</button>' +
-      '<select class="plSlotSel" data-i="' + m.i + '"><option value="">Metti in una casella…</option>' + SLOTS.map(([k, l]) => '<option value="' + k + '">' + l + (h.eq[k] ? ' (ora: ' + esc(h.eq[k]) + ')' : '') + '</option>').join('') + '</select>';
+      '<select class="plSlotSel" data-i="' + m.i + '"><option value="">Metti in una casella…</option>' + SLOTS.map(([k, l]) => '<option value="' + k + '">' + l + (h.eq[k] ? ' (ora: ' + esc(h.eq[k]) + ')' : '') + '</option>').join('') + '</select>' +
+      (it.d ? '<div class="plMenuD">' + (it.rar ? '<b style="color:' + (RARITA[it.rar] || 'inherit') + '">' + esc(it.rar) + '</b>' + (it.note ? ' · ' + esc(it.note) : '') + '<br>' : '') + esc(it.d).replace(/\n/g, '<br>') + '</div>' : '');
   }
   return '<div class="plMenuInline">' + inner + '<button class="btn small" data-act="close" aria-label="Chiudi">✕</button></div>';
 }

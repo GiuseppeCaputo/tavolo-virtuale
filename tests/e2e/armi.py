@@ -113,6 +113,21 @@ with sync_playwright() as p:
     assert B.evaluate("document.querySelector('#shWin details.shInvGrp').open"), 'gruppo richiuso'
     assert 'Note di campagna' not in B.inner_text('#shWin .shBody')
     B.click('#shWin [data-mode=edit]'); B.wait_for_timeout(300)
+    # oggetti magici e strumenti musicali dal catalogo
+    B.fill('#shWin .shICatQ',''); B.select_option('#shWin .shICatF','magici'); B.wait_for_timeout(1500)
+    n_mag=B.locator('#shWin [data-madd]').count(); print('oggetti magici mostrati:',n_mag); assert n_mag==60
+    B.locator('#shWin .shCatD >> nth=0').click(); B.wait_for_timeout(200); B.locator('#shWin .shCat:has(.shICatQ)').screenshot(path=OUT+'zaino_magici.png')
+    B.fill('#shWin .shICatQ','anello di protezione'); B.wait_for_timeout(400); B.click('#shWin [data-madd="Anello di protezione"]'); B.wait_for_timeout(300)
+    B.select_option('#shWin .shICatF',''); B.fill('#shWin .shICatQ','liuto'); B.wait_for_timeout(400); B.click('#shWin [data-iadd="Liuto"]'); B.wait_for_timeout(1200)
+    it=[x for x in sheet()['inv']['items'] if x['n']=='Anello di protezione'][0]; print('anello:',{k:it[k] for k in ('rar','cat','note','mag')})
+    assert it['rar']=='raro' and it['mag']==1 and it['cat']=='anello' and 'Classe Armatura' in it['d'] and it['note']=='Richiede sintonia'
+    assert any(x['n']=='Liuto' and x['w']==1 for x in sheet()['inv']['items'])
+    B.click('#shWin [data-mode=play]'); B.wait_for_timeout(300)
+    i_an=[x['n'] for x in sheet()['inv']['items']].index('Anello di protezione')
+    B.click('#shWin [data-info="%d"]'%i_an); B.wait_for_timeout(300)
+    assert '+1 alla Classe' in B.inner_text('#shWin .shItemD'), 'descrizione'
+    assert 'anello.webp' in B.get_attribute('#shWin .shItem:has-text("Anello di protezione") img','src')
+    B.click('#shWin [data-mode=edit]'); B.wait_for_timeout(300)
     # padronanze delle vecchie schede: nomi ufficiali
     print('campi mast:',B.evaluate("[...document.querySelectorAll('#shWin [data-k$=\".mast\"]')].map(e=>e.dataset.k+'='+e.value)"))
     fillk(B,'atk.0.mast','Ribaltare'); B.click('#shWin [data-mode=play]'); B.wait_for_timeout(400)

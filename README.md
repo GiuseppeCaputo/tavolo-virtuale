@@ -17,8 +17,10 @@ public/                  le pagine pubblicate su Firebase Hosting
     bestiario_it.json    le 341 creature dell'SRD 5.2 in italiano (licenza CC BY 4.0, attribuzione nella scheda Bestiario)
     incantesimi_it.json  i 339 incantesimi dell'SRD 5.2.1 in italiano (CC BY 4.0, attribuzione nel catalogo della scheda;
                          si rigenera dal PDF con strumenti/incantesimi/estrai.py)
-    equipaggiamento_it.json  armi (38), armature (13), equipaggiamento (108 oggetti) e dotazioni (7) dell'SRD 5.2.1
-                             (CC BY 4.0; strumenti/equipaggiamento/estrai.py)
+    equipaggiamento_it.json  armi (38), armature (13), equipaggiamento (123 oggetti, con strumenti musicali e giochi)
+                             e dotazioni (7) dell'SRD 5.2.1 (CC BY 4.0; strumenti/equipaggiamento/estrai.py)
+    oggetti_magici_it.json   i 253 oggetti magici dell'SRD 5.2.1 con tipo, rarità, sintonia e descrizione
+                             (CC BY 4.0; strumenti/oggetti_magici/estrai.py)
   js/
     firebase.js          collegamento a Firebase (configurazione pubblica)
     versione.js          numero di versione e avviso «È disponibile un aggiornamento»

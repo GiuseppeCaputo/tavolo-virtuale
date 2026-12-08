@@ -116,6 +116,8 @@ export function itemImg(it) {
   if (!it) return '';
   if (it.img) return it.img;
   if (it.ik) return keyUrl(it.ik);
+  // oggetti magici: per bastoni, verghe, bacchette e anelli conta il tipo («Bastone dei boschi» non è un bastone ferrato)
+  if (it.mag && /^(bastone arcano|verga|bacchetta|anello)$/.test(it.cat || '')) return keyUrl(autoKey(it.cat));
   return keyUrl(autoKey(it.n) || autoKey(it.cat));
 }
 

@@ -11,10 +11,10 @@ import * as R from './regole.js';
 import { cleanDs } from './tirimorte.js';
 import { slotsHTML, hasSpells, spellPage, spellFormula, castSpell, wireCatalog } from './incantesimi.js';
 import { itemPic, pickItemImage, applyPick } from './oggettiimg.js';
-import { weaponCatalogHTML, armorSelectHTML, itemCatalogHTML, wireEquip, armorWorn, stealthDis, strengthShort } from './equipaggiamento.js';
+import { RARITA, weaponCatalogHTML, armorSelectHTML, itemCatalogHTML, wireEquip, armorWorn, stealthDis, strengthShort } from './equipaggiamento.js';
 
 const win = $('shWin');
-export const W = { id: null, s: null, unsub: null, mode: 'play', tab: 'main', adv: 0, saveT: 0, dirty: false, remote: null, lvSel: {}, spOpen: {}, spf: { q: '', prep: false }, cat: { open: false, q: '', cl: null, lv: '' }, wcat: { open: false, q: '', f: '' }, icat: { open: false, q: '', f: '' }, invOpen: {} };
+export const W = { id: null, s: null, unsub: null, mode: 'play', tab: 'main', adv: 0, saveT: 0, dirty: false, remote: null, lvSel: {}, spOpen: {}, spf: { q: '', prep: false }, cat: { open: false, q: '', cl: null, lv: '' }, wcat: { open: false, q: '', f: '' }, icat: { open: false, q: '', f: '' }, invOpen: {}, invInfo: {} };
 // dove sta la scheda: nell'account del giocatore se la pedina è collegata a un suo personaggio (t.char = { u, c }),
 // altrimenti nel tavolo (tables/{tid}/sheets/{pedina})
 const ref = id => doc(db, 'tables', tid, 'sheets', id);
@@ -506,8 +506,11 @@ function invList() {
       '<button class="btn shDel" data-del="inv.items.' + i + '" title="Togli">✕</button></div>' +
       '<div class="shInvL2">' + inp(p + 'note', { max: 80, ph: 'Note' }) + inp(p + 'g', { max: 40, ph: 'Gruppo / contenitore', list: 'shInvGroups', rerender: true }) + '</div></div>';
     const w = (Number(it.w) || 0) * Math.max(1, num(it.q));
-    return '<div class="shItem"><span><span class="shItemPic">' + itemPic(it, 16) + '</span>' + (it.att ? '✦ ' : '') + esc(it.n || 'Oggetto') + (num(it.q) > 1 ? ' <b>×' + num(it.q) + '</b>' : '') + '</span><span class="small muted">' + esc(it.note || '') + '</span>' +
-      '<span class="shGrow"></span><span class="small muted">' + (w ? R.fmtKg(w) + ' kg' : '') + '</span></div>';
+    const rc = it.rar ? RARITA[it.rar] : '';
+    return '<div class="shItem"><span><span class="shItemPic">' + itemPic(it, 16) + '</span>' + (it.att ? '✦ ' : '') + '<span' + (rc ? ' style="color:' + rc + '"' : '') + '>' + esc(it.n || 'Oggetto') + '</span>' + (num(it.q) > 1 ? ' <b>×' + num(it.q) + '</b>' : '') + '</span><span class="small muted">' + esc(it.note || '') + '</span>' +
+      '<span class="shGrow"></span><span class="small muted">' + (w ? R.fmtKg(w) + ' kg' : '') + '</span>' +
+      (it.d ? '<button class="btn small shInfo" data-info="' + i + '" title="Descrizione" aria-label="Descrizione di ' + esc(it.n || 'oggetto') + '">?</button>' : '') + '</div>' +
+      (it.d && W.invInfo[i] ? '<div class="shItemD small">' + (it.rar ? '<b style="color:' + rc + '">' + esc(it.rar) + '</b> · ' : '') + esc(it.d).replace(/\n/g, '<br>') + '</div>' : '');
   };
   const loose = items.filter(([it]) => !String(it.g || '').trim());
   return (E() ? '<div class="shInvHead small muted"><span></span><span>Oggetto</span><span>Q.tà</span><span>Kg (uno)</span></div>' : '') +
@@ -603,6 +606,7 @@ win.addEventListener('click', async e => {
     if (p.join('.') === 'res' && arr[i] && arr[i].auto && !s.resOff.includes(arr[i].auto)) s.resOff.push(arr[i].auto);   // tolta a mano: non torna da sola
     arr.splice(i, 1); touch(); return render();
   }
+  if (b.dataset.info !== undefined) { W.invInfo[b.dataset.info] = !W.invInfo[b.dataset.info]; return render(); }
   if (b.dataset.invimg !== undefined) {
     const i = Number(b.dataset.invimg), it = s.inv.items[i]; if (!it) return;
     const v = await pickItemImage({ it, portrait: s.img || (t && t.img) || '', char: W.char });
