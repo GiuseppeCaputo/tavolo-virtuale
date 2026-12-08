@@ -435,9 +435,11 @@ function restInv() {
   const s = W.s, co = [['mp', 'Platino'], ['mo', 'Oro'], ['me', 'Electrum'], ['ma', 'Argento'], ['mr', 'Rame']];
   const att = s.inv.items.filter(it => it.att).length;
   return panelHead('Riposi, monete e zaino') +
-    '<div class="shRowF"><button class="btn" id="shShort">Riposo breve</button><button class="btn" id="shLong">Riposo lungo</button></div>' +
-    s.classes.map((cl, i) => '<div class="shHd">Dadi vita' + (s.classes.length > 1 ? ' (' + esc(cl.n || 'classe') + ')' : '') + ': <b>' + c('hd:' + i) + '</b>' +
-      (E() ? '' : ' <button class="btn small" data-roll="hd:' + i + '"' + (num(cl.lv) - num(cl.used) > 0 ? '' : ' disabled') + '>Spendi un dado vita</button>') + '</div>').join('') +
+    // riposi e dadi vita sulla stessa riga (un pulsante per classe se sono più d'una)
+    '<div class="shRowF"><button class="btn" id="shShort">Riposo breve</button><button class="btn" id="shLong">Riposo lungo</button>' +
+      (E() ? '' : s.classes.map((cl, i) => '<button class="btn" data-roll="hd:' + i + '"' + (num(cl.lv) - num(cl.used) > 0 ? '' : ' disabled') + '>Spendi un dado vita' +
+        (s.classes.length > 1 ? ' (' + esc(cl.n || 'classe') + ')' : '') + '</button>').join('')) + '</div>' +
+    s.classes.map((cl, i) => '<div class="shHd">Dadi vita' + (s.classes.length > 1 ? ' (' + esc(cl.n || 'classe') + ')' : '') + ': <b>' + c('hd:' + i) + '</b></div>').join('') +
     '<p class="small muted">Riposo breve: si spendono i dadi vita e tornano le cariche «riposo breve» e gli slot del patto. Riposo lungo: PF al massimo, tutti i dadi vita, slot e cariche, Indebolimento −1, tiri contro la morte azzerati.</p>' +
     '<div class="shCoins">' + co.map(([k, l]) => field(l, inp('inv.coins.' + k, { type: 'num', min: 0, rerender: true }), 'sm')).join('') + '</div>' +
     '<div class="shSub">Equipaggiamento <span class="small ' + (att > 3 ? 'warn' : 'muted') + '">sintonia ' + att + '/3</span></div>' + weightBar() +
