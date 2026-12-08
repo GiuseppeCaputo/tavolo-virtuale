@@ -1064,3 +1064,71 @@ body.pgPage{padding:0 12px 40px}
 #shWin.solo .shBody{overflow:visible}
 @media (max-width:700px){.pgImg{flex-direction:column}.pgPortrait{flex:0 0 auto;width:100%;height:260px}}
 .pgTop a.btn{color:var(--text);text-decoration:none}
+/* ---------- plancia del personaggio (plancia.js) ---------- */
+#plancia{flex:none;background:var(--panel2);border-bottom:2px solid var(--line);font-size:13px}
+#plancia.open{max-height:70vh;overflow-y:auto;border-bottom-color:var(--gold)}
+.plStrip{display:flex;gap:10px;align-items:center;padding:8px 10px}
+.plFace{width:46px;height:46px;flex:none;border-radius:50%;border:2px solid var(--gold);background:var(--bg) center/cover no-repeat;display:flex;align-items:center;justify-content:center;font-family:Cinzel,serif;font-size:18px;color:var(--gold)}
+.plMid{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.plRow1{display:flex;justify-content:space-between;align-items:baseline;gap:6px}
+.plName{font-family:Cinzel,serif;font-size:15px;color:var(--gold);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.plHp{font-size:12px;white-space:nowrap}.plTmp{color:#5b9bd5;font-weight:600}
+.plBar{height:7px;border-radius:4px;background:var(--bg);overflow:hidden;display:flex}
+.plBar i{display:block;height:100%;background:#6f9a5a}.plBar i.t{background:#5b9bd5;opacity:.75}
+.plChips{display:flex;gap:5px;flex-wrap:wrap;align-items:center}
+.plCh{font-size:11px;padding:1px 7px;border-radius:999px;border:1px solid var(--line);display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
+.plDm{width:8px;height:8px;transform:rotate(45deg);border-radius:2px;background:#c9574f;display:inline-block;margin:0 1px}
+.plDm.u{background:transparent;border:1.5px solid #c9574f;box-sizing:border-box}
+.plTog{width:32px;height:32px;flex:none;align-self:flex-start;border-radius:7px;border:1px solid var(--line);background:var(--bg);color:var(--text);display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer}
+.plEmpty{padding:0 12px 10px}
+.plBody{padding:0 10px 10px;display:flex;flex-direction:column;gap:8px}
+.plSub{font-size:11px;color:var(--muted)}
+.plHpRow{display:flex;gap:5px;align-items:center}
+#plancia input.plHpIn{width:64px;padding:4px 6px}
+.plMenuInline{display:flex;gap:5px;flex-wrap:wrap;align-items:center;padding:6px;border:1px solid var(--gold);border-radius:8px;background:var(--bg)}
+#plancia .plMenuInline input{width:110px;padding:4px 6px}#plancia .plMenuInline select{max-width:100%;padding:4px}
+.plFig{position:relative;height:330px;border:1px solid var(--line);border-radius:10px;background:var(--bg);overflow:hidden}
+.plFig.small{height:200px}
+.plFig img{position:absolute;left:56px;right:56px;top:6px;bottom:6px;width:calc(100% - 112px);height:calc(100% - 12px);object-fit:contain}
+.plNoImg{position:absolute;left:60px;right:60px;top:40%;text-align:center}
+.plSlots{position:absolute;top:8px;display:flex;flex-direction:column;gap:8px}.plSlots.l{left:8px}.plSlots.r{right:8px}
+.plFig.small .plSlots{gap:2px}.plFig.small .plSlot{width:36px;height:36px}
+.plSlot{width:42px;height:42px;border-radius:7px;border:1px solid var(--line);background:var(--panel2);color:var(--muted);display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;opacity:.75}
+.plSlot.on{border-color:var(--gold);color:var(--gold);opacity:1}
+.plAc{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);width:52px;height:60px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.plAc svg{position:absolute;inset:0;width:100%;height:100%}.plAc path{fill:var(--panel2);stroke:var(--gold);stroke-width:2}
+.plAc span{position:relative;font-size:9px;color:var(--muted);margin-top:3px}.plAc b{position:relative;font-family:Cinzel,serif;font-size:19px;line-height:1}
+.plAcLine{font-size:13px}
+.plWs{display:flex;gap:6px}
+.plW{flex:1;min-width:0;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:6px;display:flex;flex-direction:column;gap:4px}
+.plW.empty{opacity:.6}.plWn{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.plWb{display:flex;gap:4px}.plWb .btn{flex:1;padding:4px 2px}
+.plH{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.plHead{display:flex;justify-content:space-between;align-items:baseline;gap:6px}
+.plTitle{font-family:Cinzel,serif;color:var(--gold)}
+.plQuick{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:5px}
+.plQ{height:54px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:2px;cursor:pointer;position:relative;min-width:0}
+.plQ .n{font-size:9.5px;line-height:1.1;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.plQ .b{font-size:10px;font-weight:600;color:var(--gold)}
+.plQ.hot{border-color:#c9574f}.plQ.hot svg{color:#e0625b}
+.plRes{display:flex;align-items:center;gap:6px;font-size:12px}.plRes>span:first-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plRes .pips{display:flex;flex-wrap:wrap;max-width:120px}
+.plSls{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11px}.plSl{display:flex;align-items:center;gap:3px}
+.plPip{width:9px;height:9px;border-radius:50%;background:#9fb2c4;display:inline-block}.plPip.u{background:transparent;border:1.5px solid #5d6b78;box-sizing:border-box}
+.plRest{display:flex;gap:5px}.plRest .btn{flex:1;padding:5px 2px}
+.plInv{height:232px;overflow-y:scroll;border:1px solid var(--line);border-radius:8px;background:#0b0a08;padding:4px;box-sizing:border-box}
+.plInv::-webkit-scrollbar{width:8px}.plInv::-webkit-scrollbar-track{background:#15120e;border-radius:4px}.plInv::-webkit-scrollbar-thumb{background:#8a6d36;border-radius:4px;border:1px solid #c9a45c}
+.plGrid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+.plCell{aspect-ratio:1;border:1px solid #2a241b;border-radius:3px;background:radial-gradient(circle at 50% 40%,#2a241b,#14110d);display:flex;align-items:center;justify-content:center;position:relative;box-sizing:border-box;padding:0;cursor:pointer;min-width:0}
+.plCell.eq{border:2px solid #4fae5a;box-shadow:inset 0 0 6px rgba(79,174,90,.35)}
+.plCell.empty{background:#100e0b;border-color:#1f1a14;cursor:default}
+.plCell .q{position:absolute;left:3px;bottom:1px;font-size:10px;font-weight:600;color:#f1ead9;text-shadow:0 0 3px #000}
+.plWt{display:flex;align-items:center;gap:10px;padding:2px 0 14px}
+.plWt .ico{color:var(--muted);display:flex}
+.plWt .bar{flex:1;position:relative;height:9px;border-radius:5px;border:1px solid var(--line);background:var(--bg)}
+.plWt .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:linear-gradient(90deg,#cdbf9f,#e6dcc4)}.plWt .bar i.over{background:#c9574f}
+.plWt .mk{position:absolute;top:-7px;margin-left:-5px;border-left:5px solid transparent;border-right:5px solid transparent;border-top:6px solid #e6dcc4}
+.plWt .v{position:absolute;top:10px;transform:translateX(-50%);font-size:11px;font-weight:600}
+.plPers .plPr{display:flex;align-items:center;gap:6px;padding:4px 6px;border:1px solid var(--line);border-radius:7px;background:var(--bg)}
+.plPr .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plStar{width:30px;height:28px;border-radius:6px;border:1px solid var(--line);background:var(--panel2);color:var(--muted);cursor:pointer;padding:0;font-size:15px}
+.plStar.on{color:#e8c25a;border-color:var(--gold)}

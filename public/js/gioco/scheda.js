@@ -18,7 +18,7 @@ export const W = { id: null, s: null, unsub: null, mode: 'play', tab: 'main', ad
 // altrimenti nel tavolo (tables/{tid}/sheets/{pedina})
 const ref = id => doc(db, 'tables', tid, 'sheets', id);
 const charRef = ch => doc(db, 'users', ch.u, 'chars', ch.c);
-const sheetRef = t => t && t.char && t.char.u && t.char.c ? charRef(t.char) : ref(t.id);
+export const sheetRef = t => t && t.char && t.char.u && t.char.c ? charRef(t.char) : ref(t.id);
 // fuori dal tavolo (pagina del personaggio) non c'è una pedina: se ne usa una finta, con i PF al massimo
 export const tok = () => W.solo ? W.fake : S.tokens.find(t => t.id === W.id);
 export const num = v => { const n = Math.round(Number(v)); return Number.isFinite(n) ? n : 0; };
@@ -27,7 +27,7 @@ export const SLV = ['Trucchetto', '1°', '2°', '3°', '4°', '5°', '6°', '7°
 
 const blank = t => R.blankSheet(t.name, t.owner);
 // completa una scheda salvata con i campi che mancano (schede vecchie o parziali)
-function fill(s, t) {
+export function fill(s, t) {
   const b = blank(t || {});
   for (const k in b) if (s[k] === undefined || s[k] === null) s[k] = b[k];
   ['ab', 'ini', 'ac', 'hp', 'prof', 'spell', 'inv'].forEach(k => { for (const j in b[k]) if (s[k][j] === undefined) s[k][j] = b[k][j]; });
@@ -672,7 +672,13 @@ async function spendHd(i, btn) {
   hooks.changeTok(t.id, { hp: Math.min(mx, num(t.hp) + Math.max(0, r.total)) });
 }
 function rest(long) {
-  const s = W.s, t = tok();
+  const f = restSheet(W.s, tok(), long);
+  if (f) hooks.changeTok(tok().id, f);
+  touch(); render();
+  toast(long ? 'Riposo lungo fatto' : 'Riposo breve: cariche e slot del patto recuperati');
+}
+// riposo sulla scheda s (anche dalla plancia): cambia la scheda e restituisce cosa cambiare sulla pedina t (o null)
+export function restSheet(s, t, long) {
   s.res.forEach(r => {
     const how = R.resRest(s, r);
     if (long ? how !== '' : how === 'short') r.u = 0;
@@ -685,12 +691,11 @@ function rest(long) {
     s.classes.forEach(cl => { cl.used = 0; });
     s.conc = ''; s.thp = 0;
     const f = { hp: R.hpMax(s), ds: { s: 0, f: 0 } };
-    const cd = Object.assign({}, t.conds || {});
+    const cd = Object.assign({}, (t && t.conds) || {});
     if (cd.indebolimento) { if (cd.indebolimento > 1) cd.indebolimento--; else delete cd.indebolimento; f.conds = cd; }
-    hooks.changeTok(t.id, f);
+    return t ? f : null;
   }
-  touch(); render();
-  toast(long ? 'Riposo lungo fatto' : 'Riposo breve: cariche e slot del patto recuperati');
+  return null;
 }
 
 /* ---------- aggiornamenti dalla pedina ---------- */

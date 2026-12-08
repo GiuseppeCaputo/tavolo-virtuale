@@ -65,10 +65,10 @@ function concBox() {
       : '<span class="small muted">nessun incantesimo attivo</span>') + '</div>';
 }
 // formula del tiro dell'incantesimo al livello dello slot (e trucchetti che crescono ai livelli 5, 11 e 17)
-export function spellFormula(sp, lv, crit) {
+export function spellFormula(sp, lv, crit, sh = W.s) {
   let f = String(sp.f || '').replace(/\s+/g, '').toLowerCase();
   if (!f) return '';
-  if (num(sp.lv) === 0 && sp.scale !== false) { const L = R.level(W.s), k = 1 + (L >= 5) + (L >= 11) + (L >= 17); f = f.replace(/^(\d*)d(\d+)/, (m, n, d) => (k * (Number(n) || 1)) + 'd' + d); }
+  if (num(sp.lv) === 0 && sp.scale !== false) { const L = R.level(sh), k = 1 + (L >= 5) + (L >= 11) + (L >= 17); f = f.replace(/^(\d*)d(\d+)/, (m, n, d) => (k * (Number(n) || 1)) + 'd' + d); }
   const up = String(sp.up || '').replace(/\s+/g, '').toLowerCase(), extra = Math.max(0, lv - num(sp.lv));
   if (up && extra) {
     const m = up.match(/^(\d*)d(\d+)$/);
@@ -77,7 +77,7 @@ export function spellFormula(sp, lv, crit) {
       f = b && b[2] === m[2] ? ((Number(b[1]) || 1) + add) + 'd' + b[2] + b[3] : f + '+' + add + 'd' + m[2];   // 4d6 + 1d6 → 5d6
     } else if (/^\d+$/.test(up)) f += '+' + extra * Number(up);
   }
-  if (sp.addMod && W.s.spell.ab) f = R.joinFormula(f, R.mod(W.s, W.s.spell.ab));
+  if (sp.addMod && sh.spell.ab) f = R.joinFormula(f, R.mod(sh, sh.spell.ab));
   if (crit) f = f.replace(/(\d*)d(\d+)/g, (m, n, d) => (2 * (Number(n) || 1)) + 'd' + d);
   return f;
 }

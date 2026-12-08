@@ -52,6 +52,7 @@ public/                  le pagine pubblicate su Firebase Hosting
       incantesimi.js     scheda del personaggio, pagina 2: incantesimi (slot, concentrazione, lancio, danni ai livelli superiori, catalogo SRD)
       equipaggiamento.js scheda del personaggio: cataloghi SRD di armi (Attacchi), armature (Classe Armatura) e zaino
       scheda.js          scheda del personaggio (pagina 1 come la scheda ufficiale + pagina 2 Incantesimi da sfogliare; Modifica/Gioca, cariche colorate, slot, concentrazione, tiri, riposi, tema; anche in 3D)
+      plancia.js         plancia del personaggio a destra (striscia chiusa, vetrina con 9 caselle, Mischia/Distanza, rapide con «Personalizza», cariche, slot, riposi, zaino a griglia); solo giocatori
       regole.js          calcoli delle regole 2024 per la scheda (competenza, TS, abilità, CA, PF, slot, cariche delle classi, maestrie)
       pannello.js        pannello a destra allargabile (bordo sinistro)
       combattimento.js   iniziativa (anche presa dai tiri della scheda), turni e round nella finestra fluttuante

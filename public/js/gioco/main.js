@@ -25,6 +25,7 @@ import { startNotes } from './note.js';
 import './combattimento.js';
 import './righello.js';
 import './scheda.js';
+import './plancia.js';
 import './annulla.js';
 import './selezione.js';
 import { startChat } from './chat.js';
