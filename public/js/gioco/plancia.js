@@ -226,7 +226,7 @@ function body(t, s) {
   };
   o += '<div class="plWs">' + wcard('Mischia', h.mel) + wcard('Distanza', h.rng) + '</div>';
   // barra rapida
-  o += '<div class="plHead"><span class="plH">Barra rapida</span><button class="link small" data-act="pers">Personalizza</button></div><div class="plQuick">' +
+  o += '<div class="plHead"><span class="plH">Barra rapida</span><button class="plPersBtn" data-act="pers">Personalizza</button></div><div class="plQuick">' +
     (h.fav.map(k => [k, favInfo(k)]).filter(x => x[1]).map(([k, f]) => '<button class="plQ' + (f.hot ? ' hot' : '') + '" data-act="fav:' + k + '" title="' + esc(f.n) + '">' + svg(f.ic, 18) + '<span class="n">' + esc(f.n) + '</span><span class="b">' + esc(f.sub) + '</span></button>').join('') || '<span class="small muted">Nessuna scorciatoia: premi Personalizza.</span>') + '</div>';
   if (P.menu && P.menu.kind === 'fav') o += menuHTML();
   if (P.menu && P.menu.kind === 'dmg') { const sp = s.spell.list[P.menu.i], f = sp && spellFormula(sp, P.menu.lv, false, s); if (f) o += '<div class="plMenuInline"><button class="btn small pri" data-act="roll:sdmg:' + P.menu.i + ':' + P.menu.lv + '">' + (sp.heal ? 'Cura ' : 'Danni ') + esc(f) + '</button><button class="btn small" data-act="close">Chiudi</button></div>'; }
