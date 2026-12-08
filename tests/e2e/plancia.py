@@ -59,7 +59,7 @@ with sync_playwright() as p:
     B.click('#shWin #shX'); B.wait_for_timeout(500)
     st=B.inner_text('#plancia .plStrip').replace('\n',' '); print('striscia:',st); assert 'Brakkar' in st and 'CA' in st and 'liv. 7' in st and 'Ira' in st
     B.click('#plancia [data-act=toggle]'); B.wait_for_timeout(400)
-    assert B.locator('#plancia .plFig').count()==1 and B.locator('#plancia .plSlot').count()==9
+    assert B.locator('#plancia .plFig').count()==1 and B.locator('#plancia .plSlot').count()==13
     w=B.inner_text('#plancia .plWs').replace('\n',' '); print('mischia/distanza:',w); assert w.count('Tridente')==2 and 'Colpire +7' in w
     print('celle zaino:',B.locator('#plancia .plCell:not(.empty)').count()); assert B.locator('#plancia .plCell:not(.empty)').count()==11
     assert B.locator('#plancia .plCell.eq').count()>=2, 'giaco e tridente evidenziati'
@@ -87,6 +87,14 @@ with sync_playwright() as p:
     B.locator('#plancia .plFig').screenshot(path=OUT+'plancia_pop.png')
     B.locator('#plancia .plPop .plPopI:has-text("Corda")').first.click(); B.wait_for_timeout(800)
     assert sheet()['hud']['eq']['testa']=='Corda'
+    # armi in basso: Mischia e Distanza sono gli attacchi, seconda mano e munizioni oggetti dello zaino
+    assert B.locator('#plancia .plWbar .plSlot').count()==4 and B.locator('#plancia .plWbar .plAc').count()==1
+    assert B.locator('#plancia .plSlot[data-act="slot:mischia"] img').count()==1, 'tridente in Mischia'
+    B.click('#plancia [data-act="slot:mischia"]'); B.wait_for_timeout(300); assert B.locator('#plancia .plPop.b').count()==1
+    B.locator('#plancia').screenshot(path=OUT+'plancia_armi.png')
+    B.click('#plancia [data-act="wsel:mel:-1"]'); B.wait_for_timeout(800); assert sheet()['hud']['mel']==-1 and B.locator('#plancia .plSlot[data-act="slot:mischia"].empty').count()==1
+    B.click('#plancia [data-act="slot:mischia"]'); B.wait_for_timeout(300); B.click('#plancia [data-act="wsel:mel:0"]'); B.wait_for_timeout(800); assert sheet()['hud']['mel']==0
+    B.click('#plancia [data-act="slot:cintura"]'); B.wait_for_timeout(300); assert B.locator('#plancia .plPop.r').count()==1; B.click('#plancia .plPopX'); B.wait_for_timeout(200)
     # armatura svuotata a mano: resta vuota
     B.click('#plancia [data-act="slot:armatura"]'); B.wait_for_timeout(300); B.click('#plancia [data-act="eq:armatura:-1"]'); B.wait_for_timeout(800)
     assert sheet()['hud']['eq']['armatura']=='' and B.locator('#plancia .plSlot[data-act="slot:armatura"].empty').count()==1

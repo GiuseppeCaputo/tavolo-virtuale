@@ -45,9 +45,15 @@ function watch() {
 function stop() { if (P.unsub) P.unsub(); P.unsub = null; P.s = null; P.ref = null; P.id = null; P.key = ''; P.menu = null; }
 
 /* ---------- scelte della plancia (scheda.hud) ---------- */
-const SLOT_IC = { testa: 'elmo', mantello: 'mantello', armatura: 'armatura', guanti: 'guanti', stivali: 'stivali', amuleto: 'collana', anello1: 'anello', anello2: 'anello', mano2: 'scudo' };
+const SLOT_IC = { testa: 'elmo', mantello: 'mantello', armatura: 'armatura', guanti: 'guanti', stivali: 'stivali', amuleto: 'collana', anello1: 'anello', anello2: 'anello',
+  cintura: 'cintura', mano2: 'scudo', munizioni: 'munizioni', mischia: 'mischia', distanza: 'distanza' };
+// caselle dell'equipaggiamento (scheda.hud.eq): 5 a sinistra, 4 a destra, seconda mano e munizioni in basso.
+// In basso ci sono anche Mischia e Distanza, che sono gli attacchi delle carte sotto (hud.mel e hud.rng).
 const SLOTS = [['testa', 'Testa'], ['mantello', 'Mantello'], ['armatura', 'Armatura'], ['guanti', 'Guanti'], ['stivali', 'Stivali'],
-  ['amuleto', 'Amuleto'], ['anello1', 'Anello'], ['anello2', 'Anello'], ['mano2', 'Seconda mano']];
+  ['amuleto', 'Amuleto'], ['anello1', 'Anello'], ['anello2', 'Anello'], ['cintura', 'Cintura'], ['mano2', 'Seconda mano'], ['munizioni', 'Munizioni']];
+const WSLOT = { mischia: ['mel', 'Mischia'], distanza: ['rng', 'Distanza'] };
+// DA FARE (decisione di Giuseppe, 9 dicembre): armi a due mani (seconda mano occupata) e versatili (danni a due mani
+// quando la seconda mano è vuota) — per ora la vetrina non ne tiene conto.
 function hud() {
   const s = P.s, h = Object.assign({ fav: null, mel: null, rng: null, fig: 'big', eqOn: true, resOn: true, invOn: true, eq: {} }, s.hud || {});
   h.eq = Object.assign({}, h.eq || {});
@@ -199,14 +205,23 @@ function body(t, s) {
     const img = s.img || t.img || '';
     const bg = img ? figBg(img) : '';
     o += '<div class="plFig ' + (h.fig === 'small' ? 'small' : '') + '"' + (bg ? ' style="background:' + bg + '"' : '') + '>' + (img ? '<img alt="" src="' + esc(img) + '">' : '<span class="small muted plNoImg">Carica l\'immagine dalla pagina del personaggio</span>');
+    const ac = '<div class="plAc"><svg viewBox="0 0 56 64" aria-hidden="true"><path d="M28 2 4 10v20c0 16 11 27 24 32 13-5 24-16 24-32V10z"/></svg><span>CA</span><b>' + R.acValue(s) + '</b></div>';
     if (h.eqOn) {
-      const pic = n => itemPic(s.inv.items.find(it => String(it.n).toLowerCase() === String(n).toLowerCase()) || { n }, 18);
-      const col = (list, side) => '<div class="plSlots ' + side + '">' + list.map(([k, l]) => '<button class="plSlot' + (h.eq[k] ? ' on' : ' empty') + '" data-act="slot:' + k + '" title="' + esc(l + ': ' + (h.eq[k] || 'vuota, tocca per metterci un oggetto dello zaino')) + '" aria-label="' + esc(l + ': ' + (h.eq[k] || 'vuota')) + '">' +
-        (h.eq[k] ? pic(h.eq[k]) : svg(SLOT_IC[k], 18) + '<svg class="plPlus" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>') + '</button>').join('') + '</div>';
-      o += col(SLOTS.slice(0, 5), 'l') + col(SLOTS.slice(5), 'r');
+      const inv = n => s.inv.items.find(it => String(it.n).toLowerCase() === String(n).toLowerCase());
+      const pic = n => itemPic(inv(n) || { n }, 18), plus = '<svg class="plPlus" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+      const qty = n => { const it = inv(n); return it && num(it.q) > 1 ? '<span class="q">' + num(it.q) + '</span>' : ''; };
+      const one = (k, l, big) => {
+        const w = WSLOT[k], name = w ? ((s.atk[h[w[0]]] || {}).n || '') : (h.eq[k] || '');
+        return '<button class="plSlot' + (name ? ' on' : ' empty') + (big ? ' big' : '') + '" data-act="slot:' + k + '" title="' + esc(l + ': ' + (name || (w ? 'vuota, tocca per scegliere un attacco' : 'vuota, tocca per metterci un oggetto dello zaino'))) + '" aria-label="' + esc(l + ': ' + (name || 'vuota')) + '">' +
+          (name ? pic(name) + (k === 'munizioni' || k === 'distanza' ? qty(name) : '') : svg(SLOT_IC[k], big ? 20 : 18) + plus) + '</button>';
+      };
+      const col = (list, side) => '<div class="plSlots ' + side + '">' + list.map(([k, l]) => one(k, l)).join('') + '</div>';
+      const low = (k, l) => '<div class="plWs1">' + one(k, l, true) + '<span class="plWl">' + l + '</span></div>';
+      o += col(SLOTS.slice(0, 5), 'l') + col(SLOTS.slice(5, 9), 'r') +
+        '<div class="plWbar">' + low('mischia', 'Mischia') + low('mano2', '2ª mano') + ac + low('distanza', 'Distanza') + low('munizioni', 'Munizioni') + '</div>';
       if (P.menu && P.menu.kind === 'slot') o += slotPop(s, h, P.menu.slot);
-    }
-    o += '<div class="plAc"><svg viewBox="0 0 56 64" aria-hidden="true"><path d="M28 2 4 10v20c0 16 11 27 24 32 13-5 24-16 24-32V10z"/></svg><span>CA</span><b>' + R.acValue(s) + '</b></div></div>';
+    } else o += '<div class="plWbar">' + ac + '</div>';
+    o += '</div>';
   } else o += '<div class="plAcLine">CA <b>' + R.acValue(s) + '</b></div>';
   // mischia e distanza
   const wcard = (lbl, i) => {
@@ -254,11 +269,22 @@ function menuHTML() {
 }
 // finestrella accanto alla casella toccata: gli oggetti dello zaino da metterci (con l'immagine) e «Svuota»
 function slotPop(s, h, slot) {
-  const i = SLOTS.findIndex(x => x[0] === slot); if (i < 0) return '';
-  const left = i < 5, row = left ? i : i - 5, cur = String(h.eq[slot] || '').toLowerCase(), seen = new Set();
-  const items = s.inv.items.map((it, j) => [it, j]).filter(([it]) => it.n && !seen.has(String(it.n).toLowerCase()) && seen.add(String(it.n).toLowerCase()));
-  return '<div class="plPop ' + (left ? 'l' : 'r') + '" style="top:' + (6 + row * (h.fig === 'small' ? 38 : 50)) + 'px" role="dialog" aria-label="' + esc(SLOTS[i][1]) + '">' +
-    '<div class="plPopH"><b>' + esc(SLOTS[i][1]) + '</b><button class="plPopX" data-act="close" aria-label="Chiudi">✕</button></div><div class="plPopL">' +
+  const w = WSLOT[slot], i = SLOTS.findIndex(x => x[0] === slot); if (i < 0 && !w) return '';
+  const label = w ? w[1] : SLOTS[i][1], bottom = w || slot === 'mano2' || slot === 'munizioni', right = slot === 'distanza' || slot === 'munizioni';
+  const pos = bottom ? 'b ' + (right ? 'br' : 'bl') : (i < 5 ? 'l' : 'r'), style = bottom ? '' : ' style="top:' + (6 + (i < 5 ? i : i - 5) * (h.fig === 'small' ? 38 : 50)) + 'px"';
+  let list = '', cur = '';
+  if (w) {                                     // Mischia e Distanza: gli attacchi della scheda
+    const ci = h[w[0]];
+    cur = ci >= 0 && s.atk[ci] ? 'x' : '';
+    list = s.atk.length ? s.atk.map((a, j) => '<button class="plPopI' + (j === ci ? ' on' : '') + '" data-act="wsel:' + w[0] + ':' + j + '"><span class="pic">' + itemPic(s.inv.items.find(it => String(it.n).toLowerCase() === String(a.n).toLowerCase()) || { n: a.n }, 16) + '</span><span class="n">' + esc(a.n || 'Attacco') + '</span></button>').join('')
+      : '<span class="small muted">Nessun attacco nella scheda</span>';
+    return '<div class="plPop ' + pos + '" role="dialog" aria-label="' + esc(label) + '"><div class="plPopH"><b>' + esc(label) + '</b><button class="plPopX" data-act="close" aria-label="Chiudi">✕</button></div><div class="plPopL">' + list + '</div>' +
+      (cur ? '<button class="plPopI empty" data-act="wsel:' + w[0] + ':-1"><span class="n">Svuota la casella</span></button>' : '') + '</div>';
+  }
+  cur = String(h.eq[slot] || '').toLowerCase();
+  const seen = new Set(), items = s.inv.items.map((it, j) => [it, j]).filter(([it]) => it.n && !seen.has(String(it.n).toLowerCase()) && seen.add(String(it.n).toLowerCase()));
+  return '<div class="plPop ' + pos + '"' + style + ' role="dialog" aria-label="' + esc(label) + '">' +
+    '<div class="plPopH"><b>' + esc(label) + '</b><button class="plPopX" data-act="close" aria-label="Chiudi">✕</button></div><div class="plPopL">' +
     (items.length ? items.map(([it, j]) => '<button class="plPopI' + (String(it.n).toLowerCase() === cur ? ' on' : '') + '" data-act="eq:' + slot + ':' + j + '"><span class="pic">' + itemPic(it, 16) + '</span><span class="n">' + esc(it.n) + '</span></button>').join('') : '<span class="small muted">Lo zaino è vuoto</span>') +
     '</div>' + (cur ? '<button class="plPopI empty" data-act="eq:' + slot + ':-1"><span class="n">Svuota la casella</span></button>' : '') + '</div>';
 }
@@ -346,6 +372,7 @@ if (box) {
     if (k === 'res') return useRes(Number(a));
     if (k === 'use') { P.menu = null; P.ctx = null; return useItem(Number(a)); }
     if (k === 'img') { P.ctx = null; draw(); return pickImg(Number(a)); }
+    if (k === 'wsel') { P.menu = null; return saveHud({ [a]: Number(c) }); }
     if (k === 'eq') { const it = s.inv.items[Number(c)], eq = Object.assign({}, h.eq, { [a]: Number(c) >= 0 && it ? it.n : '' }); P.menu = null; P.ctx = null; return saveHud({ eq }); }
     if (k === 'cast') return cast(Number(a), c);
     if (k === 'rest') return rest(a === '1');
