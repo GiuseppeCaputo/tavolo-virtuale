@@ -10,6 +10,7 @@ import { $, S, tid, isGm, hooks, on, toast, errMsg, esc, confirmInline, phone } 
 import * as R from './regole.js';
 import { cleanDs } from './tirimorte.js';
 import { slotsHTML, hasSpells, spellPage, spellFormula, castSpell, wireCatalog } from './incantesimi.js';
+import { itemPic, pickItemImage, applyPick } from './oggettiimg.js';
 import { weaponCatalogHTML, armorSelectHTML, itemCatalogHTML, wireEquip, armorWorn, stealthDis, strengthShort } from './equipaggiamento.js';
 
 const win = $('shWin');
@@ -500,16 +501,16 @@ function invList() {
   const kgOf = arr => arr.reduce((t, [it]) => t + (Number(it.w) || 0) * Math.max(0, num(it.q)), 0);
   const row = ([it, i]) => {
     const p = 'inv.items.' + i + '.';
-    if (E()) return '<div class="shInvRow"><div class="shInvL1">' + inp(p + 'n', { max: 60, ph: 'Oggetto' }) + inp(p + 'q', { type: 'num', min: 0, rerender: true, cls: 'q' }) +
+    if (E()) return '<div class="shInvRow"><div class="shInvL1"><button class="shInvImg" data-invimg="' + i + '" title="Immagine: tocca per cambiarla" aria-label="Cambia l\'immagine di ' + esc(it.n || 'questo oggetto') + '">' + itemPic(it, 18) + '<span class="cg">Cambia</span></button>' + inp(p + 'n', { max: 60, ph: 'Oggetto' }) + inp(p + 'q', { type: 'num', min: 0, rerender: true, cls: 'q' }) +
       inp(p + 'w', { type: 'dec', rerender: true, ph: 'kg' }) + '<label class="shChk" title="Sintonia">' + inp(p + 'att', { type: 'check', rerender: true }) + ' ✦</label>' +
       '<button class="btn shDel" data-del="inv.items.' + i + '" title="Togli">✕</button></div>' +
       '<div class="shInvL2">' + inp(p + 'note', { max: 80, ph: 'Note' }) + inp(p + 'g', { max: 40, ph: 'Gruppo / contenitore', list: 'shInvGroups', rerender: true }) + '</div></div>';
     const w = (Number(it.w) || 0) * Math.max(1, num(it.q));
-    return '<div class="shItem"><span>' + (it.att ? '✦ ' : '') + esc(it.n || 'Oggetto') + (num(it.q) > 1 ? ' <b>×' + num(it.q) + '</b>' : '') + '</span><span class="small muted">' + esc(it.note || '') + '</span>' +
+    return '<div class="shItem"><span><span class="shItemPic">' + itemPic(it, 16) + '</span>' + (it.att ? '✦ ' : '') + esc(it.n || 'Oggetto') + (num(it.q) > 1 ? ' <b>×' + num(it.q) + '</b>' : '') + '</span><span class="small muted">' + esc(it.note || '') + '</span>' +
       '<span class="shGrow"></span><span class="small muted">' + (w ? R.fmtKg(w) + ' kg' : '') + '</span></div>';
   };
   const loose = items.filter(([it]) => !String(it.g || '').trim());
-  return (E() ? '<div class="shInvHead small muted"><span>Oggetto</span><span>Q.tà</span><span>Kg (uno)</span></div>' : '') +
+  return (E() ? '<div class="shInvHead small muted"><span></span><span>Oggetto</span><span>Q.tà</span><span>Kg (uno)</span></div>' : '') +
     loose.map(row).join('') +
     groups.map(g => {
       const its = items.filter(([it]) => String(it.g || '').trim() === g), open = !!W.invOpen[g];
@@ -569,6 +570,9 @@ win.addEventListener('input', e => {
   const el = e.target;
   if (el.classList.contains('shHpIn') || el.classList.contains('shThpIn')) return;
   if (el.dataset && el.dataset.k && !el.dataset.r && el.tagName !== 'SELECT' && el.type !== 'checkbox') onEdit(el);
+  // nome di un oggetto: l'immagine indovinata si aggiorna mentre si scrive
+  const m = el.dataset && /^inv\.items\.(\d+)\.n$/.exec(el.dataset.k || '');
+  if (m) { const b = win.querySelector('.shInvImg[data-invimg="' + m[1] + '"]'), it = W.s && W.s.inv.items[m[1]]; if (b && it) b.innerHTML = itemPic(it, 18) + '<span class="cg">Cambia</span>'; }
 });
 win.addEventListener('change', e => {
   const el = e.target;
@@ -599,7 +603,13 @@ win.addEventListener('click', async e => {
     if (p.join('.') === 'res' && arr[i] && arr[i].auto && !s.resOff.includes(arr[i].auto)) s.resOff.push(arr[i].auto);   // tolta a mano: non torna da sola
     arr.splice(i, 1); touch(); return render();
   }
-  if (b.id === 'shPresets') { R.presetsFor(s).forEach(p => { s.resOff = s.resOff.filter(k => k !== p.k); }); autoPresets(); touch(); return render(); }
+  if (b.dataset.invimg !== undefined) {
+    const i = Number(b.dataset.invimg), it = s.inv.items[i]; if (!it) return;
+    const v = await pickItemImage({ it, portrait: s.img || (t && t.img) || '', char: W.char });
+    if (!v || W.s !== s || !s.inv.items[i]) return;
+    applyPick(s.inv.items[i], v, W.char); touch(); return render();
+  }
+    if (b.id === 'shPresets') { R.presetsFor(s).forEach(p => { s.resOff = s.resOff.filter(k => k !== p.k); }); autoPresets(); touch(); return render(); }
   if (b.dataset.lvl) { const cl = s.classes[0]; cl.lv = Math.max(1, Math.min(20, num(cl.lv) + Number(b.dataset.lvl))); cl.used = Math.min(num(cl.used), cl.lv); autoPresets(); touch(); return render(); }
   if (b.dataset.sv) {
     const k = b.dataset.sv, from = classSave(k);

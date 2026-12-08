@@ -5,7 +5,7 @@ import { storage, storageRef, uploadBytes, getDownloadURL, deleteObject } from '
 import { $, S, tid, isGm, toast, errMsg } from './stato.js';
 
 const CROP = 600, OUT = 256;              // canvas interno 600 px (mostrato a 300 per nitidezza); file finale 256 px
-const crop = { img: null, z: 1, cx: 0, cy: 0, drag: null, done: null };
+const crop = { img: null, z: 1, cx: 0, cy: 0, drag: null, done: null, sq: false };
 const cv = $('cropCv');
 
 const base = () => Math.min(crop.img.naturalWidth, crop.img.naturalHeight);   // lato visibile a zoom 1
@@ -19,6 +19,7 @@ function draw() {
   const x = cv.getContext('2d'), side = base() / crop.z;
   x.clearRect(0, 0, CROP, CROP);
   x.drawImage(crop.img, crop.cx - side / 2, crop.cy - side / 2, side, side, 0, 0, CROP, CROP);
+  if (crop.sq) { x.strokeStyle = '#d4a24c'; x.lineWidth = 4; x.strokeRect(2, 2, CROP - 4, CROP - 4); return; }   // oggetti: quadrato intero
   // fuori dal cerchio: velato (la pedina in 2D è rotonda)
   x.fillStyle = 'rgba(0,0,0,.55)';
   x.beginPath(); x.rect(0, 0, CROP, CROP); x.arc(CROP / 2, CROP / 2, CROP / 2 - 4, 0, Math.PI * 2, true); x.fill('evenodd');
@@ -30,16 +31,21 @@ function close(result) {
   if (done) done(result);
 }
 
-// Apre la finestra di ritaglio per il file scelto. Restituisce il JPEG ritagliato, o null se si annulla.
-export function openCrop(file) {
+// Apre la finestra di ritaglio per il file scelto (o per un'immagine già caricata: indirizzo). Restituisce il JPEG
+// ritagliato, o null se si annulla. o.square: ritaglio quadrato (immagini degli oggetti), senza il cerchio della pedina.
+export function openCrop(file, o = {}) {
   return new Promise(async res => {
     if (!file) return res(null);
-    if (!/^image\//.test(file.type)) { toast('Scegli un file immagine (jpg, png, webp)', true); return res(null); }
-    if (file.size > 25e6) { toast('Immagine troppo grande (massimo 25 MB)', true); return res(null); }
+    const remote = typeof file === 'string';
+    if (!remote && !/^image\//.test(file.type)) { toast('Scegli un file immagine (jpg, png, webp)', true); return res(null); }
+    if (!remote && file.size > 25e6) { toast('Immagine troppo grande (massimo 25 MB)', true); return res(null); }
     try {
-      const url = URL.createObjectURL(file);
-      crop.img = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ko(new Error('Immagine non leggibile')); i.src = url; });
+      const url = remote ? file : URL.createObjectURL(file);
+      crop.img = await new Promise((ok, ko) => { const i = new Image(); if (remote) i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = () => ko(new Error('Immagine non leggibile')); i.src = url; });
     } catch (er) { toast(errMsg(er), true); return res(null); }
+    crop.sq = !!o.square;
+    const hint = document.querySelector('#cropCard p');
+    if (hint) hint.textContent = crop.sq ? 'Trascina per spostare, rotellina o cursore per lo zoom. Il quadrato è ciò che si vede nello zaino.' : 'Trascina per spostare, rotellina o cursore per lo zoom. Il cerchio è ciò che si vede sulla pedina.';
     if (crop.done) crop.done(null);           // una finestra rimasta aperta si chiude
     crop.done = res; crop.z = 1; $('cropZoom').value = 1;
     crop.cx = crop.img.naturalWidth / 2;

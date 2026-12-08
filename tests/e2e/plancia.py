@@ -77,6 +77,26 @@ with sync_playwright() as p:
     # casella della vetrina
     B.click('#plancia [data-act="slot:testa"]'); B.wait_for_timeout(300); B.select_option('#plancia .plSlotPick','Corda'); B.wait_for_timeout(800)
     assert sheet()['hud']['eq']['testa']=='Corda'
+    # immagini degli oggetti (dai modelli 3D)
+    srcs=B.evaluate("[...document.querySelectorAll('#plancia .plCell img')].map(i=>i.getAttribute('src'))"); print('immagini nello zaino:',len(srcs))
+    assert any('pozione_rossa' in x for x in srcs) and any('/corda.webp' in x for x in srcs), srcs
+    its=sheet()['inv']['items']; assert its[i].get('cat')=='Pozione di guarigione', its[i]
+    assert B.locator('#plancia .plSlot[data-act="slot:testa"] img').count()==1 and B.locator('#plancia .plSlot.empty .plPlus').count()>=6
+    # barra rapida a caselle: i pallini dell'Ira sulla casella, niente riga doppia; Scheda completa in alto
+    assert B.locator('#plancia .plQ[data-act="fav:res:0"] .pp .plDm').count()>0 and B.locator('#plancia .plRes').count()==0
+    assert B.locator('#plancia .plStrip [data-act=sheet]').count()==1
+    # immagine scelta dalla galleria
+    j=[x['n'] for x in its].index('Corda')
+    B.click('#plancia [data-act="item:%d"]'%j); B.wait_for_timeout(200); B.click('#plancia [data-act="img:%d"]'%j); B.wait_for_timeout(300)
+    assert B.is_visible('.oiBox .oiGrid'); B.click('.oiBox [data-oi="k:teschio"]'); B.wait_for_timeout(900)
+    assert sheet()['inv']['items'][j].get('ik')=='teschio', sheet()['inv']['items'][j]
+    assert 'teschio' in B.get_attribute('#plancia [data-act="item:%d"] img'%j,'src')
+    # immagine propria: file caricato e ritagliato quadrato
+    B.click('#plancia [data-act="item:%d"]'%j); B.wait_for_timeout(200); B.click('#plancia [data-act="img:%d"]'%j); B.wait_for_timeout(300)
+    B.set_input_files('.oiBox .oiFile', ROOT+'/public/modelli/oggetti/forziere.webp'); B.wait_for_timeout(700)
+    assert B.is_visible('#cropBox'); B.click('#cropOk'); B.wait_for_timeout(1500)
+    it=sheet()['inv']['items'][j]; print('immagine propria:',it.get('imgPath')); assert it.get('img','').startswith('data:') and '/tokens/u_' in it.get('imgPath','') and not it.get('ik'), it
+    assert B.locator('.oiBox').count()==0
     B.locator('#plancia').screenshot(path=OUT+'plancia.png')
     # Personalizza: Atletica nella barra
     B.click('#plancia [data-act=pers]'); B.wait_for_timeout(300)
@@ -87,6 +107,15 @@ with sync_playwright() as p:
     # riposo lungo
     B.click('#plancia [data-act="rest:1"]'); B.wait_for_timeout(1200)
     assert sheet()['res'][0]['u']==0 and not sheet().get('thp')
+    # scheda: miniatura dell'oggetto che cambia mentre si scrive il nome
+    B.click('#shBtn'); B.wait_for_timeout(900)
+    if B.locator('#shWin [data-mode=edit]').count(): B.click('#shWin [data-mode=edit]'); B.wait_for_timeout(400)
+    n0=B.locator('#shWin .shInvImg').count(); B.locator('#shWin [data-add="inv.items"]').first.click(); B.wait_for_timeout(400)
+    assert B.locator('#shWin .shInvImg').count()==n0+1
+    B.locator('#shWin [data-k="inv.items.%d.n"]'%n0).fill('Pugnale avvelenato'); B.wait_for_timeout(300)
+    assert 'pugnale' in (B.get_attribute('#shWin .shInvImg[data-invimg="%d"] img'%n0,'src') or ''), 'anteprima'
+    B.locator('#shWin .shInvImg[data-invimg="%d"]'%n0).screenshot(path=OUT+'plancia_mini.png')
+    B.click('#shWin #shX'); B.wait_for_timeout(500)
     B.click('#plancia [data-act=toggle]'); B.wait_for_timeout(300); assert B.locator('#plancia .plFig').count()==0
     B.locator('#plancia').screenshot(path=OUT+'plancia_chiusa.png')
     print('errori',errs); b.close()

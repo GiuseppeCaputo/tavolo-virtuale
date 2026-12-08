@@ -11,6 +11,7 @@ import * as R from './regole.js';
 import { fill, sheetRef, restSheet } from './scheda.js';
 import { spellFormula } from './incantesimi.js';
 import { stealthDis } from './equipaggiamento.js';
+import { itemIcon, itemPic, pickItemImage, applyPick } from './oggettiimg.js';
 
 const box = $('plancia');
 const P = { id: null, key: '', ref: null, unsub: null, s: null, pers: false, menu: null };
@@ -46,7 +47,6 @@ function stop() { if (P.unsub) P.unsub(); P.unsub = null; P.s = null; P.ref = nu
 /* ---------- scelte della plancia (scheda.hud) ---------- */
 const SLOTS = [['testa', 'Testa'], ['mantello', 'Mantello'], ['armatura', 'Armatura'], ['guanti', 'Guanti'], ['stivali', 'Stivali'],
   ['amuleto', 'Amuleto'], ['anello1', 'Anello'], ['anello2', 'Anello'], ['mano2', 'Seconda mano']];
-const SLOT_IC = { testa: 'aspetto', mantello: 'aspetto', armatura: 'scudo', guanti: 'afferrato', stivali: 'sposta', amuleto: 'tesori', anello1: 'tesori', anello2: 'tesori', mano2: 'scudo' };
 function hud() {
   const s = P.s, h = Object.assign({ fav: null, mel: null, rng: null, fig: 'big', eqOn: true, resOn: true, invOn: true, eq: {} }, s.hud || {});
   h.eq = Object.assign({}, h.eq || {});
@@ -141,10 +141,10 @@ function rest(long) {
 // ogni scorciatoia: chiave → { n: nome, ic: icona, sub: testo piccolo, hot: carica (colore), act: cosa fa il clic }
 function favInfo(key) {
   const s = P.s, [k, a] = key.split(':');
-  if (k === 'res') { const r = s.res[a]; return r && { n: r.n || 'Carica', ic: 'fuoco', sub: R.resLeft(s, r) + '/' + R.resMax(s, r), hot: true }; }
+  if (k === 'res') { const r = s.res[a]; return r && { n: r.n || 'Carica', ic: 'fuoco', sub: R.resLeft(s, r) + '/' + R.resMax(s, r), hot: true, pips: [R.resLeft(s, r), R.resMax(s, r)] }; }
   if (k === 'atk') { const w = s.atk[a]; return w && { n: w.n || 'Attacco', ic: 'armi', sub: R.fmt(R.atkBonus(s, w)), menu: true }; }
   if (k === 'spell') { const sp = s.spell.list[a]; return sp && { n: sp.n || 'Incantesimo', ic: 'magia', sub: num(sp.lv) ? num(sp.lv) + '°' : 'trucch.', menu: true }; }
-  if (k === 'item') { const it = s.inv.items[a]; return it && { n: it.n || 'Oggetto', ic: itemIcon(it.n)[0], sub: '×' + num(it.q) }; }
+  if (k === 'item') { const it = s.inv.items[a]; return it && { n: it.n || 'Oggetto', ic: itemIcon(it.n)[0], pic: itemPic(it, 22), sub: '×' + num(it.q) }; }
   if (k === 'sk') { const sk = R.SKILLS.find(z => z[0] === a); return sk && { n: sk[1], ic: 'dadi', sub: R.fmt(R.skillBonus(s, a)) }; }
   if (k === 'sv') return R.ABIL_NAME[a] && { n: 'TS ' + R.ABIL.find(z => z[0] === a)[2], ic: 'scudo', sub: R.fmt(R.saveBonus(s, a)) };
   if (k === 'ini') return { n: 'Iniziativa', ic: 'combattimento', sub: R.fmt(R.initBonus(s)) };
@@ -161,22 +161,6 @@ function allFavs() {
   R.SKILLS.forEach(k => out.push(['Prove e tiri salvezza', 'sk:' + k[0]]));
   return out;
 }
-
-/* ---------- icone degli oggetti ---------- */
-const ITEM_IC = [
-  [/armatura|corazza|cotta|giaco|scudo/i, 'scudo', '#9fb2c4'],
-  [/spad|ascia|martell|mazz|pugnal|lancia|tridente|falc|frust|picc|stocco|scimitar|randell|bastone|maglio|alabard|giavell|arco|balestr|dardo|fionda|cerbottana|moschett|pistola|tridente/i, 'armi', '#cfc8bb'],
-  [/pozione|elisir/i, 'pozione', '#e0625b'], [/olio|acido|fuoco dell/i, 'pozione', '#d9a441'], [/otre|acqua|fiala|ampolla|bottiglia|brocca/i, 'pozione', '#6fa3d9'],
-  [/antitossina|veleno/i, 'veleno', '#7cc46a'], [/monet|gemma|anello|amuleto|gioiell|perla|oro\b/i, 'tesori', '#e8c25a'],
-  [/torcia|lanterna|lampada/i, 'luce', '#f0b84c'], [/candel/i, 'candela', '#efe3c0'], [/acciarino|esca/i, 'fuoco', '#f08a3c'],
-  [/razion|cibo|pane|frutta/i, 'piante', '#a7c46a'], [/zaino|sacco|borsa|forziere|cesto|barile|faretra|custodia|dotazione/i, 'contenitori', '#d4a86a'],
-  [/libro|pergamena|mappa|carta|diario|inchiostro|pennino/i, 'libri', '#c79a6a'], [/corda|catena|manette|rampino/i, 'catene', '#b9a888'],
-  [/giaciglio|coperta|tenda|tunica|abiti|costume/i, 'mobili', '#b9a888'], [/kit|guaritore|benda/i, 'cura', '#e7e2d6'],
-  [/chiave|strumenti|arnesi|scorte|utensili|attrezzi|piede di porco|serratura|martello/i, 'chiave', '#aab4bd'],
-  [/simbolo sacro|focus|bacchetta|verga|globo|cristallo|reliquiario|emblema|acqua santa/i, 'magia', '#8fb3ff'],
-  [/teschio|osso/i, 'teschio', '#e7e2d6'],
-];
-const itemIcon = n => { const m = ITEM_IC.find(([re]) => re.test(String(n || ''))); return m ? [m[1], m[2]] : ['oggetti', '#c9bca6']; };
 
 /* ---------- disegno ---------- */
 function draw() {
@@ -199,6 +183,7 @@ function strip(t, s, open) {
     '<div class="plMid"><div class="plRow1"><b class="plName">' + esc((s && s.nome) || t.name || 'Personaggio') + '</b><span class="plHp"><b>' + cur + '</b><span class="muted"> / ' + mx + '</span>' + (tmp ? ' <span class="plTmp">+' + tmp + ' temp</span>' : '') + '</span></div>' +
     '<div class="plBar"><i style="width:' + pct + '%"></i><i class="t" style="width:' + tp + '%"></i></div>' +
     '<div class="plChips">' + (s ? '<span class="plCh">CA <b>' + R.acValue(s) + '</b></span>' + pips + '<span class="plCh">liv. ' + R.level(s) + '</span>' : '<span class="plCh">scheda da compilare</span>') + '</div></div>' +
+    (open ? '<button class="plTog" data-act="sheet" title="Scheda completa" aria-label="Scheda completa">' + svg('scheda', 16) + '</button>' : '') +
     '<button class="plTog" data-act="toggle" title="' + (open ? 'Chiudi la plancia' : 'Apri la plancia') + '" aria-label="' + (open ? 'Chiudi la plancia' : 'Apri la plancia') + '"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="' + (open ? 'm6 15 6-6 6 6' : 'm6 9 6 6 6-6') + '"/></svg></button></div>';
 }
 function body(t, s) {
@@ -212,8 +197,9 @@ function body(t, s) {
     const img = s.img || t.img || '';
     o += '<div class="plFig ' + (h.fig === 'small' ? 'small' : '') + '">' + (img ? '<img alt="" src="' + esc(img) + '">' : '<span class="small muted plNoImg">Carica l\'immagine dalla pagina del personaggio</span>');
     if (h.eqOn) {
-      const col = (list, side) => '<div class="plSlots ' + side + '">' + list.map(([k, l]) => '<button class="plSlot' + (h.eq[k] ? ' on' : '') + '" data-act="slot:' + k + '" title="' + esc(l + ': ' + (h.eq[k] || 'vuota')) + '">' +
-        svg(h.eq[k] ? itemIcon(h.eq[k])[0] : SLOT_IC[k], 18) + '</button>').join('') + '</div>';
+      const pic = n => itemPic(s.inv.items.find(it => String(it.n).toLowerCase() === String(n).toLowerCase()) || { n }, 18);
+      const col = (list, side) => '<div class="plSlots ' + side + '">' + list.map(([k, l]) => '<button class="plSlot' + (h.eq[k] ? ' on' : ' empty') + '" data-act="slot:' + k + '" title="' + esc(l + ': ' + (h.eq[k] || 'vuota, tocca per metterci un oggetto dello zaino')) + '" aria-label="' + esc(l + ': ' + (h.eq[k] || 'vuota')) + '">' +
+        (h.eq[k] ? pic(h.eq[k]) : '<svg class="plPlus" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>') + '</button>').join('') + '</div>';
       o += col(SLOTS.slice(0, 5), 'l') + col(SLOTS.slice(5), 'r');
     }
     o += '<div class="plAc"><svg viewBox="0 0 56 64" aria-hidden="true"><path d="M28 2 4 10v20c0 16 11 27 24 32 13-5 24-16 24-32V10z"/></svg><span>CA</span><b>' + R.acValue(s) + '</b></div></div>';
@@ -227,21 +213,22 @@ function body(t, s) {
   o += '<div class="plWs">' + wcard('Mischia', h.mel) + wcard('Distanza', h.rng) + '</div>';
   // barra rapida
   o += '<div class="plHead"><span class="plH">Barra rapida</span><button class="plPersBtn" data-act="pers">Personalizza</button></div><div class="plQuick">' +
-    (h.fav.map(k => [k, favInfo(k)]).filter(x => x[1]).map(([k, f]) => '<button class="plQ' + (f.hot ? ' hot' : '') + '" data-act="fav:' + k + '" title="' + esc(f.n) + '">' + svg(f.ic, 18) + '<span class="n">' + esc(f.n) + '</span><span class="b">' + esc(f.sub) + '</span></button>').join('') || '<span class="small muted">Nessuna scorciatoia: premi Personalizza.</span>') + '</div>';
+    (h.fav.map(k => [k, favInfo(k)]).filter(x => x[1]).map(([k, f]) => '<button class="plQ' + (f.hot ? ' hot' : '') + (f.pips && !f.pips[0] ? ' spent' : '') + '" data-act="fav:' + k + '" title="' + esc(f.n + ' · ' + f.sub) + '" aria-label="' + esc(f.n + ' ' + f.sub) + '">' + (f.pic || svg(f.ic, 22)) +
+      (f.pips ? '<span class="pp">' + Array.from({ length: Math.min(6, f.pips[1]) }, (_, j) => '<i class="plDm' + (j < f.pips[0] ? '' : ' u') + '"></i>').join('') + '</span>' : '<span class="b">' + esc(f.sub) + '</span>') + '</button>').join('') || '<span class="small muted">Nessuna scorciatoia: premi Personalizza.</span>') + '</div>';
   if (P.menu && P.menu.kind === 'fav') o += menuHTML();
   if (P.menu && P.menu.kind === 'dmg') { const sp = s.spell.list[P.menu.i], f = sp && spellFormula(sp, P.menu.lv, false, s); if (f) o += '<div class="plMenuInline"><button class="btn small pri" data-act="roll:sdmg:' + P.menu.i + ':' + P.menu.lv + '">' + (sp.heal ? 'Cura ' : 'Danni ') + esc(f) + '</button><button class="btn small" data-act="close">Chiudi</button></div>'; }
   // cariche e slot
   if (h.resOn) {
-    const rs = s.res.map((r, i) => '<div class="plRes"><span>' + esc(r.n || 'Carica') + '</span><span class="pips">' + Array.from({ length: Math.min(12, R.resMax(s, r)) }, (_, j) => '<i class="plDm' + (j < R.resLeft(s, r) ? '' : ' u') + '"></i>').join('') + '</span><button class="btn small" data-act="res:' + i + '"' + (R.resLeft(s, r) ? '' : ' disabled') + '>Usa</button></div>').join('');
+    const rs = s.res.map((r, i) => h.fav.includes('res:' + i) ? '' : '<div class="plRes"><span>' + esc(r.n || 'Carica') + '</span><span class="pips">' + Array.from({ length: Math.min(12, R.resMax(s, r)) }, (_, j) => '<i class="plDm' + (j < R.resLeft(s, r) ? '' : ' u') + '"></i>').join('') + '</span><button class="btn small" data-act="res:' + i + '"' + (R.resLeft(s, r) ? '' : ' disabled') + '>Usa</button></div>').join('');
     const sl = Array.from({ length: 9 }, (_, i) => { const m = R.slotMax(s, i); if (!m) return ''; const u = Math.min(num(s.spell.slots[i].u), m); return '<span class="plSl"><b>' + (i + 1) + '°</b>' + Array.from({ length: m }, (_, j) => '<i class="plPip' + (j < m - u ? '' : ' u') + '"></i>').join('') + '</span>'; }).join('');
     const pm = R.pactMax(s), pc = pm.n ? '<span class="plSl"><b>Patto</b>' + Array.from({ length: pm.n }, (_, j) => '<i class="plPip' + (j < pm.n - num(s.spell.pact.u) ? '' : ' u') + '"></i>').join('') + '</span>' : '';
-    if (rs || sl || pc) o += '<div class="plHead"><span class="plH">Cariche e slot</span></div>' + rs + (sl || pc ? '<div class="plSls">' + sl + pc + '</div>' : '');
+    if (rs || sl || pc) o += '<div class="plHead"><span class="plH">' + (rs ? 'Cariche e slot' : 'Slot degli incantesimi') + '</span></div>' + rs + (sl || pc ? '<div class="plSls">' + sl + pc + '</div>' : '');
   }
-  o += '<div class="plRest"><button class="btn small" data-act="rest:0">Riposo breve</button><button class="btn small" data-act="rest:1">Riposo lungo</button><button class="btn small" data-act="sheet">Scheda completa</button></div>';
+  o += '<div class="plRest"><button class="btn small" data-act="rest:0">Riposo breve</button><button class="btn small" data-act="rest:1">Riposo lungo</button></div>';
   // zaino
   if (h.invOn) {
     const eqNames = new Set(Object.values(h.eq).filter(Boolean).map(x => x.toLowerCase()).concat([h.mel, h.rng].filter(i => i >= 0 && s.atk[i]).map(i => String(s.atk[i].n).toLowerCase())));
-    const cells = s.inv.items.map((it, i) => { const [k, c] = itemIcon(it.n); return '<button class="plCell' + (eqNames.has(String(it.n).toLowerCase()) ? ' eq' : '') + '" data-act="item:' + i + '" title="' + esc(it.n + (num(it.q) > 1 ? ' ×' + num(it.q) : '') + (it.g ? ' · ' + it.g : '')) + '">' + svg(k, 24, c) + (num(it.q) > 1 ? '<span class="q">' + num(it.q) + '</span>' : '') + '</button>'; });
+    const cells = s.inv.items.map((it, i) => '<button class="plCell' + (eqNames.has(String(it.n).toLowerCase()) ? ' eq' : '') + '" data-act="item:' + i + '" title="' + esc(it.n + (num(it.q) > 1 ? ' ×' + num(it.q) : '') + (it.g ? ' · ' + it.g : '')) + '">' + itemPic(it, 24) + (num(it.q) > 1 ? '<span class="q">' + num(it.q) + '</span>' : '') + '</button>');
     while (cells.length < 21 || cells.length % 7) cells.push('<span class="plCell empty"></span>');
     const w = R.invWeight(s), m = R.carryMax(s) || 1, p = Math.min(100, w / m * 100);
     o += '<div class="plHead"><span class="plH">Zaino</span><span class="small muted">' + s.inv.items.length + ' oggetti · ✦ ' + s.inv.items.filter(x => x.att).length + '/3</span></div>' +
@@ -266,6 +253,7 @@ function menuHTML() {
     const fav = h.fav.includes('item:' + m.i);
     inner = '<b class="small">' + esc(it.n) + (num(it.q) > 1 ? ' ×' + num(it.q) : '') + '</b><button class="btn small pri" data-act="use:' + m.i + '"' + (num(it.q) > 0 ? '' : ' disabled') + '>Usa</button>' +
       '<button class="btn small" data-act="favT:item:' + m.i + '">' + (fav ? '★ Nella barra' : '☆ Barra rapida') + '</button>' +
+      '<button class="btn small" data-act="img:' + m.i + '">Immagine…</button>' +
       '<select class="plSlotSel" data-i="' + m.i + '"><option value="">Metti in una casella…</option>' + SLOTS.map(([k, l]) => '<option value="' + k + '">' + l + (h.eq[k] ? ' (ora: ' + esc(h.eq[k]) + ')' : '') + '</option>').join('') + '</select>';
   }
   if (m.kind === 'slot') {
@@ -295,6 +283,14 @@ function persHTML() {
   return o + '</div>';
 }
 
+async function pickImg(i) {
+  const s = P.s, t = tok(), it = s && s.inv.items[i]; if (!it) return;
+  const v = await pickItemImage({ it, portrait: s.img || (t && t.img) || '', char: t && t.char });
+  if (!v || P.s !== s || !s.inv.items[i]) return;
+  applyPick(s.inv.items[i], v, t && t.char); P.menu = null; draw();
+  save({ 'inv.items': s.inv.items });
+}
+
 /* ---------- eventi ---------- */
 if (box) {
   box.addEventListener('click', e => {
@@ -310,6 +306,7 @@ if (box) {
     if (k === 'roll') { const key = b.dataset.act.slice(5); if (P.menu && P.menu.kind !== 'dmg') P.menu = null; draw(); return rollKey(key); }
     if (k === 'res') return useRes(Number(a));
     if (k === 'use') { P.menu = null; return useItem(Number(a)); }
+    if (k === 'img') return pickImg(Number(a));
     if (k === 'cast') return cast(Number(a), c);
     if (k === 'rest') return rest(a === '1');
     if (k === 'pers') { P.pers = !P.pers; P.menu = null; return draw(); }

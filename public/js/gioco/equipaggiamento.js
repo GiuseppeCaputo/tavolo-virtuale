@@ -24,7 +24,7 @@ const setToBag = v => { try { localStorage.setItem('tv_zaino', v ? '1' : '0'); }
 // gruppo ne aumenta la quantità
 function addToBag(n, w, q = 1, g = '') {
   const items = W.s.inv.items, it = items.find(x => String(x.n).toLowerCase() === n.toLowerCase() && String(x.g || '') === g);
-  if (it) { it.q = Math.max(0, Number(it.q) || 0) + q; if (!Number(it.w) && w) it.w = w; } else items.push({ n, q, w, att: false, note: '', g });
+  if (it) { it.q = Math.max(0, Number(it.q) || 0) + q; if (!Number(it.w) && w) it.w = w; } else items.push({ n, q, w, att: false, note: '', g, cat: n });   // cat: nome del catalogo (per l'immagine)
 }
 const bagBox = () => '<label class="shChk"><input type="checkbox" class="shToBag"' + (toBag() ? ' checked' : '') + '> Metti anche nello zaino</label>';
 

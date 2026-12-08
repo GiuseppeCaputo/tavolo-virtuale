@@ -53,6 +53,7 @@ public/                  le pagine pubblicate su Firebase Hosting
       equipaggiamento.js scheda del personaggio: cataloghi SRD di armi (Attacchi), armature (Classe Armatura) e zaino
       scheda.js          scheda del personaggio (pagina 1 come la scheda ufficiale + pagina 2 Incantesimi da sfogliare; Modifica/Gioca, cariche colorate, slot, concentrazione, tiri, riposi, tema; anche in 3D)
       plancia.js         plancia del personaggio a destra (striscia chiusa, vetrina con 9 caselle, Mischia/Distanza, rapide con «Personalizza», cariche, slot, riposi, zaino a griglia); solo giocatori
+      oggettiimg.js      immagini degli oggetti dello zaino: propria (caricata o ritagliata dal ritratto) > galleria > dal nome o dal catalogo > icona; finestra di scelta
       regole.js          calcoli delle regole 2024 per la scheda (competenza, TS, abilità, CA, PF, slot, cariche delle classi, maestrie)
       pannello.js        pannello a destra allargabile (bordo sinistro)
       combattimento.js   iniziativa (anche presa dai tiri della scheda), turni e round nella finestra fluttuante
@@ -211,3 +212,6 @@ gcloud storage buckets update gs://tavolo-virtuale.firebasestorage.app --cors-fi
 Gli oggetti di scena sono modelli dei pacchetti Quaternius (CC0) in `public/modelli/`, con le icone viste dall'alto
 in `public/modelli/icone/`. Per aggiungerne o cambiarne: `strumenti/modelli3d/LEGGIMI.md`.
 
+Le immagini degli oggetti dello zaino (plancia e scheda) sono viste di 3/4 degli stessi modelli, in
+`public/modelli/oggetti/`, fatte con `python3 strumenti/modelli3d/oggetti.py` (le chiavi devono restare uguali a
+GALLERIA in `public/js/gioco/oggettiimg.js`).

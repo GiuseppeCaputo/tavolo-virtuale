@@ -1033,9 +1033,9 @@ body.noanimfx #drawsLayer .draw.fxIn{animation:none}
 .shWeightTop{display:flex;justify-content:space-between;align-items:baseline;font-size:13px}
 #shWin .shCat input.shICatQ{flex:1 1 200px;min-width:160px;padding:5px 8px;width:auto}
 #shWin .shCat select.shICatF{width:auto;flex:0 0 auto}
-.shInvHead{display:grid;grid-template-columns:1fr 56px 70px 84px;gap:6px;padding:0 9px;margin-top:4px}
+.shInvHead{display:grid;grid-template-columns:30px 1fr 56px 70px 84px;gap:6px;padding:0 9px;margin-top:4px}
 .shInvRow{border:1px solid var(--line);border-radius:6px;background:var(--bg);padding:6px 8px;margin:5px 0;display:flex;flex-direction:column;gap:4px}
-.shInvL1{display:grid;grid-template-columns:1fr 56px 70px auto auto;gap:6px;align-items:center}
+.shInvL1{display:grid;grid-template-columns:30px 1fr 56px 70px auto auto;gap:6px;align-items:center}
 .shInvL2{display:grid;grid-template-columns:1fr 160px;gap:6px}
 #shWin .shInvL1 input,#shWin .shInvL2 input{width:100%;min-width:0}
 #shWin .shInvL2 input{font-size:12px;padding:3px 6px}
@@ -1138,3 +1138,35 @@ body.pgPage{padding:0 12px 40px}
 /* v .11: nome del tavolo tolto dal pannello (resta nel titolo della scheda del browser); sul telefono la riga resta per ⤢ */
 #tableName{display:none}
 @media (min-width:801px){#head{display:none}}
+/* v .12: barra rapida a caselle (stile A), immagini degli oggetti, caselle vuote con «+» */
+#plancia .plQuick{grid-template-columns:repeat(6,1fr);gap:6px}
+#plancia .plQ{height:auto;aspect-ratio:1;padding:0;gap:0;background:radial-gradient(circle at 50% 40%,#2a241b,#14110d);border-color:#4a3d2c;color:#d8cbb5}
+#plancia .plQ .b{position:absolute;right:3px;bottom:1px;font-size:10px;font-weight:600;color:#f1ead9;text-shadow:0 0 3px #000}
+#plancia .plQ .pp{position:absolute;left:0;right:0;bottom:4px;display:flex;justify-content:center;gap:2px}
+#plancia .plQ .pp .plDm{width:6px;height:6px;margin:0}
+#plancia .plQ.hot{box-shadow:inset 0 0 8px rgba(201,87,79,.35)}
+#plancia .plQ.spent{opacity:.55}
+#plancia .plQ .oiPic{width:74%;height:74%}
+#plancia .plQ.hot svg{margin-bottom:6px}
+#plancia .plSlot.empty{border-style:dashed;opacity:.85}
+#plancia .plSlot.empty:hover{border-color:var(--gold);color:var(--gold);opacity:1}
+#plancia .plSlot .oiPic{width:86%;height:86%}
+#plancia .plSlot.on{background:radial-gradient(circle at 50% 40%,#2a241b,#14110d)}
+.oiPic{width:86%;height:86%;object-fit:contain;display:block;pointer-events:none}
+/* finestra di scelta dell'immagine di un oggetto */
+.oiBox{position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:12px}
+.oiBox[hidden]{display:none}
+.oiCard{width:min(420px,100%);max-height:90vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px;color:var(--text)}
+.oiTop{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.oiBtns{display:flex;gap:6px;flex-wrap:wrap}
+.oiGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:5px}
+.oiG{aspect-ratio:1;border:1px solid #2a241b;border-radius:6px;background:radial-gradient(circle at 50% 40%,#2a241b,#14110d);padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.oiG img{width:86%;height:86%;object-fit:contain}
+.oiG.on,.oiG:hover{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)}
+/* miniatura dell'oggetto nella scheda */
+.shInvImg{width:30px;height:30px;flex:none;border-radius:5px;border:1px solid var(--line);background:radial-gradient(circle at 50% 40%,#2a241b,#14110d);padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center;position:relative}
+.shInvImg:hover{border-color:var(--gold)}
+.shInvImg .cg{position:absolute;inset:0;font-size:9px;font-weight:600;background:rgba(0,0,0,.72);color:var(--gold);border-radius:4px;align-items:center;justify-content:center}
+.shItemPic{width:22px;height:22px;flex:none;display:inline-flex;align-items:center;justify-content:center;margin-right:6px;vertical-align:middle}
+.shInvImg .cg{display:none}
+.shInvImg:hover .cg,.shInvImg:focus-visible .cg{display:flex}
