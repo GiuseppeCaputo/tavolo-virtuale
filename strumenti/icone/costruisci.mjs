@@ -11,6 +11,7 @@ const G = JSON.parse(readFileSync(join(qui, 'node_modules/@iconify-json/game-ico
 
 // nome nell'app → icona di Game-icons
 const DA_GAME = {
+  elmo: 'visored-helm', mantello: 'cape', armatura: 'breastplate', guanti: 'gauntlet', stivali: 'leather-boot', collana: 'gem-pendant', anello: 'diamond-ring',
   dadi: 'dice-twenty-faces-twenty', chat: 'talk', pedine: 'chess-pawn', diario: 'open-book', note: 'quill-ink',
   mappa: 'treasure-map', bestiario: 'dragon-head', musica: 'musical-notes', impostazioni: 'cog', combattimento: 'crossed-swords',
   scheda: 'scroll-unfurled', vista3d: 'cube', sposta: 'hand', righello: 'measure-tape', disegno: 'quill', muro: 'stone-wall',

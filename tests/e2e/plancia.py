@@ -75,8 +75,19 @@ with sync_playwright() as p:
     B.click('#plancia [data-act=thp]'); B.fill('#plancia .plThpIn','5'); B.click('#plancia [data-act=thpOk]'); B.wait_for_timeout(800)
     B.click('#plancia [data-act="hp:-1"]'); B.wait_for_timeout(1000); assert sheet()['thp']==4, sheet().get('thp')
     # casella della vetrina
-    B.click('#plancia [data-act="slot:testa"]'); B.wait_for_timeout(300); B.select_option('#plancia .plSlotPick','Corda'); B.wait_for_timeout(800)
+    B.click('#plancia [data-act="slot:testa"]'); B.wait_for_timeout(300)
+    assert B.locator('#plancia .plFig .plPop.l').count()==1, 'finestrella accanto alla casella'
+    B.locator('#plancia .plFig').screenshot(path=OUT+'plancia_pop.png')
+    B.locator('#plancia .plPop .plPopI:has-text("Corda")').first.click(); B.wait_for_timeout(800)
     assert sheet()['hud']['eq']['testa']=='Corda'
+    # armatura svuotata a mano: resta vuota
+    B.click('#plancia [data-act="slot:armatura"]'); B.wait_for_timeout(300); B.click('#plancia [data-act="eq:armatura:-1"]'); B.wait_for_timeout(800)
+    assert sheet()['hud']['eq']['armatura']=='' and B.locator('#plancia .plSlot[data-act="slot:armatura"].empty').count()==1
+    B.click('#plancia [data-act="slot:armatura"]'); B.wait_for_timeout(300); B.locator('#plancia .plPop .plPopI:has-text("Giaco")').first.click(); B.wait_for_timeout(800)
+    assert sheet()['hud']['eq']['armatura']=='Giaco di maglia'
+    # la caselle piena mostra l'immagine dentro il quadratino
+    bx=B.locator('#plancia .plSlot[data-act="slot:armatura"]').bounding_box(); ib=B.locator('#plancia .plSlot[data-act="slot:armatura"] img').bounding_box()
+    assert ib['x']>=bx['x'] and ib['x']+ib['width']<=bx['x']+bx['width']+1, (bx,ib)
     # immagini degli oggetti (dai modelli 3D)
     srcs=B.evaluate("[...document.querySelectorAll('#plancia .plCell img')].map(i=>i.getAttribute('src'))"); print('immagini nello zaino:',len(srcs))
     assert any('pozione_rossa' in x for x in srcs) and any('/corda.webp' in x for x in srcs), srcs
@@ -97,7 +108,7 @@ with sync_playwright() as p:
     assert B.is_visible('#cropBox'); B.click('#cropOk'); B.wait_for_timeout(1500)
     it=sheet()['inv']['items'][j]; print('immagine propria:',it.get('imgPath')); assert it.get('img','').startswith('data:') and '/tokens/u_' in it.get('imgPath','') and not it.get('ik'), it
     assert B.locator('.oiBox').count()==0
-    B.locator('#plancia').screenshot(path=OUT+'plancia.png')
+    B.locator('#plancia').screenshot(path=OUT+'plancia.png'); B.locator('#plancia .plFig').screenshot(path=OUT+'plancia_fig.png')
     # Personalizza: Atletica nella barra
     B.click('#plancia [data-act=pers]'); B.wait_for_timeout(300)
     B.click('#plancia [data-act="favT:sk:atletica"]'); B.wait_for_timeout(800); assert 'sk:atletica' in sheet()['hud']['fav']

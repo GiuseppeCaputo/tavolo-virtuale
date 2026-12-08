@@ -45,13 +45,14 @@ function watch() {
 function stop() { if (P.unsub) P.unsub(); P.unsub = null; P.s = null; P.ref = null; P.id = null; P.key = ''; P.menu = null; }
 
 /* ---------- scelte della plancia (scheda.hud) ---------- */
+const SLOT_IC = { testa: 'elmo', mantello: 'mantello', armatura: 'armatura', guanti: 'guanti', stivali: 'stivali', amuleto: 'collana', anello1: 'anello', anello2: 'anello', mano2: 'scudo' };
 const SLOTS = [['testa', 'Testa'], ['mantello', 'Mantello'], ['armatura', 'Armatura'], ['guanti', 'Guanti'], ['stivali', 'Stivali'],
   ['amuleto', 'Amuleto'], ['anello1', 'Anello'], ['anello2', 'Anello'], ['mano2', 'Seconda mano']];
 function hud() {
   const s = P.s, h = Object.assign({ fav: null, mel: null, rng: null, fig: 'big', eqOn: true, resOn: true, invOn: true, eq: {} }, s.hud || {});
   h.eq = Object.assign({}, h.eq || {});
-  if (!h.eq.armatura && s.ac && s.ac.arm) h.eq.armatura = s.ac.arm;          // l'armatura della scheda, se non scelta a mano
-  if (!h.eq.mano2 && s.ac && s.ac.shield) h.eq.mano2 = 'Scudo';
+  if (h.eq.armatura === undefined && s.ac && s.ac.arm) h.eq.armatura = s.ac.arm;   // svuotata a mano: '' e resta vuota          // l'armatura della scheda, se non scelta a mano
+  if (h.eq.mano2 === undefined && s.ac && s.ac.shield) h.eq.mano2 = 'Scudo';
   if (!Array.isArray(h.fav)) h.fav = defaultFav(s);
   if (h.mel === null || (h.mel >= 0 && !s.atk[h.mel])) h.mel = s.atk.findIndex(w => !isRanged(w));
   if (h.rng === null || (h.rng >= 0 && !s.atk[h.rng])) { h.rng = s.atk.findIndex(isRanged); if (h.rng < 0) h.rng = s.atk.findIndex(isThrown); }
@@ -199,8 +200,9 @@ function body(t, s) {
     if (h.eqOn) {
       const pic = n => itemPic(s.inv.items.find(it => String(it.n).toLowerCase() === String(n).toLowerCase()) || { n }, 18);
       const col = (list, side) => '<div class="plSlots ' + side + '">' + list.map(([k, l]) => '<button class="plSlot' + (h.eq[k] ? ' on' : ' empty') + '" data-act="slot:' + k + '" title="' + esc(l + ': ' + (h.eq[k] || 'vuota, tocca per metterci un oggetto dello zaino')) + '" aria-label="' + esc(l + ': ' + (h.eq[k] || 'vuota')) + '">' +
-        (h.eq[k] ? pic(h.eq[k]) : '<svg class="plPlus" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>') + '</button>').join('') + '</div>';
+        (h.eq[k] ? pic(h.eq[k]) : svg(SLOT_IC[k], 18) + '<svg class="plPlus" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>') + '</button>').join('') + '</div>';
       o += col(SLOTS.slice(0, 5), 'l') + col(SLOTS.slice(5), 'r');
+      if (P.menu && P.menu.kind === 'slot') o += slotPop(s, h, P.menu.slot);
     }
     o += '<div class="plAc"><svg viewBox="0 0 56 64" aria-hidden="true"><path d="M28 2 4 10v20c0 16 11 27 24 32 13-5 24-16 24-32V10z"/></svg><span>CA</span><b>' + R.acValue(s) + '</b></div></div>';
   } else o += '<div class="plAcLine">CA <b>' + R.acValue(s) + '</b></div>';
@@ -236,7 +238,6 @@ function body(t, s) {
     if (P.menu && P.menu.kind === 'item') o += menuHTML();
     o += '<div class="plWt" title="Peso trasportato"><span class="ico">' + svg('pietre', 16) + '</span><div class="bar"><i style="width:' + p + '%"' + (w > m ? ' class="over"' : '') + '></i><span class="mk" style="left:' + p + '%"></span><span class="v" style="left:' + p + '%">' + R.fmtKg(w) + '</span></div><b>' + R.fmtKg(m) + '</b></div>';
   }
-  if (P.menu && P.menu.kind === 'slot') o += menuHTML();
   return o + '</div>';
 }
 // menu piccolo sotto il blocco che l'ha aperto
@@ -256,12 +257,17 @@ function menuHTML() {
       '<button class="btn small" data-act="img:' + m.i + '">Immagine…</button>' +
       '<select class="plSlotSel" data-i="' + m.i + '"><option value="">Metti in una casella…</option>' + SLOTS.map(([k, l]) => '<option value="' + k + '">' + l + (h.eq[k] ? ' (ora: ' + esc(h.eq[k]) + ')' : '') + '</option>').join('') + '</select>';
   }
-  if (m.kind === 'slot') {
-    const cur = h.eq[m.slot] || '';
-    inner = '<b class="small">' + esc((SLOTS.find(x => x[0] === m.slot) || [])[1]) + ': ' + esc(cur || 'vuota') + '</b><select class="plSlotPick" data-slot="' + m.slot + '"><option value="">— vuota —</option>' +
-      [...new Set(s.inv.items.map(it => it.n).filter(Boolean))].map(n => '<option' + (n === cur ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select>';
-  }
   return '<div class="plMenuInline">' + inner + '<button class="btn small" data-act="close" aria-label="Chiudi">✕</button></div>';
+}
+// finestrella accanto alla casella toccata: gli oggetti dello zaino da metterci (con l'immagine) e «Svuota»
+function slotPop(s, h, slot) {
+  const i = SLOTS.findIndex(x => x[0] === slot); if (i < 0) return '';
+  const left = i < 5, row = left ? i : i - 5, cur = String(h.eq[slot] || '').toLowerCase(), seen = new Set();
+  const items = s.inv.items.map((it, j) => [it, j]).filter(([it]) => it.n && !seen.has(String(it.n).toLowerCase()) && seen.add(String(it.n).toLowerCase()));
+  return '<div class="plPop ' + (left ? 'l' : 'r') + '" style="top:' + (6 + row * (h.fig === 'small' ? 38 : 50)) + 'px" role="dialog" aria-label="' + esc(SLOTS[i][1]) + '">' +
+    '<div class="plPopH"><b>' + esc(SLOTS[i][1]) + '</b><button class="plPopX" data-act="close" aria-label="Chiudi">✕</button></div><div class="plPopL">' +
+    (items.length ? items.map(([it, j]) => '<button class="plPopI' + (String(it.n).toLowerCase() === cur ? ' on' : '') + '" data-act="eq:' + slot + ':' + j + '"><span class="pic">' + itemPic(it, 16) + '</span><span class="n">' + esc(it.n) + '</span></button>').join('') : '<span class="small muted">Lo zaino è vuoto</span>') +
+    '</div>' + (cur ? '<button class="plPopI empty" data-act="eq:' + slot + ':-1"><span class="n">Svuota la casella</span></button>' : '') + '</div>';
 }
 function placeMenu() { /* il menu è disegnato in linea, sotto il blocco: niente da posizionare */ }
 function persHTML() {
@@ -307,6 +313,7 @@ if (box) {
     if (k === 'res') return useRes(Number(a));
     if (k === 'use') { P.menu = null; return useItem(Number(a)); }
     if (k === 'img') return pickImg(Number(a));
+    if (k === 'eq') { const it = s.inv.items[Number(c)], eq = Object.assign({}, h.eq, { [a]: Number(c) >= 0 && it ? it.n : '' }); P.menu = null; return saveHud({ eq }); }
     if (k === 'cast') return cast(Number(a), c);
     if (k === 'rest') return rest(a === '1');
     if (k === 'pers') { P.pers = !P.pers; P.menu = null; return draw(); }
@@ -326,7 +333,6 @@ if (box) {
     const el = e.target, s = P.s; if (!s) return;
     if (el.classList.contains('plHpIn')) return setHp(num(el.value));
     if (el.classList.contains('plSlotSel') && el.value) { const h = hud(), eq = Object.assign({}, h.eq, { [el.value]: s.inv.items[el.dataset.i].n }); P.menu = null; return saveHud({ eq }); }
-    if (el.classList.contains('plSlotPick')) { const h = hud(), eq = Object.assign({}, h.eq, { [el.dataset.slot]: el.value }); P.menu = null; return saveHud({ eq }); }
     if (el.dataset.hud) { const k = el.dataset.hud, v = el.type === 'checkbox' ? el.checked : (k === 'mel' || k === 'rng') ? Number(el.value) : el.value; return saveHud({ [k]: v }); }
   });
   box.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.classList.contains('plThpIn')) { e.preventDefault(); box.querySelector('[data-act="thpOk"]').click(); } });
