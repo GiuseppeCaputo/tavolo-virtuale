@@ -1,11 +1,9 @@
 # Prove nel browser (tests/e2e): Master e giocatore in due finestre, con i finti moduli di Firebase.
-# Girano a ogni modifica (su main e sugli altri rami), in parallelo alla pubblicazione (non la bloccano: servono a scoprire
-# subito se qualcosa si è rotto). Si possono lanciare a mano: Actions → «Prove nel browser» → Run workflow.
+# Durano circa 25 minuti: per non consumare i minuti delle Actions NON partono a ogni modifica, ma solo a mano,
+# a fine blocco di lavoro (Actions → «Prove nel browser» → Run workflow, oppure: gh workflow run prove.yml).
+# La pubblicazione (firebase-hosting-merge.yml) resta automatica e passa sempre dalle prove delle regole di sicurezza.
 name: Prove nel browser
 on:
-  push:
-    branches:
-      - '**'
   workflow_dispatch:
 
 jobs:
