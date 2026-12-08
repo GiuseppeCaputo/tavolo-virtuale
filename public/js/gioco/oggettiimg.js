@@ -4,7 +4,8 @@
 //  3. quella trovata dal nome; se il nome non dice niente, dal nome del catalogo (cat: così un oggetto rinominato
 //     — «Pozione di guarigione» → «Lacrima di fenice» — tiene la sua immagine),
 //  4. altrimenti l'icona della categoria (ITEM_IC), come prima.
-// Le immagini della galleria sono le viste dei modelli 3D (public/modelli/oggetti, da strumenti/modelli3d/oggetti.py).
+// Le immagini della galleria (public/modelli/oggetti) sono icone dipinte, generate a griglie e ritagliate con
+// strumenti/oggetti/ritaglia.py; quelle non ancora rifatte sono viste dei modelli 3D (strumenti/modelli3d/oggetti.py).
 import { storage, storageRef, uploadBytes, getDownloadURL, deleteObject } from '../firebase.js';
 import { ICONE } from '../icone.js';
 import { S, tid, isGm, toast, errMsg, esc } from './stato.js';
@@ -12,8 +13,11 @@ import { openCrop } from './immagini.js';
 
 const DIR = 'modelli/oggetti/';
 export const GALLERIA = [
+  ['tridente', 'Tridente'], ['arco_lungo', 'Arco'], ['lancia', 'Lancia'], ['balestra', 'Balestra'], ['armatura_cuoio', 'Armatura di cuoio'],
+  ['giaco_maglia', 'Maglia di ferro'], ['armatura_piastre', 'Armatura di piastre'], ['bacchetta', 'Bacchetta'], ['amuleto', 'Amuleto'], ['anello', 'Anello'],
+  ['faretra', 'Faretra'], ['torcia', 'Torcia'],
   ['spada', 'Spada'], ['spada_antica', 'Spada antica'], ['pugnale', 'Pugnale'], ['ascia', 'Ascia'], ['ascia_bipenne', 'Ascia bipenne'],
-  ['martello', 'Martello'], ['maglio', 'Maglio'], ['piccone', 'Piccone'], ['pala', 'Pala'], ['scudo', 'Scudo'], ['scudo_ferro', 'Scudo di ferro'],
+  ['martello', 'Martello'], ['maglio', 'Maglio'], ['piccone', 'Piccone'], ['pala', 'Pala'], ['scudo', 'Scudo di legno'], ['scudo_ferro', 'Scudo di ferro'],
   ['pozione_rossa', 'Pozione rossa'], ['pozione_rubino', 'Pozione scura'], ['pozione_verde', 'Pozione verde'], ['pozione_viola', 'Pozione viola'],
   ['pozione_blu', 'Pozione blu'], ['pozione_arancio', 'Pozione arancione'], ['pozione_cuore', 'Pozione a cuore'], ['fiala', 'Fiala'], ['boccette', 'Boccette'],
   ['bottiglia', 'Bottiglia'], ['bottiglia_scura', 'Bottiglia scura'], ['anfora', 'Anfora'], ['boccale', 'Boccale'], ['calice_oro', 'Calice d\'oro'], ['calice', 'Calice'],
@@ -26,6 +30,11 @@ export const GALLERIA = [
 const KEYS = new Set(GALLERIA.map(g => g[0]));
 // parole del nome → immagine (vince la prima che corrisponde)
 const PAROLE = [
+  [/tridente/i, 'tridente'], [/\barco\b/i, 'arco_lungo'], [/balestr|quadrell/i, 'balestra'], [/\blancia\b|picca|giavellott/i, 'lancia'],
+  [/cuoio|armatura di pelle|imbottit/i, 'armatura_cuoio'], [/giaco|maglia|anelli\b|scaglie/i, 'giaco_maglia'],
+  [/piastre|corazza|mezza armatura|strisce/i, 'armatura_piastre'],
+  [/bacchetta|verga/i, 'bacchetta'], [/amuleto|simbolo sacro|emblema|reliquiario|collana|medaglion/i, 'amuleto'], [/\banell/i, 'anello'],
+  [/faretra|frecce/i, 'faretra'], [/torcia/i, 'torcia'],
   [/pozione di guarigione/i, 'pozione_rossa'], [/pozione.*(forza|gigante|eroismo|crescita)/i, 'pozione_arancio'],
   [/pozione.*(invisib|volo|respirare|acqua|resistenza)/i, 'pozione_blu'], [/pozione.*(amore|amicizia|charme)/i, 'pozione_cuore'],
   [/pozione|elisir|filtro/i, 'pozione_viola'], [/antitossina|veleno|tossina/i, 'pozione_verde'],
