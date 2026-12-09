@@ -62,6 +62,13 @@ export function fromWeapon(a) {
     dmg: a.dmg, dmg2: vers ? vers[1] : '', addMod: true, type: a.dt, mast: a.mast, note: a.prop,
   };
 }
+// arma del catalogo che corrisponde a un oggetto dello zaino (per nome o per «cat»: anche un'arma magica o rinominata)
+export function weaponOf(it) {
+  if (!EQ.armi || !it) return null;
+  const k = [it.n, it.cat].map(x => String(x || '').toLowerCase().trim());
+  return EQ.armi.find(a => k.includes(a.n.toLowerCase())) || null;
+}
+export const isRangedWeapon = a => a.tipo === 'distanza' || /lancio/i.test(a.prop);
 export function weaponCatalogHTML() {
   const f = W.wcat;
   if (!EQ.armi) { loadEquip(); return '<div class="shCat"><p class="small muted">' + (EQ.err ? 'Catalogo non disponibile: ' + esc(EQ.err) : 'Carico il catalogo…') + '</p></div>'; }

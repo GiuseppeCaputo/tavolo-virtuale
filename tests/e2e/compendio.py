@@ -88,5 +88,17 @@ with sync_playwright() as p:
     B.locator('#plancia').screenshot(path=OUT+'compendio_giocatore.png')
     B.locator('#plancia .plCell.nuovo').first.click(button='right'); B.wait_for_timeout(1200); B.keyboard.press('Escape')
     assert B.locator('#plancia .plCell.nuovo').count()==1
+    # un'arma data dal Master si mette nella casella Mischia (diventa un attacco)
+    A.click('[data-pane=pBest]'); A.wait_for_timeout(300)
+    A.click('[data-og=srd]'); A.wait_for_timeout(1200); A.fill('#osQ','ascia bipenne'); A.wait_for_timeout(300); A.click('[data-srd="Ascia bipenne"]'); A.wait_for_timeout(300)
+    A.click('[data-f=save]'); A.wait_for_timeout(800)
+    if not A.locator('.ogPrev:has-text("Ascia bipenne")').count(): A.click('.ogRow:has-text("Ascia bipenne")'); A.wait_for_timeout(300)
+    A.click('[data-og^="give:"]'); A.wait_for_timeout(300); A.check('.ogWho input[value="%s"]'%tid_); A.click('[data-f=go]'); A.wait_for_timeout(2500)
+    B.click('#plancia [data-act="slot:mischia"]'); B.wait_for_timeout(800)
+    B.locator('#plancia').screenshot(path=OUT+'compendio_arma.png')
+    B.click('#plancia [data-act^="wadd:mel:"]'); B.wait_for_timeout(1200)
+    s=sheetB(); print('attacchi:',[(a['n'],a['dmg']) for a in s['atk']], 'mel',s['hud']['mel'])
+    assert s['atk'][s['hud']['mel']]['n']=='Ascia bipenne' and s['atk'][s['hud']['mel']]['dmg']=='1d12'
+    assert B.locator('#plancia .plSlot[data-act="slot:mischia"] img').count()==1
     print('errori',errs); assert not errs
     b.close()

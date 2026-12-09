@@ -10,7 +10,7 @@ import { $, S, isGm, hooks, on, toast, errMsg, esc } from './stato.js';
 import * as R from './regole.js';
 import { fill, sheetRef, restSheet } from './scheda.js';
 import { spellFormula } from './incantesimi.js';
-import { stealthDis, RARITA } from './equipaggiamento.js';
+import { stealthDis, RARITA, weaponOf, isRangedWeapon, fromWeapon, loadEquip } from './equipaggiamento.js';
 import { itemIcon, itemPic, pickItemImage, applyPick, rarCls } from './oggettiimg.js';
 
 const box = $('plancia');
@@ -276,8 +276,13 @@ function slotPop(s, h, slot) {
   if (w) {                                     // Mischia e Distanza: gli attacchi della scheda
     const ci = h[w[0]];
     cur = ci >= 0 && s.atk[ci] ? 'x' : '';
-    list = s.atk.length ? s.atk.map((a, j) => '<button class="plPopI' + (j === ci ? ' on' : '') + '" data-act="wsel:' + w[0] + ':' + j + '"><span class="pic">' + itemPic(s.inv.items.find(it => String(it.n).toLowerCase() === String(a.n).toLowerCase()) || { n: a.n }, 16) + '</span><span class="n">' + esc(a.n || 'Attacco') + '</span></button>').join('')
-      : '<span class="small muted">Nessun attacco nella scheda</span>';
+    list = s.atk.map((a, j) => '<button class="plPopI' + (j === ci ? ' on' : '') + '" data-act="wsel:' + w[0] + ':' + j + '"><span class="pic">' + itemPic(s.inv.items.find(it => String(it.n).toLowerCase() === String(a.n).toLowerCase()) || { n: a.n }, 16) + '</span><span class="n">' + esc(a.n || 'Attacco') + '</span></button>').join('');
+    // armi dello zaino che non sono ancora negli attacchi (per esempio date dal Master): scegliendole diventano un attacco
+    const have = new Set(s.atk.map(a => String(a.n).toLowerCase()));
+    const extra = s.inv.items.map((it, j) => [it, j, weaponOf(it)]).filter(([it, , a]) => a && !it.nonId && !have.has(String(it.n).toLowerCase()) && (w[0] === 'rng' ? isRangedWeapon(a) : a.tipo !== 'distanza'));
+    if (extra.length) list += '<span class="plPopS small muted">Dallo zaino</span>' + extra.map(([it, j]) => '<button class="plPopI" data-act="wadd:' + w[0] + ':' + j + '"><span class="pic' + rarCls(it) + '">' + itemPic(it, 16) + '</span><span class="n">' + esc(it.n) + '</span></button>').join('');
+    if (!list) list = '<span class="small muted">Nessun attacco nella scheda</span>';
+    Promise.resolve(loadEquip()).then(() => { if (P.menu && P.menu.kind === 'slot' && WSLOT[P.menu.slot] && !P.armiOk) { P.armiOk = true; draw(); } });
     return '<div class="plPop ' + pos + '" role="dialog" aria-label="' + esc(label) + '"><div class="plPopH"><b>' + esc(label) + '</b><button class="plPopX" data-act="close" aria-label="Chiudi">✕</button></div><div class="plPopL">' + list + '</div>' +
       (cur ? '<button class="plPopI empty" data-act="wsel:' + w[0] + ':-1"><span class="n">Svuota la casella</span></button>' : '') + '</div>';
   }
@@ -375,6 +380,12 @@ if (box) {
     if (k === 'use') { P.menu = null; P.ctx = null; return useItem(Number(a)); }
     if (k === 'img') { P.ctx = null; draw(); return pickImg(Number(a)); }
     if (k === 'wsel') { P.menu = null; return saveHud({ [a]: Number(c) }); }
+    if (k === 'wadd') {
+      const it = s.inv.items[Number(c)], wp = weaponOf(it); if (!it || !wp) return;
+      const atk = s.atk.concat([Object.assign(fromWeapon(wp), { n: it.n })]), hd = Object.assign({}, hud(), { [a]: atk.length - 1 });
+      P.menu = null; s.atk = atk; s.hud = hd; draw();
+      return save({ atk, hud: hd }).then(() => toast(it.n + ' ora è tra gli attacchi'));
+    }
     if (k === 'eq') { const it = s.inv.items[Number(c)], eq = Object.assign({}, h.eq, { [a]: Number(c) >= 0 && it ? it.n : '' }); P.menu = null; P.ctx = null; return saveHud({ eq }); }
     if (k === 'cast') return cast(Number(a), c);
     if (k === 'rest') return rest(a === '1');
