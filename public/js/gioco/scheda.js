@@ -10,7 +10,7 @@ import { $, S, tid, isGm, hooks, on, toast, errMsg, esc, confirmInline, phone } 
 import * as R from './regole.js';
 import { cleanDs } from './tirimorte.js';
 import { slotsHTML, hasSpells, spellPage, spellFormula, castSpell, wireCatalog } from './incantesimi.js';
-import { itemPic, pickItemImage, applyPick } from './oggettiimg.js';
+import { itemPic, pickItemImage, applyPick, rarCls, RARITA_LISTA } from './oggettiimg.js';
 import { RARITA, weaponCatalogHTML, armorSelectHTML, itemCatalogHTML, wireEquip, armorWorn, stealthDis, strengthShort } from './equipaggiamento.js';
 
 const win = $('shWin');
@@ -501,13 +501,14 @@ function invList() {
   const kgOf = arr => arr.reduce((t, [it]) => t + (Number(it.w) || 0) * Math.max(0, num(it.q)), 0);
   const row = ([it, i]) => {
     const p = 'inv.items.' + i + '.';
-    if (E()) return '<div class="shInvRow"><div class="shInvL1"><button class="shInvImg" data-invimg="' + i + '" title="Immagine: tocca per cambiarla" aria-label="Cambia l\'immagine di ' + esc(it.n || 'questo oggetto') + '">' + itemPic(it, 18) + '<span class="cg">Cambia</span></button>' + inp(p + 'n', { max: 60, ph: 'Oggetto' }) + inp(p + 'q', { type: 'num', min: 0, rerender: true, cls: 'q' }) +
+    if (E()) return '<div class="shInvRow"><div class="shInvL1"><button class="shInvImg' + rarCls(it) + '" data-invimg="' + i + '" title="Immagine: tocca per cambiarla" aria-label="Cambia l\'immagine di ' + esc(it.n || 'questo oggetto') + '">' + itemPic(it, 18) + '<span class="cg">Cambia</span></button>' + inp(p + 'n', { max: 60, ph: 'Oggetto' }) + inp(p + 'q', { type: 'num', min: 0, rerender: true, cls: 'q' }) +
       inp(p + 'w', { type: 'dec', rerender: true, ph: 'kg' }) + '<label class="shChk" title="Sintonia">' + inp(p + 'att', { type: 'check', rerender: true }) + ' ✦</label>' +
       '<button class="btn shDel" data-del="inv.items.' + i + '" title="Togli">✕</button></div>' +
-      '<div class="shInvL2">' + inp(p + 'note', { max: 80, ph: 'Note' }) + inp(p + 'g', { max: 40, ph: 'Gruppo / contenitore', list: 'shInvGroups', rerender: true }) + '</div></div>';
+      '<div class="shInvL2">' + inp(p + 'note', { max: 80, ph: 'Note' }) + inp(p + 'g', { max: 40, ph: 'Gruppo / contenitore', list: 'shInvGroups', rerender: true }) +
+        '<span title="Rarità (colora la casella)">' + inp(p + 'rar', { type: 'select', rerender: true, opts: [['', 'Rarità —']].concat(RARITA_LISTA.map(r => [r, r])) }) + '</span></div></div>';
     const w = (Number(it.w) || 0) * Math.max(1, num(it.q));
     const rc = it.rar ? RARITA[it.rar] : '';
-    return '<div class="shItem"><span><span class="shItemPic">' + itemPic(it, 16) + '</span>' + (it.att ? '✦ ' : '') + '<span' + (rc ? ' style="color:' + rc + '"' : '') + '>' + esc(it.n || 'Oggetto') + '</span>' + (num(it.q) > 1 ? ' <b>×' + num(it.q) + '</b>' : '') + '</span><span class="small muted">' + esc(it.note || '') + '</span>' +
+    return '<div class="shItem"><span><span class="shItemPic' + rarCls(it) + '">' + itemPic(it, 16) + '</span>' + (it.att ? '✦ ' : '') + '<span' + (rc ? ' style="color:' + rc + '"' : '') + '>' + esc(it.n || 'Oggetto') + '</span>' + (num(it.q) > 1 ? ' <b>×' + num(it.q) + '</b>' : '') + '</span><span class="small muted">' + esc(it.note || '') + '</span>' +
       '<span class="shGrow"></span><span class="small muted">' + (w ? R.fmtKg(w) + ' kg' : '') + '</span>' +
       (it.d ? '<button class="btn small shInfo" data-info="' + i + '" title="Descrizione" aria-label="Descrizione di ' + esc(it.n || 'oggetto') + '">?</button>' : '') + '</div>' +
       (it.d && W.invInfo[i] ? '<div class="shItemD small">' + (it.rar ? '<b style="color:' + rc + '">' + esc(it.rar) + '</b> · ' : '') + esc(it.d).replace(/\n/g, '<br>') + '</div>' : '');

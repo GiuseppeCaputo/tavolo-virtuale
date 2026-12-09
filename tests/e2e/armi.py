@@ -122,6 +122,11 @@ with sync_playwright() as p:
     it=[x for x in sheet()['inv']['items'] if x['n']=='Anello di protezione'][0]; print('anello:',{k:it[k] for k in ('rar','cat','note','mag')})
     assert it['rar']=='raro' and it['mag']==1 and it['cat']=='anello' and 'Classe Armatura' in it['d'] and it['note']=='Richiede sintonia'
     assert any(x['n']=='Liuto' and x['w']==1 for x in sheet()['inv']['items'])
+    # cornice della rarità: anello raro (blu); il liuto diventa leggendario dal menu Rarità
+    assert B.locator('#shWin .shInvImg.r-ra').count()==1
+    i_li=[x['n'] for x in sheet()['inv']['items']].index('Liuto')
+    B.select_option('#shWin [data-k="inv.items.%d.rar"]'%i_li,'leggendario'); B.wait_for_timeout(900)
+    assert sheet()['inv']['items'][i_li]['rar']=='leggendario' and B.locator('#shWin .shInvImg.r-le').count()==1
     B.click('#shWin [data-mode=play]'); B.wait_for_timeout(300)
     i_an=[x['n'] for x in sheet()['inv']['items']].index('Anello di protezione')
     B.click('#shWin [data-info="%d"]'%i_an); B.wait_for_timeout(300)

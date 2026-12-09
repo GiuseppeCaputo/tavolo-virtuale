@@ -1036,7 +1036,7 @@ body.noanimfx #drawsLayer .draw.fxIn{animation:none}
 .shInvHead{display:grid;grid-template-columns:30px 1fr 56px 70px 84px;gap:6px;padding:0 9px;margin-top:4px}
 .shInvRow{border:1px solid var(--line);border-radius:6px;background:var(--bg);padding:6px 8px;margin:5px 0;display:flex;flex-direction:column;gap:4px}
 .shInvL1{display:grid;grid-template-columns:30px 1fr 56px 70px auto auto;gap:6px;align-items:center}
-.shInvL2{display:grid;grid-template-columns:1fr 160px;gap:6px}
+.shInvL2{display:grid;grid-template-columns:1fr 150px 118px;gap:6px}
 #shWin .shInvL1 input,#shWin .shInvL2 input{width:100%;min-width:0}
 #shWin .shInvL2 input{font-size:12px;padding:3px 6px}
 details.shInvGrp{border:1px solid var(--line);border-radius:6px;margin:6px 0;padding:4px 8px;background:var(--panel2)}
@@ -1216,3 +1216,12 @@ body.pgPage{padding:0 12px 40px}
 #plancia .plWbar .plAc{position:relative;left:auto;bottom:auto;transform:none;flex:none;margin:0 3px 12px}
 #plancia .plSlot .q{position:absolute;left:3px;bottom:1px;font-size:10px;font-weight:600;color:#f1ead9;text-shadow:0 0 3px #000}
 .plPop.b{top:auto;bottom:84px}.plPop.bl{left:8px}.plPop.br{right:8px}
+/* 2026-12-09.05: cornice della rarità = sfondo colorato della casella (il bordo verde resta per «indossato») */
+.r-co{background:radial-gradient(circle at 50% 42%,#4a463f,#1c1a17)!important}
+.r-nc{background:radial-gradient(circle at 50% 42%,#2f5a32,#101a10)!important}
+.r-ra{background:radial-gradient(circle at 50% 42%,#264a7a,#0d1424)!important}
+.r-mr{background:radial-gradient(circle at 50% 42%,#56307a,#170d22)!important}
+.r-le{background:radial-gradient(circle at 50% 42%,#8a5214,#22140a)!important}
+.r-ar{background:radial-gradient(circle at 50% 42%,#8a2a22,#220b09)!important}
+.plCell.r-co,.plCell.r-nc,.plCell.r-ra,.plCell.r-mr,.plCell.r-le,.plCell.r-ar{box-shadow:inset 0 -3px 0 rgba(255,255,255,.08)}
+.shItemPic.r-co,.shItemPic.r-nc,.shItemPic.r-ra,.shItemPic.r-mr,.shItemPic.r-le,.shItemPic.r-ar{border-radius:4px}

@@ -11,7 +11,7 @@ import * as R from './regole.js';
 import { fill, sheetRef, restSheet } from './scheda.js';
 import { spellFormula } from './incantesimi.js';
 import { stealthDis, RARITA } from './equipaggiamento.js';
-import { itemIcon, itemPic, pickItemImage, applyPick } from './oggettiimg.js';
+import { itemIcon, itemPic, pickItemImage, applyPick, rarCls } from './oggettiimg.js';
 
 const box = $('plancia');
 const P = { id: null, key: '', ref: null, unsub: null, s: null, pers: false, menu: null, ctx: null, bg: {} };
@@ -151,7 +151,7 @@ function favInfo(key) {
   if (k === 'res') { const r = s.res[a]; return r && { n: r.n || 'Carica', ic: 'fuoco', sub: R.resLeft(s, r) + '/' + R.resMax(s, r), hot: true, pips: [R.resLeft(s, r), R.resMax(s, r)] }; }
   if (k === 'atk') { const w = s.atk[a]; return w && { n: w.n || 'Attacco', ic: 'armi', sub: R.fmt(R.atkBonus(s, w)), menu: true }; }
   if (k === 'spell') { const sp = s.spell.list[a]; return sp && { n: sp.n || 'Incantesimo', ic: 'magia', sub: num(sp.lv) ? num(sp.lv) + '°' : 'trucch.', menu: true }; }
-  if (k === 'item') { const it = s.inv.items[a]; return it && { n: it.n || 'Oggetto', ic: itemIcon(it.n)[0], pic: itemPic(it, 22), sub: '×' + num(it.q) }; }
+  if (k === 'item') { const it = s.inv.items[a]; return it && { n: it.n || 'Oggetto', ic: itemIcon(it.n)[0], pic: itemPic(it, 22), sub: '×' + num(it.q), rc: rarCls(it) }; }
   if (k === 'sk') { const sk = R.SKILLS.find(z => z[0] === a); return sk && { n: sk[1], ic: 'dadi', sub: R.fmt(R.skillBonus(s, a)) }; }
   if (k === 'sv') return R.ABIL_NAME[a] && { n: 'TS ' + R.ABIL.find(z => z[0] === a)[2], ic: 'scudo', sub: R.fmt(R.saveBonus(s, a)) };
   if (k === 'ini') return { n: 'Iniziativa', ic: 'combattimento', sub: R.fmt(R.initBonus(s)) };
@@ -212,7 +212,7 @@ function body(t, s) {
       const qty = n => { const it = inv(n); return it && num(it.q) > 1 ? '<span class="q">' + num(it.q) + '</span>' : ''; };
       const one = (k, l, big) => {
         const w = WSLOT[k], name = w ? ((s.atk[h[w[0]]] || {}).n || '') : (h.eq[k] || '');
-        return '<button class="plSlot' + (name ? ' on' : ' empty') + (big ? ' big' : '') + '" data-act="slot:' + k + '" title="' + esc(l + ': ' + (name || (w ? 'vuota, tocca per scegliere un attacco' : 'vuota, tocca per metterci un oggetto dello zaino'))) + '" aria-label="' + esc(l + ': ' + (name || 'vuota')) + '">' +
+        return '<button class="plSlot' + (name ? ' on' + rarCls(inv(name)) : ' empty') + (big ? ' big' : '') + '" data-act="slot:' + k + '" title="' + esc(l + ': ' + (name || (w ? 'vuota, tocca per scegliere un attacco' : 'vuota, tocca per metterci un oggetto dello zaino'))) + '" aria-label="' + esc(l + ': ' + (name || 'vuota')) + '">' +
           (name ? pic(name) + (k === 'munizioni' || k === 'distanza' ? qty(name) : '') : svg(SLOT_IC[k], big ? 20 : 18) + plus) + '</button>';
       };
       const col = (list, side) => '<div class="plSlots ' + side + '">' + list.map(([k, l]) => one(k, l)).join('') + '</div>';
@@ -232,7 +232,7 @@ function body(t, s) {
   o += '<div class="plWs">' + wcard('Mischia', h.mel) + wcard('Distanza', h.rng) + '</div>';
   // barra rapida
   o += '<div class="plHead"><span class="plH">Barra rapida</span><button class="plPersBtn" data-act="pers">Personalizza</button></div><div class="plQuick">' +
-    (h.fav.map(k => [k, favInfo(k)]).filter(x => x[1]).map(([k, f]) => '<button class="plQ' + (f.hot ? ' hot' : '') + (f.pips && !f.pips[0] ? ' spent' : '') + '" data-act="fav:' + k + '" title="' + esc(f.n + ' · ' + f.sub) + '" aria-label="' + esc(f.n + ' ' + f.sub) + '">' + (f.pic || svg(f.ic, 22)) +
+    (h.fav.map(k => [k, favInfo(k)]).filter(x => x[1]).map(([k, f]) => '<button class="plQ' + (f.hot ? ' hot' : '') + (f.rc || '') + (f.pips && !f.pips[0] ? ' spent' : '') + '" data-act="fav:' + k + '" title="' + esc(f.n + ' · ' + f.sub) + '" aria-label="' + esc(f.n + ' ' + f.sub) + '">' + (f.pic || svg(f.ic, 22)) +
       (f.pips ? '<span class="pp">' + Array.from({ length: Math.min(6, f.pips[1]) }, (_, j) => '<i class="plDm' + (j < f.pips[0] ? '' : ' u') + '"></i>').join('') + '</span>' : '<span class="b">' + esc(f.sub) + '</span>') + '</button>').join('')) + '</div>';
   if (P.menu && P.menu.kind === 'fav') o += menuHTML();
   if (P.menu && P.menu.kind === 'dmg') { const sp = s.spell.list[P.menu.i], f = sp && spellFormula(sp, P.menu.lv, false, s); if (f) o += '<div class="plMenuInline"><button class="btn small pri" data-act="roll:sdmg:' + P.menu.i + ':' + P.menu.lv + '">' + (sp.heal ? 'Cura ' : 'Danni ') + esc(f) + '</button><button class="btn small" data-act="close">Chiudi</button></div>'; }
@@ -247,7 +247,7 @@ function body(t, s) {
   // zaino
   if (h.invOn) {
     const eqNames = new Set(Object.values(h.eq).filter(Boolean).map(x => x.toLowerCase()).concat([h.mel, h.rng].filter(i => i >= 0 && s.atk[i]).map(i => String(s.atk[i].n).toLowerCase())));
-    const cells = s.inv.items.map((it, i) => '<button class="plCell' + (eqNames.has(String(it.n).toLowerCase()) ? ' eq' : '') + '" data-act="item:' + i + '" title="' + esc(it.n + (num(it.q) > 1 ? ' ×' + num(it.q) : '') + (it.g ? ' · ' + it.g : '')) + '">' + itemPic(it, 24) + (num(it.q) > 1 ? '<span class="q">' + num(it.q) + '</span>' : '') + '</button>');
+    const cells = s.inv.items.map((it, i) => '<button class="plCell' + (eqNames.has(String(it.n).toLowerCase()) ? ' eq' : '') + rarCls(it) + '" data-act="item:' + i + '" title="' + esc(it.n + (num(it.q) > 1 ? ' ×' + num(it.q) : '') + (it.g ? ' · ' + it.g : '')) + '">' + itemPic(it, 24) + (num(it.q) > 1 ? '<span class="q">' + num(it.q) + '</span>' : '') + '</button>');
     while (cells.length < 21 || cells.length % 7) cells.push('<span class="plCell empty"></span>');
     const w = R.invWeight(s), m = R.carryMax(s) || 1, p = Math.min(100, w / m * 100);
     o += '<div class="plHead"><span class="plH">Zaino</span><span class="small muted">' + s.inv.items.length + ' oggetti · ✦ ' + s.inv.items.filter(x => x.att).length + '/3</span></div>' +
@@ -285,7 +285,7 @@ function slotPop(s, h, slot) {
   const seen = new Set(), items = s.inv.items.map((it, j) => [it, j]).filter(([it]) => it.n && !seen.has(String(it.n).toLowerCase()) && seen.add(String(it.n).toLowerCase()));
   return '<div class="plPop ' + pos + '"' + style + ' role="dialog" aria-label="' + esc(label) + '">' +
     '<div class="plPopH"><b>' + esc(label) + '</b><button class="plPopX" data-act="close" aria-label="Chiudi">✕</button></div><div class="plPopL">' +
-    (items.length ? items.map(([it, j]) => '<button class="plPopI' + (String(it.n).toLowerCase() === cur ? ' on' : '') + '" data-act="eq:' + slot + ':' + j + '"><span class="pic">' + itemPic(it, 16) + '</span><span class="n">' + esc(it.n) + '</span></button>').join('') : '<span class="small muted">Lo zaino è vuoto</span>') +
+    (items.length ? items.map(([it, j]) => '<button class="plPopI' + (String(it.n).toLowerCase() === cur ? ' on' : '') + '" data-act="eq:' + slot + ':' + j + '"><span class="pic' + rarCls(it) + '">' + itemPic(it, 16) + '</span><span class="n">' + esc(it.n) + '</span></button>').join('') : '<span class="small muted">Lo zaino è vuoto</span>') +
     '</div>' + (cur ? '<button class="plPopI empty" data-act="eq:' + slot + ':-1"><span class="n">Svuota la casella</span></button>' : '') + '</div>';
 }
 // colore dei bordi del ritratto (di solito il suo sfondo): riempie tutto il riquadro della figura, anche dietro le caselle
@@ -313,7 +313,7 @@ function figBg(url) {
 function ctxHTML() {
   const s = P.s, c = P.ctx, it = s && s.inv.items[c.i]; if (!it) return '';
   const h = hud(), fav = h.fav.includes('item:' + c.i), row = (act, txt, dis) => '<button class="plCtxI" role="menuitem" data-act="' + act + '"' + (dis ? ' disabled' : '') + '>' + txt + '</button>';
-  let o = '<div class="plCtx" role="menu" style="left:' + c.x + 'px;top:' + c.y + 'px"><div class="plCtxH"><span class="pic">' + itemPic(it, 18) + '</span><b' + (it.rar ? ' style="color:' + (RARITA[it.rar] || 'inherit') + '"' : '') + '>' + esc(it.n) + (num(it.q) > 1 ? ' ×' + num(it.q) : '') + '</b></div>' +
+  let o = '<div class="plCtx" role="menu" style="left:' + c.x + 'px;top:' + c.y + 'px"><div class="plCtxH"><span class="pic' + rarCls(it) + '">' + itemPic(it, 18) + '</span><b' + (it.rar ? ' style="color:' + (RARITA[it.rar] || 'inherit') + '"' : '') + '>' + esc(it.n) + (num(it.q) > 1 ? ' ×' + num(it.q) : '') + '</b></div>' +
     row('use:' + c.i, 'Usa', num(it.q) <= 0) + row('favT:item:' + c.i, fav ? '★ Togli dalla barra rapida' : '☆ Metti nella barra rapida') +
     row('ctxSlots', 'Metti in una casella ' + (c.slots ? '▾' : '▸'));
   if (c.slots) o += '<div class="plCtxSub">' + SLOTS.map(([k, l]) => row('eq:' + k + ':' + c.i, esc(l) + (h.eq[k] ? ' <span class="muted">(' + esc(h.eq[k]) + ')</span>' : ''))).join('') + '</div>';

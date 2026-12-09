@@ -22,6 +22,9 @@ function loadMagic() {
     });
   return MAG.loading;
 }
+// rarità variabile («non comune (+1), rara (+2) o molto rara (+3)»): si parte dalla prima; si cambia nella scheda
+const firstRar = o => { if (o.rar !== 'variabile') return o.rar; const t = String(o.rarTxt || '').toLowerCase(), m = /(molto rar|non comune|leggendari|rar|comune)/.exec(t);
+  return m ? { 'molto rar': 'molto raro', 'non comune': 'non comune', leggendari: 'leggendario', rar: 'raro', comune: 'comune' }[m[1]] : ''; };
 export const RARITA = { comune: '#b9b2a6', 'non comune': '#6fbf73', raro: '#5b9bd5', 'molto raro': '#b07ce0', leggendario: '#e8973c', artefatto: '#e05a4f', variabile: '#d9b56a' };
 // immagine di base per un oggetto magico (cat: le parole del nome vengono prima): tipo e sottotipo del manuale
 function magicBase(o) {
@@ -144,7 +147,7 @@ export function wireEquip(win) {
   win.querySelectorAll('[data-madd]').forEach(x => x.onclick = () => {
     const o = (MAG.list || []).find(z => z.n === x.dataset.madd); if (!o) return;
     const base = magicBase(o), arm = EQ.armature.find(a => a.n.toLowerCase() === base.toLowerCase()), wpn = EQ.armi.find(a => a.n.toLowerCase() === base.toLowerCase());
-    W.s.inv.items.push({ n: o.n, q: 1, w: arm ? kg(arm.peso) : wpn ? kg(wpn.peso) : 0, att: false, note: o.sint ? 'Richiede sintonia' : '', g: '', cat: base, mag: 1, rar: o.rar, d: o.d });
+    W.s.inv.items.push({ n: o.n, q: 1, w: arm ? kg(arm.peso) : wpn ? kg(wpn.peso) : 0, att: false, note: o.sint ? 'Richiede sintonia' : '', g: '', cat: base, mag: 1, rar: firstRar(o), d: o.d });
     touch(); render(); toast(o.n + ' nello zaino' + (o.sint ? ' (per usarlo serve la sintonia: ✦)' : ''));
   });
   const b = win.querySelector('#shWCatBtn');

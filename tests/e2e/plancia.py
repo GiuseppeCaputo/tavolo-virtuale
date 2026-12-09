@@ -141,7 +141,13 @@ with sync_playwright() as p:
     B.locator('#shWin [data-k="inv.items.%d.n"]'%n0).fill('Pugnale avvelenato'); B.wait_for_timeout(300)
     assert 'pugnale' in (B.get_attribute('#shWin .shInvImg[data-invimg="%d"] img'%n0,'src') or ''), 'anteprima'
     B.locator('#shWin .shInvImg[data-invimg="%d"]'%n0).screenshot(path=OUT+'plancia_mini.png')
-    B.click('#shWin #shX'); B.wait_for_timeout(500)
+    # cornici della rarità nello zaino della plancia
+    rr=['non comune','raro','molto raro','leggendario','artefatto']
+    sels=B.locator('#shWin select[data-k$=".rar"]:visible'); nsel=min(sels.count(),len(rr))
+    for q in range(nsel): B.locator('#shWin select[data-k$=".rar"]:visible').nth(q).select_option(rr[q]); B.wait_for_timeout(300)
+    B.wait_for_timeout(800); B.click('#shWin #shX'); B.wait_for_timeout(500)
+    print('cornici:',nsel, B.locator('#plancia .plCell[class*=" r-"]').count()); assert B.locator('#plancia .plCell[class*=" r-"]').count()>=nsel>=2
+    B.locator('#plancia .plInv').screenshot(path=OUT+'plancia_rarita.png')
     B.click('#plancia [data-act=toggle]'); B.wait_for_timeout(300); assert B.locator('#plancia .plFig').count()==0
     B.locator('#plancia').screenshot(path=OUT+'plancia_chiusa.png')
     print('errori',errs); b.close()

@@ -149,6 +149,10 @@ const PAROLE = [
   [/monete d.oro|pezzi d.oro/i, 'monete_oro'], [/monet|\bmo\b|pezzi d.(argento|rame|platino)/i, 'monete'], [/teschio|cranio/i, 'teschio'],
   [/campanell/i, 'campanella'], [/fischietto/i, 'fischietto'], [/liuto|arpa|mandolino/i, 'liuto'], [/flauto|zufolo|cornamusa/i, 'flauto'], [/dadi|set da gioco/i, 'dadi'],
 ];
+// rarità → classe CSS della cornice (sfondo colorato della casella; il bordo resta per «indossato»)
+export const RARITA_LISTA = ['comune', 'non comune', 'raro', 'molto raro', 'leggendario', 'artefatto'];
+const RCLS = { comune: 'co', 'non comune': 'nc', raro: 'ra', 'molto raro': 'mr', leggendario: 'le', artefatto: 'ar' };
+export const rarCls = it => (it && RCLS[it.rar] ? ' r-' + RCLS[it.rar] : '');
 export function autoKey(n) { const m = PAROLE.find(([re]) => re.test(String(n || ''))); return m ? m[1] : ''; }
 export const keyUrl = k => { k = VECCHIE[k] || k; return KEYS.has(k) ? DIR + k + '.webp' : ''; };
 // indirizzo dell'immagine dell'oggetto ('' = nessuna: si usa l'icona)
