@@ -100,5 +100,13 @@ with sync_playwright() as p:
     s=sheetB(); print('attacchi:',[(a['n'],a['dmg']) for a in s['atk']], 'mel',s['hud']['mel'])
     assert s['atk'][s['hud']['mel']]['n']=='Ascia bipenne' and s['atk'][s['hud']['mel']]['dmg']=='1d12'
     assert B.locator('#plancia .plSlot[data-act="slot:mischia"] img').count()==1
+    # il Master cambia l'immagine del Mantello elfico nel Compendio: cambia anche nello zaino del giocatore
+    if not A.locator('.ogPrev:has-text("Mantello elfico")').count(): A.click('.ogRow:has-text("Mantello elfico")'); A.wait_for_timeout(300)
+    A.click('[data-og^="edit:"]'); A.wait_for_timeout(300); A.click('#modalBody [data-f=img]'); A.wait_for_timeout(400)
+    A.click('.oiBox [data-oi="k:teschio"]'); A.wait_for_timeout(500); A.click('#modalBody [data-f=save]'); A.wait_for_timeout(3000)
+    m=[i for i in sheetB()['inv']['items'] if i['n']=='Mantello elfico'][0]; print('immagine nel zaino:',m.get('ik')); assert m.get('ik')=='teschio', m
+    assert len(col(A,'doni'))==0
+    B.wait_for_timeout(500); mi=[i['n'] for i in sheetB()['inv']['items']].index('Mantello elfico')
+    assert 'teschio' in (B.get_attribute('#plancia [data-act="item:%d"] img'%mi,'src') or '')
     print('errori',errs); assert not errs
     b.close()

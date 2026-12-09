@@ -31,6 +31,20 @@ $('compSeg').addEventListener('click', e => {
 });
 document.querySelector('.tab[data-pane="pBest"]').addEventListener('click', () => { if (isGm()) showView(); });
 
+/* ---------- immagine cambiata: arriva anche a chi ha già l'oggetto ---------- */
+const imgKey = o => (o && (o.img || o.ik)) || '';
+// per ogni consegna, un dono «img» al giocatore: doni.js cambia l'immagine degli oggetti con quel gid nella sua scheda
+async function sendImg(o) {
+  const item = {}; if (o.img) { item.img = o.img; item.imgPath = o.imgPath || ''; } if (o.ik) item.ik = o.ik;
+  let n = 0;
+  for (const c of o.cons || []) {
+    if (!c.owner || !c.gid) continue;
+    await setDoc(doc(db, 'tables', tid, 'doni', newId()), { to: c.owner, tok: c.tok, char: c.char || null, kind: 'img', gid: c.gid, item, by: S.user.uid, at: serverTimestamp() });
+    n++;
+  }
+  return n;
+}
+
 /* ---------- dati ---------- */
 function watch() {
   if (C.unsub || !isGm()) return;
@@ -108,7 +122,11 @@ function openForm(o) {
       if (!data.cat) data.cat = data.n;
       data.cons = data.cons || []; data.upd = serverTimestamp();
       C.sel = id;
-      try { await setDoc(oref(id), data); closeModal(); render(); toast('Oggetto salvato'); } catch (er) { toast(errMsg(er), true); }
+      try {
+        await setDoc(oref(id), data); closeModal(); render();
+        const n = imgKey(o) !== imgKey(cur) ? await sendImg(data) : 0;
+        toast('Oggetto salvato' + (n ? ': immagine aggiornata anche negli zaini (' + n + ')' : ''));
+      } catch (er) { toast(errMsg(er), true); }
     }
   };
 }

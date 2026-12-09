@@ -1166,6 +1166,7 @@ body.pgPage{padding:0 12px 40px}
 /* miniatura dell'oggetto nella scheda */
 .shInvImg{width:30px;height:30px;flex:none;border-radius:5px;border:1px solid var(--line);background:radial-gradient(circle at 50% 40%,#2a241b,#14110d);padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center;position:relative}
 .shInvImg:hover{border-color:var(--gold)}
+.shInvImg.ro{cursor:default}.shInvImg.ro:hover{border-color:var(--line)}
 .shInvImg .cg{position:absolute;inset:0;font-size:9px;font-weight:600;background:rgba(0,0,0,.72);color:var(--gold);border-radius:4px;align-items:center;justify-content:center}
 .shItemPic{width:22px;height:22px;flex:none;display:inline-flex;align-items:center;justify-content:center;margin-right:6px;vertical-align:middle}
 .shInvImg .cg{display:none}
@@ -1252,3 +1253,14 @@ body.pgPage{padding:0 12px 40px}
 .shNew{margin-left:6px;border:none;border-radius:4px;background:var(--gold);color:#1e1913;font-size:10px;font-weight:700;padding:1px 6px;cursor:pointer}
 .plCell.nuovo::after{content:'';position:absolute;top:3px;right:3px;width:8px;height:8px;border-radius:50%;background:var(--gold);box-shadow:0 0 0 2px rgba(0,0,0,.6)}
 .plPopS{display:block;padding:4px 4px 1px;border-top:1px solid var(--line);margin-top:3px}
+/* trascinare gli oggetti della plancia */
+.plGhost{position:fixed;z-index:4000;pointer-events:none;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:7px;border:1px solid var(--gold);background:radial-gradient(circle at 50% 40%,#2a241b,#14110d);display:flex;align-items:center;justify-content:center;box-shadow:0 8px 20px rgba(0,0,0,.6);opacity:.95}
+.plGhost .oiPic{width:38px;height:38px;object-fit:contain}
+#plancia.dragging .plSlot:not(.dropOk){opacity:.3}
+#plancia .plSlot.dropOk{opacity:1;outline:2px dashed var(--gold);outline-offset:1px}
+#plancia .dropOk.dropHov{outline-style:solid;background:rgba(212,175,95,.22)}
+#plancia .plQuick.dropOk,#plancia .plInv.dropOk{outline:2px dashed var(--gold);outline-offset:3px;border-radius:6px;min-height:46px}
+#plancia.dragging{user-select:none}
+.plCell.lift,.plSlot.lift{transform:scale(1.1);box-shadow:0 0 0 2px var(--gold);z-index:2}
+.plSlot{-webkit-touch-callout:none;user-select:none}
+.plCtxT{padding:4px 8px 2px;font-size:11px}

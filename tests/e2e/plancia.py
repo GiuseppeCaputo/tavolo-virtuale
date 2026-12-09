@@ -73,10 +73,43 @@ with sync_playwright() as p:
     B.click('#plancia [data-act="item:%d"]'%i, button='right'); B.wait_for_timeout(300); assert B.locator('#plancia .plCtx').count()==1
     B.locator('#plancia').screenshot(path=OUT+'plancia_ctx.png'); B.click('#plancia .plCtx [data-act="use:%d"]'%i); B.wait_for_timeout(1500)
     assert sheet()['inv']['items'][i]['q']==1, sheet()['inv']['items'][i]
-    # menu: metti in una casella
-    k=[x['n'] for x in sheet()['inv']['items']].index('Zaino')
-    B.click('#plancia [data-act="item:%d"]'%k, button='right'); B.wait_for_timeout(200); B.click('#plancia .plCtx [data-act=ctxSlots]'); B.wait_for_timeout(200)
-    B.click('#plancia .plCtx [data-act="eq:mantello:%d"]'%k); B.wait_for_timeout(800); assert sheet()['hud']['eq']['mantello']=='Zaino' and B.locator('#plancia .plCtx').count()==0
+    # trascinare: dallo zaino alla casella (si accendono solo i posti giusti), dalla casella allo zaino
+    def drag(src, dst, check=None):
+        a=B.locator(src).first; a.scroll_into_view_if_needed(); a=a.bounding_box()
+        B.mouse.move(a['x']+a['width']/2, a['y']+a['height']/2); B.mouse.down(); B.mouse.move(a['x']+a['width']/2+12, a['y']+a['height']/2)
+        for q in range(60):                     # verso il bersaglio; se è fuori dal pannello, sul bordo finché il pannello scorre
+            z=B.locator(dst).first.bounding_box(); pr=B.evaluate("(()=>{let e=document.getElementById('plancia');while(e&&!/(auto|scroll)/.test(getComputedStyle(e).overflowY))e=e.parentElement;const r=(e||document.body).getBoundingClientRect();return [r.top,r.bottom]})()")
+            cy=z['y']+z['height']/2
+            if pr[0]+70<cy<pr[1]-70:
+                B.mouse.move(z['x']+z['width']/2, cy, steps=4); B.wait_for_timeout(150)
+                z=B.locator(dst).first.bounding_box(); B.mouse.move(z['x']+z['width']/2, z['y']+z['height']/2); break
+            B.mouse.move(z['x']+z['width']/2, pr[0]+8 if cy<pr[0]+70 else pr[1]-8); B.wait_for_timeout(60)
+        B.wait_for_timeout(100)
+        if check: check()
+        B.mouse.up(); B.wait_for_timeout(900)
+    names=[x['n'] for x in sheet()['inv']['items']]; k=names.index('Zaino'); i=names.index('Pozione di guarigione')
+    def lit_pot():
+        assert B.locator('#plancia .plSlot.dropOk').count()==0 and B.locator('#plancia .plQuick.dropOk').count()==1, 'pozione: solo la barra rapida'
+        assert B.locator('.plGhost').count()==1
+        B.locator('#plancia').screenshot(path=OUT+'plancia_drag.png')
+    drag('#plancia [data-act="item:%d"]'%i, '#plancia .plQuick', lit_pot)
+    assert B.locator('#plancia .plQ[data-act="fav:item:%d"]'%i).count()==1 and B.locator('.plGhost').count()==0 and B.locator('#plancia.dragging').count()==0
+    drag('#plancia [data-act="item:%d"]'%k, '#plancia [data-act="slot:mantello"]')
+    assert sheet()['hud']['eq'].get('mantello')=='Zaino', sheet()['hud']
+    tri=names.index('Tridente')
+    def lit_tri():
+        assert B.locator('#plancia .plSlot.dropOk[data-act="slot:mischia"]').count()==1 and B.locator('#plancia .plSlot.dropOk[data-act="slot:testa"]').count()==0
+        assert B.locator('#plancia .plSlot.dropOk[data-act="slot:distanza"]').count()==1, 'il tridente si lancia'
+    drag('#plancia [data-act="item:%d"]'%tri, '#plancia [data-act="slot:mano2"]', lit_tri)
+    assert sheet()['hud']['eq']['mano2']=='Tridente'
+    drag('#plancia [data-act="slot:mano2"]', '#plancia .plInv')
+    assert sheet()['hud']['eq']['mano2']=='', sheet()['hud']['eq']
+    # menu ridotto: niente immagine né «metti in una casella»; «Togli dalla casella» se è equipaggiato
+    B.click('#plancia [data-act="item:%d"]'%k, button='right'); B.wait_for_timeout(300)
+    acts=B.evaluate("[...document.querySelectorAll('#plancia .plCtx [data-act]')].map(b=>b.dataset.act)"); print('menu:',acts)
+    assert not any(x.startswith(('img','ctxSlots','favT','use')) for x in acts) and 'unq:%d'%k in acts, acts
+    B.locator('#plancia').screenshot(path=OUT+'plancia_ctx2.png')
+    B.click('#plancia .plCtx [data-act="unq:%d"]'%k); B.wait_for_timeout(800); assert sheet()['hud']['eq']['mantello']=='' and B.locator('#plancia .plCtx').count()==0
     B.click('#plancia [data-act="item:%d"]'%k, button='right'); B.wait_for_timeout(200); B.keyboard.press('Escape'); B.wait_for_timeout(200); assert B.locator('#plancia .plCtx').count()==0
     # PF temporanei e danni
     B.click('#plancia [data-act=thp]'); B.fill('#plancia .plThpIn','5'); B.click('#plancia [data-act=thpOk]'); B.wait_for_timeout(800)
@@ -111,18 +144,6 @@ with sync_playwright() as p:
     # barra rapida a caselle: i pallini dell'Ira sulla casella, niente riga doppia; Scheda completa in alto
     assert B.locator('#plancia .plQ[data-act="fav:res:0"] .pp .plDm').count()>0 and B.locator('#plancia .plRes').count()==0
     assert B.locator('#plancia .plStrip [data-act=sheet]').count()==1
-    # immagine scelta dalla galleria
-    j=[x['n'] for x in its].index('Corda')
-    B.click('#plancia [data-act="item:%d"]'%j, button='right'); B.wait_for_timeout(200); B.click('#plancia .plCtx [data-act="img:%d"]'%j); B.wait_for_timeout(300)
-    assert B.is_visible('.oiBox .oiGrid'); B.click('.oiBox [data-oi="k:teschio"]'); B.wait_for_timeout(900)
-    assert sheet()['inv']['items'][j].get('ik')=='teschio', sheet()['inv']['items'][j]
-    assert 'teschio' in B.get_attribute('#plancia [data-act="item:%d"] img'%j,'src')
-    # immagine propria: file caricato e ritagliato quadrato
-    B.click('#plancia [data-act="item:%d"]'%j, button='right'); B.wait_for_timeout(200); B.click('#plancia .plCtx [data-act="img:%d"]'%j); B.wait_for_timeout(300)
-    B.set_input_files('.oiBox .oiFile', ROOT+'/public/modelli/oggetti/forziere.webp'); B.wait_for_timeout(700)
-    assert B.is_visible('#cropBox'); B.click('#cropOk'); B.wait_for_timeout(1500)
-    it=sheet()['inv']['items'][j]; print('immagine propria:',it.get('imgPath')); assert it.get('img','').startswith('data:') and '/tokens/u_' in it.get('imgPath','') and not it.get('ik'), it
-    assert B.locator('.oiBox').count()==0
     B.locator('#plancia').screenshot(path=OUT+'plancia.png'); B.locator('#plancia .plFig').screenshot(path=OUT+'plancia_fig.png')
     # Personalizza: Atletica nella barra
     B.click('#plancia [data-act=pers]'); B.wait_for_timeout(300)
@@ -139,8 +160,9 @@ with sync_playwright() as p:
     n0=B.locator('#shWin .shInvImg').count(); B.locator('#shWin [data-add="inv.items"]').first.click(); B.wait_for_timeout(400)
     assert B.locator('#shWin .shInvImg').count()==n0+1
     B.locator('#shWin [data-k="inv.items.%d.n"]'%n0).fill('Pugnale avvelenato'); B.wait_for_timeout(300)
-    assert 'pugnale' in (B.get_attribute('#shWin .shInvImg[data-invimg="%d"] img'%n0,'src') or ''), 'anteprima'
-    B.locator('#shWin .shInvImg[data-invimg="%d"]'%n0).screenshot(path=OUT+'plancia_mini.png')
+    assert 'pugnale' in (B.get_attribute('#shWin .shInvImg[data-ii="%d"] img'%n0,'src') or ''), 'anteprima'
+    assert B.locator('#shWin .shInvImg[data-invimg]').count()==0, 'il giocatore non cambia le immagini'
+    B.locator('#shWin .shInvImg[data-ii="%d"]'%n0).screenshot(path=OUT+'plancia_mini.png')
     # cornici della rarità nello zaino della plancia
     rr=['non comune','raro','molto raro','leggendario','artefatto']
     sels=B.locator('#shWin select[data-k$=".rar"]:visible'); nsel=min(sels.count(),len(rr))

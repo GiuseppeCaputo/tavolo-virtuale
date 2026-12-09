@@ -428,4 +428,6 @@ test('Compendio: oggetti del Master e oggetti in consegna ai giocatori', async (
   await assertFails(updateDoc(doc(db('p1'), T + '/doni/g1'), { to: 'p2' }));
   await assertFails(deleteDoc(doc(db('p2'), T + '/doni/g1')));
   await assertSucceeds(deleteDoc(doc(db('p1'), T + '/doni/g1')));                        // ricevuto: lo cancella
+  await assertSucceeds(setDoc(doc(db('gm'), T + '/doni/i1'), Object.assign({}, dono, { kind: 'img', item: { ik: 'teschio' } })));   // nuova immagine
+  await assertFails(setDoc(doc(db('gm'), T + '/doni/x1'), Object.assign({}, dono, { kind: 'altro' })));
 });

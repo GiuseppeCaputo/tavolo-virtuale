@@ -42,7 +42,7 @@ public/                  le pagine pubblicate su Firebase Hosting
       immagini.js        immagini delle pedine (solo Master): finestra di ritaglio, caricamento su Storage
       bestiario.js       bestiario (solo Master): creature SRD e personali, scheda con tiri, «Sulla mappa» o «Nella libreria»
       compendio.js       Compendio del Master: Creature (bestiario) | Oggetti della campagna (tables/{t}/oggetti), «Dai a…», non identificati e «Identifica»
-      doni.js            il giocatore riceve gli oggetti dati dal Master (tables/{t}/doni) e li mette nella sua scheda con una transazione
+      doni.js            il giocatore riceve gli oggetti dati dal Master (tables/{t}/doni) e li mette nella sua scheda con una transazione; anche le identificazioni e le nuove immagini scelte dal Master (kind 'id' e 'img')
       presenza.js        chi è al tavolo e chi è in linea (pallino verde)
       note.js            note segrete del Master con salvataggio automatico
       annulla.js         annulla e ripeti del Master (Ctrl+Z / Ctrl+Y, ↶ ↷ sul telefono)
@@ -56,7 +56,7 @@ public/                  le pagine pubblicate su Firebase Hosting
       incantesimi.js     scheda del personaggio, pagina 2: incantesimi (slot, concentrazione, lancio, danni ai livelli superiori, catalogo SRD)
       equipaggiamento.js scheda del personaggio: cataloghi SRD di armi (Attacchi), armature (Classe Armatura) e zaino
       scheda.js          scheda del personaggio (pagina 1 come la scheda ufficiale + pagina 2 Incantesimi da sfogliare; Modifica/Gioca, cariche colorate, slot, concentrazione, tiri, riposi, tema; anche in 3D)
-      plancia.js         plancia del personaggio a destra (striscia chiusa, vetrina con 9 caselle, Mischia/Distanza, rapide con «Personalizza», cariche, slot, riposi, zaino a griglia); solo giocatori
+      plancia.js         plancia del personaggio a destra (striscia chiusa, vetrina con 9 caselle, Mischia/Distanza, rapide con «Personalizza», cariche, slot, riposi, zaino a griglia); oggetti trascinati dallo zaino alle caselle (o alla barra rapida) e dalle caselle allo zaino, menu ridotto col tasto destro; solo giocatori
       oggettiimg.js      immagini degli oggetti dello zaino: propria (caricata o ritagliata dal ritratto) > galleria > dal nome o dal catalogo > icona; finestra di scelta
       regole.js          calcoli delle regole 2024 per la scheda (competenza, TS, abilità, CA, PF, slot, cariche delle classi, maestrie)
       pannello.js        pannello a destra allargabile (bordo sinistro)

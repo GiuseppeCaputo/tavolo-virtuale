@@ -507,7 +507,9 @@ function invList() {
   const kgOf = arr => arr.reduce((t, [it]) => t + (Number(it.w) || 0) * Math.max(0, num(it.q)), 0);
   const row = ([it, i]) => {
     const p = 'inv.items.' + i + '.';
-    if (E()) return '<div class="shInvRow"><div class="shInvL1"><button class="shInvImg' + rarCls(it) + '" data-invimg="' + i + '" title="Immagine: tocca per cambiarla" aria-label="Cambia l\'immagine di ' + esc(it.n || 'questo oggetto') + '">' + itemPic(it, 18) + '<span class="cg">Cambia</span></button>' + inp(p + 'n', { max: 60, ph: 'Oggetto' }) + inp(p + 'q', { type: 'num', min: 0, rerender: true, cls: 'q' }) +
+    if (E()) return '<div class="shInvRow"><div class="shInvL1">' + (isGm()   // l'immagine la sceglie solo il Master; per il giocatore è quella automatica (dal nome) o quella data dal Master
+      ? '<button class="shInvImg' + rarCls(it) + '" data-ii="' + i + '" data-invimg="' + i + '" title="Immagine: tocca per cambiarla" aria-label="Cambia l\'immagine di ' + esc(it.n || 'questo oggetto') + '">' + itemPic(it, 18) + '<span class="cg">Cambia</span></button>'
+      : '<span class="shInvImg ro' + rarCls(it) + '" data-ii="' + i + '">' + itemPic(it, 18) + '</span>') + inp(p + 'n', { max: 60, ph: 'Oggetto' }) + inp(p + 'q', { type: 'num', min: 0, rerender: true, cls: 'q' }) +
       inp(p + 'w', { type: 'dec', rerender: true, ph: 'kg' }) + '<label class="shChk" title="Sintonia">' + inp(p + 'att', { type: 'check', rerender: true }) + ' ✦</label>' +
       '<button class="btn shDel" data-del="inv.items.' + i + '" title="Togli">✕</button></div>' +
       '<div class="shInvL2">' + inp(p + 'note', { max: 80, ph: 'Note' }) + inp(p + 'g', { max: 40, ph: 'Gruppo / contenitore', list: 'shInvGroups', rerender: true }) +
@@ -583,7 +585,7 @@ win.addEventListener('input', e => {
   if (el.dataset && el.dataset.k && !el.dataset.r && el.tagName !== 'SELECT' && el.type !== 'checkbox') onEdit(el);
   // nome di un oggetto: l'immagine indovinata si aggiorna mentre si scrive
   const m = el.dataset && /^inv\.items\.(\d+)\.n$/.exec(el.dataset.k || '');
-  if (m) { const b = win.querySelector('.shInvImg[data-invimg="' + m[1] + '"]'), it = W.s && W.s.inv.items[m[1]]; if (b && it) b.innerHTML = itemPic(it, 18) + '<span class="cg">Cambia</span>'; }
+  if (m) { const b = win.querySelector('.shInvImg[data-ii="' + m[1] + '"]'), it = W.s && W.s.inv.items[m[1]]; if (b && it) b.innerHTML = itemPic(it, 18) + (b.dataset.invimg !== undefined ? '<span class="cg">Cambia</span>' : ''); }
 });
 win.addEventListener('change', e => {
   const el = e.target;
@@ -616,7 +618,7 @@ win.addEventListener('click', async e => {
   }
   if (b.dataset.nuovo !== undefined) { const it = s.inv.items[b.dataset.nuovo]; if (it) { delete it.nuovo; touch(); render(); } return; }
   if (b.dataset.info !== undefined) { W.invInfo[b.dataset.info] = !W.invInfo[b.dataset.info]; return render(); }
-  if (b.dataset.invimg !== undefined) {
+  if (b.dataset.invimg !== undefined && isGm()) {
     const i = Number(b.dataset.invimg), it = s.inv.items[i]; if (!it) return;
     const v = await pickItemImage({ it, portrait: s.img || (t && t.img) || '', char: W.char });
     if (!v || W.s !== s || !s.inv.items[i]) return;

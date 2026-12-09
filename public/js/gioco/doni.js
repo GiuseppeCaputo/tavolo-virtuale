@@ -4,6 +4,7 @@
 // prossimo salvataggio della scheda aperta lo cancellerebbe).
 //   kind 'dai'  item = l'oggetto da aggiungere allo zaino (gid lo lega alla consegna del Master)
 //   kind 'id'   item = l'oggetto vero: sostituisce quello «non identificato» con lo stesso gid
+//   kind 'img'  item = { img, imgPath | ik }: la nuova immagine scelta dal Master per l'oggetto con quel gid
 import { db, doc, collection, query, where, onSnapshot, runTransaction } from '../firebase.js';
 import { S, tid, isGm, toast, errMsg, hooks, on } from './stato.js';
 import { blankSheet } from './regole.js';
@@ -18,6 +19,11 @@ function apply(s, g) {
     if (items.some(it => it.gid === g.gid)) return '';
     items.push(Object.assign({}, g.item));
     return 'Il Master ti ha dato: ' + g.item.n + (g.item.q > 1 ? ' ×' + g.item.q : '');
+  }
+  if (g.kind === 'img') {                          // il Master ha cambiato l'immagine dell'oggetto nel Compendio
+    const its = items.filter(x => x.gid === g.gid); if (!its.length) return '';
+    its.forEach(x => { delete x.img; delete x.imgPath; delete x.ik; Object.assign(x, g.item); });
+    return ' ';                                     // cambiato, ma senza avviso
   }
   const it = items.find(x => x.gid === g.gid); if (!it) return '';
   const old = it.n;
@@ -41,7 +47,7 @@ async function take(d) {
     tx.set(sref, s); tx.delete(d.ref);
     return m;
   });
-  if (msg) { if (hooks.sheetLocal) hooks.sheetLocal(sref.path, s => apply(s, g)); toast(msg); }
+  if (msg) { if (hooks.sheetLocal) hooks.sheetLocal(sref.path, s => apply(s, g)); if (msg.trim()) toast(msg); }
 }
 
 function start() {

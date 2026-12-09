@@ -196,7 +196,7 @@ service cloud.firestore {
       match /doni/{d} {
         allow read: if signedIn() && (isGm(tid) || resource.data.to == me());
         allow create: if signedIn() && isGm(tid) && request.resource.data.by == me()
-          && request.resource.data.kind in ['dai', 'id'] && request.resource.data.to is string;
+          && request.resource.data.kind in ['dai', 'id', 'img'] && request.resource.data.to is string;
         allow update: if false;
         allow delete: if signedIn() && (isGm(tid) || (isMember(tid) && resource.data.to == me()));
       }

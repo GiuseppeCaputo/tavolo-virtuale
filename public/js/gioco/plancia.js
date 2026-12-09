@@ -11,10 +11,10 @@ import * as R from './regole.js';
 import { fill, sheetRef, restSheet } from './scheda.js';
 import { spellFormula } from './incantesimi.js';
 import { stealthDis, RARITA, weaponOf, isRangedWeapon, fromWeapon, loadEquip } from './equipaggiamento.js';
-import { itemIcon, itemPic, pickItemImage, applyPick, rarCls } from './oggettiimg.js';
+import { itemIcon, itemPic, rarCls } from './oggettiimg.js';
 
 const box = $('plancia');
-const P = { id: null, key: '', ref: null, unsub: null, s: null, pers: false, menu: null, ctx: null, bg: {} };
+const P = { id: null, key: '', ref: null, unsub: null, s: null, pers: false, menu: null, ctx: null, bg: {}, drag: null };
 const num = v => { const n = Math.round(Number(v)); return Number.isFinite(n) ? n : 0; };
 const OPEN_KEY = 'tv_plancia';
 const isOpen = () => { try { return localStorage.getItem(OPEN_KEY) === '1'; } catch (e) { return false; } };
@@ -37,6 +37,7 @@ function watch() {
     stop(); P.key = key; P.id = t ? t.id : null;
     if (t) {
       P.ref = sheetRef(t);
+      loadEquip();                                   // serve per riconoscere le armi dello zaino (trascinamento)
       P.unsub = onSnapshot(P.ref, sn => { P.s = sn.exists() ? fill(sn.data(), tok() || {}) : null; draw(); }, () => { P.s = null; draw(); });
     }
   }
@@ -67,6 +68,54 @@ function hud() {
 // armi a distanza (munizioni); quelle da lancio valgono per la mischia e, se non c'è altro, anche per la distanza
 const isRanged = w => /munizioni/i.test(String(w.note || '')) || (w.ab === 'des' && !/lancio/i.test(String(w.note || '')));
 const isThrown = w => /lancio/i.test(String(w.note || ''));
+// dove può andare un oggetto dello zaino trascinato: le armi (dal catalogo) in Mischia, 2ª mano e/o Distanza,
+// il resto riconosciuto dal nome; un oggetto che non si riconosce può andare in tutte le caselle del corpo
+const SLOT_RX = [['munizioni', /^(aghi|frecc|proiettil|quadrell|dard)|munizion/i], ['mano2', /scudo/i],
+  ['testa', /elmo|cappell|corona|diadem|cerchiet|fascia|occhial|lenti|maschera|cappuccio|copricapo|turbante|tiara/i],
+  ['mantello', /mantell|\bcappa\b|\bmanto\b/i], ['guanti', /guant|manopol|bracciali|bracciale|polsier/i], ['stivali', /stival|calzar|scarp|pantofol|sandal/i],
+  ['amuleto', /amulet|collan|medaglion|pendent|talisman|scarabeo|periapt|ciondol|spilla/i], ['anello', /anell/i], ['cintura', /cintur|\bcinto\b/i],
+  ['armatura', /armatura|corazza|cotta|giaco|brigantin|piastre/i]];
+const BODY = ['testa', 'mantello', 'armatura', 'guanti', 'stivali', 'amuleto', 'anello1', 'anello2', 'cintura', 'mano2'];
+function slotsFor(it) {
+  if (!it) return [];
+  const w = !it.nonId && weaponOf(it);
+  if (w) { const out = []; if (w.tipo !== 'distanza') out.push('mischia', 'mano2'); if (isRangedWeapon(w)) out.push('distanza'); return out; }
+  const txt = it.nonId ? String(it.n) : it.n + ' ' + (it.cat || ''), hit = SLOT_RX.find(([, rx]) => rx.test(txt));
+  return hit ? (hit[0] === 'anello' ? ['anello1', 'anello2'] : [hit[0]]) : consumable(it) ? [] : BODY;
+}
+// oggetti che si consumano usandoli: «Usa» nel menu e posto nella barra rapida
+const CONS_RX = /pozion|pergamen|filtro|elisir|\bolio\b|veleno|antidoto|acqua santa|fuoco dell|razion|torc|candel|kit del guaritore|bacc|polvere|unguento|acido|biglie|^(aghi|frecc|proiettil|quadrell|dard)|munizion/i;
+const consumable = it => !!it && CONS_RX.test(it.n + ' ' + (it.cat || ''));
+const low = x => String(x || '').toLowerCase();
+// caselle dove l'oggetto è messo adesso (nome uguale)
+function whereIs(it, h) {
+  const s = P.s, n = low(it.n), out = Object.keys(h.eq).filter(k => h.eq[k] && low(h.eq[k]) === n);
+  if (h.mel >= 0 && s.atk[h.mel] && low(s.atk[h.mel].n) === n) out.push('mischia');
+  if (h.rng >= 0 && s.atk[h.rng] && low(s.atk[h.rng].n) === n) out.push('distanza');
+  return out;
+}
+const slotName = k => (WSLOT[k] || SLOTS.find(x => x[0] === k) || [, k])[1];
+// mette l'oggetto i dello zaino nella casella k (un'arma in Mischia/Distanza diventa l'attacco di quella carta)
+function putIn(k, i) {
+  const s = P.s, it = s.inv.items[i], h = hud(); if (!it) return;
+  if (WSLOT[k]) {
+    const a = WSLOT[k][0]; let j = s.atk.findIndex(x => low(x.n) === low(it.n));
+    const patch = {};
+    if (j < 0) { const wp = weaponOf(it); if (!wp) return; s.atk = s.atk.concat([Object.assign(fromWeapon(wp), { n: it.n })]); j = s.atk.length - 1; patch.atk = s.atk; }
+    s.hud = Object.assign({}, h, { [a]: j }); patch.hud = s.hud; draw();
+    return save(patch).then(() => toast(it.n + ' → ' + slotName(k)));
+  }
+  const eq = Object.assign({}, h.eq);
+  if (num(it.q) <= 1) Object.keys(eq).forEach(x => { if (low(eq[x]) === low(it.n)) eq[x] = ''; });   // uno solo: si sposta
+  eq[k] = it.n;
+  return saveHud({ eq });
+}
+// toglie dalle caselle (l'oggetto resta nello zaino)
+function takeOut(keys) {
+  const h = hud(), eq = Object.assign({}, h.eq), patch = { eq };
+  keys.forEach(k => { if (WSLOT[k]) patch[WSLOT[k][0]] = -1; else eq[k] = ''; });
+  return saveHud(patch);
+}
 function defaultFav(s) {
   const f = [];
   s.res.slice(0, 3).forEach((r, i) => f.push('res:' + i));
@@ -179,6 +228,7 @@ function draw() {
   box.classList.toggle('open', open);
   box.innerHTML = strip(t, s, open) + (open ? (s ? (P.pers ? persHTML() : body(t, s)) : '<p class="plEmpty small muted">La scheda di questa pedina è vuota: apri la <button class="link" data-act="sheet">scheda completa</button> per compilarla.</p>') : '');
   if (P.ctx && open && s && !P.pers) box.insertAdjacentHTML('beforeend', ctxHTML());
+  if (P.drag) dragMarks();
   if (P.menu) placeMenu();
 }
 function strip(t, s, open) {
@@ -314,23 +364,23 @@ function figBg(url) {
   im.src = url;
   return '';
 }
-// menu di un oggetto dello zaino: tasto destro (sul telefono: tieni premuto), vicino al punto toccato
+// menu di un oggetto dello zaino: tasto destro (sul telefono: tieni premuto e stacca), vicino al punto toccato.
+// Poche voci: per equipaggiare si trascina l'oggetto sulla casella.
 function ctxHTML() {
   const s = P.s, c = P.ctx, it = s && s.inv.items[c.i]; if (!it) return '';
-  const h = hud(), fav = h.fav.includes('item:' + c.i), row = (act, txt, dis) => '<button class="plCtxI" role="menuitem" data-act="' + act + '"' + (dis ? ' disabled' : '') + '>' + txt + '</button>';
-  let o = '<div class="plCtx" role="menu" style="left:' + c.x + 'px;top:' + c.y + 'px"><div class="plCtxH"><span class="pic' + rarCls(it) + '">' + itemPic(it, 18) + '</span><b' + (it.rar ? ' style="color:' + (RARITA[it.rar] || 'inherit') + '"' : '') + '>' + esc(it.n) + (num(it.q) > 1 ? ' ×' + num(it.q) : '') + '</b></div>' +
-    row('use:' + c.i, 'Usa', num(it.q) <= 0) + row('favT:item:' + c.i, fav ? '★ Togli dalla barra rapida' : '☆ Metti nella barra rapida') +
-    row('ctxSlots', 'Metti in una casella ' + (c.slots ? '▾' : '▸'));
-  if (c.slots) o += '<div class="plCtxSub">' + SLOTS.map(([k, l]) => row('eq:' + k + ':' + c.i, esc(l) + (h.eq[k] ? ' <span class="muted">(' + esc(h.eq[k]) + ')</span>' : ''))).join('') + '</div>';
-  o += row('img:' + c.i, 'Immagine…');
-  if (it.d) o += row('ctxDesc', 'Descrizione ' + (c.desc ? '▾' : '▸')) + (c.desc ? '<div class="plCtxD">' + (it.rar ? '<b style="color:' + (RARITA[it.rar] || 'inherit') + '">' + esc(it.rar) + '</b>' + (it.note ? ' · ' + esc(it.note) : '') + '<br>' : '') + esc(it.d).replace(/\n/g, '<br>') + '</div>' : '');
+  const h = hud(), at = whereIs(it, h), row = (act, txt, dis) => '<button class="plCtxI" role="menuitem" data-act="' + act + '"' + (dis ? ' disabled' : '') + '>' + txt + '</button>';
+  let o = '<div class="plCtx" role="menu" style="left:' + c.x + 'px;top:' + c.y + 'px"><div class="plCtxH"><span class="pic' + rarCls(it) + '">' + itemPic(it, 18) + '</span><b' + (it.rar ? ' style="color:' + (RARITA[it.rar] || 'inherit') + '"' : '') + '>' + esc(it.n) + (num(it.q) > 1 ? ' ×' + num(it.q) : '') + '</b></div>';
+  if (consumable(it)) o += row('use:' + c.i, 'Usa', num(it.q) <= 0);
+  if (at.length) o += row('unq:' + c.i, 'Togli dalla casella <span class="muted">(' + esc(at.map(slotName).join(', ')) + ')</span>');
+  if (it.d || it.rar || it.note) o += '<div class="plCtxD">' + (it.rar || it.note ? (it.rar ? '<b style="color:' + (RARITA[it.rar] || 'inherit') + '">' + esc(it.rar) + '</b>' : '') + (it.rar && it.note ? ' · ' : '') + esc(it.note || '') + (it.d ? '<br>' : '') : '') + esc(it.d || '').replace(/\n/g, '<br>') + '</div>';
+  if (!at.length && slotsFor(it).length) o += '<div class="plCtxT small muted">Trascinalo su una casella per equipaggiarlo</div>';
   return o + '</div>';
 }
 function openCtx(i, x, y) {
   P.menu = null;
   const it = P.s && P.s.inv.items[i];
   if (it && it.nuovo) { delete it.nuovo; save({ 'inv.items': P.s.inv.items }); }   // visto: via il segno «Nuovo»
-  P.ctx = { i, x: Math.max(4, Math.min(x, innerWidth - 240)), y: Math.max(4, Math.min(y, innerHeight - 260)), slots: false, desc: false };
+  P.ctx = { i, x: Math.max(4, Math.min(x, innerWidth - 240)), y: Math.max(4, Math.min(y, innerHeight - 260)) };
   draw();
   const m = box.querySelector('.plCtx'); if (m) { const r = m.getBoundingClientRect(); if (r.bottom > innerHeight - 4) m.style.top = Math.max(4, innerHeight - r.height - 4) + 'px'; const f = m.querySelector('.plCtxI'); if (f) f.focus(); }
 }
@@ -355,17 +405,87 @@ function persHTML() {
   return o + '</div>';
 }
 
-async function pickImg(i) {
-  const s = P.s, t = tok(), it = s && s.inv.items[i]; if (!it) return;
-  const v = await pickItemImage({ it, portrait: s.img || (t && t.img) || '', char: t && t.char });
-  if (!v || P.s !== s || !s.inv.items[i]) return;
-  applyPick(s.inv.items[i], v, t && t.char); P.menu = null; draw();
-  save({ 'inv.items': s.inv.items });
+/* ---------- trascinare ---------- */
+// Dallo zaino a una casella (o alla barra rapida, se si consuma), da una casella di nuovo allo zaino per toglierlo.
+// Mouse: si preme e si sposta. Telefono: si tiene premuto (l'oggetto si solleva) e poi si sposta; se si stacca senza
+// spostarsi si apre il menu. Mentre si trascina si accendono solo i posti dove l'oggetto può andare.
+const D = { st: null, after: false };
+function dragDown(e) {
+  if (e.button || !P.s || P.pers) return;
+  const cell = e.target.closest('.plCell[data-act^="item:"]'), slot = !cell && e.target.closest('.plSlot.on[data-act^="slot:"]');
+  if (!cell && !slot) return;
+  const touch = e.pointerType !== 'mouse';
+  D.st = { src: cell ? { i: Number(cell.dataset.act.split(':')[1]) } : { slot: slot.dataset.act.slice(5) }, x: e.clientX, y: e.clientY, id: e.pointerId, touch, armed: !touch, on: false };
+  if (touch) D.st.t = setTimeout(() => { if (!D.st) return; D.st.armed = true; (cell || slot).classList.add('lift'); if (navigator.vibrate) navigator.vibrate(15); }, 350);
+}
+function dragMove(e) {
+  const st = D.st; if (!st || e.pointerId !== st.id) return;
+  const d = Math.hypot(e.clientX - st.x, e.clientY - st.y);
+  if (!st.on) {
+    if (!st.armed) { if (d > 10) dragStop(); return; }                    // telefono: si è mosso subito, sta scorrendo
+    if (d < 7) return;
+    dragStart(st);
+  }
+  st.ghost.style.left = e.clientX + 'px'; st.ghost.style.top = e.clientY + 'px'; st.cx = e.clientX; st.cy = e.clientY;
+  dragHover(st);
+}
+// la casella sotto il dito (solo quelle accese)
+function dragHover(st) {
+  const el = document.elementFromPoint(st.cx, st.cy), tg = el && el.closest('#plancia .dropOk');
+  if (tg !== st.hov) { if (st.hov) st.hov.classList.remove('dropHov'); st.hov = tg; if (tg) tg.classList.add('dropHov'); }
+}
+function dragStart(st) {
+  const s = P.s, it = st.src.slot ? null : s.inv.items[st.src.i];
+  if (!st.src.slot && !it) return dragStop();
+  st.on = true; st.tg = st.src.slot ? { slots: [], quick: false, inv: true } : { slots: slotsFor(it), quick: consumable(it), inv: false };
+  P.ctx = null; P.menu = null; P.drag = st.tg; draw();
+  const h = hud(), name = st.src.slot ? (WSLOT[st.src.slot] ? (s.atk[h[WSLOT[st.src.slot][0]]] || {}).n : h.eq[st.src.slot]) : it.n;
+  const pi = it || s.inv.items.find(x => low(x.n) === low(name)) || { n: name };
+  st.ghost = document.createElement('div'); st.ghost.className = 'plGhost' + rarCls(pi); st.ghost.innerHTML = itemPic(pi, 28);
+  document.body.appendChild(st.ghost);
+  // vicino al bordo del pannello la pagina scorre da sola (lo zaino è in basso, la figura in alto)
+  let sc = box; while (sc && sc !== document.body && !/(auto|scroll)/.test(getComputedStyle(sc).overflowY)) sc = sc.parentElement;
+  st.sc = sc && sc !== document.body ? sc : document.scrollingElement;
+  const tick = () => {
+    if (D.st !== st) return;
+    if (st.cy !== undefined) {
+      const r = st.sc === document.scrollingElement ? { top: 0, bottom: innerHeight } : st.sc.getBoundingClientRect();
+      const v = st.cy < r.top + 48 ? -Math.ceil((r.top + 48 - st.cy) / 4) : st.cy > r.bottom - 48 ? Math.ceil((st.cy - r.bottom + 48) / 4) : 0;
+      if (v) { st.sc.scrollTop += v; dragHover(st); }
+    }
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+function dragMarks() {                     // dopo ogni disegno, mentre si trascina
+  const tg = P.drag; if (!tg) return;
+  box.classList.add('dragging');
+  box.querySelectorAll('.plSlot[data-act^="slot:"]').forEach(b => b.classList.toggle('dropOk', tg.slots.includes(b.dataset.act.slice(5))));
+  const q = box.querySelector('.plQuick'); if (q) q.classList.toggle('dropOk', tg.quick);
+  const v = box.querySelector('.plInv'); if (v) v.classList.toggle('dropOk', tg.inv);
+}
+function dragStop() {
+  const st = D.st; if (!st) return;
+  clearTimeout(st.t); D.st = null;
+  if (st.ghost) st.ghost.remove();
+  box.querySelectorAll('.lift').forEach(x => x.classList.remove('lift'));
+  if (st.on) { P.drag = null; box.classList.remove('dragging'); D.after = true; setTimeout(() => { D.after = false; }, 0); draw(); }
+}
+function dragEnd(e, drop) {
+  const st = D.st; if (!st || e.pointerId !== st.id) return;
+  const tg = st.on && drop && st.hov, src = st.src;
+  if (!st.on && st.touch && st.armed && drop && src.i !== undefined) { dragStop(); return openCtx(src.i, e.clientX, e.clientY); }   // tenuto premuto senza spostarsi
+  dragStop();
+  if (!tg) return;
+  if (tg.classList.contains('plSlot')) return putIn(tg.dataset.act.slice(5), src.i);
+  if (tg.classList.contains('plQuick')) { const h = hud(), key = 'item:' + src.i; if (h.fav.includes(key)) return; toast(P.s.inv.items[src.i].n + ' nella barra rapida'); return saveHud({ fav: h.fav.concat([key]) }); }
+  if (tg.classList.contains('plInv') && src.slot) return takeOut([src.slot]);
 }
 
 /* ---------- eventi ---------- */
 if (box) {
   box.addEventListener('click', e => {
+    if (D.after) return;                                                    // fine di un trascinamento, non un clic
     const b = e.target.closest('[data-act]'); if (!b || !box.contains(b)) return;
     const [k, a, c] = b.dataset.act.split(':'), s = P.s, t = tok(), h = s ? hud() : null;
     if (k === 'toggle') { setOpen(!isOpen()); P.menu = null; P.pers = false; return draw(); }
@@ -378,7 +498,7 @@ if (box) {
     if (k === 'roll') { const key = b.dataset.act.slice(5); if (P.menu && P.menu.kind !== 'dmg') P.menu = null; draw(); return rollKey(key); }
     if (k === 'res') return useRes(Number(a));
     if (k === 'use') { P.menu = null; P.ctx = null; return useItem(Number(a)); }
-    if (k === 'img') { P.ctx = null; draw(); return pickImg(Number(a)); }
+    if (k === 'unq') { const it = s.inv.items[Number(a)]; P.ctx = null; return it && takeOut(whereIs(it, h)); }
     if (k === 'wsel') { P.menu = null; return saveHud({ [a]: Number(c) }); }
     if (k === 'wadd') {
       const it = s.inv.items[Number(c)], wp = weaponOf(it); if (!it || !wp) return;
@@ -392,8 +512,6 @@ if (box) {
     if (k === 'pers') { P.pers = !P.pers; P.menu = null; return draw(); }
     if (k === 'slot') { P.menu = P.menu && P.menu.slot === a ? null : { kind: 'slot', slot: a }; return draw(); }
     if (k === 'item') { if (P.ctx) closeCtx(); return; }                  // il menu si apre col tasto destro
-    if (k === 'ctxSlots') { P.ctx.slots = !P.ctx.slots; return draw(); }
-    if (k === 'ctxDesc') { P.ctx.desc = !P.ctx.desc; return draw(); }
     if (k === 'fav') {
       const key = b.dataset.act.slice(4), [fk, fa] = key.split(':');
       if (fk === 'atk' || fk === 'spell') { P.menu = P.menu && P.menu.key === key ? null : { kind: 'fav', key }; return draw(); }
@@ -413,16 +531,16 @@ if (box) {
   box.addEventListener('contextmenu', e => {
     const c = e.target.closest('.plCell[data-act^="item:"]'); if (!c || !P.s) return;
     e.preventDefault();
+    if (D.st && D.st.touch) return;                                          // telefono: il menu lo apre il rilascio senza spostarsi
     const r = c.getBoundingClientRect(), kb = !e.clientX && !e.clientY;     // da tastiera: accanto alla casella
     openCtx(Number(c.dataset.act.split(':')[1]), kb ? r.right : e.clientX, kb ? r.top : e.clientY);
   });
-  let press = null;                                                       // telefono: tieni premuto sull'oggetto
-  box.addEventListener('pointerdown', e => {
-    const c = e.pointerType === 'touch' && e.target.closest('.plCell[data-act^="item:"]'); if (!c) return;
-    press = { x: e.clientX, y: e.clientY, t: setTimeout(() => { press = null; openCtx(Number(c.dataset.act.split(':')[1]), e.clientX, e.clientY); }, 500) };
-  });
-  const noPress = e => { if (press && (e.type !== 'pointermove' || Math.hypot(e.clientX - press.x, e.clientY - press.y) > 10)) { clearTimeout(press.t); press = null; } };
-  ['pointerup', 'pointercancel', 'pointermove'].forEach(ev => box.addEventListener(ev, noPress));
+  box.addEventListener('dragstart', e => e.preventDefault());               // niente trascinamento nativo delle immagini
+  box.addEventListener('pointerdown', dragDown);
+  document.addEventListener('pointermove', dragMove);
+  document.addEventListener('pointerup', e => dragEnd(e, true));
+  document.addEventListener('pointercancel', e => dragEnd(e, false));
+  document.addEventListener('touchmove', e => { if (D.st && (D.st.armed || D.st.on)) e.preventDefault(); }, { passive: false });   // mentre si trascina la pagina non scorre
   document.addEventListener('pointerdown', e => { if (P.ctx && !e.target.closest('.plCtx') && !e.target.closest('.plCell')) closeCtx(); }, true);
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && P.ctx) closeCtx(); });
   document.addEventListener('wheel', e => { if (P.ctx && !e.target.closest('.plCtx')) closeCtx(); }, { passive: true });
