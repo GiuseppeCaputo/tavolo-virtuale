@@ -120,6 +120,12 @@ win.addEventListener('focusout', () => setTimeout(() => {
 
 /* ---------- salvataggio ---------- */
 // una modifica mia rende vecchia la copia remota messa da parte mentre scrivevo (si salva comunque la scheda intera)
+// oggetto arrivato dal Master (doni.js) mentre la scheda di quel personaggio è aperta: entra anche qui
+hooks.sheetLocal = (path, fn) => {
+  if (!W.s || !W.id) return;
+  const r = W.ref || ref(W.id); if (!r || r.path !== path) return;
+  fn(W.s); W.remote = null; render();
+};
 export function touch() { W.dirty = true; W.remote = null; clearTimeout(W.saveT); W.saveT = setTimeout(() => save(), 700); }
 async function save(now) {
   clearTimeout(W.saveT);
@@ -510,7 +516,8 @@ function invList() {
     const rc = it.rar ? RARITA[it.rar] : '';
     return '<div class="shItem"><span><span class="shItemPic' + rarCls(it) + '">' + itemPic(it, 16) + '</span>' + (it.att ? '✦ ' : '') + '<span' + (rc ? ' style="color:' + rc + '"' : '') + '>' + esc(it.n || 'Oggetto') + '</span>' + (num(it.q) > 1 ? ' <b>×' + num(it.q) + '</b>' : '') + '</span><span class="small muted">' + esc(it.note || '') + '</span>' +
       '<span class="shGrow"></span><span class="small muted">' + (w ? R.fmtKg(w) + ' kg' : '') + '</span>' +
-      (it.d ? '<button class="btn small shInfo" data-info="' + i + '" title="Descrizione" aria-label="Descrizione di ' + esc(it.n || 'oggetto') + '">?</button>' : '') + '</div>' +
+      (it.d ? '<button class="btn small shInfo" data-info="' + i + '" title="Descrizione" aria-label="Descrizione di ' + esc(it.n || 'oggetto') + '">?</button>' : '') +
+      (it.nuovo ? '<button class="shNew" data-nuovo="' + i + '" title="Arrivato dal Master: tocca per segnarlo come visto">Nuovo</button>' : '') + '</div>' +
       (it.d && W.invInfo[i] ? '<div class="shItemD small">' + (it.rar ? '<b style="color:' + rc + '">' + esc(it.rar) + '</b> · ' : '') + esc(it.d).replace(/\n/g, '<br>') + '</div>' : '');
   };
   const loose = items.filter(([it]) => !String(it.g || '').trim());
@@ -607,6 +614,7 @@ win.addEventListener('click', async e => {
     if (p.join('.') === 'res' && arr[i] && arr[i].auto && !s.resOff.includes(arr[i].auto)) s.resOff.push(arr[i].auto);   // tolta a mano: non torna da sola
     arr.splice(i, 1); touch(); return render();
   }
+  if (b.dataset.nuovo !== undefined) { const it = s.inv.items[b.dataset.nuovo]; if (it) { delete it.nuovo; touch(); render(); } return; }
   if (b.dataset.info !== undefined) { W.invInfo[b.dataset.info] = !W.invInfo[b.dataset.info]; return render(); }
   if (b.dataset.invimg !== undefined) {
     const i = Number(b.dataset.invimg), it = s.inv.items[i]; if (!it) return;

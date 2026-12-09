@@ -41,6 +41,8 @@ public/                  le pagine pubblicate su Firebase Hosting
       libreria.js        libreria del Master: modelli da cui creare copie sulla mappa, cartelle, personaggi in altre scene
       immagini.js        immagini delle pedine (solo Master): finestra di ritaglio, caricamento su Storage
       bestiario.js       bestiario (solo Master): creature SRD e personali, scheda con tiri, «Sulla mappa» o «Nella libreria»
+      compendio.js       Compendio del Master: Creature (bestiario) | Oggetti della campagna (tables/{t}/oggetti), «Dai a…», non identificati e «Identifica»
+      doni.js            il giocatore riceve gli oggetti dati dal Master (tables/{t}/doni) e li mette nella sua scheda con una transazione
       presenza.js        chi è al tavolo e chi è in linea (pallino verde)
       note.js            note segrete del Master con salvataggio automatico
       annulla.js         annulla e ripeti del Master (Ctrl+Z / Ctrl+Y, ↶ ↷ sul telefono)

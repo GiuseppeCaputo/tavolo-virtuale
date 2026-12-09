@@ -189,6 +189,17 @@ service cloud.firestore {
         }
       }
       // Note: ognuno le sue, segrete (neanche il Master le vede); condivise = le leggono tutti al tavolo
+      // Compendio: oggetti della campagna (solo il Master) e oggetti in consegna ai giocatori (doni)
+      match /oggetti/{o} {
+        allow read, write: if signedIn() && isGm(tid);
+      }
+      match /doni/{d} {
+        allow read: if signedIn() && (isGm(tid) || resource.data.to == me());
+        allow create: if signedIn() && isGm(tid) && request.resource.data.by == me()
+          && request.resource.data.kind in ['dai', 'id'] && request.resource.data.to is string;
+        allow update: if false;
+        allow delete: if signedIn() && (isGm(tid) || (isMember(tid) && resource.data.to == me()));
+      }
       match /notes/{n} {
         allow read: if signedIn() && isMember(tid) && (resource.data.owner == me() || resource.data.shared == true);
         allow create, update: if signedIn() && isMember(tid) && request.resource.data.owner == me()

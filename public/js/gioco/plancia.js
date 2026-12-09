@@ -247,7 +247,7 @@ function body(t, s) {
   // zaino
   if (h.invOn) {
     const eqNames = new Set(Object.values(h.eq).filter(Boolean).map(x => x.toLowerCase()).concat([h.mel, h.rng].filter(i => i >= 0 && s.atk[i]).map(i => String(s.atk[i].n).toLowerCase())));
-    const cells = s.inv.items.map((it, i) => '<button class="plCell' + (eqNames.has(String(it.n).toLowerCase()) ? ' eq' : '') + rarCls(it) + '" data-act="item:' + i + '" title="' + esc(it.n + (num(it.q) > 1 ? ' ×' + num(it.q) : '') + (it.g ? ' · ' + it.g : '')) + '">' + itemPic(it, 24) + (num(it.q) > 1 ? '<span class="q">' + num(it.q) + '</span>' : '') + '</button>');
+    const cells = s.inv.items.map((it, i) => '<button class="plCell' + (eqNames.has(String(it.n).toLowerCase()) ? ' eq' : '') + rarCls(it) + (it.nuovo ? ' nuovo' : '') + '" data-act="item:' + i + '" title="' + esc(it.n + (num(it.q) > 1 ? ' ×' + num(it.q) : '') + (it.g ? ' · ' + it.g : '')) + '">' + itemPic(it, 24) + (num(it.q) > 1 ? '<span class="q">' + num(it.q) + '</span>' : '') + '</button>');
     while (cells.length < 21 || cells.length % 7) cells.push('<span class="plCell empty"></span>');
     const w = R.invWeight(s), m = R.carryMax(s) || 1, p = Math.min(100, w / m * 100);
     o += '<div class="plHead"><span class="plH">Zaino</span><span class="small muted">' + s.inv.items.length + ' oggetti · ✦ ' + s.inv.items.filter(x => x.att).length + '/3</span></div>' +
@@ -323,6 +323,8 @@ function ctxHTML() {
 }
 function openCtx(i, x, y) {
   P.menu = null;
+  const it = P.s && P.s.inv.items[i];
+  if (it && it.nuovo) { delete it.nuovo; save({ 'inv.items': P.s.inv.items }); }   // visto: via il segno «Nuovo»
   P.ctx = { i, x: Math.max(4, Math.min(x, innerWidth - 240)), y: Math.max(4, Math.min(y, innerHeight - 260)), slots: false, desc: false };
   draw();
   const m = box.querySelector('.plCtx'); if (m) { const r = m.getBoundingClientRect(); if (r.bottom > innerHeight - 4) m.style.top = Math.max(4, innerHeight - r.height - 4) + 'px'; const f = m.querySelector('.plCtxI'); if (f) f.focus(); }

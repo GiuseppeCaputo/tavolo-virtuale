@@ -411,3 +411,21 @@ test('Storage: immagini dei personaggi, solo il proprietario le carica', async (
   await assertFails(deleteObject(ref(st('p2'), 'users/p1/chars/k1-ritratto.jpg')));
   await assertSucceeds(deleteObject(ref(st('p1'), 'users/p1/chars/k1-ritratto.jpg')));
 });
+
+test('Compendio: oggetti del Master e oggetti in consegna ai giocatori', async () => {
+  const og = { n: 'Zanna di Gruumsh', rar: 'raro', d: 'Segreto', cons: [] };
+  await assertSucceeds(setDoc(doc(db('gm'), T + '/oggetti/o1'), og));
+  await assertSucceeds(getDoc(doc(db('gm'), T + '/oggetti/o1')));
+  await assertFails(getDoc(doc(db('p1'), T + '/oggetti/o1')));                          // i giocatori non vedono il catalogo
+  await assertFails(setDoc(doc(db('p1'), T + '/oggetti/o2'), og));
+  const dono = { to: 'p1', tok: 'marco', char: null, kind: 'dai', gid: 'g1', item: { n: 'Anello d\'argento', q: 1, nonId: true }, by: 'gm' };
+  await assertFails(setDoc(doc(db('p1'), T + '/doni/g1'), Object.assign({}, dono, { by: 'p1' })));   // solo il Master dà
+  await assertFails(setDoc(doc(db('gm'), T + '/doni/g1'), Object.assign({}, dono, { by: 'p1' })));   // a nome suo
+  await assertSucceeds(setDoc(doc(db('gm'), T + '/doni/g1'), dono));
+  await assertSucceeds(getDocs(query(collection(db('p1'), T + '/doni'), where('to', '==', 'p1'))));
+  await assertFails(getDocs(collection(db('p1'), T + '/doni')));                         // non quelli degli altri
+  await assertFails(getDoc(doc(db('p2'), T + '/doni/g1')));
+  await assertFails(updateDoc(doc(db('p1'), T + '/doni/g1'), { to: 'p2' }));
+  await assertFails(deleteDoc(doc(db('p2'), T + '/doni/g1')));
+  await assertSucceeds(deleteDoc(doc(db('p1'), T + '/doni/g1')));                        // ricevuto: lo cancella
+});

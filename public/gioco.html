@@ -30,6 +30,8 @@
 <link rel="modulepreload" href="js/gioco/vista3d.js">
 <link rel="modulepreload" href="js/gioco/costruisci3d.js">
 <link rel="modulepreload" href="js/gioco/bestiario.js">
+<link rel="modulepreload" href="js/gioco/compendio.js">
+<link rel="modulepreload" href="js/gioco/doni.js">
 <link rel="modulepreload" href="js/gioco/libreria.js">
 <link rel="modulepreload" href="js/gioco/presenza.js">
 <link rel="modulepreload" href="js/gioco/note.js">
@@ -60,9 +62,9 @@
 <link rel="modulepreload" href="js/gioco/percorso.js">
 <link rel="modulepreload" href="js/gioco/luci3d.js">
 <link rel="modulepreload" href="js/gioco/fiamme3d.js">
-<link rel="modulepreload" href="js/gioco/incantesimi.js">
 <link rel="modulepreload" href="js/gioco/oggettiimg.js">
 <link rel="modulepreload" href="js/gioco/equipaggiamento.js">
+<link rel="modulepreload" href="js/gioco/incantesimi.js">
 <link rel="modulepreload" href="js/tema.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js">
@@ -197,7 +199,7 @@
       <div class="tab" data-pane="pDiary" title="Diario"><span class="ti"><i class="ic" data-ic="diario"></i></span><span class="tl">Diario</span></div>
       <div class="tab" data-pane="pNotes" title="Note"><span class="ti"><i class="ic" data-ic="note"></i></span><span class="tl">Note</span></div>
       <div class="tab gmOnly tabSep" data-pane="pMap" hidden title="Mappa"><span class="ti"><i class="ic" data-ic="mappa"></i></span><span class="tl">Mappa</span></div>
-      <div class="tab gmOnly" data-pane="pBest" hidden title="Bestiario"><span class="ti"><i class="ic" data-ic="bestiario"></i></span><span class="tl">Bestiario</span></div>
+      <div class="tab gmOnly" data-pane="pBest" hidden title="Compendio: creature e oggetti"><span class="ti"><i class="ic" data-ic="bestiario"></i></span><span class="tl">Compendio</span></div>
       <div class="tab gmOnly" data-pane="pMusic" hidden title="Musica"><span class="ti"><i class="ic" data-ic="musica"></i></span><span class="tl">Musica</span></div>
     </div>
 
@@ -339,8 +341,11 @@
       </div>
     </div>
 
-    <!-- BESTIARIO (Master) -->
+    <!-- COMPENDIO (Master): Creature (bestiario) | Oggetti della campagna -->
     <div class="pane" id="pBest">
+      <div class="seg compSeg" id="compSeg" role="group" aria-label="Compendio"><button class="on" data-comp="cre">Creature</button><button data-comp="ogg">Oggetti</button></div>
+      <div id="compOgg" hidden><div id="ogUi"></div></div>
+      <div id="compCre">
       <div id="bestLoad" class="small muted">Apri questa scheda per caricare il bestiario…</div>
       <div id="bestUi" hidden>
         <div class="row"><input type="text" id="bSearch" placeholder="Cerca (anche in inglese): goblin, drago rosso…"></div>
@@ -350,6 +355,7 @@
         <div class="blist" id="bList"></div>
         <div id="bPrev"></div>
         <p class="small muted srd">Questo lavoro include materiale del System Reference Document 5.2 («SRD 5.2») di Wizards of the Coast LLC, disponibile su https://dnd.wizards.com/resources/systems-reference-document. L'SRD 5.2 è concesso in licenza secondo la Creative Commons Attribuzione 4.0 Internazionale (https://creativecommons.org/licenses/by/4.0/legalcode). Traduzione italiana non ufficiale, con distanze convertite in metri.</p>
+      </div>
       </div>
     </div>
   </aside>

@@ -101,6 +101,18 @@ export const armorWorn = s => !!(s.ac && s.ac.arm && ['light', 'medium', 'heavy'
 export const stealthDis = s => armorWorn(s) && !!s.ac.furt;
 export const strengthShort = s => armorWorn(s) && s.ac.forReq > 0 && R.score(s, 'for') < s.ac.forReq;
 
+// oggetto magico del manuale → oggetto dello zaino (descrizione, rarità, sintonia; peso della base se è un'arma o un'armatura precisa)
+function magicItem(o) {
+  const base = magicBase(o), arm = EQ.armature.find(a => a.n.toLowerCase() === base.toLowerCase()), wpn = EQ.armi.find(a => a.n.toLowerCase() === base.toLowerCase());
+  return { n: o.n, q: 1, w: arm ? kg(arm.peso) : wpn ? kg(wpn.peso) : 0, att: false, note: o.sint ? 'Richiede sintonia' : '', g: '', cat: base, mag: 1, rar: firstRar(o), d: o.d };
+}
+// tutto il catalogo SRD come oggetti dello zaino pronti (per il Compendio del Master): { n, sub, item }
+export async function srdItems() {
+  await loadEquip(); await loadMagic();
+  return itemList().filter(o => !o.items).map(o => o.mag ? { n: o.n, sub: (o.mag.rarTxt || o.mag.rar) + (o.mag.sint ? ' · sintonia' : ''), rar: firstRar(o.mag), item: magicItem(o.mag) }
+    : { n: o.n, sub: (IFILTRI.find(f => f[0] === o.cat) || ['', ''])[1], item: { n: o.n, q: 1, w: o.w || 0, att: false, note: '', g: '', cat: o.n } });
+}
+
 /* ---------- catalogo dello zaino ---------- */
 const IFILTRI = [['', 'Tutto'], ['avventura', 'Equipaggiamento d\'avventura'], ['dotazioni', 'Dotazioni'], ['strumenti', 'Strumenti'], ['focus', 'Focus e simboli sacri'],
   ['munizioni', 'Munizioni'], ['armi', 'Armi'], ['armature', 'Armature e scudo'], ['magici', 'Oggetti magici']];
@@ -146,8 +158,7 @@ export function wireEquip(win) {
   });
   win.querySelectorAll('[data-madd]').forEach(x => x.onclick = () => {
     const o = (MAG.list || []).find(z => z.n === x.dataset.madd); if (!o) return;
-    const base = magicBase(o), arm = EQ.armature.find(a => a.n.toLowerCase() === base.toLowerCase()), wpn = EQ.armi.find(a => a.n.toLowerCase() === base.toLowerCase());
-    W.s.inv.items.push({ n: o.n, q: 1, w: arm ? kg(arm.peso) : wpn ? kg(wpn.peso) : 0, att: false, note: o.sint ? 'Richiede sintonia' : '', g: '', cat: base, mag: 1, rar: firstRar(o), d: o.d });
+    W.s.inv.items.push(magicItem(o));
     touch(); render(); toast(o.n + ' nello zaino' + (o.sint ? ' (per usarlo serve la sintonia: ✦)' : ''));
   });
   const b = win.querySelector('#shWCatBtn');

@@ -19,6 +19,8 @@ import { migrate, savedScene, saveScene } from './scene.js';
 import './vista3d.js';
 import './costruisci3d.js';
 import './bestiario.js';
+import './compendio.js';
+import './doni.js';
 import { startLibrary } from './libreria.js';
 import { startPresence } from './presenza.js';
 import { startNotes } from './note.js';

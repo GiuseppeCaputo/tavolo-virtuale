@@ -37,6 +37,8 @@ const CATS = [
   // luce e scurovisione (le sceglie il Master): come nella scheda della pedina
   { id: 'luce', label: ic('luce') + ' Luce e scurovisione', show: () => isGm(), count: t => (t.luce ? 1 : 0) + (t.scuro > 0 ? 1 : 0), fill: (box, t) => { box.innerHTML = lightRowHTML(); bindLightRow(box, t, f => hooks.changeTok(t.id, f)); } },
   // Duplica / Elimina: se la pedina fa parte di una selezione di più pedine, valgono per tutta la selezione
+  // dare un oggetto del Compendio a un giocatore (compendio.js)
+  { id: 'gift', label: ic('tesori') + ' Dai un oggetto…', show: t => isGm() && !!t.owner && S.members.some(m => m.id === t.owner && m.role === 'player'), act: t => hooks.giveTo && hooks.giveTo(t.id) },
   { id: 'dup', label: t => '⧉ Duplica' + selLabel(t), show: () => isGm(), act: t => hooks.dupTok && hooks.dupTok(t.id) },
   { id: 'del', label: t => ic('cestino') + ' Elimina' + selLabel(t), show: () => isGm(), act: t => hooks.delTok && hooks.delTok(t.id) },
   // gruppo: si scelgono le pedine con lo strumento «Seleziona», poi tasto destro su una di loro
