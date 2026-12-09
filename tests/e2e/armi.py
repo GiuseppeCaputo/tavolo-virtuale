@@ -126,7 +126,7 @@ with sync_playwright() as p:
     i_an=[x['n'] for x in sheet()['inv']['items']].index('Anello di protezione')
     B.click('#shWin [data-info="%d"]'%i_an); B.wait_for_timeout(300)
     assert '+1 alla Classe' in B.inner_text('#shWin .shItemD'), 'descrizione'
-    assert 'anello.webp' in B.get_attribute('#shWin .shItem:has-text("Anello di protezione") img','src')
+    assert 'anello_m.webp' in B.get_attribute('#shWin .shItem:has-text("Anello di protezione") img','src')
     B.click('#shWin [data-mode=edit]'); B.wait_for_timeout(300)
     # padronanze delle vecchie schede: nomi ufficiali
     print('campi mast:',B.evaluate("[...document.querySelectorAll('#shWin [data-k$=\".mast\"]')].map(e=>e.dataset.k+'='+e.value)"))

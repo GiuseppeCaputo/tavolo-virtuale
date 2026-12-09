@@ -12,7 +12,7 @@ OUT = os.path.join(QUI, '..', '..', 'public', 'modelli', 'oggetti')
 LATO = 128
 
 
-def taglia(path, chiavi, n=None, out=OUT):
+def taglia(path, chiavi, n=None, out=OUT, mg=0.12):
     im = np.array(Image.open(path).convert('RGB')).astype(np.float32)
     H, W, _ = im.shape
     n = n or int(round(len(chiavi) ** .5))
@@ -51,9 +51,21 @@ def taglia(path, chiavi, n=None, out=OUT):
     fatti = []
     for idx, key in enumerate(chiavi):
         if key == '-': continue
-        m = cell_mask.get((idx // n, idx % n))
-        if m is None: print('manca', key); continue
-        m = nd.binary_dilation(m, iterations=4)
+        r, c = idx // n, idx % n
+        m = cell_mask.get((r, c))
+        if m is None:
+            # nessun oggetto con il centro qui (due oggetti uniti in un pezzo solo, o un oggetto molto chiaro):
+            # si prende quello che c'è dentro la casella
+            m = np.zeros_like(fg); y0, y1, x0, x1 = r * H // n, (r + 1) * H // n, c * W // n, (c + 1) * W // n
+            m[y0:y1, x0:x1] = fg[y0:y1, x0:x1]
+            if m.sum() < 150: print('manca', key); continue
+            print('ritagliato dalla casella:', key)
+        # niente pezzi della casella vicina: si tiene solo quello che sta nella casella (con un po' di margine)
+
+        box = np.zeros_like(fg)
+        box[max(0, int((r - mg) * H / n)):min(H, int((r + 1 + mg) * H / n)), max(0, int((c - mg) * W / n)):min(W, int((c + 1 + mg) * W / n))] = True
+        m = m & box
+        m = nd.binary_dilation(m, iterations=4) & box
         ys, xs = np.nonzero(m)
         y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
         part = rgba[y0:y1, x0:x1].copy(); part[..., 3] = np.where(m[y0:y1, x0:x1], part[..., 3], 0)

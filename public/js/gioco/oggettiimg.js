@@ -50,8 +50,33 @@ export const GALLERIA = [
   ['sacco', 'Sacco'], ['forziere', 'Forziere'], ['cassettina', 'Scatola'], ['custodia', 'Custodia per pergamene'], ['pergamena', 'Pergamena'], ['pergamena_magica', 'Pergamena magica'],
   ['carta', 'Carta'], ['mappa', 'Mappa'], ['libro', 'Libro'], ['tomo', 'Libro degli incantesimi'],
   // varie
-  ['monete', 'Monete'], ['monete_oro', 'Monete d\'oro'], ['teschio', 'Teschio'], ['campanella', 'Campanella'], ['fischietto', 'Fischietto'], ['liuto', 'Liuto'], ['flauto', 'Flauto'], ['dadi', 'Dadi'],
+  ['monete', 'Monete'], ['monete_oro', 'Monete d\'oro'], ['teschio', 'Teschio'], ['campanella', 'Campanella'], ['fischietto', 'Fischietto'],
+  // strumenti musicali e giochi
+  ['liuto', 'Liuto'], ['flauto', 'Flauto'], ['cornamusa', 'Cornamusa'], ['tamburo', 'Tamburo'], ['dulcimer', 'Dulcimer'], ['corno', 'Corno'], ['lira', 'Lira'],
+  ['flauto_pan', 'Flauto di pan'], ['ciaramella', 'Ciaramella'], ['viola', 'Viola'], ['dadi', 'Dadi'], ['scacchi', 'Scacchi dei draghi'], ['carte', 'Carte da gioco'],
+  ['tre_draghi', 'Tre draghi al buio'], ['camuffamento', 'Trucchi per il camuffamento'],
+  // accessori
+  ['cintura', 'Cintura'], ['bracciali', 'Bracciali'], ['cappello', 'Cappello'], ['diadema', 'Diadema'], ['fascia', 'Fascia'], ['fermaglio', 'Fermaglio'],
+  ['occhiali', 'Occhiali'], ['lenti', 'Lenti'], ['pantofole', 'Pantofole'],
+  // oggetti meravigliosi
+  ['borsa_conservante', 'Borsa conservante'], ['fagioli', 'Fagioli magici'], ['borsa_trucchi', 'Borsa dei trucchi'], ['ampolla_ferro', 'Ampolla di ferro'],
+  ['buco_portatile', 'Buco portatile'], ['scopa', 'Scopa volante'], ['tappeto', 'Tappeto volante'], ['ventaglio', 'Ventaglio'], ['ferri_cavallo', 'Ferri di cavallo'],
+  ['scarabeo', 'Scarabeo'], ['fasce_ferro', 'Fasce metalliche'], ['biglia', 'Biglia di forza'], ['cubo_forza', 'Cubo di forza'], ['fortezza', 'Fortezza istantanea'],
+  ['barca', 'Barca pieghevole'], ['statuina', 'Statuina'], ['piuma', 'Piuma'], ['pietra_ioun', 'Pietra di Ioun'], ['pietra_fortuna', 'Pietrafortuna'],
+  ['pietre_parlanti', 'Pietre parlanti'], ['perla', 'Perla'], ['polvere', 'Polvere magica'], ['pigmenti', 'Pigmenti'], ['sfera_nera', 'Sfera annientatrice'],
+  ['incensiere', 'Incensiere'], ['braciere', 'Braciere'], ['mazzo_magico', 'Mazzo magico'], ['talismano', 'Talismano'],
+  // versioni magiche
+  ['spada_m', 'Spada magica'], ['ascia_m', 'Ascia magica'], ['arco_m', 'Arco magico'], ['martello_m', 'Martello magico'], ['pugnale_m', 'Pugnale magico'],
+  ['mazza_m', 'Mazza magica'], ['armatura_m', 'Armatura magica'], ['scudo_m', 'Scudo magico'], ['anello_m', 'Anello magico'], ['mantello_m', 'Mantello magico'],
+  ['stivali_m', 'Stivali magici'], ['guanti_m', 'Guanti magici'], ['amuleto_m', 'Amuleto magico'], ['bacchetta_m', 'Bacchetta magica'], ['bastone_m', 'Bastone magico'],
 ];
+// oggetti magici: l'immagine di base diventa la sua versione che brilla
+const MAGICO = { spada: 'spada_m', spada_corta: 'spada_m', stocco: 'spada_m', scimitarra: 'spada_m', spadone: 'spada_m', ascia: 'ascia_m', ascia_bipenne: 'ascia_m',
+  arco_lungo: 'arco_m', arco_corto: 'arco_m', martello: 'martello_m', martello_guerra: 'martello_m', maglio: 'martello_m', pugnale: 'pugnale_m', mazza: 'mazza_m',
+  mazza_chiodata: 'mazza_m', armatura_imbottita: 'armatura_m', armatura_cuoio: 'armatura_m', armatura_borchiata: 'armatura_m', armatura_pelle: 'armatura_m',
+  giaco_maglia: 'armatura_m', cotta_maglia: 'armatura_m', corazza_scaglie: 'armatura_m', corazza_anelli: 'armatura_m', corazza: 'armatura_m', mezza_armatura: 'armatura_m',
+  corazza_strisce: 'armatura_m', armatura_piastre: 'armatura_m', scudo: 'scudo_m', scudo_ferro: 'scudo_m', anello: 'anello_m', mantello: 'mantello_m', stivali: 'stivali_m',
+  guanti: 'guanti_m', amuleto: 'amuleto_m', bacchetta: 'bacchetta_m', bastone: 'bastone_m', bastone_arcano: 'bastone_m' };
 const KEYS = new Set(GALLERIA.map(g => g[0]));
 // chiavi delle prime immagini (modelli 3D), sostituite: chi le aveva scelte dalla galleria vede la nuova
 const VECCHIE = { spada_antica: 'spada', pozione_rubino: 'pozione_rossa', pozione_cuore: 'profumo', boccette: 'kit_alchimista', bottiglia_scura: 'inchiostro',
@@ -59,6 +84,21 @@ const VECCHIE = { spada_antica: 'spada', pozione_rubino: 'pozione_rossa', pozion
   libro_aperto: 'libro', chiave_oro: 'chiave', padella: 'utensili_cuoco', carota: 'razioni' };
 // parole del nome → immagine (vince la prima che corrisponde: prima le più precise)
 const PAROLE = [
+  // oggetti meravigliosi e accessori (prima delle parole generiche come «borsa», «bottiglia», «sfera»)
+  [/borsa conservante|zainetto pratico|borsa divorante/i, 'borsa_conservante'], [/fagioli/i, 'fagioli'], [/borsa dei trucchi/i, 'borsa_trucchi'],
+  [/ampolla di ferro|bottiglia dell.efreeti/i, 'ampolla_ferro'], [/buco portatile|pozzo dei mondi/i, 'buco_portatile'], [/scopa/i, 'scopa'], [/tappeto/i, 'tappeto'],
+  [/ventaglio/i, 'ventaglio'], [/ferri della|ferri dello|ferri di cavallo/i, 'ferri_cavallo'], [/pantofole/i, 'pantofole'], [/occhiali/i, 'occhiali'], [/\blenti\b/i, 'lenti'],
+  [/fasce metalliche|fasce di ferro/i, 'fasce_ferro'], [/fascia/i, 'fascia'], [/fermaglio|spilla/i, 'fermaglio'], [/scarabeo/i, 'scarabeo'], [/biglia/i, 'biglia'],
+  [/cubo/i, 'cubo_forza'], [/fortezza/i, 'fortezza'], [/barca/i, 'barca'], [/statuin/i, 'statuina'], [/piuma/i, 'piuma'], [/ioun/i, 'pietra_ioun'],
+  [/pietrafortuna|buona fortuna/i, 'pietra_fortuna'], [/pietre parlanti|pietra del controllo/i, 'pietre_parlanti'], [/perla/i, 'perla'], [/polvere/i, 'polvere'],
+  [/pigmenti/i, 'pigmenti'], [/sfera annientatrice/i, 'sfera_nera'], [/sfera di cristallo|sfera del drago|boccia/i, 'globo'], [/incensiere/i, 'incensiere'],
+  [/braciere/i, 'braciere'], [/mazzo delle|mazzo di carte/i, 'mazzo_magico'], [/talisman/i, 'talismano'],
+  [/cappello/i, 'cappello'], [/cintur/i, 'cintura'], [/bracciali|bracciale/i, 'bracciali'], [/diadema|cerchietto|corona/i, 'diadema'], [/campana/i, 'campanella'],
+  [/\bcolla\b|solvente/i, 'bottiglia'], [/ali del volo/i, 'mantello'],
+  // strumenti musicali e giochi
+  [/flauto di pan/i, 'flauto_pan'], [/cornamusa/i, 'cornamusa'], [/tamburo/i, 'tamburo'], [/dulcimer/i, 'dulcimer'], [/\bcorno\b/i, 'corno'], [/\blira\b/i, 'lira'],
+  [/ciaramella/i, 'ciaramella'], [/^viola$|\bviola da/i, 'viola'], [/scacchi/i, 'scacchi'], [/carte da gioco/i, 'carte'], [/tre draghi/i, 'tre_draghi'],
+  [/camuffamento|travestimento/i, 'camuffamento'],
   // strumenti e scorte (prima delle parole generiche come «carta», «veleno», «lente»)
   [/scorte da alchimista|scorte da birraio|sostanze da avvelenatore|alchimi/i, 'kit_alchimista'], [/calligrafo|cartografo|falsario|pittore/i, 'kit_scrittura'],
   [/arnesi da scasso|grimaldell/i, 'arnesi_scasso'], [/navigatore|sestante|bussola/i, 'strumenti_navigatore'], [/scalatore/i, 'attrezzi_scalatore'],
@@ -74,7 +114,7 @@ const PAROLE = [
   [/alabard/i, 'alabarda'], [/falcion/i, 'falcione'], [/frusta/i, 'frusta'], [/piccone da guerra/i, 'piccone_guerra'], [/guanto chiodato|guanto d.arme/i, 'guanto_chiodato'],
   [/arco corto/i, 'arco_corto'], [/\barco\b/i, 'arco_lungo'], [/balestra a mano/i, 'balestra_mano'], [/balestra pesante/i, 'balestra_pesante'], [/balestr/i, 'balestra'],
   [/proiettili da fionda|proiettili per fionda/i, 'proiettili_fionda'], [/armi da fuoco|polvere da sparo/i, 'proiettili_fuoco'], [/fionda/i, 'fionda'],
-  [/\baghi\b/i, 'aghi'], [/cerbottana/i, 'cerbottana'], [/\bdard/i, 'dardi'], [/frecc/i, 'frecce'], [/faretra/i, 'faretra'],
+  [/\baghi\b/i, 'aghi'], [/cerbottana/i, 'cerbottana'], [/\bdard/i, 'dardi'], [/\bfrecc[ei]\b|\bfreccia\b/i, 'frecce'], [/faretra/i, 'faretra'],
   // armature e vestiti
   [/imbottit/i, 'armatura_imbottita'], [/borchiat/i, 'armatura_borchiata'], [/armatura di pelle|pelliccia/i, 'armatura_pelle'], [/cuoio/i, 'armatura_cuoio'],
   [/cotta di maglia/i, 'cotta_maglia'], [/giaco|maglia/i, 'giaco_maglia'], [/scaglie/i, 'corazza_scaglie'], [/mezza armatura/i, 'mezza_armatura'],
@@ -86,7 +126,7 @@ const PAROLE = [
   [/bacchetta/i, 'bacchetta'], [/verga/i, 'verga'], [/vischio/i, 'vischio'], [/emblema/i, 'emblema'], [/reliquiario/i, 'reliquiario'],
   [/amuleto|simbolo sacro|collana|medaglion|ciondolo/i, 'amuleto'], [/\banell/i, 'anello'],
   // pozioni e recipienti
-  [/pozione di guarigione/i, 'pozione_rossa'], [/pozione.*(forza|gigante|eroismo|crescita|fuoco)/i, 'pozione_arancio'],
+  [/pozion[ei] di guarigione/i, 'pozione_rossa'], [/pozione velenosa/i, 'veleno'], [/pozione.*(forza|gigante|eroismo|crescita|fuoco)/i, 'pozione_arancio'],
   [/pozione.*(invisib|volo|respirare|acqua|resistenza|velocit)/i, 'pozione_blu'], [/antitossina/i, 'pozione_verde'], [/pozione|elisir|filtro/i, 'pozione_viola'],
   [/acqua santa/i, 'acqua_santa'], [/acido/i, 'acido'], [/veleno|tossina/i, 'veleno'], [/\bolio\b/i, 'olio'], [/profumo/i, 'profumo'], [/fiala|ampolla/i, 'fiala'],
   [/inchiostro|pennino|calamaio/i, 'inchiostro'], [/otre|borraccia/i, 'otre'], [/brocca|caraffa|anfora/i, 'brocca'], [/bottiglia/i, 'bottiglia'],
@@ -94,7 +134,7 @@ const PAROLE = [
   // luce, accampamento, cucina
   [/lampada/i, 'lampada'], [/candel/i, 'candela'], [/torcia/i, 'torcia'], [/acciarino|esca/i, 'acciarino'], [/giaciglio|sacco a pelo/i, 'giaciglio'],
   [/coperta/i, 'coperta'], [/tenda/i, 'tenda'], [/razion|cibo|\bpane\b|formaggio|frutta|carne/i, 'razioni'], [/utensili da cuoco|kit da cucina|gavetta|padella/i, 'utensili_cuoco'],
-  [/pentol|calderon/i, 'pentola'], [/secchio/i, 'secchio'], [/barile|botte/i, 'barile'], [/cesto|cesta/i, 'cesto'], [/scala/i, 'scala'], [/\bpala\b|vanga/i, 'pala'], [/piccon/i, 'piccone'],
+  [/pentol|calderon/i, 'pentola'], [/secchio/i, 'secchio'], [/barile|botte/i, 'barile'], [/cesto|cesta/i, 'cesto'], [/scala a pioli|\bscala\b/i, 'scala'], [/\bpala\b|vanga/i, 'pala'], [/piccon/i, 'piccone'],
   // attrezzi
   [/corda/i, 'corda'], [/spago/i, 'spago'], [/\brete\b/i, 'rete'], [/\basta\b|pertica/i, 'asta'], [/piede di porco/i, 'piede_di_porco'], [/rampino/i, 'rampino'],
   [/manette/i, 'manette'], [/catena/i, 'catena'], [/serratura|lucchetto/i, 'serratura'], [/chiave/i, 'chiave'], [/triboli/i, 'triboli'], [/sfere/i, 'sfere'],
@@ -107,7 +147,7 @@ const PAROLE = [
   [/libro degli incantesimi|tomo|grimorio|libro di preghiere/i, 'tomo'], [/libro|diario|manuale|registro/i, 'libro'],
   // varie
   [/monete d.oro|pezzi d.oro/i, 'monete_oro'], [/monet|\bmo\b|pezzi d.(argento|rame|platino)/i, 'monete'], [/teschio|cranio/i, 'teschio'],
-  [/campanell/i, 'campanella'], [/fischietto/i, 'fischietto'], [/liuto|lira|arpa|mandolino/i, 'liuto'], [/flauto|zufolo|cornamusa/i, 'flauto'], [/dadi|carte da gioco|set da gioco/i, 'dadi'],
+  [/campanell/i, 'campanella'], [/fischietto/i, 'fischietto'], [/liuto|arpa|mandolino/i, 'liuto'], [/flauto|zufolo|cornamusa/i, 'flauto'], [/dadi|set da gioco/i, 'dadi'],
 ];
 export function autoKey(n) { const m = PAROLE.find(([re]) => re.test(String(n || ''))); return m ? m[1] : ''; }
 export const keyUrl = k => { k = VECCHIE[k] || k; return KEYS.has(k) ? DIR + k + '.webp' : ''; };
@@ -117,8 +157,8 @@ export function itemImg(it) {
   if (it.img) return it.img;
   if (it.ik) return keyUrl(it.ik);
   // oggetti magici: per bastoni, verghe, bacchette e anelli conta il tipo («Bastone dei boschi» non è un bastone ferrato)
-  if (it.mag && /^(bastone arcano|verga|bacchetta|anello)$/.test(it.cat || '')) return keyUrl(autoKey(it.cat));
-  return keyUrl(autoKey(it.n) || autoKey(it.cat));
+  const k = it.mag && /^(bastone arcano|verga|bacchetta|anello)$/.test(it.cat || '') ? autoKey(it.cat) : (autoKey(it.n) || autoKey(it.cat));
+  return keyUrl(it.mag ? (MAGICO[k] || k) : k);   // oggetti magici: la versione che brilla
 }
 
 /* ---------- icone di ripiego (le stesse di prima, per categoria) ---------- */

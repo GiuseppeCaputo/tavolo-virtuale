@@ -214,7 +214,7 @@ gcloud storage buckets update gs://tavolo-virtuale.firebasestorage.app --cors-fi
 Gli oggetti di scena sono modelli dei pacchetti Quaternius (CC0) in `public/modelli/`, con le icone viste dall'alto
 in `public/modelli/icone/`. Per aggiungerne o cambiarne: `strumenti/modelli3d/LEGGIMI.md`.
 
-Le immagini degli oggetti dello zaino (plancia e scheda), in `public/modelli/oggetti/`, sono 160 icone dipinte generate
+Le immagini degli oggetti dello zaino (plancia e scheda), in `public/modelli/oggetti/`, sono 224 icone dipinte generate
 con ChatGPT in griglie 4×4 su fondo grigio uniforme (le originali in `strumenti/oggetti/griglie/`). Si ritagliano con
 `python3 strumenti/oggetti/ritaglia.py strumenti/oggetti/griglie/grigliaNN.webp chiave1 chiave2 …` (16 chiavi, riga per
 riga); le chiavi devono stare in GALLERIA di `public/js/gioco/oggettiimg.js`, dove PAROLE dice quale immagine prende
