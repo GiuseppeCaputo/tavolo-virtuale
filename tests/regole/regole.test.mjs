@@ -66,6 +66,10 @@ test('amministrazione: chi usa l\'app lo legge solo l\'amministratore; ognuno sc
   await assertSucceeds(getDocs(collection(db(ADM), 'users')));                                    // iscritti
   await assertFails(getDocs(collection(db('gm'), 'users')));
   await assertSucceeds(getDoc(doc(db(ADM), T)));                                                  // tavoli, membri, presenza: solo lettura
+  await assertSucceeds(getDocs(collection(db(ADM), 'tables')));                                   // l'elenco di tutti i tavoli
+  await assertFails(getDocs(collection(db('p1'), 'tables')));
+  await assertSucceeds(getDocs(collection(db(ADM), 'users/p1/tables')));
+  await assertSucceeds(getDocs(collection(db(ADM), T + '/presence')));
   await assertSucceeds(getDocs(collection(db(ADM), T + '/members')));
   await assertFails(getDoc(doc(db(ADM), T + '/gm/notes')));                                       // i segreti del Master no
   await assertFails(updateDoc(doc(db(ADM), T), { name: 'Rubato' }));

@@ -8,7 +8,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ms = v => (v && v.toMillis ? v.toMillis() : typeof v === 'number' ? v : 0);
 const ONLINE = 3 * 60000, DAY = 86400000;
-const A = { att: {}, users: [], tables: [], sort: { u: ['last', -1], t: ['last', -1] } };
+const A = { att: {}, users: [], tables: [], err: [], sort: { u: ['last', -1], t: ['last', -1] } };
 document.querySelectorAll('.ic[data-ic]').forEach(el => { el.outerHTML = ic(el.dataset.ic); });
 
 function quando(t) {
@@ -29,7 +29,7 @@ onAuthStateChanged(auth, async u => {
   if (!isAdmin(u)) { $('adLoad').hidden = true; $('adNo').hidden = false; return; }
   segnala(u, { name: u.displayName || 'Amministratore', where: 'admin' });
   try {
-    onSnapshot(collection(db, 'attivita'), qs => { A.att = {}; qs.docs.forEach(d => { A.att[d.id] = d.data(); }); draw(); }, e => toast(e.message));
+    onSnapshot(collection(db, 'attivita'), qs => { A.att = {}; qs.docs.forEach(d => { A.att[d.id] = d.data(); }); draw(); }, e => { A.err.push('chi è in linea: ' + e.message); draw(); });
     await load();
     $('adLoad').hidden = true; $('adUi').hidden = false; draw();
     setInterval(draw, 30000);                          // «adesso / 2 min fa» si aggiorna da solo
@@ -37,7 +37,9 @@ onAuthStateChanged(auth, async u => {
 });
 
 async function load() {
-  const [us, ts] = await Promise.all([getDocs(collection(db, 'users')), getDocs(collection(db, 'tables'))]);
+  // ogni elenco per conto suo: se uno non si legge, gli altri si vedono lo stesso (e si sa quale manca)
+  const prova = (nome, p) => p.catch(e => { A.err.push(nome + ': ' + e.message); return { docs: [] }; });
+  const [us, ts] = await Promise.all([prova('iscritti', getDocs(collection(db, 'users'))), prova('tavoli', getDocs(collection(db, 'tables')))]);
   A.users = await Promise.all(us.docs.map(async d => {
     const tt = await getDocs(collection(db, 'users', d.id, 'tables')).catch(() => null);
     const tab = tt ? tt.docs.map(x => x.data()) : [];
@@ -69,6 +71,7 @@ function draw() {
   const now = Date.now(), att = A.att, last = id => ms((att[id] || {}).at);
   const online = Object.entries(att).filter(([, a]) => now - ms(a.at) < ONLINE);
   const attivi = d => Object.values(att).filter(a => now - ms(a.at) < d).length;
+  $('adErr').hidden = !A.err.length; $('adErr').textContent = 'Non riesco a leggere: ' + [...new Set(A.err)].join(' · ');
   $('adNums').innerHTML = [['In linea adesso', online.length], ['Attivi 24 ore', attivi(DAY)], ['Attivi 7 giorni', attivi(7 * DAY)], ['Attivi 30 giorni', attivi(30 * DAY)], ['Iscritti', A.users.length], ['Tavoli', A.tables.length]]
     .map(([t, n]) => '<div class="adNum"><b>' + n + '</b><span>' + t + '</span></div>').join('');
   $('adOnline').innerHTML = online.length
@@ -79,4 +82,3 @@ function draw() {
   tabella('adUsers', [['name', 'Nome'], ['created', 'Iscritto il', r => data(r.created)], ['last', 'Ultima volta', r => quando(r.last) + (r.last && now - r.last < 7 * DAY ? ' <span class="muted small">' + r.dov + '</span>' : '')], ['nt', 'Tavoli'], ['ngm', 'Da Master']], A.users, 'u');
   tabella('adTables', [['name', 'Nome'], ['gm', 'Master'], ['np', 'Giocatori'], ['created', 'Creato il', r => data(r.created)], ['last', 'Ultima partita', r => quando(r.last)]], A.tables, 't');
 }
-function toast(m) { const t = $('toast'); t.textContent = m; t.className = 'show err'; setTimeout(() => { t.className = ''; }, 4000); }

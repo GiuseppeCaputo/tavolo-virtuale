@@ -39,13 +39,13 @@ service cloud.firestore {
 
     // Profilo dell'utente e il suo elenco "I miei tavoli": solo lui.
     match /users/{uid} {
-      allow read: if signedIn() && (me() == uid || isAdmin());
+      allow read: if isAdmin() || (signedIn() && me() == uid);
       allow delete: if signedIn() && me() == uid;
       allow create, update: if signedIn() && me() == uid
         && okName(request.resource.data.name, 40)
         && request.resource.data.keys().hasOnly(['name', 'createdAt']);
       match /tables/{tid} {
-        allow read: if signedIn() && (me() == uid || isAdmin());
+        allow read: if isAdmin() || (signedIn() && me() == uid);
         allow delete: if signedIn() && me() == uid;
         allow create, update: if signedIn() && me() == uid
           && okName(request.resource.data.name, 60)
@@ -89,11 +89,11 @@ service cloud.firestore {
         && request.resource.data.since is int
         && (!('tid' in request.resource.data) || (request.resource.data.tid is string && request.resource.data.tid.size() <= 60))
         && (!('tname' in request.resource.data) || (request.resource.data.tname is string && request.resource.data.tname.size() <= 60));
-      allow delete: if signedIn() && (me() == uid || isAdmin());
+      allow delete: if isAdmin() || (signedIn() && me() == uid);
     }
 
     match /tables/{tid} {
-      allow read: if signedIn() && (isMember(tid) || isAdmin());
+      allow read: if isAdmin() || (signedIn() && isMember(tid));
       // Chi crea il tavolo ne è il proprietario (e diventa Master con il documento dei membri).
       allow create: if signedIn()
         && request.resource.data.ownerUid == me()
@@ -270,7 +270,7 @@ service cloud.firestore {
       }
       // chi è in linea: ognuno scrive solo l'ora del proprio ultimo segnale
       match /presence/{u} {
-        allow read: if signedIn() && (isMember(tid) || isAdmin());
+        allow read: if isAdmin() || (signedIn() && isMember(tid));
         allow create, update: if signedIn() && me() == u && isMember(tid)
           && request.resource.data.keys().hasOnly(['ts']) && request.resource.data.ts is int;
         allow delete: if signedIn() && (me() == u || isGm(tid));
@@ -408,7 +408,7 @@ service cloud.firestore {
       }
 
       match /members/{uid} {
-        allow read: if signedIn() && (isMember(tid) || isAdmin());
+        allow read: if isAdmin() || (signedIn() && isMember(tid));
         allow create: if signedIn() && uid == me()
           && okName(request.resource.data.name, 40)
           && (
