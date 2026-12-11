@@ -46,11 +46,14 @@ with sync_playwright() as p:
         A.mouse.move(*p); A.mouse.down(); A.mouse.move(*q, steps=6); A.mouse.up(); A.wait_for_timeout(200)
         return A.evaluate("[...document.querySelectorAll('#arrows g.cover text')].map(t=>t.textContent).join(' | ')")
     r=misura((12,4),(8,4));  print('allo scoperto:',r); assert r.startswith('Nessuna copertura'), r
-    r=misura((12,4),(16,4)); print('dietro barile e goblin:',r); assert r.startswith('Mezza copertura') and 'barile' in r.lower(), r
+    r=misura((12,4),(16,4)); print('dietro barile e goblin:',r); assert r=='Mezza copertura', r   # solo il tipo
+    chi=A.evaluate("import('/js/gioco/copertura.js').then(m=>m.copertura([12,4],[16,4]).chi)"); assert 'barile' in chi, chi
     A.screenshot(path=OUT+'copertura_mezza.png')
-    r=misura((12,10),(16,10)); print('dietro il muretto:',r); assert r.startswith('Mezza') and 'muro' in r, r
+    r=misura((12,10),(16,10)); print('dietro il muretto:',r); assert r=='Mezza copertura', r
     r=misura((12,14),(18,14)); print('dietro il muro:',r); assert r.startswith('Copertura totale'), r
     A.screenshot(path=OUT+'copertura_muro.png')
+    p=scr(A,700,500); A.mouse.click(*p, button='right'); A.wait_for_timeout(200)          # tasto destro: via la misura
+    assert A.evaluate("document.querySelector('#arrows g.cover').innerHTML")=='', 'il tasto destro deve togliere la copertura'
     # calcolo diretto: muro che copre tutto
     r=A.evaluate("import('/js/gioco/copertura.js').then(m=>{const x=m.copertura([12,14],[20,14]);return [x.grado,x.chi]})"); print('muro in mezzo:',r); assert r[0]==3, r
     print('errori',errs); assert not errs; b.close()

@@ -72,8 +72,8 @@ function ostacoli(att, ber) {
   (S.props || []).forEach(o => {
     const d = Number.isInteger(o.cop) ? o.cop : gradoOggetto(o.k, o.s || 1), m = MOD[o.k]; if (!d || !m) return;
     const a = (o.rot || 0) * Math.PI / 180;
-    // un po' più piccolo dell'ingombro: le linee che lo sfiorano non contano
-    out.push({ d, nome: m.nome.toLowerCase(), f: { x: o.x, y: o.y, W: m.foot[0] * u * (o.s || 1) * .45, D: m.foot[1] * u * (o.s || 1) * .45, ca: Math.cos(a), sa: Math.sin(a), tonda: !!m.tonda } });
+    // ingombro intero: una linea che passa sull'oggetto, anche di striscio, conta
+    out.push({ d, nome: m.nome.toLowerCase(), f: { x: o.x, y: o.y, W: m.foot[0] * u * (o.s || 1) * .5, D: m.foot[1] * u * (o.s || 1) * .5, ca: Math.cos(a), sa: Math.sin(a), tonda: !!m.tonda } });
   });
   const tb = ber ? TAGLIA(ber.size || 1) : 2;
   (S.tokens || []).forEach(t => {
@@ -112,6 +112,7 @@ export function copertura(a, b) {          // a, b = [colonna, riga] di chi atta
 let cur = null;                              // { a, b, ris }
 const cellOf = w => { const g = grid(); return [Math.max(0, Math.floor((w.x - g.ox) / g.size)), Math.max(0, Math.floor((w.y - g.oy) / g.size))]; };
 function down(e) {
+  if (e.button === 2) { cur = null; draw(); return; }        // tasto destro: toglie la misura
   if (e.button !== 0) return;
   const c = cellOf(toWorld(e)); cur = { a: c, b: c, ris: null }; draw();
   const move = ev => { if (ev.pointerType === 'mouse' && (ev.buttons & 1) === 0) return up(); const d = cellOf(toWorld(ev)); if (d[0] === cur.b[0] && d[1] === cur.b[1]) return; cur.b = d; cur.ris = d[0] === cur.a[0] && d[1] === cur.a[1] ? null : copertura(cur.a, d); draw(); };
@@ -134,7 +135,7 @@ function draw() {
     svgEl(gEl, 'line', { x1: l.P[0], y1: l.P[1], x2: l.Q[0], y2: l.Q[1], stroke: '#000', 'stroke-width': w + 2, opacity: .45 });
     svgEl(gEl, 'line', { x1: l.P[0], y1: l.P[1], x2: l.Q[0], y2: l.Q[1], stroke: l.d ? '#e5484d' : '#3fb950', 'stroke-width': w, 'stroke-dasharray': l.d ? '' : (w * 3) + ' ' + (w * 2) });
   });
-  const r = cur.ris, txt = r.testo + (r.effetto ? ' · ' + r.effetto : ''), sub = r.chi.length ? 'dietro ' + r.chi.slice(0, 3).join(', ') + (r.chi.length > 3 ? '…' : '') : '';
+  const r = cur.ris, txt = r.testo, sub = '';                    // solo il tipo di copertura (scelta di Giuseppe)
   const fs = Math.max(g.size * .26, 13 / z), tw = Math.max(txt.length, sub.length) * fs * .52 + fs * 1.4, lh = fs * 1.35;
   const lx = g.ox + (cur.b[0] + .5) * g.size, ly = g.oy + cur.b[1] * g.size - fs * (sub ? 2.4 : 1.4), hh = lh * (sub ? 2 : 1) + fs * .5;
   const colr = ['#3fb950', '#f5d27a', '#f0883e', '#e5484d'][r.grado];
