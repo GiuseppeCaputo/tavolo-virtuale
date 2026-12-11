@@ -267,11 +267,12 @@ export const pesoStile = st => PESO[st] || 6;
 // (largo w, alto h) si muove; sopra resta la parete. o = { len, H, Tk, place } come per wallPiece.
 function organicDoor(T, v3, st, w, h, o) {
   const m = M(T, v3), G = new T.Group(), { len, H, Tk, place } = o;
-  const sy = H + .25, yc = sy / 2 - .05, cy = h / 2 - yc;          // centro della porta nelle coordinate della lastra
+  // il rettangolo che si apre scende sotto il pavimento (-0.3): la carne che si ritira in basso finisce sotto terra, non si ammassa al piede
+  const sy = H + .25, yc = sy / 2 - .05, SOTTO = .3, cy = (h - SOTTO) / 2 - yc;
   const sz = (st === 'membrana' ? Tk * .7 : Tk * 1.8) - .012;      // un filo più sottile: dove si sovrappone ai muri accanto vincono loro
   const g = organicBlock(T, st, len + .02, sy, sz, place, .06), pos = g.attributes.position, base = Float32Array.from(pos.array);
   const mesh = new T.Mesh(g, m.tex(st)); mesh.position.y = yc; G.add(mesh);
-  const hw = w / 2, hh = h / 2, idx0 = g.index.array.slice(), aperto = [];
+  const hw = w / 2, hh = (h + SOTTO) / 2, idx0 = g.index.array.slice(), aperto = [];
   // per la porta aperta: via i triangoli che resterebbero tirati sopra il passaggio (al centro / a cavallo della fessura)
   for (let i = 0; i < idx0.length; i += 3) {
     const tri = [idx0[i], idx0[i + 1], idx0[i + 2]], X = tri.map(j => base[j * 3]), Y = tri.map(j => base[j * 3 + 1] - cy);

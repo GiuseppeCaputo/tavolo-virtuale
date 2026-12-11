@@ -35,3 +35,5 @@ se cambi un nome già usato nelle scene, aggiungi il vecchio identificativo in `
 ## Texture dei muri
 
 `python3 muri.py /percorso/modelli-3d` scrive `public/modelli/tex/muri/` (stili dei muri e delle porte): mattoni, pietre, intonaco e legno dal Medieval Village; intonaco scrostato e assi vecchie ricomposti; roccia generata. Tutte ripetibili.
+
+Dopo aver aggiunto modelli: `python3 icone.py` (vista dall'alto, mappa 2D) **e** `python3 icone34.py` (tre quarti, pannello Costruisci).
