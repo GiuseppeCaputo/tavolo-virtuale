@@ -34,12 +34,12 @@
       "count": 3420,
       "max": [
         31343,
-        16834,
+        16494,
         17826
       ],
       "min": [
         -31579,
-        -18954,
+        -18614,
         -18238
       ],
       "normalized": true,
@@ -60,12 +60,12 @@
       "count": 60,
       "max": [
         16253,
-        17722,
+        17382,
         8497
       ],
       "min": [
         -15573,
-        17722,
+        17382,
         -9005
       ],
       "normalized": true,
@@ -86,12 +86,12 @@
       "count": 5832,
       "max": [
         32767,
-        18954,
+        18614,
         20142
       ],
       "min": [
         -32767,
-        -17602,
+        -17942,
         -20142
       ],
       "normalized": true,
@@ -169,7 +169,7 @@
         "EXT_meshopt_compression": {
           "buffer": 0,
           "byteOffset": 61428,
-          "byteLength": 19275,
+          "byteLength": 19253,
           "mode": "ATTRIBUTES",
           "byteStride": 8,
           "count": 3420
@@ -185,7 +185,7 @@
       "extensions": {
         "EXT_meshopt_compression": {
           "buffer": 0,
-          "byteOffset": 80704,
+          "byteOffset": 80684,
           "byteLength": 19021,
           "mode": "ATTRIBUTES",
           "byteStride": 8,
@@ -202,7 +202,7 @@
       "extensions": {
         "EXT_meshopt_compression": {
           "buffer": 0,
-          "byteOffset": 99728,
+          "byteOffset": 99708,
           "byteLength": 295,
           "mode": "ATTRIBUTES",
           "byteStride": 8,
@@ -219,7 +219,7 @@
       "extensions": {
         "EXT_meshopt_compression": {
           "buffer": 0,
-          "byteOffset": 100024,
+          "byteOffset": 100004,
           "byteLength": 41,
           "mode": "ATTRIBUTES",
           "byteStride": 8,
@@ -236,8 +236,8 @@
       "extensions": {
         "EXT_meshopt_compression": {
           "buffer": 0,
-          "byteOffset": 100068,
-          "byteLength": 29217,
+          "byteOffset": 100048,
+          "byteLength": 29239,
           "mode": "ATTRIBUTES",
           "byteStride": 8,
           "count": 5832
@@ -450,7 +450,7 @@
       "name": "Altare_Carne",
       "translation": [
         -0.008976221084594727,
-        0.4822670817375183,
+        0.49126288294792175,
         0.006704360246658325
       ],
       "scale": [
@@ -464,7 +464,7 @@
       "name": "radice",
       "translation": [
         0.008976221084594727,
-        0.017991602420806885,
+        0,
         -0.006704360246658325
       ],
       "children": [

@@ -10,12 +10,12 @@
       "count": 1008,
       "max": [
         32355,
-        15073,
+        14753,
         13561
       ],
       "min": [
         -32767,
-        -14285,
+        -14605,
         -13561
       ],
       "normalized": true,
@@ -44,12 +44,12 @@
       "count": 1056,
       "max": [
         32767,
-        1964,
+        1644,
         2004
       ],
       "min": [
         15725,
-        -15073,
+        -14753,
         -2004
       ],
       "normalized": true,
@@ -84,7 +84,7 @@
         "EXT_meshopt_compression": {
           "buffer": 0,
           "byteOffset": 0,
-          "byteLength": 4948,
+          "byteLength": 4928,
           "mode": "ATTRIBUTES",
           "byteStride": 8,
           "count": 1008
@@ -100,7 +100,7 @@
       "extensions": {
         "EXT_meshopt_compression": {
           "buffer": 0,
-          "byteOffset": 4948,
+          "byteOffset": 4928,
           "byteLength": 1999,
           "mode": "ATTRIBUTES",
           "byteStride": 8,
@@ -117,7 +117,7 @@
       "extensions": {
         "EXT_meshopt_compression": {
           "buffer": 0,
-          "byteOffset": 6948,
+          "byteOffset": 6928,
           "byteLength": 3872,
           "mode": "ATTRIBUTES",
           "byteStride": 4,
@@ -134,8 +134,8 @@
       "extensions": {
         "EXT_meshopt_compression": {
           "buffer": 0,
-          "byteOffset": 10820,
-          "byteLength": 5089,
+          "byteOffset": 10800,
+          "byteLength": 5063,
           "mode": "ATTRIBUTES",
           "byteStride": 8,
           "count": 1056
@@ -151,7 +151,7 @@
       "extensions": {
         "EXT_meshopt_compression": {
           "buffer": 0,
-          "byteOffset": 15912,
+          "byteOffset": 15864,
           "byteLength": 1855,
           "mode": "ATTRIBUTES",
           "byteStride": 8,
@@ -168,7 +168,7 @@
       "extensions": {
         "EXT_meshopt_compression": {
           "buffer": 0,
-          "byteOffset": 17768,
+          "byteOffset": 17720,
           "byteLength": 3283,
           "mode": "ATTRIBUTES",
           "byteStride": 4,
@@ -270,7 +270,7 @@
   "buffers": [
     {
       "uri": "carriola.bin",
-      "byteLength": 21052
+      "byteLength": 21004
     },
     {
       "byteLength": 41280,
@@ -343,7 +343,7 @@
       "name": "Carriola",
       "translation": [
         -0.05732923746109009,
-        0.4031032929196954,
+        0.4121032953262329,
         0
       ],
       "scale": [
@@ -357,7 +357,7 @@
       "name": "radice",
       "translation": [
         0.05732923746109009,
-        0.018000004813075066,
+        0,
         0
       ],
       "children": [

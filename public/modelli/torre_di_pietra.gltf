@@ -25,14 +25,14 @@
       "componentType": 5122,
       "count": 4500,
       "max": [
-        16049,
-        27927,
-        16029
+        16081,
+        27919,
+        16057
       ],
       "min": [
-        -16009,
+        -16037,
         -32767,
-        -16029
+        -16057
       ],
       "normalized": true,
       "byteOffset": 0,
@@ -51,14 +51,14 @@
       "componentType": 5122,
       "count": 13320,
       "max": [
-        15953,
+        15985,
         32767,
-        15933
+        15961
       ],
       "min": [
-        -16049,
-        -29247,
-        -16021
+        -16081,
+        -29363,
+        -16053
       ],
       "normalized": true,
       "byteOffset": 0,
@@ -77,14 +77,14 @@
       "componentType": 5122,
       "count": 144,
       "max": [
-        10901,
-        23414,
-        10905
+        10921,
+        23398,
+        10929
       ],
       "min": [
-        -10977,
-        -30595,
-        -10969
+        -10997,
+        -30711,
+        -10989
       ],
       "normalized": true,
       "byteOffset": 0,
@@ -103,14 +103,14 @@
       "componentType": 5122,
       "count": 144,
       "max": [
-        3520,
-        -14185,
-        12785
+        3524,
+        -14273,
+        12809
       ],
       "min": [
-        -3592,
-        -29227,
-        12445
+        -3596,
+        -29343,
+        12469
       ],
       "normalized": true,
       "byteOffset": 0,
@@ -178,7 +178,7 @@
         "EXT_meshopt_compression": {
           "buffer": 0,
           "byteOffset": 118872,
-          "byteLength": 25158,
+          "byteLength": 25136,
           "mode": "ATTRIBUTES",
           "byteStride": 8,
           "count": 4500
@@ -194,7 +194,7 @@
       "extensions": {
         "EXT_meshopt_compression": {
           "buffer": 0,
-          "byteOffset": 144032,
+          "byteOffset": 144008,
           "byteLength": 13536,
           "mode": "ATTRIBUTES",
           "byteStride": 8,
@@ -211,8 +211,8 @@
       "extensions": {
         "EXT_meshopt_compression": {
           "buffer": 0,
-          "byteOffset": 157568,
-          "byteLength": 75769,
+          "byteOffset": 157544,
+          "byteLength": 75799,
           "mode": "ATTRIBUTES",
           "byteStride": 8,
           "count": 13320
@@ -228,7 +228,7 @@
       "extensions": {
         "EXT_meshopt_compression": {
           "buffer": 0,
-          "byteOffset": 233340,
+          "byteOffset": 233344,
           "byteLength": 40788,
           "mode": "ATTRIBUTES",
           "byteStride": 8,
@@ -245,8 +245,8 @@
       "extensions": {
         "EXT_meshopt_compression": {
           "buffer": 0,
-          "byteOffset": 274128,
-          "byteLength": 679,
+          "byteOffset": 274132,
+          "byteLength": 719,
           "mode": "ATTRIBUTES",
           "byteStride": 8,
           "count": 144
@@ -262,7 +262,7 @@
       "extensions": {
         "EXT_meshopt_compression": {
           "buffer": 0,
-          "byteOffset": 274808,
+          "byteOffset": 274852,
           "byteLength": 236,
           "mode": "ATTRIBUTES",
           "byteStride": 8,
@@ -279,8 +279,8 @@
       "extensions": {
         "EXT_meshopt_compression": {
           "buffer": 0,
-          "byteOffset": 275044,
-          "byteLength": 588,
+          "byteOffset": 275088,
+          "byteLength": 623,
           "mode": "ATTRIBUTES",
           "byteStride": 8,
           "count": 144
@@ -296,7 +296,7 @@
       "extensions": {
         "EXT_meshopt_compression": {
           "buffer": 0,
-          "byteOffset": 275632,
+          "byteOffset": 275712,
           "byteLength": 251,
           "mode": "ATTRIBUTES",
           "byteStride": 8,
@@ -313,7 +313,7 @@
       "extensions": {
         "EXT_meshopt_compression": {
           "buffer": 0,
-          "byteOffset": 275884,
+          "byteOffset": 275964,
           "byteLength": 547,
           "mode": "ATTRIBUTES",
           "byteStride": 4,
@@ -406,7 +406,7 @@
   "buffers": [
     {
       "uri": "torre_di_pietra.bin",
-      "byteLength": 276432
+      "byteLength": 276512
     },
     {
       "byteLength": 432864,
@@ -531,13 +531,13 @@
       "name": "Torre_Pietra",
       "translation": [
         0.00532984733581543,
-        4.775137290358543,
+        4.78399658203125,
         0.00462794303894043
       ],
       "scale": [
-        4.792855873703957,
-        4.792855873703957,
-        4.792855873703957
+        4.78399658203125,
+        4.78399658203125,
+        4.78399658203125
       ],
       "mesh": 0
     },
@@ -545,7 +545,7 @@
       "name": "radice",
       "translation": [
         -0.00532984733581543,
-        0.017718583345413208,
+        0,
         -0.00462794303894043
       ],
       "children": [

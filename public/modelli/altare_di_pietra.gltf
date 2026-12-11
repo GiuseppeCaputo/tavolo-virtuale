@@ -26,12 +26,12 @@
       "count": 108,
       "max": [
         32767,
-        13541,
+        13429,
         19742
       ],
       "min": [
         -32767,
-        -18182,
+        -18066,
         -19742
       ],
       "normalized": true,
@@ -52,12 +52,12 @@
       "count": 516,
       "max": [
         27991,
-        18182,
+        18066,
         16017
       ],
       "min": [
         -27859,
-        -13345,
+        -13457,
         -15709
       ],
       "normalized": true,
@@ -118,7 +118,7 @@
         "EXT_meshopt_compression": {
           "buffer": 0,
           "byteOffset": 4356,
-          "byteLength": 625,
+          "byteLength": 626,
           "mode": "ATTRIBUTES",
           "byteStride": 8,
           "count": 108
@@ -152,7 +152,7 @@
         "EXT_meshopt_compression": {
           "buffer": 0,
           "byteOffset": 5332,
-          "byteLength": 2789,
+          "byteLength": 2796,
           "mode": "ATTRIBUTES",
           "byteStride": 8,
           "count": 516
@@ -168,7 +168,7 @@
       "extensions": {
         "EXT_meshopt_compression": {
           "buffer": 0,
-          "byteOffset": 8124,
+          "byteOffset": 8128,
           "byteLength": 1631,
           "mode": "ATTRIBUTES",
           "byteStride": 8,
@@ -216,7 +216,7 @@
   "buffers": [
     {
       "uri": "altare_di_pietra.bin",
-      "byteLength": 9756
+      "byteLength": 9760
     },
     {
       "byteLength": 14976,
@@ -297,7 +297,7 @@
       "name": "Altare_Pietra",
       "translation": [
         -0.0013248026371002197,
-        0.5276592334266752,
+        0.5309813618659973,
         -0.0018600523471832275
       ],
       "scale": [
@@ -311,7 +311,7 @@
       "name": "radice",
       "translation": [
         0.0013248026371002197,
-        0.006644256878644228,
+        0,
         0.0018600523471832275
       ],
       "children": [

@@ -10,12 +10,12 @@
       "count": 2376,
       "max": [
         32767,
-        8733,
+        8557,
         18218
       ],
       "min": [
         -32767,
-        -8381,
+        -8557,
         -18190
       ],
       "normalized": true,
@@ -44,12 +44,12 @@
       "count": 3240,
       "max": [
         11549,
-        7732,
+        7556,
         18542
       ],
       "min": [
         -25323,
-        -8733,
+        -8557,
         -18542
       ],
       "normalized": true,
@@ -84,7 +84,7 @@
         "EXT_meshopt_compression": {
           "buffer": 0,
           "byteOffset": 0,
-          "byteLength": 11602,
+          "byteLength": 11612,
           "mode": "ATTRIBUTES",
           "byteStride": 8,
           "count": 2376
@@ -100,7 +100,7 @@
       "extensions": {
         "EXT_meshopt_compression": {
           "buffer": 0,
-          "byteOffset": 11604,
+          "byteOffset": 11612,
           "byteLength": 5071,
           "mode": "ATTRIBUTES",
           "byteStride": 8,
@@ -117,7 +117,7 @@
       "extensions": {
         "EXT_meshopt_compression": {
           "buffer": 0,
-          "byteOffset": 16676,
+          "byteOffset": 16684,
           "byteLength": 9114,
           "mode": "ATTRIBUTES",
           "byteStride": 4,
@@ -134,8 +134,8 @@
       "extensions": {
         "EXT_meshopt_compression": {
           "buffer": 0,
-          "byteOffset": 25792,
-          "byteLength": 14322,
+          "byteOffset": 25800,
+          "byteLength": 14301,
           "mode": "ATTRIBUTES",
           "byteStride": 8,
           "count": 3240
@@ -151,7 +151,7 @@
       "extensions": {
         "EXT_meshopt_compression": {
           "buffer": 0,
-          "byteOffset": 40116,
+          "byteOffset": 40104,
           "byteLength": 5794,
           "mode": "ATTRIBUTES",
           "byteStride": 8,
@@ -168,7 +168,7 @@
       "extensions": {
         "EXT_meshopt_compression": {
           "buffer": 0,
-          "byteOffset": 45912,
+          "byteOffset": 45900,
           "byteLength": 10011,
           "mode": "ATTRIBUTES",
           "byteStride": 4,
@@ -270,7 +270,7 @@
   "buffers": [
     {
       "uri": "carro_rotto.bin",
-      "byteLength": 55924
+      "byteLength": 55912
     },
     {
       "byteLength": 112320,
@@ -343,7 +343,7 @@
       "name": "Carro_Rotto",
       "translation": [
         0.4696451425552368,
-        0.5722317919135094,
+        0.5842317938804626,
         0.4820000231266022
       ],
       "scale": [
@@ -357,7 +357,7 @@
       "name": "radice",
       "translation": [
         -0.4696451425552368,
-        0.024000003933906555,
+        0,
         -0.4820000231266022
       ],
       "children": [

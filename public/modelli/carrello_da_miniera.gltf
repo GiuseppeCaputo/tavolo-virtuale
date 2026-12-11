@@ -10,12 +10,12 @@
       "count": 576,
       "max": [
         31119,
-        20194,
+        19542,
         21354
       ],
       "min": [
         -31119,
-        -7216,
+        -7864,
         -21354
       ],
       "normalized": true,
@@ -44,12 +44,12 @@
       "count": 1812,
       "max": [
         32767,
-        21754,
+        21102,
         23002
       ],
       "min": [
         -32767,
-        -21754,
+        -21102,
         -23002
       ],
       "normalized": true,
@@ -84,7 +84,7 @@
         "EXT_meshopt_compression": {
           "buffer": 0,
           "byteOffset": 0,
-          "byteLength": 2702,
+          "byteLength": 2698,
           "mode": "ATTRIBUTES",
           "byteStride": 8,
           "count": 576
@@ -100,7 +100,7 @@
       "extensions": {
         "EXT_meshopt_compression": {
           "buffer": 0,
-          "byteOffset": 2704,
+          "byteOffset": 2700,
           "byteLength": 1163,
           "mode": "ATTRIBUTES",
           "byteStride": 8,
@@ -117,7 +117,7 @@
       "extensions": {
         "EXT_meshopt_compression": {
           "buffer": 0,
-          "byteOffset": 3868,
+          "byteOffset": 3864,
           "byteLength": 2166,
           "mode": "ATTRIBUTES",
           "byteStride": 4,
@@ -134,8 +134,8 @@
       "extensions": {
         "EXT_meshopt_compression": {
           "buffer": 0,
-          "byteOffset": 6036,
-          "byteLength": 8241,
+          "byteOffset": 6032,
+          "byteLength": 8211,
           "mode": "ATTRIBUTES",
           "byteStride": 8,
           "count": 1812
@@ -151,7 +151,7 @@
       "extensions": {
         "EXT_meshopt_compression": {
           "buffer": 0,
-          "byteOffset": 14280,
+          "byteOffset": 14244,
           "byteLength": 2515,
           "mode": "ATTRIBUTES",
           "byteStride": 8,
@@ -168,7 +168,7 @@
       "extensions": {
         "EXT_meshopt_compression": {
           "buffer": 0,
-          "byteOffset": 16796,
+          "byteOffset": 16760,
           "byteLength": 4293,
           "mode": "ATTRIBUTES",
           "byteStride": 4,
@@ -270,7 +270,7 @@
   "buffers": [
     {
       "uri": "carrello_da_miniera.bin",
-      "byteLength": 21092
+      "byteLength": 21056
     },
     {
       "byteLength": 47760,
@@ -343,7 +343,7 @@
       "name": "Carrello_Miniera",
       "translation": [
         0,
-        0.47125001437962055,
+        0.48625001311302185,
         0
       ],
       "scale": [
@@ -355,11 +355,6 @@
     },
     {
       "name": "radice",
-      "translation": [
-        0,
-        0.029999997466802597,
-        0
-      ],
       "children": [
         0
       ]

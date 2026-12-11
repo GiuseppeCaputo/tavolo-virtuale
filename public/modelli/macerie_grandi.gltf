@@ -26,12 +26,12 @@
       "count": 996,
       "max": [
         30315,
-        7680,
+        1096,
         27939
       ],
       "min": [
         -30315,
-        -18922,
+        -12337,
         -32767
       ],
       "normalized": true,
@@ -52,12 +52,12 @@
       "count": 1584,
       "max": [
         28551,
-        15365,
+        8777,
         32767
       ],
       "min": [
         -27451,
-        -11009,
+        -12337,
         -29007
       ],
       "normalized": true,
@@ -78,12 +78,12 @@
       "count": 252,
       "max": [
         25359,
-        18922,
+        12337,
         20250
       ],
       "min": [
         -20770,
-        -3844,
+        -10433,
         -31963
       ],
       "normalized": true,
@@ -152,7 +152,7 @@
         "EXT_meshopt_compression": {
           "buffer": 0,
           "byteOffset": 18332,
-          "byteLength": 5735,
+          "byteLength": 5559,
           "mode": "ATTRIBUTES",
           "byteStride": 8,
           "count": 996
@@ -168,7 +168,7 @@
       "extensions": {
         "EXT_meshopt_compression": {
           "buffer": 0,
-          "byteOffset": 24068,
+          "byteOffset": 23892,
           "byteLength": 3542,
           "mode": "ATTRIBUTES",
           "byteStride": 8,
@@ -185,8 +185,8 @@
       "extensions": {
         "EXT_meshopt_compression": {
           "buffer": 0,
-          "byteOffset": 27612,
-          "byteLength": 9316,
+          "byteOffset": 27436,
+          "byteLength": 9281,
           "mode": "ATTRIBUTES",
           "byteStride": 8,
           "count": 1584
@@ -202,7 +202,7 @@
       "extensions": {
         "EXT_meshopt_compression": {
           "buffer": 0,
-          "byteOffset": 36928,
+          "byteOffset": 36720,
           "byteLength": 5566,
           "mode": "ATTRIBUTES",
           "byteStride": 8,
@@ -219,8 +219,8 @@
       "extensions": {
         "EXT_meshopt_compression": {
           "buffer": 0,
-          "byteOffset": 42496,
-          "byteLength": 1532,
+          "byteOffset": 42288,
+          "byteLength": 1537,
           "mode": "ATTRIBUTES",
           "byteStride": 8,
           "count": 252
@@ -236,7 +236,7 @@
       "extensions": {
         "EXT_meshopt_compression": {
           "buffer": 0,
-          "byteOffset": 44028,
+          "byteOffset": 43828,
           "byteLength": 681,
           "mode": "ATTRIBUTES",
           "byteStride": 8,
@@ -253,7 +253,7 @@
       "extensions": {
         "EXT_meshopt_compression": {
           "buffer": 0,
-          "byteOffset": 44712,
+          "byteOffset": 44512,
           "byteLength": 999,
           "mode": "ATTRIBUTES",
           "byteStride": 4,
@@ -346,7 +346,7 @@
   "buffers": [
     {
       "uri": "macerie_grandi.bin",
-      "byteLength": 45712
+      "byteLength": 45512
     },
     {
       "byteLength": 66960,
@@ -451,7 +451,7 @@
       "name": "Macerie_Grandi",
       "translation": [
         -0.02250373363494873,
-        0.28124648332595825,
+        0.6034520864486694,
         0.0012714266777038574
       ],
       "scale": [
@@ -465,7 +465,7 @@
       "name": "radice",
       "translation": [
         0.02250373363494873,
-        0.6444112062454224,
+        0,
         -0.0012714266777038574
       ],
       "children": [

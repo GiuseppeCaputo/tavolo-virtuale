@@ -26,12 +26,12 @@
       "count": 1140,
       "max": [
         30647,
-        9725,
+        4684,
         30043
       ],
       "min": [
         -26123,
-        -15957,
+        -10917,
         -30203
       ],
       "normalized": true,
@@ -52,12 +52,12 @@
       "count": 1008,
       "max": [
         32767,
-        8693,
+        3648,
         30903
       ],
       "min": [
         -32767,
-        -12681,
+        -10917,
         -30903
       ],
       "normalized": true,
@@ -78,12 +78,12 @@
       "count": 504,
       "max": [
         31683,
-        15957,
+        10917,
         21766
       ],
       "min": [
         -22870,
-        -4956,
+        -9997,
         -24574
       ],
       "normalized": true,
@@ -152,7 +152,7 @@
         "EXT_meshopt_compression": {
           "buffer": 0,
           "byteOffset": 15384,
-          "byteLength": 6719,
+          "byteLength": 6540,
           "mode": "ATTRIBUTES",
           "byteStride": 8,
           "count": 1140
@@ -168,7 +168,7 @@
       "extensions": {
         "EXT_meshopt_compression": {
           "buffer": 0,
-          "byteOffset": 22104,
+          "byteOffset": 21924,
           "byteLength": 4034,
           "mode": "ATTRIBUTES",
           "byteStride": 8,
@@ -185,8 +185,8 @@
       "extensions": {
         "EXT_meshopt_compression": {
           "buffer": 0,
-          "byteOffset": 26140,
-          "byteLength": 5945,
+          "byteOffset": 25960,
+          "byteLength": 5880,
           "mode": "ATTRIBUTES",
           "byteStride": 8,
           "count": 1008
@@ -202,7 +202,7 @@
       "extensions": {
         "EXT_meshopt_compression": {
           "buffer": 0,
-          "byteOffset": 32088,
+          "byteOffset": 31840,
           "byteLength": 3571,
           "mode": "ATTRIBUTES",
           "byteStride": 8,
@@ -219,8 +219,8 @@
       "extensions": {
         "EXT_meshopt_compression": {
           "buffer": 0,
-          "byteOffset": 35660,
-          "byteLength": 3038,
+          "byteOffset": 35412,
+          "byteLength": 3036,
           "mode": "ATTRIBUTES",
           "byteStride": 8,
           "count": 504
@@ -236,7 +236,7 @@
       "extensions": {
         "EXT_meshopt_compression": {
           "buffer": 0,
-          "byteOffset": 38700,
+          "byteOffset": 38448,
           "byteLength": 1345,
           "mode": "ATTRIBUTES",
           "byteStride": 8,
@@ -253,7 +253,7 @@
       "extensions": {
         "EXT_meshopt_compression": {
           "buffer": 0,
-          "byteOffset": 40048,
+          "byteOffset": 39796,
           "byteLength": 1967,
           "mode": "ATTRIBUTES",
           "byteStride": 4,
@@ -346,7 +346,7 @@
   "buffers": [
     {
       "uri": "crollo_del_soffitto.bin",
-      "byteLength": 42016
+      "byteLength": 41764
     },
     {
       "byteLength": 61632,
@@ -451,7 +451,7 @@
       "name": "Crollo_Soffitto",
       "translation": [
         -0.12101989984512329,
-        0.2582171559333801,
+        0.4798351228237152,
         0.0026010870933532715
       ],
       "scale": [
@@ -465,7 +465,7 @@
       "name": "radice",
       "translation": [
         0.12101989984512329,
-        0.44323593378067017,
+        0,
         -0.0026010870933532715
       ],
       "children": [

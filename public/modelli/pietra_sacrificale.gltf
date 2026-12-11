@@ -34,12 +34,12 @@
       "count": 36,
       "max": [
         7748,
-        5632,
+        5556,
         8893
       ],
       "min": [
         -22106,
-        -12073,
+        -12065,
         -8813
       ],
       "normalized": true,
@@ -60,12 +60,12 @@
       "count": 144,
       "max": [
         32767,
-        12137,
+        12065,
         12793
       ],
       "min": [
         -32767,
-        -12137,
+        -12065,
         -12793
       ],
       "normalized": true,
@@ -86,12 +86,12 @@
       "count": 468,
       "max": [
         32275,
-        11909,
+        11837,
         8677
       ],
       "min": [
         -28279,
-        -5712,
+        -5784,
         -8016
       ],
       "normalized": true,
@@ -203,7 +203,7 @@
         "EXT_meshopt_compression": {
           "buffer": 0,
           "byteOffset": 5004,
-          "byteLength": 849,
+          "byteLength": 845,
           "mode": "ATTRIBUTES",
           "byteStride": 8,
           "count": 144
@@ -219,7 +219,7 @@
       "extensions": {
         "EXT_meshopt_compression": {
           "buffer": 0,
-          "byteOffset": 5856,
+          "byteOffset": 5852,
           "byteLength": 500,
           "mode": "ATTRIBUTES",
           "byteStride": 8,
@@ -236,8 +236,8 @@
       "extensions": {
         "EXT_meshopt_compression": {
           "buffer": 0,
-          "byteOffset": 6356,
-          "byteLength": 2313,
+          "byteOffset": 6352,
+          "byteLength": 2287,
           "mode": "ATTRIBUTES",
           "byteStride": 8,
           "count": 468
@@ -253,7 +253,7 @@
       "extensions": {
         "EXT_meshopt_compression": {
           "buffer": 0,
-          "byteOffset": 8672,
+          "byteOffset": 8640,
           "byteLength": 1447,
           "mode": "ATTRIBUTES",
           "byteStride": 8,
@@ -301,7 +301,7 @@
   "buffers": [
     {
       "uri": "pietra_sacrificale.bin",
-      "byteLength": 10120
+      "byteLength": 10088
     },
     {
       "byteLength": 15552,
@@ -410,7 +410,7 @@
       "name": "Pietra_Sacrificale",
       "translation": [
         0.3031935691833496,
-        0.49663232709281147,
+        0.49964639544487,
         -0.004074305295944214
       ],
       "scale": [
@@ -424,7 +424,7 @@
       "name": "radice",
       "translation": [
         -0.3031935691833496,
-        0.00602813670411706,
+        0,
         0.004074305295944214
       ],
       "children": [

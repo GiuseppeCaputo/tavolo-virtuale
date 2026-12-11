@@ -34,12 +34,12 @@
       "count": 108,
       "max": [
         32767,
-        5164,
+        5052,
         19742
       ],
       "min": [
         -32767,
-        -26555,
+        -26443,
         -19742
       ],
       "normalized": true,
@@ -60,12 +60,12 @@
       "count": 516,
       "max": [
         27991,
-        9805,
+        9689,
         16017
       ],
       "min": [
         -27859,
-        -21718,
+        -21834,
         -15709
       ],
       "normalized": true,
@@ -86,12 +86,12 @@
       "count": 1344,
       "max": [
         22818,
-        23518,
+        23406,
         13173
       ],
       "min": [
         -23770,
-        9225,
+        9113,
         -12961
       ],
       "normalized": true,
@@ -112,12 +112,12 @@
       "count": 1008,
       "max": [
         21110,
-        26555,
+        26443,
         11481
       ],
       "min": [
         -21798,
-        13869,
+        13757,
         -10817
       ],
       "normalized": true,
@@ -270,7 +270,7 @@
         "EXT_meshopt_compression": {
           "buffer": 0,
           "byteOffset": 7584,
-          "byteLength": 2793,
+          "byteLength": 2792,
           "mode": "ATTRIBUTES",
           "byteStride": 8,
           "count": 516
@@ -286,7 +286,7 @@
       "extensions": {
         "EXT_meshopt_compression": {
           "buffer": 0,
-          "byteOffset": 10380,
+          "byteOffset": 10376,
           "byteLength": 1631,
           "mode": "ATTRIBUTES",
           "byteStride": 8,
@@ -303,7 +303,7 @@
       "extensions": {
         "EXT_meshopt_compression": {
           "buffer": 0,
-          "byteOffset": 12012,
+          "byteOffset": 12008,
           "byteLength": 5588,
           "mode": "ATTRIBUTES",
           "byteStride": 8,
@@ -320,7 +320,7 @@
       "extensions": {
         "EXT_meshopt_compression": {
           "buffer": 0,
-          "byteOffset": 17600,
+          "byteOffset": 17596,
           "byteLength": 1909,
           "mode": "ATTRIBUTES",
           "byteStride": 8,
@@ -337,8 +337,8 @@
       "extensions": {
         "EXT_meshopt_compression": {
           "buffer": 0,
-          "byteOffset": 19512,
-          "byteLength": 4434,
+          "byteOffset": 19508,
+          "byteLength": 4435,
           "mode": "ATTRIBUTES",
           "byteStride": 8,
           "count": 1008
@@ -354,7 +354,7 @@
       "extensions": {
         "EXT_meshopt_compression": {
           "buffer": 0,
-          "byteOffset": 23948,
+          "byteOffset": 23944,
           "byteLength": 2261,
           "mode": "ATTRIBUTES",
           "byteStride": 8,
@@ -371,7 +371,7 @@
       "extensions": {
         "EXT_meshopt_compression": {
           "buffer": 0,
-          "byteOffset": 26212,
+          "byteOffset": 26208,
           "byteLength": 133,
           "mode": "ATTRIBUTES",
           "byteStride": 4,
@@ -388,7 +388,7 @@
       "extensions": {
         "EXT_meshopt_compression": {
           "buffer": 0,
-          "byteOffset": 26348,
+          "byteOffset": 26344,
           "byteLength": 8377,
           "mode": "ATTRIBUTES",
           "byteStride": 8,
@@ -405,7 +405,7 @@
       "extensions": {
         "EXT_meshopt_compression": {
           "buffer": 0,
-          "byteOffset": 34728,
+          "byteOffset": 34724,
           "byteLength": 9696,
           "mode": "ATTRIBUTES",
           "byteStride": 8,
@@ -422,7 +422,7 @@
       "extensions": {
         "EXT_meshopt_compression": {
           "buffer": 0,
-          "byteOffset": 44424,
+          "byteOffset": 44420,
           "byteLength": 4677,
           "mode": "ATTRIBUTES",
           "byteStride": 4,
@@ -515,7 +515,7 @@
   "buffers": [
     {
       "uri": "altare_con_candele.bin",
-      "byteLength": 49104
+      "byteLength": 49100
     },
     {
       "byteLength": 102660,
@@ -673,7 +673,7 @@
       "name": "Altare_Candele",
       "translation": [
         -0.0013248026371002197,
-        0.7738330324646086,
+        0.7771551609039307,
         -0.0018600523471832275
       ],
       "scale": [
@@ -718,7 +718,7 @@
       "name": "radice",
       "translation": [
         0.0013248026371002197,
-        0.006644256878644228,
+        0,
         0.0018600523471832275
       ],
       "children": [

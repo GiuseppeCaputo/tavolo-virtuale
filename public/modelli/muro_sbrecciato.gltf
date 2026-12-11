@@ -26,12 +26,12 @@
       "count": 1224,
       "max": [
         32723,
-        29299,
+        26719,
         27739
       ],
       "min": [
         -32767,
-        -29631,
+        -27051,
         -27739
       ],
       "normalized": true,
@@ -52,12 +52,12 @@
       "count": 2592,
       "max": [
         32767,
-        29631,
+        27051,
         26047
       ],
       "min": [
         -32719,
-        -28219,
+        -27051,
         -27539
       ],
       "normalized": true,
@@ -118,7 +118,7 @@
         "EXT_meshopt_compression": {
           "buffer": 0,
           "byteOffset": 27620,
-          "byteLength": 7186,
+          "byteLength": 7164,
           "mode": "ATTRIBUTES",
           "byteStride": 8,
           "count": 1224
@@ -134,7 +134,7 @@
       "extensions": {
         "EXT_meshopt_compression": {
           "buffer": 0,
-          "byteOffset": 34808,
+          "byteOffset": 34784,
           "byteLength": 4070,
           "mode": "ATTRIBUTES",
           "byteStride": 8,
@@ -151,8 +151,8 @@
       "extensions": {
         "EXT_meshopt_compression": {
           "buffer": 0,
-          "byteOffset": 38880,
-          "byteLength": 15099,
+          "byteOffset": 38856,
+          "byteLength": 15061,
           "mode": "ATTRIBUTES",
           "byteStride": 8,
           "count": 2592
@@ -168,7 +168,7 @@
       "extensions": {
         "EXT_meshopt_compression": {
           "buffer": 0,
-          "byteOffset": 53980,
+          "byteOffset": 53920,
           "byteLength": 8510,
           "mode": "ATTRIBUTES",
           "byteStride": 8,
@@ -216,7 +216,7 @@
   "buffers": [
     {
       "uri": "muro_sbrecciato.bin",
-      "byteLength": 62492
+      "byteLength": 62432
     },
     {
       "byteLength": 91584,
@@ -297,7 +297,7 @@
       "name": "Muro_Sbrecciato",
       "translation": [
         -0.00028395652770996094,
-        1.0898067355155945,
+        1.204742193222046,
         -0.01940077543258667
       ],
       "scale": [
@@ -311,7 +311,7 @@
       "name": "radice",
       "translation": [
         0.00028395652770996094,
-        0.22987091541290283,
+        0,
         0.01940077543258667
       ],
       "children": [

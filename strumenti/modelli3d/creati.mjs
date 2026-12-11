@@ -12,6 +12,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const QUI = path.dirname(fileURLToPath(import.meta.url));
 import { STRUTTURE, COLORI } from './strutture.mjs';
+const APPESI = new Set(['Pustole', 'Occhio_Muro']);
 import { mergeDocuments } from '@gltf-transform/functions';
 import sharp from 'sharp';
 
@@ -165,6 +166,13 @@ export async function creaModelli(SRC) {
       if (em) mats[k].setEmissiveFactor(em);
     }
     const G = {}; fa(G);
+    // appoggiati a terra: i pezzi che affondano (sassi girati a caso) si tagliano al pavimento, altrimenti costruisci.mjs
+    // alzerebbe tutto il modello fino al punto più basso e il resto resterebbe sospeso. Non per quelli da appendere al muro
+    if (!APPESI.has(nome)) {
+      let giu = 0;
+      for (const [m, g] of Object.entries(G)) if (m !== 'inc') for (let i = 1; i < g.p.length; i += 3) if (g.p[i] < 0) { giu = Math.min(giu, g.p[i]); g.p[i] = 0; }
+      if (giu < -.005) console.log('  ', nome, 'tagliato al pavimento (scendeva fino a', giu.toFixed(2), 'm)');
+    }
     const mesh = doc.createMesh(nome);
     for (const [m, g] of Object.entries(G)) {
       if (m === 'inc' || !g.p.length) continue;

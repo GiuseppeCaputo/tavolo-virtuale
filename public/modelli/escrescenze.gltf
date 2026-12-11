@@ -18,12 +18,12 @@
       "count": 9504,
       "max": [
         32767,
-        20070,
+        12213,
         30391
       ],
       "min": [
         -32767,
-        -20070,
+        -12213,
         -30391
       ],
       "normalized": true,
@@ -44,12 +44,12 @@
       "count": 2520,
       "max": [
         15845,
-        18418,
+        10561,
         15621
       ],
       "min": [
         -12385,
-        7460,
+        -396,
         -4008
       ],
       "normalized": true,
@@ -93,7 +93,7 @@
         "EXT_meshopt_compression": {
           "buffer": 0,
           "byteOffset": 64316,
-          "byteLength": 54439,
+          "byteLength": 48790,
           "mode": "ATTRIBUTES",
           "byteStride": 8,
           "count": 9504
@@ -109,7 +109,7 @@
       "extensions": {
         "EXT_meshopt_compression": {
           "buffer": 0,
-          "byteOffset": 118756,
+          "byteOffset": 113108,
           "byteLength": 57461,
           "mode": "ATTRIBUTES",
           "byteStride": 8,
@@ -126,8 +126,8 @@
       "extensions": {
         "EXT_meshopt_compression": {
           "buffer": 0,
-          "byteOffset": 176220,
-          "byteLength": 11309,
+          "byteOffset": 170572,
+          "byteLength": 11261,
           "mode": "ATTRIBUTES",
           "byteStride": 8,
           "count": 2520
@@ -143,7 +143,7 @@
       "extensions": {
         "EXT_meshopt_compression": {
           "buffer": 0,
-          "byteOffset": 187532,
+          "byteOffset": 181836,
           "byteLength": 14982,
           "mode": "ATTRIBUTES",
           "byteStride": 8,
@@ -191,7 +191,7 @@
   "buffers": [
     {
       "uri": "escrescenze.bin",
-      "byteLength": 202516
+      "byteLength": 196820
     },
     {
       "byteLength": 268416,
@@ -259,7 +259,7 @@
       "name": "Escrescenze",
       "translation": [
         -0.042151957750320435,
-        0.0850299745798111,
+        0.2383234202861786,
         0.03909498453140259
       ],
       "scale": [
@@ -273,7 +273,7 @@
       "name": "radice",
       "translation": [
         0.042151957750320435,
-        0.306586891412735,
+        0,
         -0.03909498453140259
       ],
       "children": [
