@@ -132,10 +132,6 @@ test('pedine dei giocatori: ognuno crea, cambia (nome, immagine, taglia) ed elim
   await assertFails(setDoc(doc(db('x'), T + '/tokens/b7'), Object.assign({}, mia, { owner: 'x' })));           // estraneo
   await assertSucceeds(updateDoc(doc(db('p1'), T + '/tokens/b1'), { name: 'Brakkar il Rosso', color: '#aa0000', img: 'https://x/y.jpg', imgPath: 'tables/T/tokens/u_p1_a.jpg', size: 2 }));
   await assertFails(updateDoc(doc(db('p1'), T + '/tokens/b1'), { size: 7 }));
-  // creatura 3D della propria pedina: un nome di modello sì, altro no
-  await assertSucceeds(updateDoc(doc(db('p1'), T + '/tokens/b1'), { m3: 'barbaro' }));
-  await assertFails(updateDoc(doc(db('p1'), T + '/tokens/b1'), { m3: 'https://x/y.glb' }));
-  await assertFails(updateDoc(doc(db('p1'), T + '/tokens/b1'), { m3: 5 }));
   await assertFails(updateDoc(doc(db('p1'), T + '/tokens/b1'), { name: '' }));
   await assertFails(updateDoc(doc(db('p1'), T + '/tokens/b1'), { owner: 'p2' }));
   await assertFails(updateDoc(doc(db('p2'), T + '/tokens/b1'), { name: 'Rubata' }));

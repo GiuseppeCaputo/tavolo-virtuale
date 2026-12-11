@@ -198,8 +198,6 @@ function gltfLoader() {
     .then(([{ GLTFLoader }, { MeshoptDecoder }, SU]) => { v3.T.Cache.enabled = true; skClone = SU.clone; const l = new GLTFLoader(); l.setMeshoptDecoder(MeshoptDecoder); return l; });
   return loaderP;
 }
-// caricatore condiviso (creature3d.js): GLTFLoader con meshopt e la copia che tiene insieme ossa e mesh
-export function loaderGltf() { return gltfLoader().then(l => ({ l, clone: skClone })); }
 export function loadModel(id) {
   if (!cacheMod[id]) cacheMod[id] = gltfLoader().then(l => l.loadAsync('modelli/' + id + '.gltf')).then(g => {
     let skin = false;

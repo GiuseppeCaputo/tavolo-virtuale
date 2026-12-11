@@ -7,7 +7,6 @@
 //   users/{uid}/creatureImgs/{idCreatura}    immagine usata per tutte le creature di quel tipo
 //   Storage users/{uid}/creatures/{file}     i file di quelle immagini
 // Sulla pedina la creatura è il campo «mon», nei dati riservati: i giocatori non sanno che mostro è.
-import { modelloPer } from './creature3d.js';
 import { ic } from '../icone.js';
 import { db, doc, collection, getDocs, setDoc, deleteDoc } from '../firebase.js';
 import { $, S, tid, isGm, on, toast, errMsg, esc, confirmInline, hooks, phone } from './stato.js';
@@ -253,7 +252,6 @@ async function createNow(m, qty, rolled, hidden) {
   const list = names.map((name, i) => {
     const hp = (rolled && rollHd(m.dv)) || Number(m.pf) || 1;
     const t = { name, color: '', x: spots[i].x, y: spots[i].y, size: sz, owner: '', hp, maxHp: hp, ca: Number(m.ca) || 0, mon: m.id, bars: [], hidden, scene: S.scene };
-    const m3 = modelloPer(m); if (m3) t.m3 = m3;                      // creatura 3D animata, se c'è un modello adatto
     if (img) { t.img = img.img; t.imgPath = img.imgPath; }
     return t;
   });
@@ -266,7 +264,6 @@ async function createNow(m, qty, rolled, hidden) {
 async function toLibrary(m, rolled, hidden) {
   const img = B.imgs[m.id], e = { name: String(m.n).slice(0, 34) || 'Creatura', size: Math.max(1, Math.min(4, m.c || SIZE_CELLS[m.sz] || 1)),
     ca: Number(m.ca) || 0, maxHp: Number(m.pf) || 1, hd: rolled && m.dv ? m.dv : '', mon: m.id, hidden };
-  if (modelloPer(m)) e.m3 = modelloPer(m);
   if (img) { e.img = img.img; e.imgPath = img.imgPath; }
   try { await hooks.libAdd(e); } catch (er) { toast(errMsg(er), true); }
 }
