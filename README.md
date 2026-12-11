@@ -66,6 +66,7 @@ public/                  le pagine pubblicate su Firebase Hosting
       menu.js            menu degli strumenti (Sposta, Muri e porte…)
       muri.js            muri, porte, finestre, porte segrete (con lo stile scelto prima di disegnare)
       (admin.js, attivita.js in public/js: pagina Amministrazione solo per l'UID dell'amministratore — vedi le regole, isAdmin)
+      copertura.js       strumento Copertura (per tutti): linee dalla Guida del Master 2024, muri, oggetti, creature
       muristili.js       stili dei muri e delle porte: elenco, chi blocca, costruzione dei pezzi in 3D
                          (carne e membrana: pareti molli che pulsano, porte nascoste nel muro che si aprono da sole)
       oggetti.js         oggetti di scena divisi in categorie (piazzare, spostare, ruotare; ostacoli per i giocatori)

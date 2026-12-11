@@ -366,8 +366,9 @@ service cloud.firestore {
           allow read: if signedIn() && canSee(tid, sid);
           allow delete: if signedIn() && isGm(tid);
           allow create, update: if signedIn() && isGm(tid)
-            && request.resource.data.keys().hasOnly(['k', 'x', 'y', 'rot', 's', 'v'])
+            && request.resource.data.keys().hasOnly(['k', 'x', 'y', 'rot', 's', 'v', 'cop'])
             && (!('v' in request.resource.data) || request.resource.data.v is int)
+            && (!('cop' in request.resource.data) || (request.resource.data.cop is int && request.resource.data.cop >= 0 && request.resource.data.cop <= 3))
             && request.resource.data.k is string && request.resource.data.k.size() <= 40
             && request.resource.data.x is int && request.resource.data.y is int
             && request.resource.data.rot is int && request.resource.data.s is number;

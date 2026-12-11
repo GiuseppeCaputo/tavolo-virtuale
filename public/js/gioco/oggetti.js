@@ -2,7 +2,8 @@
 // Tutti li vedono dall'alto; per i giocatori le caselle occupate da un oggetto sono ostacoli.
 // La stessa forma e la stessa rotazione verranno usate dalla vista 3D.
 import { ic } from '../icone.js';
-import { db, doc, collection, setDoc, updateDoc, deleteDoc, writeBatch } from '../firebase.js';
+import { db, doc, collection, setDoc, updateDoc, deleteDoc, writeBatch, deleteField } from '../firebase.js';
+import { gradoOggetto, GRADI } from './copertura.js';
 import { $, vp, S, sp, isGm, grid, on, emit, toast, errMsg, confirmInline, svgEl, SVGNS, hooks } from './stato.js';
 import { setTool } from './menu.js';
 import { pointVisible, cellsOf } from './nebbia.js';
@@ -214,6 +215,9 @@ function placeSel() {
   if (!q) { bar.hidden = true; return; }
   const info = PROP_INFO[o.k] || ['', o.k];
   $('psName').textContent = (info[0] ? info[0] + ' ' : '') + info[1] + ' · ' + (o.rot || 0) + '°' + ((o.s || 1) !== 1 ? ' · ×' + o.s : '');
+  const scelta = Number.isInteger(o.cop), cop = scelta ? o.cop : gradoOggetto(o.k, o.s || 1);
+  $('psCop').textContent = '🛡 ' + ['—', '½', '¾', 'tot.'][cop] + (scelta ? '' : '*');
+  $('psCop').title = 'Copertura che dà: ' + GRADI[cop].toLowerCase() + (scelta ? ' (scelta dal Master)' : ' (automatica, dall\'altezza: *)') + '. Clic: cambia';
   bar.hidden = false;
   const w = bar.offsetWidth;
   bar.style.left = Math.max(6 + w / 2, Math.min(q.x, window.innerWidth - 6 - w / 2)) + 'px';
@@ -251,6 +255,12 @@ $('psS').onclick = () => resize(selId, -.25);
 $('psB').onclick = () => resize(selId, .25);
 $('psD').onclick = () => remove(selId);
 $('psC').onclick = () => duplicate(selId);
+// copertura che dà l'oggetto (strumento Copertura): automatica → nessuna → mezza → tre quarti → totale → automatica
+$('psCop').onclick = () => {
+  const o = selId && propsEff().find(x => x.id === selId); if (!o) return;
+  const nx = !Number.isInteger(o.cop) ? 0 : o.cop >= 3 ? undefined : o.cop + 1;
+  update(o.id, { cop: nx === undefined ? deleteField() : nx });
+};
 
 window.addEventListener('keydown', e => {
   if (!editing() || e.target.closest('input,textarea,select,[contenteditable]')) return;

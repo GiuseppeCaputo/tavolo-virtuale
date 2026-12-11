@@ -212,6 +212,8 @@ test('oggetti di scena: il Master li mette (con v = versione), i giocatori no', 
   const P = T + '/scenes/S1/props/o1';
   await assertSucceeds(setDoc(doc(db('gm'), P), { k: 'sedia', x: 10, y: 20, rot: 0, s: 1, v: 2 }));
   await assertSucceeds(setDoc(doc(db('gm'), T + '/scenes/S1/props/o2'), { k: 'tavolo', x: 10, y: 20, rot: 0, s: 1.25 }));
+  await assertSucceeds(setDoc(doc(db('gm'), T + '/scenes/S1/props/o3'), { k: 'barile', x: 10, y: 20, rot: 0, s: 1, cop: 2 }));   // copertura scelta dal Master
+  await assertFails(setDoc(doc(db('gm'), T + '/scenes/S1/props/o4'), { k: 'barile', x: 10, y: 20, rot: 0, s: 1, cop: 7 }));
   await assertFails(setDoc(doc(db('gm'), P), { k: 'sedia', x: 10, y: 20, rot: 0, s: 1, v: 'x' }));
   await assertFails(setDoc(doc(db('gm'), P), { k: 'sedia', x: 10, y: 20, rot: 0, s: 1, z: 1 }));
   await assertFails(setDoc(doc(db('p1'), P), { k: 'sedia', x: 10, y: 20, rot: 0, s: 1 }));
