@@ -315,6 +315,7 @@ function buildWalls() {
       v3.doorPos = v3.doorPos || {};
       const start = v3.doorPos[w.id] !== undefined ? v3.doorPos[w.id] : target;
       if (apri) apri(start); else panel.position.x = start;
+      v3.doorPos[w.id] = start;                       // ricordato subito: quando la porta cambia, i muri si ricostruiscono e l'animazione parte da qui
       panel.userData = { wallId: w.id, slide: target, apri, at: start };
       grp.add(panel);
       lintel.userData.wallId = w.id;               // l'architrave resta cliccabile anche a porta aperta

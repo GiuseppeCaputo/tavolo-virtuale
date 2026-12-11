@@ -46,7 +46,10 @@ with sync_playwright() as p:
     assert sorted(info)==[['d1',True,0],['d2',True,0]], info
     A.screenshot(path=OUT+'carne_chiusa.png')
     A.evaluate("t=>Promise.all([import('/js/firebase.js'),import('/js/gioco/stato.js')]).then(([f,s])=>Promise.all(['d1','d2'].map(id=>f.updateDoc(f.doc(f.db,...s.sp('walls',id)),{open:true}))))", tid)
-    A.wait_for_timeout(3500)
+    A.wait_for_timeout(350)
+    mid=A.evaluate("import('/js/gioco/modelli3d.js').then(m=>(m.v3.slidingDoors||[]).map(p=>Math.round(p.userData.at*100)/100))"); print('a metà apertura:',mid)
+    assert all(0<a<.97 for a in mid), 'la porta deve aprirsi piano, non di colpo'
+    A.wait_for_timeout(3200)
     info=A.evaluate("import('/js/gioco/modelli3d.js').then(m=>(m.v3.slidingDoors||[]).map(p=>[p.userData.wallId,Math.round(p.userData.at*100)/100]))"); print('dopo l\'apertura:',info)
     assert all(a>.95 for _,a in info), info
     A.screenshot(path=OUT+'carne_aperta.png')

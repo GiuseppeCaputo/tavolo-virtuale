@@ -39,17 +39,19 @@ const NORMALI = new Set(['porta', 'mattoni', 'pietre', 'intonaco', 'rovinato', '
 const PULSO = { value: 0 };
 export const tickPulse = t => { PULSO.value = t; };
 function pulsante(mat) {
+  // qua e là la parete si gonfia come una pustola e si sgonfia: macchie tonde (campo morbido nello spazio, niente crepe)
+  // che si gonfiano ognuna per conto suo, brevemente e ogni tanto. Solo movimento, nessuna luce
   mat.onBeforeCompile = sh => {
     sh.uniforms.uPulse = PULSO;
     sh.vertexShader = 'uniform float uPulse;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       vec4 wpP = modelMatrix * vec4(position, 1.0);
-      float ph = sin(uPulse * 1.9 + wpP.x * .45 + wpP.z * .35) * .5 + sin(uPulse * 1.1 + wpP.y * 2.1 + wpP.x * 1.3) * .5;
-      transformed.z *= 1.0 + ph * .09;
-      transformed.y += max(position.y, 0.0) * ph * .012;`);
-    sh.fragmentShader = 'uniform float uPulse;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-      totalEmissiveRadiance += vec3(.1, .01, .014) * (.5 + .5 * sin(uPulse * 1.9));`);
+      float u = (wpP.x + wpP.z * 1.37) * 2.3 + 1.3, v = wpP.y * 2.6 + .4;      // lungo il muro (in qualsiasi direzione) e in altezza
+      float mask = smoothstep(.3, .85, abs(sin(u) * sin(v)));                 // macchie tonde, zero tra una e l'altra
+      float fase = fract(sin(floor(u / 3.1416) * 12.9898 + floor(v / 3.1416) * 78.233) * 43758.5) * 6.2832;
+      float gonfia = pow(max(0.0, sin(uPulse * .8 + fase * 3.0)), 10.0);   // ognuna per conto suo, breve e ogni tanto
+      transformed.z += sign(position.z) * mask * gonfia * .09;`);
   };
-  mat.customProgramCacheKey = () => 'pulso';
+  mat.customProgramCacheKey = () => 'pustola';
   return mat;
 }
 let cache = null;
