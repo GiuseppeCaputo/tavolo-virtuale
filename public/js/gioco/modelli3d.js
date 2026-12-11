@@ -3,6 +3,7 @@
 import { grid } from './stato.js';
 import { MODELLI } from './catalogo3d.js';
 import { FUOCO, flameSpots, makeFlame, makeCandle } from './fiamme3d.js';
+import { VIVI, rendiVivo } from './vivi3d.js';
 
 // stato della vista 3D, condiviso con vista3d.js
 export const WALL_H = 3, WALL_T = 0.2, EYE = 1.6;
@@ -210,7 +211,8 @@ export function loadModel(id) {
 function buildModel(o, lift) {
   const T = v3.T, G = new T.Group(), md = MOD[o.k];
   loadModel(o.k).then(sc => {
-    G.add(sc.userData.skin ? skClone(sc) : sc.clone(true));
+    const cp = sc.userData.skin ? skClone(sc) : sc.clone(true); G.add(cp);
+    if (VIVI[o.k]) rendiVivo(v3.T, G, cp, o.k, ((o.id || '').charCodeAt(0) || 1) * .37 + ((o.id || '').charCodeAt(1) || 0) * .11);   // pustole e occhi che si muovono
     // oggetti col fuoco: fiamme animate sulle candele / nella torcia / sulla legna (posizioni calcolate una volta per modello)
     if (FUOCO[o.k]) {
       if (!sc.userData.flames) sc.userData.flames = flameSpots(v3.T, sc, FUOCO[o.k]);

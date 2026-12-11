@@ -18,6 +18,7 @@ import { animOn } from './animazioni.js';
 import { stepField } from './percorso.js';
 import { initLights3D, applyLights3D, flickerLights3D } from './luci3d.js';
 import { tickFlames } from './fiamme3d.js';
+import { tickVivi } from './vivi3d.js';
 import { canMove, moveTo, isDown, tokColor } from './pedine.js';
 import { view, barRows } from './barre.js';
 import { pointVisible, segVisible, exploring } from './nebbia.js';
@@ -501,7 +502,7 @@ function loop3D(now) {
   // fiamme e luci del fuoco che tremolano (ferme con le animazioni spente)
   if (animOn('fire')) { v3.fireT = (v3.fireT || 0) + Math.min(dt, .1); tickFlames(v3.fireT); }
   flickerLights3D(animOn('fire') ? v3.fireT : null);
-  if (animOn('fx')) { v3.pulseT = (v3.pulseT || 0) + dt; tickPulse(v3.pulseT); }   // muri di carne che pulsano
+  if (animOn('fx')) { v3.pulseT = (v3.pulseT || 0) + dt; tickPulse(v3.pulseT); tickVivi(v3.scene, v3.pulseT, Math.min(dt, .1)); }   // carne che pulsa, pustole e occhi
   (v3.slidingDoors || []).forEach(p => {            // porte che scorrono
     const u = p.userData;
     if (u.apri) {                                   // si apre o si chiude piano (un po' più lenta di una porta che scorre)

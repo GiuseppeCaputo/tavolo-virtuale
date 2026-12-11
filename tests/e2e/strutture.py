@@ -32,11 +32,26 @@ with sync_playwright() as p:
       const P=(id,k,x,y,rot=0)=>f.setDoc(f.doc(f.db,...s.sp('props',id)),{k,x,y,rot,s:1});
       return Promise.all([W('w1',200,200,1200,200,'wall','carne'),
         P('a','macerie',300,350),P('b','torre_di_pietra',1050,450),P('c','altare_con_candele',650,300),P('d','binari',475,575),P('e','binari',475,650),P('f','carrello_da_miniera',475,600),
-        P('g','occhio_nel_muro',800,225),P('h','escrescenze',900,300),P('i','rudere_di_torre',300,700),P('j','carro_rotto',800,700),P('k','pietra_sacrificale',650,500)]);
+        P('g','occhio_nel_muro',800,225),P('h','escrescenze',900,300),P('l','pustole_sul_muro',400,225),P('i','rudere_di_torre',300,700),P('j','carro_rotto',800,700),P('k','pietra_sacrificale',650,500)]);
     })""", tid)
     A.wait_for_timeout(800); A.reload(); A.wait_for_timeout(1800)
     A.screenshot(path=OUT+'strutture_2d.png')
     A.click('#view3dBtn'); A.wait_for_timeout(4000)
     n=A.evaluate("import('/js/gioco/modelli3d.js').then(m=>m.v3.propGrp.children.length)"); print('oggetti in 3D:',n); assert n>=11
     A.screenshot(path=OUT+'strutture_3d.png')
+    # oggetti vivi: le pustole sono sfere staccate che si gonfiano, l'occhio si muove (pupilla) e sbatte la palpebra
+    r=A.evaluate("""import('/js/gioco/modelli3d.js').then(m=>{
+      const T=m.v3.T, out={}; m.v3.propGrp.traverse(G=>{ if(!G.userData.vivo) return;
+        const meshes=[]; G.traverse(o=>{ if(o.isMesh) meshes.push(o); });
+        const pu=meshes.find(o=>o.material.name==='pupilla'), pus=meshes.filter(o=>o.material.name==='pus');
+        if(pu){ const a=pu.getWorldPosition(new T.Vector3()); for(let i=0;i<40;i++) G.userData.vivo(2.5+i*.05,.05); const b=pu.getWorldPosition(new T.Vector3()); out.occhio=[a.distanceTo(b)>.002, meshes.length]; }
+        else { let gonf=0; for(let i=0;i<200;i++){ G.userData.vivo(i*.1,.1); gonf=Math.max(gonf,...pus.map(p=>p.scale.x)); } out.pus=[pus.length,Math.round(gonf*100)/100]; }
+      }); return out; })"""); print('vivi:',r)
+    assert r['occhio'][0] and r['pus'][0]>3 and r['pus'][1]>1.2, r
+    for i,t in enumerate([2.0,4.6,7.3]):
+        d=A.evaluate("""t=>import('/js/gioco/modelli3d.js').then(m=>{const T=m.v3.T;let E=null;m.v3.propGrp.traverse(G=>{if(G.userData.vivo){G.traverse(x=>{if(x.isMesh&&x.material.name==='pupilla')E=G})}});
+          const p=E.getWorldPosition(new T.Vector3()); const pu=[];E.traverse(x=>{if(x.isMesh&&x.material.name==='sclera')pu.push(x)}); const c=pu[0].getWorldPosition(new T.Vector3());
+          for(let i=0;i<30;i++) E.userData.vivo(t+i*.03,.03);
+          m.v3.camera.position.set(c.x,c.y,c.z+1.1); m.v3.camera.lookAt(c); m.v3.renderer.render(m.v3.scene,m.v3.camera); return m.v3.renderer.domElement.toDataURL('image/jpeg',.9);})""", t)
+        import base64; open(OUT+'occhio_%d.jpg'%i,'wb').write(base64.b64decode(d.split(',')[1]))
     print('errori',errs); assert not errs; b.close()
