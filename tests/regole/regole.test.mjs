@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
-import { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, collection, addDoc, query, where, deleteField, arrayUnion } from 'firebase/firestore';
+import { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, collection, addDoc, query, where, deleteField, arrayUnion, serverTimestamp } from 'firebase/firestore';
 import { ref, uploadBytes, getBytes, deleteObject } from 'firebase/storage';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -52,6 +52,24 @@ beforeEach(async () => {
   });
 });
 const db = uid => (uid ? env.authenticatedContext(uid) : env.unauthenticatedContext()).firestore();
+
+test('amministrazione: chi usa l\'app lo legge solo l\'amministratore; ognuno scrive solo il proprio segnale', async () => {
+  const ADM = '0CFIW3CrgYf5SarZ20jd1mJEPII3', seg = { name: 'Marco', at: serverTimestamp(), where: 'tavolo', dev: 'telefono', ver: '2026-12-11.07', since: Date.now(), tid: 'T', tname: 'Cripta' };
+  await assertSucceeds(setDoc(doc(db('p1'), 'attivita/p1'), seg));
+  await assertFails(setDoc(doc(db('p1'), 'attivita/p2'), seg));                                   // non quello di un altro
+  await assertFails(setDoc(doc(db('p1'), 'attivita/p1'), Object.assign({}, seg, { email: 'a@b.it' })));   // campi in più no
+  await assertFails(setDoc(doc(db('p1'), 'attivita/p1'), Object.assign({}, seg, { at: 5 })));     // l'ora la mette il server
+  await assertFails(getDoc(doc(db('p1'), 'attivita/p1')));                                        // neanche il proprio si legge
+  await assertFails(getDocs(collection(db('gm'), 'attivita')));
+  await assertSucceeds(getDocs(collection(db(ADM), 'attivita')));
+  await env.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), 'users/p1'), { name: 'Marco' }));
+  await assertSucceeds(getDocs(collection(db(ADM), 'users')));                                    // iscritti
+  await assertFails(getDocs(collection(db('gm'), 'users')));
+  await assertSucceeds(getDoc(doc(db(ADM), T)));                                                  // tavoli, membri, presenza: solo lettura
+  await assertSucceeds(getDocs(collection(db(ADM), T + '/members')));
+  await assertFails(getDoc(doc(db(ADM), T + '/gm/notes')));                                       // i segreti del Master no
+  await assertFails(updateDoc(doc(db(ADM), T), { name: 'Rubato' }));
+});
 
 test('il tavolo lo vedono solo i membri', async () => {
   await assertSucceeds(getDoc(doc(db('p1'), T)));

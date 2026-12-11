@@ -8,7 +8,7 @@
 #       python3 strumenti/precarica.py --controlla  dice soltanto se l'elenco è da aggiornare (prova «precarica»)
 import os, re, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); PUB = os.path.join(ROOT, 'public')
-PAGINE = {'gioco.html': ['js/gioco/main.js', 'js/versione.js'], 'index.html': ['js/app.js', 'js/versione.js'], 'personaggio.html': ['js/personaggio.js', 'js/versione.js']}
+PAGINE = {'gioco.html': ['js/gioco/main.js', 'js/versione.js'], 'index.html': ['js/app.js', 'js/versione.js'], 'personaggio.html': ['js/personaggio.js', 'js/versione.js'], 'admin.html': ['js/admin.js', 'js/versione.js']}
 INIZIO, FINE = '<!-- precarica: moduli (strumenti/precarica.py) -->', '<!-- /precarica -->'
 RX = re.compile(r'''(?:^|[;\n])\s*(?:import|export)\s+(?:[\w*{}\s,$]+\s+from\s+)?['"]([^'"]+)['"]''')
 

@@ -7,6 +7,7 @@ import {
   storage, storageRef, deleteObject,
 } from './firebase.js';
 import { bindThemeButton } from './tema.js';
+import { segnala, fermaSegnale, isAdmin } from './attivita.js';
 import { blankSheet } from './gioco/regole.js';
 
 const $ = id => document.getElementById(id);
@@ -126,7 +127,7 @@ onAuthStateChanged(auth, async u => {
   user = u;
   $('userBox').hidden = !u;
   if (!u) {
-    profile = null;
+    profile = null; fermaSegnale();
     const inv = invitoParam();
     $('inviteHint').hidden = !inv;
     $('inviteHint').textContent = 'Sei stato invitato a un tavolo: accedi o registrati per unirti.';
@@ -134,6 +135,8 @@ onAuthStateChanged(auth, async u => {
   }
   try { await ensureProfile(u); } catch (er) { toast(errMsg(er), true); }
   $('userName').textContent = profile?.name || u.email;
+  $('adminLink').hidden = !isAdmin(u);                              // solo per lo sviluppatore
+  segnala(u, { name: profile?.name || u.displayName, where: 'home' });
   route();
 });
 

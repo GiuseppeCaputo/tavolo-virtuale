@@ -1,9 +1,10 @@
 // Pagina di un personaggio dell'account (personaggio.html?c=<id>): immagine a figura intera (per la plancia), ritaglio
 // rotondo per la pedina e la scheda completa, la stessa del tavolo, in Modifica. I dati stanno in users/{uid}/chars/{id}.
-import { auth, db, onAuthStateChanged, doc, onSnapshot, updateDoc, collection, getDocs, storage, storageRef, uploadBytes, getDownloadURL, deleteObject } from './firebase.js';
+import { auth, db, onAuthStateChanged, doc, getDoc, onSnapshot, updateDoc, collection, getDocs, storage, storageRef, uploadBytes, getDownloadURL, deleteObject } from './firebase.js';
 import { S, toast, errMsg } from './gioco/stato.js';
 import { openAccountSheet, W } from './gioco/scheda.js';
 import { openCrop } from './gioco/immagini.js';
+import { segnala } from './attivita.js';
 
 const $ = id => document.getElementById(id);
 const cid = new URLSearchParams(location.search).get('c') || '';
@@ -14,6 +15,7 @@ onAuthStateChanged(auth, u => {
   if (!u) { location.href = 'index.html'; return; }
   if (uid) return;
   uid = u.uid; S.user = u;
+  getDoc(doc(db, 'users', uid)).then(sn => segnala(u, { name: (sn.data() || {}).name || u.displayName, where: 'personaggio' }), () => {});   // pagina Amministrazione
   if (!cid) { $('pgImg').hidden = true; toast('Personaggio non indicato', true); return; }
   openAccountSheet(uid, cid);
   onSnapshot(doc(db, 'users', uid, 'chars', cid), sn => { ch = sn.exists() ? sn.data() : null; drawImg(); }, er => toast(errMsg(er), true));

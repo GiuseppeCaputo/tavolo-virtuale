@@ -14,7 +14,7 @@ export function startPresence() {
   beat();
   setInterval(() => { if (document.visibilityState === 'visible') beat(); }, BEAT);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') beat(); });
-  window.addEventListener('pagehide', () => beat(0));
+  window.addEventListener('pagehide', () => beat(Date.now() - WINDOW - 1000));   // subito «non collegato», ma resta l'ora (Amministrazione: ultima partita)
   onSnapshot(collection(db, 'tables', tid, 'presence'), s => {
     seen = {}; s.docs.forEach(d => { seen[d.id] = d.data().ts || 0; });
     emit('presenza');

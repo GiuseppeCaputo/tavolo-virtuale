@@ -14,6 +14,7 @@
 <link rel="modulepreload" href="js/icone.js">
 <link rel="modulepreload" href="js/firebase.js">
 <link rel="modulepreload" href="js/tema.js">
+<link rel="modulepreload" href="js/attivita.js">
 <link rel="modulepreload" href="js/gioco/regole.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js">
@@ -29,6 +30,7 @@
   <div id="userBox" hidden>
     <span id="userName"></span>
     <button class="btn small" id="editNameBtn" title="Cambia il nome che vedono gli altri"><i class="ic" data-ic="modifica"></i></button>
+    <a class="btn small" id="adminLink" href="admin.html" hidden title="Chi usa l'app (solo per l'amministratore)"><i class="ic" data-ic="impostazioni"></i> Amministrazione</a>
     <button class="btn small" id="logoutBtn">Esci</button>
   </div>
 </header>
@@ -119,7 +121,16 @@
   </section>
 </main>
 
-<footer class="muted small">Tavolo virtuale · progetto in sviluppo</footer>
+<footer class="muted small">Tavolo virtuale · progetto in sviluppo ·
+  <details class="privacy"><summary>Privacy</summary>
+    <p>Per accedere servono un'email e una password (oppure l'account Google): l'email la conserva Google Firebase per
+    l'accesso e non la vede nessun altro utente. Gli altri giocatori vedono solo il nome che scegli.</p>
+    <p>Mentre usi l'app viene registrato quando l'hai usata l'ultima volta, in quale pagina o tavolo eri e se da telefono o
+    computer. Lo vede solo l'amministratore dell'app, per controllare che tutto funzioni e capire come viene usata; non
+    viene dato a nessun altro.</p>
+    <p>I tavoli, le schede, le immagini e i messaggi stanno su Google Firebase e li vedono solo i membri del tavolo.</p>
+  </details>
+</footer>
 <div id="toast"></div>
 <script type="module" src="js/app.js"></script>
 <script type="module" src="js/versione.js"></script>

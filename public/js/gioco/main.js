@@ -21,6 +21,7 @@ import './costruisci3d.js';
 import './bestiario.js';
 import './compendio.js';
 import './doni.js';
+import { segnala } from '../attivita.js';
 import { startLibrary } from './libreria.js';
 import { startPresence } from './presenza.js';
 import { startNotes } from './note.js';
@@ -48,7 +49,7 @@ onAuthStateChanged(auth, async u => {
   try {
     const me = await getDoc(doc(db, 'tables', tid, 'members', u.uid));
     if (!me.exists()) { $('loading').textContent = 'Non fai parte di questo tavolo.'; return; }
-    S.role = me.data().role;
+    S.role = me.data().role; S.myName = me.data().name;
   } catch (e) { $('loading').textContent = 'Non puoi aprire questo tavolo.'; return; }
   document.querySelectorAll('.gmOnly').forEach(el => el.hidden = !isGm());
   $('secretWho').textContent = isGm() ? '(lo vedi solo tu)' : '(lo vedete tu e il Master)';   // casella 🔒 dei tiri
@@ -66,7 +67,8 @@ const T = (...p) => ['tables', tid, ...p];
 function listen() {
   onSnapshot(doc(db, ...T()), s => {
     if (!s.exists()) return leave('Il tavolo è stato eliminato');
-    S.table = s.data(); $('tableName').innerHTML = ic('combattimento') + ' ' + esc(S.table.name); document.title = S.table.name + ' – Tavolo virtuale';
+    S.table = s.data(); if (!S.segnalato) { S.segnalato = true; segnala(S.user, { name: S.myName || S.user.displayName, where: 'tavolo', tid, tname: S.table.name }); }   // pagina Amministrazione
+    $('tableName').innerHTML = ic('combattimento') + ' ' + esc(S.table.name); document.title = S.table.name + ' – Tavolo virtuale';
     const active = S.table.active;
     if (isGm()) {
       if (!active) { migrate(); return; }                         // tavolo di una versione precedente: diventa «Scena 1»

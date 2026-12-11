@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Amministrazione – Tavolo virtuale</title>
+<link rel="stylesheet" href="css/style.css">
+<script>try{var p=localStorage.getItem('tv_theme')||'dark';document.documentElement.dataset.theme=p==='auto'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):p}catch(e){}</script>
+<!-- precarica: moduli (strumenti/precarica.py) -->
+<link rel="modulepreload" href="js/icone.js">
+<link rel="modulepreload" href="js/firebase.js">
+<link rel="modulepreload" href="js/attivita.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.4.0/firebase-storage.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.4.0/firebase-functions.js">
+<!-- /precarica -->
+</head>
+<body>
+<header id="top">
+  <div class="brand"><i class="ic" data-ic="combattimento"></i> Amministrazione</div>
+  <a class="btn small" href="index.html" style="margin-left:auto">← I miei tavoli</a>
+</header>
+<main>
+  <p id="adNo" class="muted center" hidden>Questa pagina è solo per l'amministratore dell'app.</p>
+  <p id="adLoad" class="muted center">Caricamento…</p>
+  <div id="adUi" hidden>
+    <div class="adNums" id="adNums"></div>
+    <section class="card">
+      <h2>In linea adesso</h2>
+      <div id="adOnline"></div>
+    </section>
+    <section class="card">
+      <h2>Iscritti</h2>
+      <div id="adUsers"></div>
+    </section>
+    <section class="card">
+      <h2>Tavoli</h2>
+      <div id="adTables"></div>
+    </section>
+    <p class="muted small center">Solo da guardare. In linea = un segnale negli ultimi 3 minuti (ogni pagina aperta ne manda uno al minuto).</p>
+  </div>
+</main>
+<div id="toast"></div>
+<script type="module" src="js/admin.js"></script>
+<script type="module" src="js/versione.js"></script>
+</body>
+</html>

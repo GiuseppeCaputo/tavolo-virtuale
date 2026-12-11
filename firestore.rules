@@ -11,6 +11,9 @@ service cloud.firestore {
     function memberPath(t, u) { return /databases/$(database)/documents/tables/$(t)/members/$(u); }
     function isMember(t) { return exists(memberPath(t, me())); }
     function isGm(t) { return isMember(t) && get(memberPath(t, me())).data.role == 'gm'; }
+    // amministratori (sviluppatore): leggono gli iscritti, i tavoli e chi usa l'app (pagina Amministrazione).
+    // Tenere uguale a ADMIN in public/js/attivita.js
+    function isAdmin() { return signedIn() && me() in ['0CFIW3CrgYf5SarZ20jd1mJEPII3']; }
     function okName(n, max) { return n is string && n.size() > 0 && n.size() <= max; }
     // nome della pedina: può essere vuoto (creatura con il nome nascosto ai giocatori)
     function okTokName(n) { return n is string && n.size() <= 40; }
@@ -36,12 +39,14 @@ service cloud.firestore {
 
     // Profilo dell'utente e il suo elenco "I miei tavoli": solo lui.
     match /users/{uid} {
-      allow read, delete: if signedIn() && me() == uid;
+      allow read: if signedIn() && (me() == uid || isAdmin());
+      allow delete: if signedIn() && me() == uid;
       allow create, update: if signedIn() && me() == uid
         && okName(request.resource.data.name, 40)
         && request.resource.data.keys().hasOnly(['name', 'createdAt']);
       match /tables/{tid} {
-        allow read, delete: if signedIn() && me() == uid;
+        allow read: if signedIn() && (me() == uid || isAdmin());
+        allow delete: if signedIn() && me() == uid;
         allow create, update: if signedIn() && me() == uid
           && okName(request.resource.data.name, 60)
           && request.resource.data.role in ['gm', 'player'];
@@ -72,8 +77,23 @@ service cloud.firestore {
       }
     }
 
+    // Chi sta usando l'app (pagina Amministrazione): ognuno scrive solo il proprio segnale, lo legge solo l'amministratore
+    match /attivita/{uid} {
+      allow read: if isAdmin();
+      allow create, update: if signedIn() && me() == uid
+        && request.resource.data.keys().hasOnly(['name', 'at', 'where', 'dev', 'ver', 'since', 'tid', 'tname'])
+        && okName(request.resource.data.name, 40) && request.resource.data.at == request.time
+        && request.resource.data.where in ['home', 'tavolo', 'personaggio', 'admin']
+        && request.resource.data.dev in ['telefono', 'computer']
+        && request.resource.data.ver is string && request.resource.data.ver.size() < 30
+        && request.resource.data.since is int
+        && (!('tid' in request.resource.data) || (request.resource.data.tid is string && request.resource.data.tid.size() <= 60))
+        && (!('tname' in request.resource.data) || (request.resource.data.tname is string && request.resource.data.tname.size() <= 60));
+      allow delete: if signedIn() && (me() == uid || isAdmin());
+    }
+
     match /tables/{tid} {
-      allow read: if signedIn() && isMember(tid);
+      allow read: if signedIn() && (isMember(tid) || isAdmin());
       // Chi crea il tavolo ne è il proprietario (e diventa Master con il documento dei membri).
       allow create: if signedIn()
         && request.resource.data.ownerUid == me()
@@ -250,7 +270,7 @@ service cloud.firestore {
       }
       // chi è in linea: ognuno scrive solo l'ora del proprio ultimo segnale
       match /presence/{u} {
-        allow read: if signedIn() && isMember(tid);
+        allow read: if signedIn() && (isMember(tid) || isAdmin());
         allow create, update: if signedIn() && me() == u && isMember(tid)
           && request.resource.data.keys().hasOnly(['ts']) && request.resource.data.ts is int;
         allow delete: if signedIn() && (me() == u || isGm(tid));
@@ -388,7 +408,7 @@ service cloud.firestore {
       }
 
       match /members/{uid} {
-        allow read: if signedIn() && isMember(tid);
+        allow read: if signedIn() && (isMember(tid) || isAdmin());
         allow create: if signedIn() && uid == me()
           && okName(request.resource.data.name, 40)
           && (
