@@ -34,7 +34,7 @@ with sync_playwright() as p:
     cats=A.locator('#propCats button').count(); A.click('#propCats [data-c=piante]'); pl=A.inner_text('#propCatName'),A.locator('#propPal button').count()
     A.click('#propPal [data-k=quercia]'); on1=A.locator('#propPal button.on').count(); A.click('#propPal [data-k=quercia]'); on2=A.locator('#propPal button.on').count()
     sc=A.evaluate("(()=>{const p=document.getElementById('propPal'),w=document.getElementById('propPanel');return [p.scrollHeight<=p.clientHeight+1, w.scrollHeight<=w.clientHeight+1]})()")
-    print('categorie:',cats,pl,'| scelta: clic',on1,'riclic',on2,'| niente barre (29 piante):',sc); assert cats==10 and pl[1]==29 and on1==1 and on2==0 and sc==[True,True]
+    print('categorie:',cats,pl,'| scelta: clic',on1,'riclic',on2,'| niente barre (29 piante):',sc); assert cats==12 and pl[1]==29 and on1==1 and on2==0 and sc==[True,True]
     # senza oggetto scelto il clic non piazza niente
     A.mouse.click(cx,cy); A.wait_for_timeout(400); assert props_db()==[]
     A.click('#propCats [data-c=mobili]'); A.click('#propPal [data-k=tavolo]')

@@ -26,7 +26,7 @@ const icon34 = k => 'modelli/icone34/' + k + '.webp';        // vista di tre qua
 export const PROP_CATS = [
   ['piante', 'piante', 'Piante e alberi'], ['pietre', 'pietre', 'Pietre e rocce'], ['mobili', 'mobili', 'Mobili'], ['contenitori', 'contenitori', 'Contenitori'],
   ['statue', 'statue', 'Statue e monumenti'], ['luci', 'luci', 'Luci'], ['esterni', 'esterni', 'Esterni e mercato'], ['armi', 'armi', 'Armi e attrezzi'],
-  ['libri', 'libri', 'Libri e carte'], ['oggetti', 'tesori', 'Tesori e oggetti'],
+  ['libri', 'libri', 'Libri e carte'], ['oggetti', 'tesori', 'Tesori e oggetti'], ['rovine', 'rovine', 'Rovine e costruzioni'], ['orrori', 'orrori', 'Carne e orrori'],
 ].map(([id, icn, nome]) => [id, ic(icn), nome, MODELLI.filter(m => m.cat === id).map(m => m.id)]);   // c[1]: icona (icone.js)
 [['piante', 'ceppo'], ['statue', 'statua'], ['statue', 'altare'], ['statue', 'sarcofago'], ['statue', 'colonna'], ['luci', 'braciere']]
   .forEach(([c, k]) => PROP_CATS.find(x => x[0] === c)[3].push(k));

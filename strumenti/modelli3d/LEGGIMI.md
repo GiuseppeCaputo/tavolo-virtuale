@@ -3,6 +3,9 @@
 I modelli arrivano dai pacchetti gratuiti di **Quaternius** (licenza CC0, uso libero anche commerciale):
 - Fantasy Props MegaKit (Pro, acquistata)
 - Modelli fatti da noi (creati.mjs) con le texture di Fantasy Props: banconi del locandiere componibili; costruisci.mjs li rigenera ogni volta in `modelli-3d/creati/`
+- Strutture fatte da noi (strutture.mjs, scritte da creati.mjs): macerie, torri, altari, carrelli e binari, escrescenze.
+  Pietra da `organici.py` (lancialo prima: scrive `T_Pietra_*` in `modelli-3d/creati/`), carne e tendini dalle texture
+  dei muri (foto di ChatGPT, `texture_gpt.py`), legno e ferro di Fantasy Props; possono includere modelli del pacchetto (teschio)
 - Stylized Nature MegaKit (Standard)
 
 I file originali (glTF) stanno nel deposito privato `modelli-3d`, cartelle `fantasy-props-pro` e `stylized-nature` (in `fantasy-props-pro/` serve anche `Firepit.bin`, copia di `FirePit.bin`: il glTF lo cerca con la «p» minuscola).

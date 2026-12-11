@@ -27,6 +27,7 @@ const DA_GAME = {
   benda: 'bandage-roll', esplosione: 'explosion-rays', forbici: 'scissors', clessidra: 'hourglass', scudo: 'shield',
   cura: 'heart-plus', cartella: 'open-folder', copia: 'papers', candela: 'candle-flame', cubo: 'cube', cilindro: 'barrel',
   sfera: 'stone-sphere', emanazione: 'laser-burst', teschio: 'death-skull', tastiera: 'keyboard', chiave: 'key',
+  rovine: 'castle-ruins', orrori: 'tentacles-skull',
   // condizioni
   accecato: 'blindfold', affascinato: 'charm', afferrato: 'grab', avvelenato: 'poison-bottle', incapacitato: 'broken-heart',
   invisibile: 'invisible', paralizzato: 'frozen-body', pietrificato: 'stone-bust', prono: 'falling', spaventato: 'terror',

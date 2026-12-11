@@ -1,0 +1,341 @@
+{
+  "asset": {
+    "generator": "glTF-Transform v4.5.1",
+    "version": "2.0"
+  },
+  "accessors": [
+    {
+      "type": "VEC2",
+      "componentType": 5126,
+      "count": 1224,
+      "normalized": false,
+      "byteOffset": 0,
+      "bufferView": 0
+    },
+    {
+      "type": "VEC2",
+      "componentType": 5126,
+      "count": 2592,
+      "normalized": false,
+      "byteOffset": 0,
+      "bufferView": 1
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5122,
+      "count": 1224,
+      "max": [
+        32723,
+        29299,
+        27739
+      ],
+      "min": [
+        -32767,
+        -29631,
+        -27739
+      ],
+      "normalized": true,
+      "byteOffset": 0,
+      "bufferView": 2
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5122,
+      "count": 1224,
+      "normalized": true,
+      "byteOffset": 0,
+      "bufferView": 3
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5122,
+      "count": 2592,
+      "max": [
+        32767,
+        29631,
+        26047
+      ],
+      "min": [
+        -32719,
+        -28219,
+        -27539
+      ],
+      "normalized": true,
+      "byteOffset": 0,
+      "bufferView": 4
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5122,
+      "count": 2592,
+      "normalized": true,
+      "byteOffset": 0,
+      "bufferView": 5
+    }
+  ],
+  "bufferViews": [
+    {
+      "buffer": 1,
+      "byteOffset": 0,
+      "byteLength": 9792,
+      "target": 34962,
+      "byteStride": 8,
+      "extensions": {
+        "EXT_meshopt_compression": {
+          "buffer": 0,
+          "byteOffset": 0,
+          "byteLength": 8922,
+          "mode": "ATTRIBUTES",
+          "byteStride": 8,
+          "count": 1224
+        }
+      }
+    },
+    {
+      "buffer": 1,
+      "byteOffset": 9792,
+      "byteLength": 20736,
+      "target": 34962,
+      "byteStride": 8,
+      "extensions": {
+        "EXT_meshopt_compression": {
+          "buffer": 0,
+          "byteOffset": 8924,
+          "byteLength": 18696,
+          "mode": "ATTRIBUTES",
+          "byteStride": 8,
+          "count": 2592
+        }
+      }
+    },
+    {
+      "buffer": 1,
+      "byteOffset": 30528,
+      "byteLength": 9792,
+      "target": 34962,
+      "byteStride": 8,
+      "extensions": {
+        "EXT_meshopt_compression": {
+          "buffer": 0,
+          "byteOffset": 27620,
+          "byteLength": 7186,
+          "mode": "ATTRIBUTES",
+          "byteStride": 8,
+          "count": 1224
+        }
+      }
+    },
+    {
+      "buffer": 1,
+      "byteOffset": 40320,
+      "byteLength": 9792,
+      "target": 34962,
+      "byteStride": 8,
+      "extensions": {
+        "EXT_meshopt_compression": {
+          "buffer": 0,
+          "byteOffset": 34808,
+          "byteLength": 4070,
+          "mode": "ATTRIBUTES",
+          "byteStride": 8,
+          "count": 1224
+        }
+      }
+    },
+    {
+      "buffer": 1,
+      "byteOffset": 50112,
+      "byteLength": 20736,
+      "target": 34962,
+      "byteStride": 8,
+      "extensions": {
+        "EXT_meshopt_compression": {
+          "buffer": 0,
+          "byteOffset": 38880,
+          "byteLength": 15099,
+          "mode": "ATTRIBUTES",
+          "byteStride": 8,
+          "count": 2592
+        }
+      }
+    },
+    {
+      "buffer": 1,
+      "byteOffset": 70848,
+      "byteLength": 20736,
+      "target": 34962,
+      "byteStride": 8,
+      "extensions": {
+        "EXT_meshopt_compression": {
+          "buffer": 0,
+          "byteOffset": 53980,
+          "byteLength": 8510,
+          "mode": "ATTRIBUTES",
+          "byteStride": 8,
+          "count": 2592
+        }
+      }
+    }
+  ],
+  "samplers": [
+    {
+      "wrapS": 10497,
+      "wrapT": 10497
+    }
+  ],
+  "textures": [
+    {
+      "sampler": 0,
+      "extensions": {
+        "EXT_texture_webp": {
+          "source": 0
+        }
+      }
+    },
+    {
+      "sampler": 0,
+      "extensions": {
+        "EXT_texture_webp": {
+          "source": 1
+        }
+      }
+    }
+  ],
+  "images": [
+    {
+      "name": "T_Pietra_BaseColor",
+      "mimeType": "image/webp",
+      "uri": "tex/fp_T_Pietra_BaseColor.webp"
+    },
+    {
+      "name": "T_Pietra_Normal",
+      "mimeType": "image/webp",
+      "uri": "tex/fp_T_Pietra_Normal.webp"
+    }
+  ],
+  "buffers": [
+    {
+      "uri": "muro_sbrecciato.bin",
+      "byteLength": 62492
+    },
+    {
+      "byteLength": 91584,
+      "extensions": {
+        "EXT_meshopt_compression": {
+          "fallback": true
+        }
+      }
+    }
+  ],
+  "materials": [
+    {
+      "name": "Pietra",
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          0.8,
+          0.76,
+          0.7,
+          1
+        ],
+        "roughnessFactor": 0.95,
+        "metallicFactor": 0,
+        "baseColorTexture": {
+          "index": 0
+        }
+      },
+      "normalTexture": {
+        "index": 1
+      }
+    },
+    {
+      "name": "PietraScura",
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          0.52,
+          0.49,
+          0.46,
+          1
+        ],
+        "roughnessFactor": 0.95,
+        "metallicFactor": 0,
+        "baseColorTexture": {
+          "index": 0
+        }
+      },
+      "normalTexture": {
+        "index": 1
+      }
+    }
+  ],
+  "meshes": [
+    {
+      "name": "Muro_Sbrecciato",
+      "primitives": [
+        {
+          "attributes": {
+            "TEXCOORD_0": 0,
+            "POSITION": 2,
+            "NORMAL": 3
+          },
+          "mode": 4,
+          "material": 1
+        },
+        {
+          "attributes": {
+            "TEXCOORD_0": 1,
+            "POSITION": 4,
+            "NORMAL": 5
+          },
+          "mode": 4,
+          "material": 0
+        }
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "name": "Muro_Sbrecciato",
+      "translation": [
+        -0.00028395652770996094,
+        1.0898067355155945,
+        -0.01940077543258667
+      ],
+      "scale": [
+        1.459436297416687,
+        1.459436297416687,
+        1.459436297416687
+      ],
+      "mesh": 0
+    },
+    {
+      "name": "radice",
+      "translation": [
+        0.00028395652770996094,
+        0.22987091541290283,
+        0.01940077543258667
+      ],
+      "children": [
+        0
+      ]
+    }
+  ],
+  "scenes": [
+    {
+      "name": "Scene",
+      "nodes": [
+        1
+      ]
+    }
+  ],
+  "scene": 0,
+  "extensionsUsed": [
+    "EXT_meshopt_compression",
+    "EXT_texture_webp",
+    "KHR_mesh_quantization"
+  ],
+  "extensionsRequired": [
+    "EXT_meshopt_compression",
+    "EXT_texture_webp",
+    "KHR_mesh_quantization"
+  ]
+}

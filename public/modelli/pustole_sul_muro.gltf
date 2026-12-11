@@ -1,0 +1,303 @@
+{
+  "asset": {
+    "generator": "glTF-Transform v4.5.1",
+    "version": "2.0"
+  },
+  "accessors": [
+    {
+      "type": "VEC2",
+      "componentType": 5126,
+      "count": 6600,
+      "normalized": false,
+      "byteOffset": 0,
+      "bufferView": 0
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5122,
+      "count": 6600,
+      "max": [
+        32767,
+        30131,
+        5600
+      ],
+      "min": [
+        -32767,
+        -30131,
+        -8477
+      ],
+      "normalized": true,
+      "byteOffset": 0,
+      "bufferView": 1
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5122,
+      "count": 6600,
+      "normalized": true,
+      "byteOffset": 0,
+      "bufferView": 2
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5122,
+      "count": 5040,
+      "max": [
+        22474,
+        17370,
+        8477
+      ],
+      "min": [
+        -26639,
+        -14525,
+        1084
+      ],
+      "normalized": true,
+      "byteOffset": 0,
+      "bufferView": 3
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5122,
+      "count": 5040,
+      "normalized": true,
+      "byteOffset": 0,
+      "bufferView": 4
+    }
+  ],
+  "bufferViews": [
+    {
+      "buffer": 1,
+      "byteOffset": 0,
+      "byteLength": 52800,
+      "target": 34962,
+      "byteStride": 8,
+      "extensions": {
+        "EXT_meshopt_compression": {
+          "buffer": 0,
+          "byteOffset": 0,
+          "byteLength": 42938,
+          "mode": "ATTRIBUTES",
+          "byteStride": 8,
+          "count": 6600
+        }
+      }
+    },
+    {
+      "buffer": 1,
+      "byteOffset": 52800,
+      "byteLength": 52800,
+      "target": 34962,
+      "byteStride": 8,
+      "extensions": {
+        "EXT_meshopt_compression": {
+          "buffer": 0,
+          "byteOffset": 42940,
+          "byteLength": 32737,
+          "mode": "ATTRIBUTES",
+          "byteStride": 8,
+          "count": 6600
+        }
+      }
+    },
+    {
+      "buffer": 1,
+      "byteOffset": 105600,
+      "byteLength": 52800,
+      "target": 34962,
+      "byteStride": 8,
+      "extensions": {
+        "EXT_meshopt_compression": {
+          "buffer": 0,
+          "byteOffset": 75680,
+          "byteLength": 40052,
+          "mode": "ATTRIBUTES",
+          "byteStride": 8,
+          "count": 6600
+        }
+      }
+    },
+    {
+      "buffer": 1,
+      "byteOffset": 158400,
+      "byteLength": 40320,
+      "target": 34962,
+      "byteStride": 8,
+      "extensions": {
+        "EXT_meshopt_compression": {
+          "buffer": 0,
+          "byteOffset": 115732,
+          "byteLength": 23080,
+          "mode": "ATTRIBUTES",
+          "byteStride": 8,
+          "count": 5040
+        }
+      }
+    },
+    {
+      "buffer": 1,
+      "byteOffset": 198720,
+      "byteLength": 40320,
+      "target": 34962,
+      "byteStride": 8,
+      "extensions": {
+        "EXT_meshopt_compression": {
+          "buffer": 0,
+          "byteOffset": 138812,
+          "byteLength": 29812,
+          "mode": "ATTRIBUTES",
+          "byteStride": 8,
+          "count": 5040
+        }
+      }
+    }
+  ],
+  "samplers": [
+    {
+      "wrapS": 10497,
+      "wrapT": 10497
+    }
+  ],
+  "textures": [
+    {
+      "sampler": 0,
+      "extensions": {
+        "EXT_texture_webp": {
+          "source": 0
+        }
+      }
+    },
+    {
+      "sampler": 0,
+      "extensions": {
+        "EXT_texture_webp": {
+          "source": 1
+        }
+      }
+    }
+  ],
+  "images": [
+    {
+      "name": "T_Carne_BaseColor",
+      "mimeType": "image/webp",
+      "uri": "tex/fp_T_Carne_BaseColor.webp"
+    },
+    {
+      "name": "T_Carne_Normal",
+      "mimeType": "image/webp",
+      "uri": "tex/fp_T_Carne_Normal.webp"
+    }
+  ],
+  "buffers": [
+    {
+      "uri": "pustole_sul_muro.bin",
+      "byteLength": 168624
+    },
+    {
+      "byteLength": 239040,
+      "extensions": {
+        "EXT_meshopt_compression": {
+          "fallback": true
+        }
+      }
+    }
+  ],
+  "materials": [
+    {
+      "name": "Carne",
+      "pbrMetallicRoughness": {
+        "roughnessFactor": 0.45,
+        "metallicFactor": 0,
+        "baseColorTexture": {
+          "index": 0
+        }
+      },
+      "normalTexture": {
+        "index": 1
+      }
+    },
+    {
+      "name": "pus",
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          0.62,
+          0.55,
+          0.26,
+          1
+        ],
+        "roughnessFactor": 0.35,
+        "metallicFactor": 0
+      }
+    }
+  ],
+  "meshes": [
+    {
+      "name": "Pustole",
+      "primitives": [
+        {
+          "attributes": {
+            "TEXCOORD_0": 0,
+            "POSITION": 1,
+            "NORMAL": 2
+          },
+          "mode": 4,
+          "material": 0
+        },
+        {
+          "attributes": {
+            "POSITION": 3,
+            "NORMAL": 4
+          },
+          "mode": 4,
+          "material": 1
+        }
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "name": "Pustole",
+      "translation": [
+        0.001984894275665283,
+        -0.011791914701461792,
+        0.03412902355194092
+      ],
+      "scale": [
+        0.6018477082252502,
+        0.6018477082252502,
+        0.6018477082252502
+      ],
+      "mesh": 0
+    },
+    {
+      "name": "radice",
+      "translation": [
+        -0.001984894275665283,
+        1.6651952624320985,
+        -0.03412902355194092
+      ],
+      "children": [
+        0
+      ]
+    }
+  ],
+  "scenes": [
+    {
+      "name": "Scene",
+      "nodes": [
+        1
+      ]
+    }
+  ],
+  "scene": 0,
+  "extensionsUsed": [
+    "EXT_meshopt_compression",
+    "EXT_texture_webp",
+    "KHR_mesh_quantization"
+  ],
+  "extensionsRequired": [
+    "EXT_meshopt_compression",
+    "EXT_texture_webp",
+    "KHR_mesh_quantization"
+  ]
+}

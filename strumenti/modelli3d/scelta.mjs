@@ -108,6 +108,30 @@ export const SCELTA = [
   ['Dummy', 'fp', 'mobili', 'Manichino', { fronte: 1 }],
   ['Stall_Empty', 'fp', 'esterni', 'Bancarella', { fronte: 1 }],
   ['Stall_Cart_Empty', 'fp', 'esterni', 'Carretto', { fronte: 1 }],
+  // fatti da noi (strutture.mjs): carrelli e binari della miniera, carriola, carro rotto
+  ['Carrello_Miniera', 'cr', 'esterni', 'Carrello da miniera', {}],
+  ['Binari', 'cr', 'esterni', 'Binari', { pass: 1, nocentro: 1, foot: [1.5, 1.5] }],
+  ['Binari_Curva', 'cr', 'esterni', 'Binari in curva', { pass: 1, nocentro: 1, foot: [1.5, 1.5] }],
+  ['Carriola', 'cr', 'esterni', 'Carriola', { fronte: 1 }],
+  ['Carro_Rotto', 'cr', 'esterni', 'Carro rotto', {}],
+  // --- rovine e costruzioni (strutture.mjs)
+  ['Macerie', 'cr', 'rovine', 'Macerie', { tonda: 1 }],
+  ['Macerie_Grandi', 'cr', 'rovine', 'Macerie grandi', { tonda: 1 }],
+  ['Crollo_Soffitto', 'cr', 'rovine', 'Crollo del soffitto', { tonda: 1 }],
+  ['Colonna_Crollata', 'cr', 'rovine', 'Colonna crollata', {}],
+  ['Muro_Sbrecciato', 'cr', 'rovine', 'Muro sbrecciato', {}],
+  ['Torre_Pietra', 'cr', 'rovine', 'Torre di pietra', { tonda: 1 }],
+  ['Rudere_Torre', 'cr', 'rovine', 'Rudere di torre', { tonda: 1 }],
+  ['Torretta_Guardia', 'cr', 'rovine', 'Torretta di guardia', { fronte: 1 }],
+  // --- altari (strutture.mjs)
+  ['Altare_Pietra', 'cr', 'statue', 'Altare di pietra', { fronte: 1 }],
+  ['Altare_Candele', 'cr', 'statue', 'Altare con candele', { fronte: 1 }],
+  ['Pietra_Sacrificale', 'cr', 'statue', 'Pietra sacrificale', {}],
+  ['Altare_Carne', 'cr', 'statue', 'Altare di carne', {}],
+  // --- carne e orrori (strutture.mjs)
+  ['Escrescenze', 'cr', 'orrori', 'Escrescenze', { pass: 1, tonda: 1 }],
+  ['Pustole', 'cr', 'orrori', 'Pustole sul muro', { pass: 1, y: 1.1, fronte: 1 }],
+  ['Occhio_Muro', 'cr', 'orrori', 'Occhio nel muro', { pass: 1, y: 1.4, fronte: 1 }],
   // --- contenitori
   ['Chest_Wood', 'fp', 'contenitori', 'Forziere', { fronte: 1 }],
   ['Barrel', 'fp', 'contenitori', 'Barile', { tonda: 1 }],

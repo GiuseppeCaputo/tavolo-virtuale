@@ -9,7 +9,11 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { prune } from '@gltf-transform/functions';
 import fs from 'node:fs';
 import path from 'node:path';
-import { STRUTTURE } from './strutture.mjs';
+import { fileURLToPath } from 'node:url';
+const QUI = path.dirname(fileURLToPath(import.meta.url));
+import { STRUTTURE, COLORI } from './strutture.mjs';
+import { mergeDocuments } from '@gltf-transform/functions';
+import sharp from 'sharp';
 
 // zone della texture del legno e del metallo (u0, v0, u1, v1); tile = si ripete lungo la venatura
 const R = {
@@ -122,6 +126,16 @@ export async function creaModelli(SRC) {
         .setIndices(doc.createAccessor().setType('SCALAR').setArray(new Uint16Array(g.i))));
     }
     scene.addChild(doc.createNode(nome).setMesh(mesh));
+    // modelli di Fantasy Props messi dentro (teschio, candele…): copiati nel documento, nella posizione voluta
+    for (const [file, m] of G.inc || []) {
+      const src = await io.read(path.join(FP, file + '.gltf'));
+      const map = mergeDocuments(doc, src), sc = map.get(src.getRoot().listScenes()[0]);
+      const wrap = doc.createNode(file).setMatrix(m.elements);
+      sc.listChildren().forEach(c => { sc.removeChild(c); wrap.addChild(c); });
+      scene.addChild(wrap); sc.dispose();
+    }
+    const buf0 = root.listBuffers()[0];
+    root.listAccessors().forEach(a => a.setBuffer(buf0)); root.listBuffers().slice(1).forEach(b => b.dispose());
     await doc.transform(prune());
     root.listBuffers().forEach(b => b.setURI(nome + '.bin'));
     root.listTextures().forEach(t => fs.copyFileSync(path.join(FP, t.getURI()), path.join(OUT, t.getURI())));
@@ -133,24 +147,47 @@ export async function creaModelli(SRC) {
     const root = doc.getRoot(), scene = root.listScenes()[0];
     const mats = Object.fromEntries(root.listMaterials().map(m => [m.getName().includes('Metal') ? 'metal' : 'wood', m]));
     scene.listChildren().forEach(n => n.dispose()); root.listMeshes().forEach(m => m.dispose());
-    const tx = f => doc.createTexture(f).setURI(f + '.png').setMimeType('image/png').setImage(fs.readFileSync(path.join(OUT, f + '.png')));
+    const tx = (f, buf) => doc.createTexture(f).setURI(f + '.png').setMimeType('image/png').setImage(buf || fs.readFileSync(path.join(OUT, f + '.png')));
     const pc = tx('T_Pietra_BaseColor'), pn = tx('T_Pietra_Normal');
     const stone = (n, c) => doc.createMaterial(n).setBaseColorTexture(pc).setNormalTexture(pn).setBaseColorFactor(c).setRoughnessFactor(.95).setMetallicFactor(0);
-    mats.pietra = stone('Pietra', [.8, .76, .7, 1]); mats.pietraScura = stone('PietraScura', [.52, .49, .46, 1]);
+    mats.pietra = stone('Pietra', [.8, .76, .7, 1]); mats.pietraScura = stone('PietraScura', [.52, .49, .46, 1]); mats.macchia = stone('Macchia', [.36, .07, .06, 1]);
+    // carne e tendini: le stesse texture dei muri (foto fatte con ChatGPT), lucide
+    for (const [k, nome] of [['carne', 'Carne'], ['tendine', 'Tendine']]) {
+      {
+        const MU = path.join(QUI, '..', '..', 'public', 'modelli', 'tex', 'muri');
+        const bc = tx('T_' + nome + '_BaseColor', await sharp(path.join(MU, k + '.webp')).resize(512, 512).png().toBuffer());
+        const nn = tx('T_' + nome + '_Normal', await sharp(path.join(MU, k + '_n.webp')).resize(512, 512).png().toBuffer());
+        mats[k] = doc.createMaterial(nome).setBaseColorTexture(bc).setNormalTexture(nn).setRoughnessFactor(.45).setMetallicFactor(0);
+      }
+    }
+    for (const [k, [r, g, b, ro, em]] of Object.entries(COLORI)) {
+      mats[k] = doc.createMaterial(k).setBaseColorFactor([r, g, b, 1]).setRoughnessFactor(ro).setMetallicFactor(0);
+      if (em) mats[k].setEmissiveFactor(em);
+    }
     const G = {}; fa(G);
     const mesh = doc.createMesh(nome);
     for (const [m, g] of Object.entries(G)) {
-      if (!g.p.length) continue;
+      if (m === 'inc' || !g.p.length) continue;
       mesh.addPrimitive(doc.createPrimitive().setMaterial(mats[m])
         .setAttribute('POSITION', doc.createAccessor().setType('VEC3').setArray(new Float32Array(g.p)))
         .setAttribute('NORMAL', doc.createAccessor().setType('VEC3').setArray(new Float32Array(g.n)))
         .setAttribute('TEXCOORD_0', doc.createAccessor().setType('VEC2').setArray(new Float32Array(g.t))));
     }
     scene.addChild(doc.createNode(nome).setMesh(mesh));
+    // modelli di Fantasy Props messi dentro (teschio, candele…): copiati nel documento, nella posizione voluta
+    for (const [file, m] of G.inc || []) {
+      const src = await io.read(path.join(FP, file + '.gltf'));
+      const map = mergeDocuments(doc, src), sc = map.get(src.getRoot().listScenes()[0]);
+      const wrap = doc.createNode(file).setMatrix(m.elements);
+      sc.listChildren().forEach(c => { sc.removeChild(c); wrap.addChild(c); });
+      scene.addChild(wrap); sc.dispose();
+    }
+    const buf0 = root.listBuffers()[0];
+    root.listAccessors().forEach(x => x.setBuffer(buf0)); root.listBuffers().slice(1).forEach(x => x.dispose());
     await doc.transform(prune());
     root.listBuffers().forEach(b => b.setURI(nome + '.bin'));
     root.listTextures().forEach(t => { const f = path.join(FP, t.getURI()); if (fs.existsSync(f)) fs.copyFileSync(f, path.join(OUT, t.getURI())); });
     await io.write(path.join(OUT, nome + '.gltf'), doc);
-    console.log('creato', nome, Object.entries(G).map(([m, g]) => m + ' ' + g.p.length / 3).join(', '));
+    console.log('creato', nome, Object.entries(G).filter(([m]) => m !== 'inc').map(([m, g]) => m + ' ' + g.p.length / 3).join(', '));
   }
 }
