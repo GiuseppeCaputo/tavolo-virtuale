@@ -6,7 +6,7 @@
 import { ic, iconPaths } from '../icone.js';
 import { $, vp, S, isGm, grid, on, emit, select, toast, esc, initials, hooks } from './stato.js';
 import { v3, k3, WALL_H, WALL_T, EYE, cnv, stoneSet, buildProp, liftOf } from './modelli3d.js';
-import { wallPiece, wallBlock, doorPanel, pillar, pesoStile, stileMuro, stilePorta } from './muristili.js';
+import { wallPiece, wallBlock, doorPanel, pillar, pesoStile, stileMuro, stilePorta, tickPulse, ORGANICI } from './muristili.js';
 const FORMA_PIENA = st => !['palizzata', 'grata', 'muretto', 'staccionata', 'roccia', 'graticcio'].includes(st);
 import { setTool } from './menu.js';
 import { toggleDoor } from './muri.js';
@@ -297,17 +297,25 @@ function buildWalls() {
       grp.add(wallBlock(T, v3, st, len, WALL_H - 2.2, WALL_T, 2.2 + (WALL_H - 2.2) / 2));
       add(box(len, 1.2, 0.04, glassMat), 1.6);
     } else {   // porta scorrevole (o porta segreta vista dal Master): aperta, scorre dentro il muro accanto
-      const lintel = wallBlock(T, v3, st, len, WALL_H - 2.4, WALL_T, 2.4 + (WALL_H - 2.4) / 2); grp.add(lintel);
+      const sp = stilePorta(w), molle = w.t !== 'secret' && ORGANICI.has(sp);
+      // carne e membrana: la porta è un pezzo di parete alto come il muro, niente architrave
+      const lintel = molle ? new T.Group() : wallBlock(T, v3, st, len, WALL_H - 2.4, WALL_T, 2.4 + (WALL_H - 2.4) / 2); grp.add(lintel);
       let panel;
       if (w.t === 'secret') panel = box(len * 0.96, 2.4, 0.08, secretMat), panel.position.y = 1.2;
-      else { panel = new T.Group(); const d = doorPanel(T, v3, stilePorta(w), len * 0.96, 2.4); panel.add(d); }
+      else {
+        panel = new T.Group();
+        const d = doorPanel(T, v3, sp, len * 0.96, 2.4, { len, H: WALL_H, Tk: WALL_T, place: { x: (x1 + x2) / 2, z: (z1 + z2) / 2, a } });
+        panel.add(d); panel.userData.apri = d.userData.apri;
+      }
       // scorre verso il lato dove c'è un altro muro (così sparisce dentro); se non ce n'è, verso la fine
       const touches = (px, py) => (S.walls || []).some(o => o.id !== w.id && ((Math.abs(o.x1 - px) < 1 && Math.abs(o.y1 - py) < 1) || (Math.abs(o.x2 - px) < 1 && Math.abs(o.y2 - py) < 1)));
       const dir = touches(w.x2, w.y2) ? 1 : touches(w.x1, w.y1) ? -1 : 1;
-      const target = w.open ? dir * len * 0.98 : 0;
+      const apri = panel.userData && panel.userData.apri;           // carne e membrana: non scorrono, si aprono da sole
+      const target = apri ? (w.open ? 1 : 0) : w.open ? dir * len * 0.98 : 0;
       v3.doorPos = v3.doorPos || {};
-      panel.position.x = v3.doorPos[w.id] !== undefined ? v3.doorPos[w.id] : target;
-      panel.userData = { wallId: w.id, slide: target };
+      const start = v3.doorPos[w.id] !== undefined ? v3.doorPos[w.id] : target;
+      if (apri) apri(start); else panel.position.x = start;
+      panel.userData = { wallId: w.id, slide: target, apri, at: start };
       grp.add(panel);
       lintel.userData.wallId = w.id;               // l'architrave resta cliccabile anche a porta aperta
       panel.traverse(o => { if (o.isMesh) { o.userData.wallId = w.id; v3.doorMeshes.push(o); } });
@@ -492,10 +500,16 @@ function loop3D(now) {
   // fiamme e luci del fuoco che tremolano (ferme con le animazioni spente)
   if (animOn('fire')) { v3.fireT = (v3.fireT || 0) + Math.min(dt, .1); tickFlames(v3.fireT); }
   flickerLights3D(animOn('fire') ? v3.fireT : null);
+  if (animOn('fx')) { v3.pulseT = (v3.pulseT || 0) + dt; tickPulse(v3.pulseT); }   // muri di carne che pulsano
   (v3.slidingDoors || []).forEach(p => {            // porte che scorrono
-    const d = p.userData.slide - p.position.x;
-    if (Math.abs(d) > .001) p.position.x += d * Math.min(1, dt * 4); else p.position.x = p.userData.slide;
-    v3.doorPos[p.userData.wallId] = p.position.x;
+    const u = p.userData;
+    if (u.apri) {                                   // si apre o si chiude piano (un po' più lenta di una porta che scorre)
+      const d = u.slide - u.at; if (Math.abs(d) < .002) { if (u.at === u.slide) return; u.at = u.slide; } else u.at += d * Math.min(1, dt * 2.5);
+      u.apri(u.at); v3.doorPos[u.wallId] = u.at; return;
+    }
+    const d = u.slide - p.position.x;
+    if (Math.abs(d) > .001) p.position.x += d * Math.min(1, dt * 4); else p.position.x = u.slide;
+    v3.doorPos[u.wallId] = p.position.x;
   });
   selRing3D(now);
   ping3DTick(now);

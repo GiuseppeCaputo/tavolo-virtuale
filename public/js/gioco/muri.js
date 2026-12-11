@@ -9,7 +9,7 @@ import { $, S, sp, isGm, grid, on, emit, tools, hooks, toast, errMsg, confirmInl
 import { toWorld } from './camera.js';
 import { setTool, closeMenu } from './menu.js';
 import { segVisible } from './nebbia.js';
-import { STILI_MURO, STILI_PORTA, NOMI_STILE, COLORE_STILE, BASSI, stileMuro, stilePorta } from './muristili.js';
+import { STILI_MURO, STILI_PORTA, NOMI_STILE, COLORE_STILE, BASSI, stileMuro, stilePorta, ORGANICI as ORGANICI_MURO } from './muristili.js';
 
 export const WALL_NAMES = { wall: 'Muro', door: 'Porta', window: 'Finestra', secret: 'Porta segreta' };
 const WALL_COLORS = { wall: '#e8c170', door: '#4cc38a', window: '#5ab4e8', secret: '#b48cff' };
@@ -140,7 +140,14 @@ $('wallUse').onclick = e => { e.stopPropagation(); useType(); closeMenu(); };
 document.querySelector('.mgrp[data-g=walls] .mhead').addEventListener('click', () => setTimeout(() => {
   if ($('wallType').closest('.mgrp').classList.contains('open') && S.tool !== 'wall' && S.tool !== 'walledit') useType();
 }));
-$('wallSt').onchange = e => { stile[$('wallType').value === 'door' ? 'p' : 'm'] = e.target.value; saveStile(); };
+$('wallSt').onchange = e => {
+  const v = e.target.value, porta = $('wallType').value === 'door';
+  stile[porta ? 'p' : 'm'] = v;
+  // muri di carne o membrana: anche le porte che si disegnano dopo sono di quello stile (e tornando a un muro normale, legno)
+  if (!porta && STILI_PORTA.some(([k]) => k === v) && ORGANICI_MURO.has(v)) stile.p = v;
+  else if (!porta && ORGANICI_MURO.has(stile.p)) stile.p = 'legno';
+  saveStile();
+};
 on('strumento', () => { if (S.tool === 'wall' && S.toolOpt.wt && $('wallType').value !== S.toolOpt.wt) $('wallType').value = S.toolOpt.wt; stileUI(); });
 stileUI();
 // la finestra non ha uno stile suo: prende quello del muro accanto (in 3D)

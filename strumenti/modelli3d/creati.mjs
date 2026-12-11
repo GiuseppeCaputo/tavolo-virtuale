@@ -9,6 +9,7 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { prune } from '@gltf-transform/functions';
 import fs from 'node:fs';
 import path from 'node:path';
+import { STRUTTURE } from './strutture.mjs';
 
 // zone della texture del legno e del metallo (u0, v0, u1, v1); tile = si ripete lungo la venatura
 const R = {
@@ -125,5 +126,31 @@ export async function creaModelli(SRC) {
     root.listBuffers().forEach(b => b.setURI(nome + '.bin'));
     root.listTextures().forEach(t => fs.copyFileSync(path.join(FP, t.getURI()), path.join(OUT, t.getURI())));
     await io.write(path.join(OUT, nome + '.gltf'), doc);
+  }
+  // strutture (strutture.mjs): pietra generata da organici.py, legno e ferro di Fantasy Props
+  for (const [nome, fa] of Object.entries(STRUTTURE)) {
+    const doc = await io.read(path.join(FP, 'Cabinet.gltf'));
+    const root = doc.getRoot(), scene = root.listScenes()[0];
+    const mats = Object.fromEntries(root.listMaterials().map(m => [m.getName().includes('Metal') ? 'metal' : 'wood', m]));
+    scene.listChildren().forEach(n => n.dispose()); root.listMeshes().forEach(m => m.dispose());
+    const tx = f => doc.createTexture(f).setURI(f + '.png').setMimeType('image/png').setImage(fs.readFileSync(path.join(OUT, f + '.png')));
+    const pc = tx('T_Pietra_BaseColor'), pn = tx('T_Pietra_Normal');
+    const stone = (n, c) => doc.createMaterial(n).setBaseColorTexture(pc).setNormalTexture(pn).setBaseColorFactor(c).setRoughnessFactor(.95).setMetallicFactor(0);
+    mats.pietra = stone('Pietra', [.8, .76, .7, 1]); mats.pietraScura = stone('PietraScura', [.52, .49, .46, 1]);
+    const G = {}; fa(G);
+    const mesh = doc.createMesh(nome);
+    for (const [m, g] of Object.entries(G)) {
+      if (!g.p.length) continue;
+      mesh.addPrimitive(doc.createPrimitive().setMaterial(mats[m])
+        .setAttribute('POSITION', doc.createAccessor().setType('VEC3').setArray(new Float32Array(g.p)))
+        .setAttribute('NORMAL', doc.createAccessor().setType('VEC3').setArray(new Float32Array(g.n)))
+        .setAttribute('TEXCOORD_0', doc.createAccessor().setType('VEC2').setArray(new Float32Array(g.t))));
+    }
+    scene.addChild(doc.createNode(nome).setMesh(mesh));
+    await doc.transform(prune());
+    root.listBuffers().forEach(b => b.setURI(nome + '.bin'));
+    root.listTextures().forEach(t => { const f = path.join(FP, t.getURI()); if (fs.existsSync(f)) fs.copyFileSync(f, path.join(OUT, t.getURI())); });
+    await io.write(path.join(OUT, nome + '.gltf'), doc);
+    console.log('creato', nome, Object.entries(G).map(([m, g]) => m + ' ' + g.p.length / 3).join(', '));
   }
 }

@@ -66,6 +66,7 @@ public/                  le pagine pubblicate su Firebase Hosting
       menu.js            menu degli strumenti (Sposta, Muri e porte…)
       muri.js            muri, porte, finestre, porte segrete (con lo stile scelto prima di disegnare)
       muristili.js       stili dei muri e delle porte: elenco, chi blocca, costruzione dei pezzi in 3D
+                         (carne e membrana: pareti molli che pulsano, porte nascoste nel muro che si aprono da sole)
       oggetti.js         oggetti di scena divisi in categorie (piazzare, spostare, ruotare; ostacoli per i giocatori)
       disegni.js         disegni a mano libera, aree degli incantesimi, gomma, ping
       vista3d.js         vista 3D: scena, telecamera (si ricorda per scena), movimento a caselle, porte, ping
@@ -215,6 +216,8 @@ gcloud storage buckets update gs://tavolo-virtuale.firebasestorage.app --cors-fi
 
 Gli oggetti di scena sono modelli dei pacchetti Quaternius (CC0) in `public/modelli/`, con le icone viste dall'alto
 in `public/modelli/icone/`. Per aggiungerne o cambiarne: `strumenti/modelli3d/LEGGIMI.md`.
+Le texture di carne, membrana e tendini sono foto fatte con ChatGPT (`strumenti/modelli3d/texture_gpt/`), rese
+ripetibili e con il rilievo da `strumenti/modelli3d/texture_gpt.py`.
 
 Le immagini degli oggetti dello zaino (plancia e scheda), in `public/modelli/oggetti/`, sono 224 icone dipinte generate
 con ChatGPT in griglie 4×4 su fondo grigio uniforme (le originali in `strumenti/oggetti/griglie/`). Si ritagliano con
