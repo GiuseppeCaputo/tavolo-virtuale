@@ -2,3 +2,6 @@ Modelli 3D: Quaternius (https://quaternius.com) — Fantasy Props MegaKit (versi
 texture dei muri da Medieval Village MegaKit (in tex/muri, alcune ricomposte; la roccia è generata).
 Licenza CC0 1.0 (pubblico dominio): https://creativecommons.org/publicdomain/zero/1.0/
 Preparati per il sito con strumenti/modelli3d (scala in metri, texture ridotte, geometria compressa).
+
+Creature animate (cartella creature/): generate con Meshy (meshy.ai, piano Pro: licenza privata per uso commerciale)
+a partire da immagini create per il progetto; unite e compresse con strumenti/modelli3d/meshy.mjs.

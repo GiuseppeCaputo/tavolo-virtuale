@@ -8,6 +8,7 @@
 // Gruppo: grp = id del gruppo (il Master sceglie le pedine con «Seleziona», poi tasto destro → Raggruppa). Spostando una pedina si spostano tutte quelle
 // del gruppo; lo muove il Master e ogni giocatore che ci ha una pedina sua. Taglia ½ = minuscola (¼ di casella):
 // sta anche sulle mezze caselle, per esempio sull'angolo di una pedina più grande («in spalla», con un gruppo).
+import { CREATURE } from './creature3d.js';
 import { ic } from '../icone.js';
 import { db, doc, collection, updateDoc, setDoc, writeBatch, deleteField, chiama, onSnapshot } from '../firebase.js';
 import { hpMax } from './regole.js';
@@ -82,6 +83,10 @@ function migrate() {
   S.tokens.filter(t => !t.hidden && priv[t.id] && nameHidden(t) && pub[t.id] && pub[t.id].name).forEach(t => save(t, false).catch(() => {}));
 }
 
+// scelta della creatura 3D (vista 3D): sagoma o uno dei modelli animati
+const m3Row = () => '<div class="row"><label>In 3D</label><select id="eM3"><option value="">Sagoma (immagine)</option>' +
+  Object.entries(CREATURE).map(([k, v]) => '<option value="' + k + '">' + esc(v[0]) + '</option>').join('') + '</select></div>';
+
 // come appare la pedina a tutti, e i suoi dati completi
 function pubForm(t) {
   const hideName = nameHidden(t);
@@ -93,6 +98,7 @@ function pubForm(t) {
   if (t.createdAt) o.createdAt = t.createdAt;
   if (!hideName && !isPlayer(t.owner)) o.nv = true;            // nome della creatura mostrato ai giocatori
   if (t.img) { o.img = t.img; o.imgPath = t.imgPath || ''; }   // immagine: il Master, o il giocatore sulla sua pedina
+  if (CREATURE[t.m3]) o.m3 = t.m3;                            // creatura 3D animata al posto della sagoma (creature3d.js)
   if (t.luce && (t.luce.b > 0 || t.luce.d > 0)) o.luce = { b: t.luce.b, d: t.luce.d };   // luce che porta con sé (luci.js, la sceglie il Master)
   if (t.scuro > 0) o.scuro = t.scuro;                          // scurovisione in metri (luci.js, la sceglie il Master)
   if (isPlayer(t.owner) && t.maxHp > 0) {
@@ -609,7 +615,7 @@ function renderEditor() {
       '<div class="row imgRow"><label>Immagine</label><img class="thumb" id="eThumb" alt="" hidden>' +
       '<label class="btn" style="min-width:0;margin:0">' + ic('immagine') + ' Scegli…<input type="file" id="eImg" accept="image/*" hidden></label>' +
       '<button class="btn danger" id="eImgDel" title="Togli l\'immagine">✕</button></div>' +
-      '<div class="row"><label>Taglia</label>' + sizeSelect('eSize') + '</div>' +
+      '<div class="row"><label>Taglia</label>' + sizeSelect('eSize') + '</div>' + m3Row() +
       '<div class="row"><button class="btn wide" id="eChar">' + ic('scheda') + ' Scheda del personaggio</button></div>' +
       '<div id="barsEd"></div><p class="small muted">Condizioni: tasto destro sulla pedina.</p>' +
       '<div class="row" style="margin-top:8px"><button class="btn danger" id="eDel" style="margin-left:auto">' + ic('cestino') + ' Elimina la mia pedina</button></div>';
@@ -621,6 +627,7 @@ function renderEditor() {
     q('#eColor').onchange = e => { set({ color: e.target.value }); q('#eColorDef').hidden = false; };
     q('#eColorDef').onclick = () => { set({ color: '' }); q('#eColorDef').hidden = true; q('#eColor').value = tokColor(Object.assign({}, t, { color: '' })); };
     q('#eSize').onchange = e => set({ size: Number(e.target.value) });
+    q('#eM3').value = CREATURE[t.m3] ? t.m3 : ''; q('#eM3').onchange = e => set({ m3: e.target.value });
     q('#eChar').onclick = () => hooks.openCharSheet && hooks.openCharSheet(t.id);
     q('#eImg').onchange = async e => {
       const file = e.target.files[0]; e.target.value = '';
@@ -646,7 +653,7 @@ function renderEditor() {
       '<button class="btn danger" id="eImgDel" title="Togli l\'immagine">✕</button></div>' +
       (t.mon ? '<div class="row"><label style="min-width:0"><input type="checkbox" id="eImgAll" checked> Usa l\'immagine per tutte le creature di questo tipo</label></div>' +
         '<div class="row"><button class="btn wide" id="eSheet">' + ic('diario') + ' Scheda della creatura e tiri</button></div>' : '') +
-      '<div class="row"><label>Taglia</label>' + sizeSelect('eSize') + '</div>' + lightRowHTML() +
+      '<div class="row"><label>Taglia</label>' + sizeSelect('eSize') + '</div>' + m3Row() + lightRowHTML() +
       '<div class="row"><label>Controllata da</label><select id="eOwner">' + opts + '</select></div>' +
       (isPlayer(t.owner) ? '' : '<div class="row"><label style="min-width:0"><input type="checkbox" id="eNv"> Nome visibile ai giocatori</label></div>') +
       '<div class="row"><label style="min-width:0"><input type="checkbox" id="eAll"> Presente in tutte le scene (PG, compagni)</label></div>' +
@@ -695,6 +702,7 @@ function renderEditor() {
     ed.querySelector('#eCa').onchange = e => set({ ca: e.target.value === '' ? '' : Math.max(0, Math.min(50, Math.round(Number(e.target.value) || 0))) });
     // da minuscola a più grande: torna su una casella intera
     ed.querySelector('#eSize').onchange = e => { const v = Number(e.target.value); set(v >= 1 ? { size: v, x: Math.floor(t.x), y: Math.floor(t.y) } : { size: v }); };
+    ed.querySelector('#eM3').value = CREATURE[t.m3] ? t.m3 : ''; ed.querySelector('#eM3').onchange = e => set({ m3: e.target.value });
     bindLightRow(ed, t, set);
     // assegnata a un giocatore: deve vederla per poterla muovere, quindi diventa visibile (anche il nome)
     ed.querySelector('#eOwner').onchange = e => {

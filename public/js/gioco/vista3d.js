@@ -19,6 +19,7 @@ import { stepField } from './percorso.js';
 import { initLights3D, applyLights3D, flickerLights3D } from './luci3d.js';
 import { tickFlames } from './fiamme3d.js';
 import { tickVivi } from './vivi3d.js';
+import { okModello, creaCreatura, tickCreatura, colpita, liberaCreatura } from './creature3d.js';
 import { canMove, moveTo, isDown, tokColor } from './pedine.js';
 import { view, barRows } from './barre.js';
 import { pointVisible, segVisible, exploring } from './nebbia.js';
@@ -367,9 +368,9 @@ function syncTokens() {
     if (t.id === v3.viewer) return;                 // la mia pedina non la vedo: sono io
     ids.add(t.id);
     let s = v3.standees[t.id];
-    const look = [t.name, tokColor(t), t.img, t.size, !!t.hidden].join('|');
+    const look = [t.name, tokColor(t), t.img, t.size, !!t.hidden, okModello(t.m3) ? t.m3 : ''].join('|');
     if (!s || s.look !== look) {
-      if (s) v3.tokGrp.remove(s.grp);
+      if (s) { v3.tokGrp.remove(s.grp); liberaCreatura(s.cr); }
       const size = t.size || 1, wd = size * 1.5 * 0.85, ht = wd * 1.31;
       const grp = new T.Group();
       const base = new T.Mesh(new T.CylinderGeometry(size * 1.5 * 0.42, size * 1.5 * 0.45, 0.06, 32), new T.MeshStandardMaterial({ color: tokColor(t) }));
@@ -391,18 +392,31 @@ function syncTokens() {
           if (img && v3.standees[tok.id] === me) { mat.map.dispose(); mat.map = standeeTexture(tok, img); mat.needsUpdate = true; }
         }).catch(() => {});
       }
+      // creatura 3D animata: appena il modello è arrivato la sagoma diventa invisibile (resta per il clic,
+      // le condizioni e i tiri contro la morte); se il modello non arriva resta la sagoma
+      if (okModello(t.m3)) {
+        const me = s, op = mat.opacity;
+        creaCreatura(T, t.m3, size, grp).then(cr => {
+          if (!cr) return;
+          if (v3.standees[t.id] !== me) { grp.remove(cr.holder); liberaCreatura(cr); return; }
+          cr.obj.traverse(o => { o.userData.tokId = t.id; if (o.isMesh && t.hidden) { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = op; } });
+          me.cr = cr; mat.colorWrite = false; mat.depthWrite = false; mat.needsUpdate = true;
+        }).catch(e => console.warn('creatura 3D', t.m3, e));
+      }
     }
     const half = (t.size || 1) / 2;
     s.target = [(g.ox + (t.x + half) * g.size) * k, (g.oy + (t.y + half) * g.size) * k];
     if (!s.pos) s.pos = s.target.slice();
     s.down = isDown(t);
+    if (s.cr && typeof t.hp === 'number' && typeof s.lastHp === 'number' && t.hp < s.lastHp && !s.down) colpita(s.cr);   // colpita: sussulta
+    s.lastHp = t.hp;
     standeeBars(s, t);
     standeeConds(s, t);
     standeeDs(s, t);
     turnRing(s, t);
     if (s.card.material.color) s.card.material.color.setHex(s.down ? 0x777777 : 0xffffff);
   });
-  Object.keys(v3.standees).forEach(id => { if (!ids.has(id)) { v3.tokGrp.remove(v3.standees[id].grp); delete v3.standees[id]; } });
+  Object.keys(v3.standees).forEach(id => { if (!ids.has(id)) { v3.tokGrp.remove(v3.standees[id].grp); liberaCreatura(v3.standees[id].cr); delete v3.standees[id]; } });
 }
 
 /* ---------- chi guarda ---------- */
@@ -488,6 +502,10 @@ function loop3D(now) {
     s.pos[0] += (tg[0] - s.pos[0]) * Math.min(1, dt * (s.drag ? 14 : 5));
     s.pos[1] += (tg[1] - s.pos[1]) * Math.min(1, dt * (s.drag ? 14 : 5));
     s.grp.position.set(s.pos[0], 0, s.pos[1]);
+    if (s.cr) {                                   // creatura 3D: cammina verso la casella, a terra a 0 PF
+      const dx = tg[0] - s.pos[0], dz = tg[1] - s.pos[1];
+      tickCreatura(s.cr, dt, dx * dx + dz * dz > .0016, [dx, dz], s.down, Math.atan2(cam.position.x - s.pos[0], cam.position.z - s.pos[1]));
+    }
     // in piedi si gira verso chi guarda; a terra cade all'indietro e resta sdraiata sopra la base.
     // Il perno scivola verso il bordo anteriore della base e la sagoma si rimpicciolisce mentre cade,
     // così da sdraiata è centrata sulla base e non esce dal suo cerchio.
