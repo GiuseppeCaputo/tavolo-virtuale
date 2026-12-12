@@ -7,11 +7,13 @@
 const loaderGltf = () => import('./modelli3d.js').then(m => m.loaderGltf());   // solo quando serve (la vista 3D)
 
 // file → altezza in metri di una creatura di taglia 1 (le più grandi crescono con la taglia)
-const FILE = { scheletro: 1.75, zombi: 1.75 };
+const FILE = { scheletro: 1.75, zombi: 1.75, goblin: 1.1 };
 // id del modello sulla pedina → [nome nel menu, file, altezza (se diversa), colore]
 export const CREATURE = {
   scheletro: ['Scheletro guerriero', 'scheletro'],
   zombi: ['Zombi', 'zombi'], zombi_ogre: ['Zombi ogre', 'zombi', 1.45, '#c8d6b0'],
+  // varianti dello stesso modello: un po' più piccole e spente o più grandi e scure, per riconoscerle
+  goblin_tirapiedi: ['Goblin tirapiedi', 'goblin', 1, '#c9c6b8'], goblin: ['Goblin guerriero', 'goblin'], goblin_capo: ['Goblin capo', 'goblin', 1.25, '#e6c9a8'],
 };
 export const nomeModello = id => CREATURE[id] ? CREATURE[id][0] : '';
 export const okModello = id => !!CREATURE[id];
@@ -23,6 +25,9 @@ export function modelloPer(m) {
   if (id === 'skeleton') return 'scheletro';
   if (id === 'zombie') return 'zombi';
   if (id === 'ogre-zombie') return 'zombi_ogre';
+  if (id === 'goblin-minion') return 'goblin_tirapiedi';
+  if (id === 'goblin-warrior') return 'goblin';
+  if (id === 'goblin-boss') return 'goblin_capo';
   return '';
 }
 
