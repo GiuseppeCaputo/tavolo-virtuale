@@ -7,10 +7,11 @@
 const loaderGltf = () => import('./modelli3d.js').then(m => m.loaderGltf());   // solo quando serve (la vista 3D)
 
 // file → altezza in metri di una creatura di taglia 1 (le più grandi crescono con la taglia)
-const FILE = { scheletro: 1.75 };
+const FILE = { scheletro: 1.75, zombi: 1.75 };
 // id del modello sulla pedina → [nome nel menu, file, altezza (se diversa), colore]
 export const CREATURE = {
   scheletro: ['Scheletro guerriero', 'scheletro'],
+  zombi: ['Zombi', 'zombi'], zombi_ogre: ['Zombi ogre', 'zombi', 1.45, '#c8d6b0'],
 };
 export const nomeModello = id => CREATURE[id] ? CREATURE[id][0] : '';
 export const okModello = id => !!CREATURE[id];
@@ -20,6 +21,8 @@ export function modelloPer(m) {
   if (!m) return '';
   const id = m.id || '';
   if (id === 'skeleton') return 'scheletro';
+  if (id === 'zombie') return 'zombi';
+  if (id === 'ogre-zombie') return 'zombi_ogre';
   return '';
 }
 

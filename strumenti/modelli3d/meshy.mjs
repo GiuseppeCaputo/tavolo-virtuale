@@ -3,6 +3,8 @@
 // rimpicciolisce le texture (webp) e comprime geometria e animazioni (meshopt).
 //
 // Uso:  node meshy.mjs <uscita.glb> <modello.glb> Walk=<file> Death=<file> Hit=<file> Attack=<file> [Idle=<file>]
+//   oppure con un solo file «animate» di Meshy che contiene già tutte le animazioni:  node meshy.mjs <uscita.glb> <file.glb>
+//   (le riconosce dal nome: walk, idle, dead/death, hit, attack/slash/punch/bite, run)
 //   Idle mancante → la ricavo dalla camminata: media tra passo destro e sinistro (gambe unite) + respiro e ondeggiamento.
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
@@ -18,8 +20,16 @@ const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies(
 const doc = await io.read(base), root = doc.getRoot();
 const buf = root.listBuffers()[0];
 const nodeByName = new Map(root.listNodes().map(n => [n.getName(), n]));
-// via le animazioni del file base (Meshy ci mette una posa di un fotogramma)
-root.listAnimations().forEach(a => { a.listSamplers().forEach(s => s.dispose()); a.listChannels().forEach(c => c.dispose()); a.dispose(); });
+const NOMI = [['Walk', /walk/i], ['Idle', /idle/i], ['Death', /dead|death|dying/i], ['Hit', /hit|react/i], ['Attack', /attack|slash|punch|bite|combo|strike|swipe/i], ['Run', /run/i]];
+const unico = rest.length === 0 && root.listAnimations().length > 1;
+const via = a => { a.listSamplers().forEach(s => s.dispose()); a.listChannels().forEach(c => c.dispose()); a.dispose(); };
+if (unico) {   // file unico: rinomino le animazioni che servono, tolgo le altre (e i doppioni)
+  const presi = new Set();
+  root.listAnimations().forEach(a => {
+    const m = NOMI.find(([n, re]) => re.test(a.getName()) && !presi.has(n));
+    if (m) { console.log('  +', m[0].padEnd(7), a.getName()); presi.add(m[0]); a.setName(m[0]); } else { console.log('  -', a.getName()); via(a); }
+  });
+} else root.listAnimations().forEach(via);   // via le animazioni del file base (Meshy ci mette una posa di un fotogramma)
 
 function copia(src, nome, soloPrimo = false) {
   const a = src.getRoot().listAnimations()[0];
@@ -38,7 +48,7 @@ function copia(src, nome, soloPrimo = false) {
 }
 const clips = Object.fromEntries(rest.map(x => x.split('=')));
 for (const [nome, file] of Object.entries(clips)) copia(await io.read(file), nome);
-if (!clips.Idle) idleDaWalk(await io.read(clips.Walk));
+if (!unico && !clips.Idle) idleDaWalk(await io.read(clips.Walk));
 
 // valore di un canale al tempo t (interpolazione lineare; per le rotazioni slerp)
 function campiona(s, t) {

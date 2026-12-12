@@ -20,15 +20,15 @@ with sync_playwright() as p:
     tid=A.evaluate("new URLSearchParams(location.search).get('t')")
     # modello scelto dal bestiario
     mp=A.evaluate("""fetch('/data/bestiario_it.json').then(r=>r.json()).then(d=>import('/js/gioco/creature3d.js').then(c=>{
-      const by=Object.fromEntries(d.map(m=>[m.id,m])); const o={}; ['wolf','adult-red-dragon','young-gold-dragon','skeleton','goblin-boss','knight','mage','bandit','spy','giant-spider','imp','winter-wolf','aboleth','zombie'].forEach(k=>o[k]=c.modelloPer(by[k]));
+      const by=Object.fromEntries(d.map(m=>[m.id,m])); const o={}; ['skeleton','wolf','aboleth','zombie','ogre-zombie'].forEach(k=>o[k]=c.modelloPer(by[k]));
       o.copertura=d.filter(m=>c.modelloPer(m)).length; return o;}))""")
     print('modelli dal bestiario:',mp)
-    assert mp['skeleton']=='scheletro' and mp['wolf']=='' and mp['zombie']=='' and mp['copertura']>=1
+    assert mp['skeleton']=='scheletro' and mp['wolf']=='' and mp['zombie']=='zombi' and mp['ogre-zombie']=='zombi_ogre' and mp['copertura']>=1
     # pedine: tre scheletri (uno grande, uno a terra a 0 PF), una senza modello, una con un modello che non esiste
     A.evaluate("""t=>Promise.all([import('/js/firebase.js'),import('/js/gioco/stato.js')]).then(([f,s])=>{
       const K=(id,name,x,y,size,m3,hp)=>Promise.all([f.setDoc(f.doc(f.db,'tables',t,'tokens',id),Object.assign({name,x,y,size,owner:'',color:'',scene:s.S.scene},m3?{m3}:{},hp===0?{down:true}:{})),
         f.setDoc(f.doc(f.db,'tables',t,'tokenPriv',id),{owner:'',hp,maxHp:10,hpHide:false,bars:[]})]);
-      return Promise.all([K('lupo','Scheletro A',4,4,1,'scheletro',10),K('drago','Scheletro Grande',6,3,2,'scheletro',10),K('sch','Scheletro',9,4,1,'scheletro',10),
+      return Promise.all([K('lupo','Scheletro A',4,4,1,'scheletro',10),K('drago','Zombi Ogre',6,3,2,'zombi_ogre',10),K('sch','Scheletro',9,4,1,'scheletro',10),
         K('cav','Scheletro Caduto',4,6,1,'scheletro',0),K('pop','Popolano',7,6,1,'',10),K('nn','Strano',9,6,1,'inesistente',10)]);
     })""", tid)
     A.wait_for_timeout(800); A.reload(); A.wait_for_timeout(1500)
