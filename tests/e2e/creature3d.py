@@ -53,6 +53,18 @@ with sync_playwright() as p:
     # torna in piedi quando riprende PF
     A.evaluate("t=>import('/js/firebase.js').then(f=>Promise.all([f.updateDoc(f.doc(f.db,'tables',t,'tokens','cav'),{down:false}),f.updateDoc(f.doc(f.db,'tables',t,'tokenPriv','cav'),{hp:5})]))", tid)
     A.wait_for_timeout(800); st=A.evaluate(STATO); print('cavaliere curato:',st['cav']); assert st['cav']=='Idle'
+    # la base colorata resta solo per le sagome
+    bs=A.evaluate("import('/js/gioco/modelli3d.js').then(m=>{const s=m.v3.standees; const b=x=>x.grp.children.find(c=>c.geometry&&c.geometry.type==='CylinderGeometry'); return [b(s.sch).visible, b(s.pop).visible]})")
+    print('base visibile: scheletro, popolano', bs); assert bs==[False, True]
+    # chi impersona la creatura gira la visuale → la creatura si gira (campo fy, per tutti)
+    A.evaluate("t=>import('/js/firebase.js').then(f=>f.updateDoc(f.doc(f.db,'tables',t,'tokens','sch'),{fy:1.2}))", tid); A.wait_for_timeout(1200)
+    w=A.evaluate("import('/js/gioco/modelli3d.js').then(m=>{const c=m.v3.standees.sch.cr; return [c.want, c.yaw]})"); print('girata (want, yaw):',[round(x,2) for x in w])
+    assert abs(w[0]-(1.2+3.14159))<.01 and abs(((w[1]-w[0]+3.14159)%6.28318)-3.14159)<.1
+    # il Master guarda con gli occhi dello scheletro e gira la visuale: si salva fy
+    A.select_option('#viewSel','sch'); A.wait_for_timeout(600)
+    A.evaluate("import('/js/gioco/modelli3d.js').then(m=>{m.v3.yaw=-0.8})"); A.wait_for_timeout(1800)
+    fy=A.evaluate("t=>JSON.parse(localStorage.fakeDb)['tables/'+t+'/tokens/sch'].fy", tid); print('fy salvato:',fy); assert abs(fy-(-0.8))<.02
+    A.select_option('#viewSel',''); A.wait_for_timeout(600)
     A.screenshot(path=OUT+'creature3d.png')
     A.evaluate("import('/js/gioco/modelli3d.js').then(m=>{ if(m.v3.free){ Object.assign(m.v3.free,{x:10.5,y:3.2,z:16}); m.v3.yaw=0.12; m.v3.pitch=-.32; } })"); A.wait_for_timeout(700)
     A.screenshot(path=OUT+'creature3d_vicino.png', clip={'x':0,'y':60,'width':950,'height':700})

@@ -136,6 +136,8 @@ test('pedine dei giocatori: ognuno crea, cambia (nome, immagine, taglia) ed elim
   await assertSucceeds(updateDoc(doc(db('p1'), T + '/tokens/b1'), { m3: 'barbaro' }));
   await assertFails(updateDoc(doc(db('p1'), T + '/tokens/b1'), { m3: 'https://x/y.glb' }));
   await assertFails(updateDoc(doc(db('p1'), T + '/tokens/b1'), { m3: 5 }));
+  await assertSucceeds(updateDoc(doc(db('p1'), T + '/tokens/b1'), { fy: -1.57 }));   // dove guarda (visuale della pedina)
+  await assertFails(updateDoc(doc(db('p1'), T + '/tokens/b1'), { fy: 'nord' }));
   await assertFails(updateDoc(doc(db('p1'), T + '/tokens/b1'), { name: '' }));
   await assertFails(updateDoc(doc(db('p1'), T + '/tokens/b1'), { owner: 'p2' }));
   await assertFails(updateDoc(doc(db('p2'), T + '/tokens/b1'), { name: 'Rubata' }));

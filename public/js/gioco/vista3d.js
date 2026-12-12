@@ -19,8 +19,8 @@ import { stepField } from './percorso.js';
 import { initLights3D, applyLights3D, flickerLights3D } from './luci3d.js';
 import { tickFlames } from './fiamme3d.js';
 import { tickVivi } from './vivi3d.js';
-import { okModello, creaCreatura, tickCreatura, colpita, liberaCreatura } from './creature3d.js';
-import { canMove, moveTo, isDown, tokColor } from './pedine.js';
+import { okModello, creaCreatura, tickCreatura, colpita, liberaCreatura, giraVerso } from './creature3d.js';
+import { canMove, moveTo, isDown, tokColor, setFacing } from './pedine.js';
 import { view, barRows } from './barre.js';
 import { pointVisible, segVisible, exploring } from './nebbia.js';
 import { condList } from './condizioni.js';
@@ -401,6 +401,9 @@ function syncTokens() {
           if (v3.standees[t.id] !== me) { grp.remove(cr.holder); liberaCreatura(cr); return; }
           cr.obj.traverse(o => { o.userData.tokId = t.id; if (o.isMesh && t.hidden) { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = op; } });
           me.cr = cr; mat.colorWrite = false; mat.depthWrite = false; mat.needsUpdate = true;
+          base.visible = false;                    // la base colorata resta solo per la sagoma
+          const now = S.tokens.find(x => x.id === t.id);
+          if (now && typeof now.fy === 'number') giraVerso(cr, now.fy);
         }).catch(e => console.warn('creatura 3D', t.m3, e));
       }
     }
@@ -410,6 +413,8 @@ function syncTokens() {
     s.down = isDown(t);
     if (s.cr && typeof t.hp === 'number' && typeof s.lastHp === 'number' && t.hp < s.lastHp && !s.down) colpita(s.cr);   // colpita: sussulta
     s.lastHp = t.hp;
+    if (s.cr && typeof t.fy === 'number' && t.fy !== s.lastFy) giraVerso(s.cr, t.fy);   // chi la impersona ha girato la visuale
+    s.lastFy = t.fy;
     standeeBars(s, t);
     standeeConds(s, t);
     standeeDs(s, t);
@@ -494,6 +499,7 @@ function loop3D(now) {
     cam.position.set(f.x, f.y, f.z);
   }
   cam.rotation.set(v3.pitch, v3.yaw, 0);
+  sguardo();
   if (hooks.build3d) hooks.build3d.tick();
   if (cam.fov !== v3.fov) { cam.fov = v3.fov; cam.updateProjectionMatrix(); }
   // sagome: scivolano verso la nuova casella e si girano verso chi guarda
@@ -1086,3 +1092,17 @@ on('scena', () => {
 });
 // 📊 e 🙈 nella barra in alto (solo in 3D): le stesse opzioni del menu «Mostra / nascondi»
 
+
+// con gli occhi di una creatura 3D: quando si gira la visuale, la creatura si gira per tutti (campo fy della pedina,
+// al massimo ~3 scritture al secondo mentre si gira, più una finale quando ci si ferma)
+function sguardo() {
+  if (!v3.viewer) return;
+  const t = S.tokens.find(x => x.id === v3.viewer);
+  if (!t || !okModello(t.m3)) return;
+  const fy = Math.atan2(Math.sin(v3.yaw), Math.cos(v3.yaw)), now = performance.now();
+  const last = typeof v3.fySent === 'number' && v3.fyTok === t.id ? v3.fySent : (typeof t.fy === 'number' ? t.fy : null);
+  const d = last === null ? 9 : Math.abs(Math.atan2(Math.sin(fy - last), Math.cos(fy - last)));
+  if ((d > .12 && now - (v3.fyT || 0) > 350) || (d > .02 && now - (v3.fyT || 0) > 1200)) {
+    v3.fySent = fy; v3.fyTok = t.id; v3.fyT = now; setFacing(t.id, fy);
+  }
+}

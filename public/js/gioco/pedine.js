@@ -98,7 +98,8 @@ function pubForm(t) {
   if (t.createdAt) o.createdAt = t.createdAt;
   if (!hideName && !isPlayer(t.owner)) o.nv = true;            // nome della creatura mostrato ai giocatori
   if (t.img) { o.img = t.img; o.imgPath = t.imgPath || ''; }   // immagine: il Master, o il giocatore sulla sua pedina
-  if (CREATURE[t.m3]) o.m3 = t.m3;                            // creatura 3D animata al posto della sagoma (creature3d.js)
+  if (CREATURE[t.m3]) o.m3 = t.m3;
+  if (typeof t.fy === 'number' && isFinite(t.fy)) o.fy = Math.round(t.fy * 100) / 100;   // dove guarda la creatura 3D (visuale di chi la impersona)                            // creatura 3D animata al posto della sagoma (creature3d.js)
   if (t.luce && (t.luce.b > 0 || t.luce.d > 0)) o.luce = { b: t.luce.b, d: t.luce.d };   // luce che porta con sé (luci.js, la sceglie il Master)
   if (t.scuro > 0) o.scuro = t.scuro;                          // scurovisione in metri (luci.js, la sceglie il Master)
   if (isPlayer(t.owner) && t.maxHp > 0) {
@@ -246,6 +247,11 @@ hooks.changeTok = (id, f) => change(id, f);
 const timers = {};
 // auto: modifica automatica (nebbia), che non va tra le azioni da annullare
 const recFlag = {};
+// direzione dello sguardo della creatura (vista 3D con gli occhi della pedina): un solo campo, senza annulla
+export function setFacing(id, fy) {
+  if (!anyTok(id)) return;
+  updateDoc(ref(hid[id] ? 'gmTokens' : 'tokens', id), { fy: Math.round(fy * 100) / 100 }).catch(() => {});
+}
 export function change(id, f, auto) {
   if (!anyTok(id)) return;
   local[id] = Object.assign({}, local[id], f);

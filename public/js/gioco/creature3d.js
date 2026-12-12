@@ -80,17 +80,21 @@ export function colpita(st) {
   const a = st.act.Hit; a.reset(); a.setEffectiveWeight(1); a.play(); a.fadeOut(.6);
 }
 // a ogni fotogramma: cammina se si sta spostando (girata verso dove va), a terra se è a 0 PF, altrimenti ferma
+// a ogni fotogramma: cammina se si sta spostando (girata verso dove va), a terra se è a 0 PF, altrimenti ferma.
+// st.want = dove guarda da ferma: l'ultima direzione di marcia, o quella scelta da chi la «impersona» (giraVerso)
 export function tickCreatura(st, dt, moving, dir, down, faceYaw) {
   if (down) play(st, 'Death', .2);
   else if (moving) play(st, st.act.Walk ? 'Walk' : 'Idle', .2);
   else play(st, 'Idle', .35);
-  let want = st.yaw;
-  if (moving && !down && dir) want = Math.atan2(dir[0], dir[1]);
-  if (want === null) want = faceYaw;             // appena comparsa: guarda verso chi la vede
-  if (st.yaw === null) st.yaw = want;
-  let d = want - st.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
+  if (moving && !down && dir) st.want = Math.atan2(dir[0], dir[1]);
+  if (st.want == null) st.want = faceYaw;        // appena comparsa: guarda verso chi la vede
+  if (st.yaw === null) st.yaw = st.want;
+  let d = st.want - st.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
   st.yaw += d * Math.min(1, dt * 8);
   st.holder.rotation.y = st.yaw;
   st.mix.update(Math.min(dt, .1));
 }
+// chi guarda con gli occhi della creatura gira la visuale: la creatura si gira con lui. fy = direzione della
+// telecamera (v3.yaw, che guarda verso -Z); il modello guarda verso +Z, quindi mezzo giro in più
+export function giraVerso(st, fy) { if (st) st.want = fy + Math.PI; }
 export function liberaCreatura(st) { if (st) { st.mix.stopAllAction(); st.mix.uncacheRoot(st.obj); } }
