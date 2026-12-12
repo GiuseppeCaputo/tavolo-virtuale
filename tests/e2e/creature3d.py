@@ -20,10 +20,10 @@ with sync_playwright() as p:
     tid=A.evaluate("new URLSearchParams(location.search).get('t')")
     # modello scelto dal bestiario
     mp=A.evaluate("""fetch('/data/bestiario_it.json').then(r=>r.json()).then(d=>import('/js/gioco/creature3d.js').then(c=>{
-      const by=Object.fromEntries(d.map(m=>[m.id,m])); const o={}; ['skeleton','wolf','aboleth','zombie','ogre-zombie','goblin-boss','goblin-minion'].forEach(k=>o[k]=c.modelloPer(by[k]));
+      const by=Object.fromEntries(d.map(m=>[m.id,m])); const o={}; ['skeleton','wolf','aboleth','zombie','ogre-zombie','goblin-boss','goblin-minion','bandit-captain','spy'].forEach(k=>o[k]=c.modelloPer(by[k]));
       o.copertura=d.filter(m=>c.modelloPer(m)).length; return o;}))""")
     print('modelli dal bestiario:',mp)
-    assert mp['skeleton']=='scheletro' and mp['wolf']=='' and mp['zombie']=='zombi' and mp['ogre-zombie']=='zombi_ogre' and mp['goblin-boss']=='goblin_capo' and mp['goblin-minion']=='goblin_tirapiedi' and mp['copertura']>=1
+    assert mp['skeleton']=='scheletro' and mp['wolf']=='' and mp['zombie']=='zombi' and mp['ogre-zombie']=='zombi_ogre' and mp['goblin-boss']=='goblin_capo' and mp['goblin-minion']=='goblin_tirapiedi' and mp['bandit-captain']=='bandito_capo' and mp['spy']=='assassino' and mp['copertura']>=1
     # pedine: tre scheletri (uno grande, uno a terra a 0 PF), una senza modello, una con un modello che non esiste
     A.evaluate("""t=>Promise.all([import('/js/firebase.js'),import('/js/gioco/stato.js')]).then(([f,s])=>{
       const K=(id,name,x,y,size,m3,hp)=>Promise.all([f.setDoc(f.doc(f.db,'tables',t,'tokens',id),Object.assign({name,x,y,size,owner:'',color:'',scene:s.S.scene},m3?{m3}:{},hp===0?{down:true}:{})),
