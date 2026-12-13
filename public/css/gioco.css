@@ -285,7 +285,7 @@ input[type=color]{width:42px;height:32px;padding:0;border:1px solid var(--line);
 #c3d{position:absolute;left:0;top:0;display:none !important;cursor:grab;touch-action:none;pointer-events:auto}
 #viewport.mode3d #c3d{display:block !important}   /* !important: la libreria 3D imposta da sola display:block */
 #viewport.mode3d #world,#viewport.mode3d #emptyMap{display:none !important}
-#viewport.mode3d #toolbar > *:not(#view3dBtn):not(#backLink):not(#shBtn):not(.v3Only):not(#railBtn):not(#setBtn):not(#cbBtn.live){display:none !important}   /* in 3D: si guarda e si gioca (⚔ solo durante un combattimento) */
+#viewport.mode3d #toolbar > *:not(#view3dBtn):not(#backLink):not(#shBtn):not(.v3Only):not(#railBtn):not(#setBtn):not(#cbBtn){display:none !important}   /* in 3D: si guarda e si gioca (⚔ il Master può anche avviare il combattimento) */
 #viewport:not(.mode3d) #toolbar > .v3Only{display:none !important}   /* telecamera e barre: solo in 3D */
 #viewSel{width:auto;max-width:220px}
 #railBtn,#undoBtn,#redoBtn{display:none !important}   /* solo telefono (vedi in fondo); sul PC Ctrl+Z / Ctrl+Y */

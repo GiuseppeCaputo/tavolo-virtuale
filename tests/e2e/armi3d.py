@@ -44,6 +44,10 @@ with sync_playwright() as p:
     print('in 3D:',st)
     assert st['sch'][1:]==['spada_corta',1] and st['ban'][1:]==['ascia+scudo',2] and st['gob'][1:]==['arco',1] and st['zom'][1:]==['',0] and st['cap'][1:]==['',0], st
     assert all(v[0]=='Idle' for v in st.values()), 'fuori dal combattimento stanno ferme, non in guardia'
+    # in 3D il Master può avviare il combattimento dal pulsante della barra in alto
+    vis=A.evaluate("getComputedStyle(document.getElementById('cbBtn')).display"); print('pulsante Combattimento in 3D:',vis); assert vis!='none'
+    A.click('#cbBtn'); A.wait_for_timeout(500); assert A.locator('#cbGo').count()==1, 'si apre la scelta di chi partecipa'
+    A.click('#cbCancel'); A.wait_for_timeout(300)
     # le armi stanno nella mano (destra; l'arco nella sinistra), lo scudo vicino al polso sinistro
     d=A.evaluate("""import('/js/gioco/modelli3d.js').then(m=>{const s=m.v3.standees, V=()=>new s.sch.grp.position.constructor(), o={};
       for (const id of ['sch','ban','gob']) { const c=s[id].cr; c.holder.updateWorldMatrix(true,true);
