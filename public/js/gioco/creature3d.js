@@ -28,9 +28,11 @@ export const CREATURE = {
 /* ---------- armi in mano ---------- */
 // id → [nome, file in modelli/armi, misura rispetto al file]. Sulla pedina l'arma è una stringa: '' (nessuna), un id,
 // oppure «id+scudo»; lo scudo va sull'avambraccio sinistro, l'arco nella mano sinistra.
+// Il quarto numero sposta la presa (metri, per un umano) verso il mignolo, cioè più su lungo il manico: il centro del
+// pugno chiuso sta un po' verso il pollice, e con la presa del file la mano finiva sul pomolo.
 export const ARMI = {
-  spada: ['Spada lunga', 'spada', 1], spada_corta: ['Spada corta', 'spada', .74], scimitarra: ['Scimitarra', 'scimitarra', 1],
-  pugnale: ['Pugnale', 'pugnale', 1], ascia: ['Ascia', 'ascia', 1], arco: ['Arco', 'arco', 1],
+  spada: ['Spada lunga', 'spada', 1, .045], spada_corta: ['Spada corta', 'spada', .74, .035], scimitarra: ['Scimitarra', 'scimitarra', 1, .045],
+  pugnale: ['Pugnale', 'pugnale', 1, .015], ascia: ['Ascia', 'ascia', 1, .07], arco: ['Arco', 'arco', 1, 0],
 };
 // scelte del menu «Arma» nella finestra della pedina
 export const SCELTE_ARMA = [['spada', 'Spada lunga'], ['spada+scudo', 'Spada lunga e scudo'], ['spada_corta', 'Spada corta'],
@@ -144,14 +146,14 @@ export async function armaCreatura(st, v) {
   // grandezza: quella vera per un umano; più piccola per i goblin, più grande per le creature grandi
   const f = Math.max(.6, Math.min(1.4, st.h / 1.75));
   const pezzi = [];
-  if (def) pezzi.push(loadArma(def[1]).then(sc => ({ sc, k: def[2] * f, lato: arco ? 'L' : 'R' })));
+  if (def) pezzi.push(loadArma(def[1]).then(sc => ({ sc, k: def[2] * f, lato: arco ? 'L' : 'R', su: (def[3] || 0) * f })));
   if (scudo) pezzi.push(loadArma('scudo').then(sc => ({ sc, k: f, scudo: true })));
   const got = await Promise.all(pezzi);
   if (st.arma !== v || st.morta) return;             // cambiata di nuovo mentre arrivava
   const clone = (await loaderGltf()).clone;
-  got.forEach(({ sc, k, lato, scudo: isScudo }) => {
+  got.forEach(({ sc, k, lato, su, scudo: isScudo }) => {
     const w = clone(sc), h = new T.Group(); h.add(w);
-    if (isScudo) attaccaScudo(st, h); else attaccaMano(st, h, w, lato);
+    if (isScudo) attaccaScudo(st, h); else attaccaMano(st, h, w, lato, su, f);
     const ws = new T.Vector3(); h.parent.getWorldScale(ws);
     const ref = new T.Vector3(); st.holder.getWorldScale(ref);
     h.scale.setScalar(k * ref.x / ws.x);             // la scala del modello non deve ingrandire l'arma
@@ -161,11 +163,15 @@ export async function armaCreatura(st, v) {
   st.lato = def ? (arco ? 'L' : 'R') : '';
 }
 // nel pugno: l'impugnatura lungo l'asse del pugno, la lama dalla parte del pollice
-function attaccaMano(st, h, w, lato) {
+function attaccaMano(st, h, w, lato, su, f) {
   const T = st.T, G = st.pugni[lato], osso = st.ossa[lato === 'L' ? 'lefthand' : 'righthand']; if (!G || !osso) return;
   osso.add(h); osso.updateWorldMatrix(true, false);
-  h.position.fromArray(G.p);
   const z = new T.Vector3().fromArray(G.a).normalize(), y = new T.Vector3().fromArray(G.e);
+  // il manico più dentro il palmo (verso il polso) e più su (verso il mignolo): misure in metri, nello spazio dell'osso
+  const ws = new T.Vector3(); osso.getWorldScale(ws); const ref = new T.Vector3(); st.holder.getWorldScale(ref);
+  const m = ref.x / ws.x;
+  h.position.fromArray(G.p);
+  if (lato === 'R') h.position.addScaledVector(z, -su * m).addScaledVector(y.clone().normalize(), -.05 * f * m);
   y.sub(z.clone().multiplyScalar(y.dot(z))).normalize();
   h.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(new T.Vector3().crossVectors(y, z), y, z));
   // l'arma è lungo +Y: la giro lungo l'asse del pugno; le lame anche di un quarto di giro su sé stesse, perché il
