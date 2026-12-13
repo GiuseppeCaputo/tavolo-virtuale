@@ -168,7 +168,9 @@ function attaccaMano(st, h, w, lato) {
   const z = new T.Vector3().fromArray(G.a).normalize(), y = new T.Vector3().fromArray(G.e);
   y.sub(z.clone().multiplyScalar(y.dot(z))).normalize();
   h.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(new T.Vector3().crossVectors(y, z), y, z));
-  w.rotation.x = Math.PI / 2;                        // l'arma è lungo +Y: la giro lungo l'asse del pugno
+  // l'arma è lungo +Y: la giro lungo l'asse del pugno; le lame anche di un quarto di giro su sé stesse, perché il
+  // filo stia dalla parte delle nocche (di taglio, non di piatto). L'arco resta com'è
+  w.rotation.set(Math.PI / 2, lato === 'L' ? 0 : TAGLIO, 0);
 }
 // scudo: sul dorso dell'avambraccio sinistro, verso il polso. Il posto si calcola nella posa a T del modello (bind):
 // lì i palmi guardano in giù e il dorso dell'avambraccio in su
@@ -191,6 +193,7 @@ function attaccaScudo(st, h) {
 // avanti e un po' in su, verso il nemico; l'arco sempre dritto. A terra resta com'è nell'animazione; il passaggio è
 // graduale (st.pw)
 const _q = [], _v = [];
+const TAGLIO = Math.PI / 2;
 function polso(st, dt) {
   const g = st.cur === 'Guardia', vuole = st.lato && (g || st.cur === 'Idle' || st.cur === 'Walk') ? 1 : 0;
   if (vuole) st.pg = g;
