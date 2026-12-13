@@ -136,12 +136,14 @@ function init3D(T) {
   cv.addEventListener('pointerdown', e => {
     if (S.pinching) return;
     if (B() && B().down(e)) { cv.setPointerCapture(e.pointerId); return; }
+    if (giraStart(e)) { cv.setPointerCapture(e.pointerId); return; }    // maniglia per girare la creatura
     if (e.button === 0 && tokDragStart(e)) { cv.setPointerCapture(e.pointerId); return; }
     dragL = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false };
     cv.setPointerCapture(e.pointerId);
     if (e.button === 0) startHold3D(e);
   });
   cv.addEventListener('pointermove', e => {
+    if (gira3) return giraMove(e);
     if (tokDrag) return tokDragMove(e);
     if (B() && B().move(e, !!dragL)) return;
     if (!dragL) { hover3D(e); hoverStandee(e); return; }
@@ -152,6 +154,7 @@ function init3D(T) {
     dragL.x = e.clientX; dragL.y = e.clientY;
   });
   cv.addEventListener('pointerup', e => {
+    if (gira3) return giraEnd();
     if (tokDrag) return tokDragEnd(e);
     if (S.pinching) { dragL = null; return; }
     if (B() && B().up(e, dragL)) { dragL = null; return; }
@@ -160,7 +163,7 @@ function init3D(T) {
     dragL = null;
     if (e.pointerType !== 'touch') hover3D(e);    // col dito non c'è il «passarci sopra»: la casella la mostra il tocco
   });
-  cv.addEventListener('pointercancel', () => { cancelHold3D(); dragL = null; tokDragStop(); });
+  cv.addEventListener('pointercancel', () => { cancelHold3D(); dragL = null; tokDragStop(); gira3 = null; arco3D(null); });
   cv.addEventListener('pointerleave', e => { if (!dragL && e.pointerType !== 'touch') clearHover3D(); });
   cv.addEventListener('wheel', e => {
     e.preventDefault(); if (B() && B().wheel(e)) return;
@@ -837,11 +840,70 @@ function selRing3D(now) {
   }
   const t = s && S.tokens.find(x => x.id === selected);
   v3.selRing.visible = !!(s && t && isGm());
-  if (!v3.selRing.visible) return;
+  if (!v3.selRing.visible) { if (v3.knob) v3.knob.visible = false; if (gira3) { gira3 = null; arco3D(null); } return; }
   const sz = (t.size || 1) * .74 * (1 + .06 * Math.sin(now / 200));     // appena fuori dalla base della sagoma
   v3.selRing.scale.set(sz, sz, 1);
   v3.selRing.position.set(s.pos[0], .07, s.pos[1]);
   v3.selRing.material.opacity = .7 + .3 * Math.sin(now / 200);
+  maniglia3D(s, t);
+}
+// creatura 3D selezionata: sull'anello una freccia che indica dove guarda; trascinandola lungo l'anello la si gira
+// (il Master; salva fy come la maniglia in 2D). Mentre si gira, uno spicchio dorato mostra di quanto
+function maniglia3D(s, t) {
+  const T = v3.T;
+  if (!v3.knob) {
+    const oro = new T.MeshBasicMaterial({ color: 0xfff1cf });   // più chiara dell'anello, per staccarsi
+    v3.knob = new T.Group();
+    const palla = new T.Mesh(new T.SphereGeometry(.1, 20, 14), oro), punta = new T.Mesh(new T.ConeGeometry(.1, .22, 20), oro);
+    palla.position.z = 1.36; punta.rotation.x = Math.PI / 2; punta.position.z = 1.55;   // appena fuori dall'anello
+    v3.knob.add(palla, punta); v3.knob.userData.maniglia = true;
+    v3.knob.traverse(o => { o.userData.maniglia = true; });
+    v3.arcMat = new T.MeshBasicMaterial({ color: 0xffd76a, transparent: true, opacity: .4, side: T.DoubleSide, depthWrite: false });
+    v3.scene.add(v3.knob);
+  }
+  const ok = !!(s.cr && !s.down);
+  v3.knob.visible = ok; if (!ok) { arco3D(null); return; }
+  const k = (t.size || 1) * .74;
+  v3.knob.position.set(s.pos[0], .09, s.pos[1]); v3.knob.scale.setScalar(k);
+  v3.knob.rotation.y = typeof s.cr.yaw === 'number' ? s.cr.yaw : 0;
+  arco3D(gira3 && gira3.id === t.id ? [s, k, gira3.a0, gira3.a] : null);
+}
+function arco3D(a) {
+  if (v3.arc) { v3.scene.remove(v3.arc); v3.arc.geometry.dispose(); v3.arc = null; }
+  if (!a) return;
+  const [s, k, a0, a1] = a, d = Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0)); if (Math.abs(d) < .02) return;
+  // angolo a (0 = verso +Z) sul cerchio disegnato nel piano XY e poi steso a terra: θ = a − π/2
+  v3.arc = new v3.T.Mesh(new v3.T.RingGeometry(.25, 1.0, 48, 1, Math.min(a0, a0 + d) - Math.PI / 2, Math.abs(d)), v3.arcMat);
+  v3.arc.rotation.x = -Math.PI / 2; v3.arc.position.set(s.pos[0], .085, s.pos[1]); v3.arc.scale.setScalar(k);
+  v3.scene.add(v3.arc);
+}
+let gira3 = null;
+function puntoATerra(e) {
+  const T = v3.T, r = v3.renderer.domElement.getBoundingClientRect();
+  v3.ray.setFromCamera(new T.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), v3.camera);
+  const o = v3.ray.ray.origin, d = v3.ray.ray.direction; if (d.y > -1e-4) return null;
+  const k = -o.y / d.y; return [o.x + d.x * k, o.z + d.z * k];
+}
+function giraStart(e) {
+  if (!v3.knob || !v3.knob.visible || e.button !== 0) return false;
+  const T = v3.T, r = v3.renderer.domElement.getBoundingClientRect();
+  v3.ray.setFromCamera(new T.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), v3.camera);
+  if (!v3.ray.intersectObject(v3.knob, true).length) return false;
+  const s = v3.standees[S.selected]; if (!s || !s.cr) return false;
+  const a = typeof s.cr.yaw === 'number' ? s.cr.yaw : 0;
+  gira3 = { id: S.selected, a0: a, a };
+  return true;
+}
+function giraMove(e) {
+  const s = v3.standees[gira3.id], p = puntoATerra(e); if (!s || !s.cr || !p) return;
+  gira3.a = Math.atan2(p[0] - s.pos[0], p[1] - s.pos[1]);
+  s.cr.want = gira3.a;                           // la creatura la segue subito
+}
+function giraEnd() {
+  const g = gira3; gira3 = null; arco3D(null); if (!g) return;
+  const fy = Math.round(Math.atan2(Math.sin(g.a - Math.PI), Math.cos(g.a - Math.PI)) * 1000) / 1000;
+  const t = S.tokens.find(x => x.id === g.id);
+  if (t && Math.abs(Math.atan2(Math.sin(g.a - g.a0), Math.cos(g.a - g.a0))) > .01) { t.fy = fy; v3.standees[g.id].lastFy = fy; setFacing(g.id, fy); }
 }
 // punto della mappa (pixel) sotto il puntatore: pavimento, oppure il muro colpito
 function mapPointAt(e) {

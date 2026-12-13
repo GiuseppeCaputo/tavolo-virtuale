@@ -24,6 +24,7 @@ import { cleanDs, dsHTML } from './tirimorte.js';
 import { openTokMenu, refreshTokMenu } from './menupedina.js';
 import { walk2D, tokAppear, tokGone } from './animazioni.js';
 import { lightRowHTML, bindLightRow } from './luci.js';
+let rot = null;   // pedina che si sta girando con la maniglia (vedi «rotazione»)
 
 export const groupOf = t => t && t.grp ? S.tokens.filter(o => o.grp === t.grp) : (t ? [t] : []);
 export const canMove = t => isGm() || (!t.hidden && (t.owner === S.user.uid || (!!t.grp && groupOf(t).some(o => o.owner === S.user.uid && !o.hidden))));
@@ -331,8 +332,9 @@ export function renderTokens() {
     let el = layer.querySelector('[data-id="' + t.id + '"]');
     if (!el) {
       el = document.createElement('div'); el.className = 'token'; el.dataset.id = t.id;
-      el.innerHTML = '<img class="face" alt="" hidden draggable="false"><span class="ini"></span><span class="nm"></span><span class="eye" title="Nascosta ai giocatori">' + ic('nascosto') + '</span><span class="grpMark">' + ic('gruppo') + '</span><span class="bars"></span><span class="conds"></span><span class="ds"></span>';
+      el.innerHTML = '<img class="face" alt="" hidden draggable="false"><span class="ini"></span><span class="nm"></span><span class="eye" title="Nascosta ai giocatori">' + ic('nascosto') + '</span><span class="grpMark">' + ic('gruppo') + '</span><span class="bars"></span><span class="conds"></span><span class="ds"></span><span class="rot"><i></i></span>';
       el.addEventListener('pointerdown', tokenDown);
+      el.querySelector('.rot i').addEventListener('pointerdown', rotDown);
       el.addEventListener('contextmenu', e => { e.preventDefault(); e.stopPropagation(); openTokMenu(el.dataset.id, e.clientX, e.clientY); });
       layer.appendChild(el); tokAppear(el);
     }
@@ -387,10 +389,39 @@ export function renderTokens() {
     el.classList.toggle('hiddenTok', !!t.hidden);
     el.classList.toggle('mine', canMove(t));
     el.classList.toggle('sel', S.selected === t.id);
+    if (!rot || rot.el !== el) giraEl(el, typeof t.fy === 'number' ? -t.fy : 0);   // orientamento (campo fy, come in 3D)
   });
   layer.querySelectorAll('.token').forEach(el => { if (!ids.has(el.dataset.id)) tokGone(el); });
   // la selezione resta anche se la pedina sparisce per un attimo (per esempio mentre diventa nascosta);
   // se viene eliminata, la scheda si chiude da sola perché la pedina non c'è più
+}
+
+/* ---------- rotazione (come in Roll20) ---------- */
+// La pedina selezionata ha una maniglia (un pallino sopra): trascinandola l'immagine gira a scatti di 45°, così resta
+// allineata alle caselle. L'angolo è lo stesso campo fy della vista 3D: la creatura guarda da quella parte
+// (0 = immagine dritta = verso l'alto della mappa; in 3D fy = −angolo).
+const SCATTO = Math.PI / 4;
+function giraEl(el, a) {
+  el.querySelector('.face').style.transform = a ? 'rotate(' + a + 'rad)' : '';
+  el.querySelector('.rot').style.transform = a ? 'rotate(' + a + 'rad)' : '';
+}
+function rotDown(e) {
+  e.stopPropagation(); e.preventDefault();
+  const el = e.target.closest('.token'), t = S.tokens.find(x => x.id === el.dataset.id);
+  if (!t || !canMove(t)) return;
+  rot = { el, id: t.id, a: typeof t.fy === 'number' ? -t.fy : 0 };
+  e.target.setPointerCapture(e.pointerId);
+  e.target.onpointermove = ev => {
+    const r = el.getBoundingClientRect(), a = Math.atan2(ev.clientX - (r.left + r.width / 2), (r.top + r.height / 2) - ev.clientY);
+    rot.a = Math.round(a / SCATTO) * SCATTO; giraEl(el, rot.a);
+  };
+  e.target.onpointerup = e.target.onpointercancel = () => {
+    e.target.onpointermove = e.target.onpointerup = e.target.onpointercancel = null;
+    const r0 = rot; rot = null; if (!r0) return;
+    let fy = -r0.a; fy = Math.atan2(Math.sin(fy), Math.cos(fy));      // tra −π e π
+    const t2 = S.tokens.find(x => x.id === r0.id);
+    if (t2 && (typeof t2.fy !== 'number' || Math.abs(t2.fy - fy) > 1e-3)) { t2.fy = fy; setFacing(r0.id, Math.round(fy * 1000) / 1000); }
+  };
 }
 
 /* ---------- trascinamento ---------- */
