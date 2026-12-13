@@ -9,7 +9,10 @@
 const loaderGltf = () => import('./modelli3d.js').then(m => m.loaderGltf());   // solo quando serve (la vista 3D)
 
 // file → altezza in metri di una creatura di taglia 1 (le più grandi crescono con la taglia)
-const FILE = { scheletro: 1.75, zombi: 1.75, goblin: 1.1, bandito: 1.75 };
+const FILE = { scheletro: 1.75, zombi: 1.75, goblin: 1.1, bandito: 1.75, troll: 1.75 };
+// versione di ogni file: i modelli restano nella cache del browser per giorni, quindi quando un file cambia si alza il
+// suo numero (finisce nell'indirizzo, ?v=…) e i browser lo riscaricano
+const VER = { scheletro: 2, zombi: 2, goblin: 2, bandito: 2, troll: 1, spada: 1, pugnale: 1, scimitarra: 1, ascia: 1, arco: 1, scudo: 1 };
 // id del modello sulla pedina → [nome nel menu, file, altezza (se diversa), colore, arma se la pedina non ne dice nessuna]
 export const CREATURE = {
   scheletro: ['Scheletro guerriero', 'scheletro', 0, '', 'spada_corta'],
@@ -19,6 +22,7 @@ export const CREATURE = {
   goblin_capo: ['Goblin capo', 'goblin', 1.25, '#e6c9a8', 'scimitarra'],
   bandito: ['Bandito', 'bandito', 0, '', 'scimitarra'], bandito_capo: ['Capitano dei banditi', 'bandito', 1.85, '#d9c4b0', 'scimitarra'],
   assassino: ['Assassino / spia', 'bandito', 0, '#9a98a6', 'spada_corta'],
+  troll: ['Troll', 'troll', 1.4],                 // grande (2 caselle): circa 2,8 m; artigli, niente armi
 };
 
 /* ---------- armi in mano ---------- */
@@ -71,13 +75,14 @@ export function modelloPer(m) {
   if (id === 'bandit' || id === 'tough') return 'bandito';
   if (id === 'bandit-captain') return 'bandito_capo';
   if (/^(assassin|spy|scout)$/.test(id)) return 'assassino';
+  if (id === 'troll') return 'troll';
   return '';
 }
 
 /* ---------- caricamento: ogni file si scarica una volta, poi si copia per ogni pedina ---------- */
 const cache = {};
 function loadFile(T, file) {
-  if (!cache[file]) cache[file] = loaderGltf().then(({ l }) => l.loadAsync('modelli/creature/' + file + '.glb')).then(g => {
+  if (!cache[file]) cache[file] = loaderGltf().then(({ l }) => l.loadAsync('modelli/creature/' + file + '.glb?v=' + (VER[file] || 1))).then(g => {
     g.scene.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = true; } });
     // misura in piedi (prima posa di Idle): altezza, larghezza e profondità
     const mix = new T.AnimationMixer(g.scene), idle = g.animations.find(a => a.name === 'Idle');
@@ -124,7 +129,7 @@ const nomeOsso = n => String(n).replace(/^mixamorig:?/, '').toLowerCase().replac
 
 const armiCache = {};
 function loadArma(file) {
-  if (!armiCache[file]) armiCache[file] = loaderGltf().then(({ l }) => l.loadAsync('modelli/armi/' + file + '.glb')).then(g => {
+  if (!armiCache[file]) armiCache[file] = loaderGltf().then(({ l }) => l.loadAsync('modelli/armi/' + file + '.glb?v=' + (VER[file] || 1))).then(g => {
     g.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
     return g.scene;
   });
