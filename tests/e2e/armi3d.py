@@ -22,7 +22,10 @@ with sync_playwright() as p:
     ar=A.evaluate("""fetch('/data/bestiario_it.json').then(r=>r.json()).then(d=>import('/js/gioco/creature3d.js').then(c=>{
       const by=Object.fromEntries(d.map(m=>[m.id,m])); const o={}; ['skeleton','zombie','goblin-minion','goblin-warrior','bandit','tough','spy','scout'].forEach(k=>o[k]=c.armaPer(by[k]));
       o.pg1=c.armaDaNomi(['Spada lunga','Scudo','Arco lungo']); o.pg2=c.armaDaNomi(['Mazza','','Arco corto']); o.pg3=c.armaDaNomi(['','','Arco lungo']); o.pg4=c.armaDaNomi(['Ascia bipenne']);
-      o.ok=[c.okArma(''),c.okArma('spada+scudo'),c.okArma('scudo'),c.okArma('lancia'),c.okArma('spada+arco')]; return o;}))""")
+      o.ok=[c.okArma(''),c.okArma('spada+scudo'),c.okArma('scudo'),c.okArma('lancia'),c.okArma('spada+arco')];
+      o.fam=[c.modelliPer({mon:'goblin-warrior'}), c.modelliPer({mon:'spy'}), c.modelliPer({mon:'wolf'}), c.modelliPer({}).length]; return o;}))""")
+    print('modelli possibili:',ar['fam'])
+    assert ar['fam'][0]==['goblin_tirapiedi','goblin','goblin_capo'] and ar['fam'][1]==['bandito','bandito_capo','assassino'] and ar['fam'][2]==[] and ar['fam'][3]>=9
     print('armi:',ar)
     assert ar['skeleton']=='spada_corta' and ar['zombie']=='' and ar['goblin-minion']=='pugnale' and ar['goblin-warrior']=='scimitarra'
     assert ar['bandit']=='scimitarra' and ar['tough']=='' and ar['spy']=='spada_corta' and ar['scout']=='spada_corta'

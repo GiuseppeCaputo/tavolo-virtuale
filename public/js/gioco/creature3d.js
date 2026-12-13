@@ -1,6 +1,6 @@
-// Creature 3D animate al posto delle sagome. Sulla pedina il campo pubblico «m3» dice quale modello:
-// lo sceglie il Master (o il giocatore per la sua pedina) nella finestra della pedina; le creature del bestiario
-// lo ricevono da sole quando c'è un modello adatto (modelloPer). Senza m3, o se il modello non si carica, resta la sagoma.
+// Creature 3D animate al posto delle sagome. Sulla pedina il campo pubblico «m3» dice quale modello: le creature del
+// bestiario lo ricevono da sole quando c'è un modello adatto (modelloPer); nella finestra della pedina si può cambiare,
+// ma per una creatura del bestiario solo tra le varianti della sua famiglia (modelliPer). Senza m3, o se il modello non si carica, resta la sagoma.
 // I modelli sono in public/modelli/creature: generati con Meshy (piano Pro, licenza privata) dalle immagini di Giuseppe,
 // uniti e compressi con strumenti/modelli3d/meshy.mjs. Animazioni: Idle (ferma), Walk (cammina), Death (a terra),
 // Hit (colpita), Attack (attacco, per ora non usata), Guardia e GuardiaNuda (in combattimento, con o senza arma: prese dallo
@@ -13,17 +13,37 @@ const FILE = { scheletro: 1.75, zombi: 1.75, goblin: 1.1, bandito: 1.75, troll: 
 // versione di ogni file: i modelli restano nella cache del browser per giorni, quindi quando un file cambia si alza il
 // suo numero (finisce nell'indirizzo, ?v=…) e i browser lo riscaricano
 const VER = { scheletro: 2, zombi: 2, goblin: 3, bandito: 2, troll: 1, spada: 2, pugnale: 2, scimitarra: 2, ascia: 2, arco: 2, scudo: 2 };
-// id del modello sulla pedina → [nome nel menu, file, altezza (se diversa), colore, arma se la pedina non ne dice nessuna]
+// id del modello sulla pedina → [nome nel menu, file, altezza (se diversa), variante, arma se la pedina non ne dice nessuna]
+// Varianti dello stesso file (stessa famiglia): colori ricalcolati sulla texture e proporzioni/postura cambiate sulle
+// ossa (vedi «varianti» più giù). Nel menu della pedina di una creatura del bestiario escono solo i modelli della sua famiglia.
+const GOBLIN_TIRAPIEDI = { pelle: { h: -10, s: .95, l: 1.06 }, vesti: { s: .55, l: 1.1 }, metallo: { l: .9 }, gobbo: .22,
+  ossa: { head: [1.12, 1.12, 1.12], leftarm: [.86, 1, .86], rightarm: [.86, 1, .86], leftupleg: [.88, 1, .88], rightupleg: [.88, 1, .88], spine2: [.92, 1, .92] } };
+const GOBLIN_CAPO = { pelle: { h: 14, s: 1.1, l: .78 }, vesti: { s: .75, l: .6 }, metallo: { l: .75 }, gobbo: -.06,
+  ossa: { spine2: [1.14, 1.04, 1.1], leftarm: [1.12, 1, 1.12], rightarm: [1.12, 1, 1.12], neck: [1.1, 1, 1.1], head: [.96, .96, .96], leftupleg: [1.08, 1, 1.08], rightupleg: [1.08, 1, 1.08] } };
+const ZOMBI_OGRE = { pelle: { l: .85, s: 1.1 }, vesti: { l: .8 }, gobbo: .16,
+  ossa: { spine2: [1.2, 1.05, 1.15], leftarm: [1.25, 1.05, 1.25], rightarm: [1.25, 1.05, 1.25], leftforearm: [1.15, 1, 1.15], rightforearm: [1.15, 1, 1.15], head: [.88, .88, .88], leftupleg: [1.15, 1, 1.15], rightupleg: [1.15, 1, 1.15] } };
+// umani: la pelle è chiara e calda (il cuoio è più scuro)
+const PELLE_UMANA = { tono: [8, 40], lmin: .42 };
+const BANDITO_CAPO = { pelleTono: PELLE_UMANA, vesti: { verso: 5, k: .35, s: 1.1, l: .8 }, metallo: { l: .85 }, gobbo: -.05,
+  ossa: { spine2: [1.1, 1.03, 1.08], leftarm: [1.08, 1, 1.08], rightarm: [1.08, 1, 1.08], neck: [1.06, 1, 1.06] } };
+const ASSASSINO = { pelleTono: PELLE_UMANA, vesti: { s: .35, l: .5 }, metallo: { l: .7 }, gobbo: .06,
+  ossa: { spine2: [.92, 1, .92], leftarm: [.9, 1, .9], rightarm: [.9, 1, .9], leftupleg: [.94, 1, .94], rightupleg: [.94, 1, .94] } };
 export const CREATURE = {
-  scheletro: ['Scheletro guerriero', 'scheletro', 0, '', 'spada_corta'],
-  zombi: ['Zombi', 'zombi'], zombi_ogre: ['Zombi ogre', 'zombi', 1.45, '#c8d6b0'],
-  // varianti dello stesso modello: un po' più piccole e spente o più grandi e scure, per riconoscerle
-  goblin_tirapiedi: ['Goblin tirapiedi', 'goblin', 1, '#c9c6b8', 'pugnale'], goblin: ['Goblin guerriero', 'goblin', 0, '', 'scimitarra'],
-  goblin_capo: ['Goblin capo', 'goblin', 1.25, '#e6c9a8', 'scimitarra'],
-  bandito: ['Bandito', 'bandito', 0, '', 'scimitarra'], bandito_capo: ['Capitano dei banditi', 'bandito', 1.85, '#d9c4b0', 'scimitarra'],
-  assassino: ['Assassino / spia', 'bandito', 0, '#9a98a6', 'spada_corta'],
+  scheletro: ['Scheletro guerriero', 'scheletro', 0, null, 'spada_corta'],
+  zombi: ['Zombi', 'zombi'], zombi_ogre: ['Zombi ogre', 'zombi', 1.45, ZOMBI_OGRE],
+  goblin_tirapiedi: ['Goblin tirapiedi', 'goblin', 1, GOBLIN_TIRAPIEDI, 'pugnale'], goblin: ['Goblin guerriero', 'goblin', 0, null, 'scimitarra'],
+  goblin_capo: ['Goblin capo', 'goblin', 1.25, GOBLIN_CAPO, 'scimitarra+scudo'],
+  bandito: ['Bandito', 'bandito', 0, null, 'scimitarra'], bandito_capo: ['Capitano dei banditi', 'bandito', 1.85, BANDITO_CAPO, 'scimitarra'],
+  assassino: ['Assassino / spia', 'bandito', 0, ASSASSINO, 'spada_corta'],
   troll: ['Troll', 'troll', 1.4],                 // grande (2 caselle): circa 2,8 m; artigli, niente armi
 };
+// modelli che si possono dare a una pedina: per una creatura del bestiario solo quelli della sua famiglia (stesso file),
+// (nessuno se non ce n'è ancora uno adatto), per le altre pedine (personaggi, pedine fatte a mano) tutti
+export function modelliPer(t) {
+  if (!t || !t.mon) return Object.keys(CREATURE);
+  const m = modelloPer({ id: t.mon });
+  return m ? Object.keys(CREATURE).filter(k => CREATURE[k][1] === CREATURE[m][1]) : [];
+}
 
 /* ---------- armi in mano ---------- */
 // id → [nome, file in modelli/armi, misura rispetto al file]. Sulla pedina l'arma è una stringa: '' (nessuna), un id,
@@ -101,13 +121,10 @@ function loadFile(T, file) {
 // crea il modello di una pedina dentro «grp»: risolve con lo stato da animare (tick), o null se non si può
 export async function creaCreatura(T, id, size, grp) {
   const def = CREATURE[id]; if (!def) return null;
-  const [, file, h0, tint] = def;
+  const [, file, h0, V] = def;
   const src = await loadFile(T, file), { clone } = await loaderGltf();
   const obj = clone(src.scene);
-  if (tint) {                                    // colore: le texture della creatura tinte (draghi, lupi, ogre)
-    const col = new T.Color(tint);
-    obj.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.color.copy(col); } });
-  }
+  if (V) coloraVariante(T, obj, id, V);
   const s = size || 1, cell = s * 1.5;
   const want = (h0 || FILE[file] || 1.7) * Math.max(s, .5);
   // in altezza come deve essere, ma senza uscire troppo dalle sue caselle (le ali del drago possono sporgere un po')
@@ -122,10 +139,57 @@ export async function creaCreatura(T, id, size, grp) {
   if (act.Hit) { act.Hit.setLoop(T.LoopOnce); }
   if (act.Attack) { act.Attack.setLoop(T.LoopOnce); }
   const ossa = {}; obj.traverse(o => { if (o.isBone) ossa[nomeOsso(o.name)] = o; });
-  const st = { T, holder, obj, mix, act, cur: null, h: src.sz.y * k, yaw: null, ossa, pugni: src.pugni, arma: '', armi: [], pw: 0 };
+  const st = { T, holder, obj, mix, act, cur: null, h: src.sz.y * k, yaw: null, ossa, pugni: src.pugni, arma: '', armi: [], pw: 0, V };
   play(st, 'Idle', 0);
   if (act.Idle) act.Idle.time = Math.random() * act.Idle.getClip().duration;   // non tutte in sincrono
   return st;
+}
+/* ---------- varianti ---------- */
+// Colori: la texture del modello ricalcolata una volta per variante (e tenuta per le altre pedine uguali). Ogni pixel è
+// «pelle» (verde: goblin, zombi; per gli umani pelleTono = tinte calde chiare), «metallo» (grigio, poco saturo) o «vesti»
+// (il resto: cuoio, stoffa); per ognuno h = gradi di tinta in più, s e l = saturazione e luminosità moltiplicate,
+// verso/k = tinta verso cui spingere e di quanto.
+const texVar = {};
+function coloraVariante(T, obj, id, V) {
+  obj.traverse(o => {
+    if (!o.isMesh || !o.material || !o.material.map) return;
+    const map = o.material.map, key = id + '|' + map.uuid;
+    if (!texVar[key]) texVar[key] = ricolora(T, map, V);
+    o.material = o.material.clone(); o.material.map = texVar[key]; o.material.needsUpdate = true;
+  });
+}
+function ricolora(T, map, V) {
+  const img = map.image, cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height;
+  const x = cv.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0);
+  const d = x.getImageData(0, 0, cv.width, cv.height), p = d.data, PT = V.pelleTono;
+  for (let i = 0; i < p.length; i += 4) {
+    const r = p[i] / 255, g = p[i + 1] / 255, b = p[i + 2] / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, dd = mx - mn;
+    let h = 0, sa = dd ? dd / (1 - Math.abs(2 * l - 1)) : 0;
+    if (dd) { h = mx === r ? ((g - b) / dd) % 6 : mx === g ? (b - r) / dd + 2 : (r - g) / dd + 4; h *= 60; if (h < 0) h += 360; }
+    const pelle = PT ? h >= PT.tono[0] && h <= PT.tono[1] && l >= PT.lmin && sa > .15 : h > 48 && h < 175 && sa > .08;
+    const o = pelle ? V.pelle : sa < .1 ? V.metallo : V.vesti; if (!o) continue;
+    h = (h + (o.h || 0) + 360) % 360;
+    if (o.verso !== undefined) { const dh = ((o.verso - h + 540) % 360) - 180; h = (h + dh * o.k + 360) % 360; }
+    sa = Math.min(1, sa * (o.s === undefined ? 1 : o.s)); const L = Math.min(1, l * (o.l === undefined ? 1 : o.l));
+    const C = (1 - Math.abs(2 * L - 1)) * sa, X = C * (1 - Math.abs((h / 60) % 2 - 1)), m = L - C / 2;
+    const [r1, g1, b1] = h < 60 ? [C, X, 0] : h < 120 ? [X, C, 0] : h < 180 ? [0, C, X] : h < 240 ? [0, X, C] : h < 300 ? [X, 0, C] : [C, 0, X];
+    p[i] = (r1 + m) * 255; p[i + 1] = (g1 + m) * 255; p[i + 2] = (b1 + m) * 255;
+  }
+  x.putImageData(d, 0, 0);
+  const t = new T.CanvasTexture(cv); t.colorSpace = map.colorSpace; t.flipY = map.flipY; t.anisotropy = map.anisotropy;
+  return t;
+}
+// proporzioni (scala delle ossa) e postura (gobbo: piega la schiena in avanti, la testa compensa) sopra ogni animazione
+const _qv = [];
+function formaVariante(st) {
+  const V = st.V, O = st.ossa, T = st.T;
+  if (V.ossa) for (const n in V.ossa) if (O[n]) O[n].scale.set(V.ossa[n][0], V.ossa[n][1], V.ossa[n][2]);
+  if (V.gobbo) {
+    if (!_qv.length) _qv.push(new T.Quaternion(), new T.Vector3(1, 0, 0));
+    const [q, ax] = _qv;
+    if (O.spine1) O.spine1.quaternion.multiply(q.setFromAxisAngle(ax, V.gobbo));
+    if (O.neck) O.neck.quaternion.multiply(q.setFromAxisAngle(ax, -V.gobbo * .7));
+  }
 }
 // nomi delle ossa: le esportazioni di Meshy li scrivono in due modi (mixamorig:Spine1 / Spine01)
 const nomeOsso = n => String(n).replace(/^mixamorig:?/, '').toLowerCase().replace('spine01', 'spine1').replace('spine02', 'spine2');
@@ -244,6 +308,7 @@ export function tickCreatura(st, dt, moving, dir, down, faceYaw, guard) {
   st.yaw += d * Math.min(1, dt * 8);
   st.holder.rotation.y = st.yaw;
   st.mix.update(Math.min(dt, .1));
+  if (st.V) formaVariante(st);
   polso(st, Math.min(dt, .1));
 }
 // chi guarda con gli occhi della creatura gira la visuale: la creatura si gira con lui. fy = direzione della

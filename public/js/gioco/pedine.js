@@ -8,7 +8,7 @@
 // Gruppo: grp = id del gruppo (il Master sceglie le pedine con «Seleziona», poi tasto destro → Raggruppa). Spostando una pedina si spostano tutte quelle
 // del gruppo; lo muove il Master e ogni giocatore che ci ha una pedina sua. Taglia ½ = minuscola (¼ di casella):
 // sta anche sulle mezze caselle, per esempio sull'angolo di una pedina più grande («in spalla», con un gruppo).
-import { CREATURE, SCELTE_ARMA, okArma } from './creature3d.js';
+import { CREATURE, SCELTE_ARMA, okArma, modelliPer } from './creature3d.js';
 import { ic } from '../icone.js';
 import { db, doc, collection, updateDoc, setDoc, writeBatch, deleteField, chiama, onSnapshot } from '../firebase.js';
 import { hpMax } from './regole.js';
@@ -85,14 +85,17 @@ function migrate() {
 }
 
 // scelta della creatura 3D (vista 3D): sagoma o uno dei modelli animati
-const m3Row = () => '<div class="row"><label>In 3D</label><select id="eM3"><option value="">Sagoma (immagine)</option>' +
-  Object.entries(CREATURE).map(([k, v]) => '<option value="' + k + '">' + esc(v[0]) + '</option>').join('') + '</select></div>' +
+const m3Row = () => '<div class="row"><label>In 3D</label><select id="eM3"></select></div>' +
   // arma in mano della creatura 3D: automatica (dal bestiario o dalla plancia), nessuna, o scelta a mano
   '<div class="row" id="eArRow"><label>Arma</label><select id="eAr"><option value="">Automatica</option><option value="-">Nessuna</option>' +
   SCELTE_ARMA.map(([k, l]) => '<option value="' + k + '">' + esc(l) + '</option>').join('') + '</select></div>';
 // collega i due menu della finestra (il menu «Arma» si vede solo con una creatura 3D)
 function m3Wire(box, t, set) {
   const m3 = box.querySelector('#eM3'), ar = box.querySelector('#eAr'), row = box.querySelector('#eArRow');
+  // modelli possibili: per una creatura del bestiario solo le varianti della sua famiglia (goblin: tirapiedi, guerriero, capo)
+  const ok = modelliPer(t);
+  if (CREATURE[t.m3] && !ok.includes(t.m3)) ok.unshift(t.m3);       // quello che ha già resta nell'elenco
+  m3.innerHTML = '<option value="">Sagoma (immagine)</option>' + ok.map(k => '<option value="' + k + '">' + esc(CREATURE[k][0]) + '</option>').join('');
   m3.value = CREATURE[t.m3] ? t.m3 : ''; ar.value = t.ar && (t.ar === '-' || okArma(t.ar)) ? t.ar : '';
   row.hidden = !m3.value;
   m3.onchange = e => { row.hidden = !e.target.value; set({ m3: e.target.value }); };
