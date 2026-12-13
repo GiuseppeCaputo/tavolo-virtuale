@@ -10,6 +10,7 @@
 //   abbinati anche tra esportazioni diverse; dei movimenti tiene solo quello delle anche, riportato all'altezza di questo).
 //   Es. Guardia=zombi2.glb@Combat_Stance
 //   --pugni: chiude le mani a pugno e salva dove impugnano le armi (vedi chiudiMani in fondo)
+//   --gambe: toglie la «membrana» che Meshy a volte lascia tra gli stivali (vedi separaGambe in fondo)
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { prune, dedup, resample, meshopt, textureCompress, weld } from '@gltf-transform/functions';
@@ -17,7 +18,7 @@ import { MeshoptEncoder } from 'meshoptimizer';
 import sharp from 'sharp';
 import fs from 'node:fs';
 
-const argv = process.argv.slice(2), PUGNI = argv.includes('--pugni'), PALMO = (argv.find(a => a.startsWith('--palmo=')) || '').slice(8);
+const argv = process.argv.slice(2), PUGNI = argv.includes('--pugni'), GAMBE = argv.includes('--gambe'), PALMO = (argv.find(a => a.startsWith('--palmo=')) || '').slice(8);
 const POLLICE = (argv.find(a => a.startsWith('--pollice=')) || '').slice(10);
 const [out, base, ...rest] = argv.filter(a => !a.startsWith('--'));
 if (!out || !base) { console.error('Uso: node meshy.mjs uscita.glb modello.glb Walk=file ...'); process.exit(1); }
@@ -127,6 +128,7 @@ await doc.transform(
   resample({ tolerance: 1e-4 }), prune(), dedup(), weld(),
   textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [1024, 1024], quality: 82 }),
   meshopt({ encoder: MeshoptEncoder, level: 'medium' }));
+if (GAMBE) separaGambe();
 await io.write(out, doc);
 console.log(out, (fs.statSync(out).size / 1024).toFixed(0), 'KB');
 
@@ -194,4 +196,31 @@ function chiudiMani() {
     console.log('  pugno', lato, piegati, 'punti');
   }
   root.listScenes()[0].setExtras(Object.assign({}, root.listScenes()[0].getExtras(), { pugni: out }));
+}
+
+// --gambe: con le gambe troppo vicine Meshy a volte unisce i due stivali con una pellicola di triangoli, che in guardia
+// (gambe larghe) si vede tesa tra le caviglie. La tolgo: via i triangoli che toccano tutte e due le gambe (vertici legati
+// per più del 40% a ossa della gamba sinistra e della destra) e, nella parte bassa, quelli con vertici «a metà».
+function separaGambe() {
+  const J = root.listSkins()[0].listJoints().map(j => j.getName());
+  const lato = J.map(n => /Left(UpLeg|Leg|Foot|ToeBase)/.test(n) ? 'L' : /Right(UpLeg|Leg|Foot|ToeBase)/.test(n) ? 'R' : '');
+  for (const prim of root.listMeshes().flatMap(m => m.listPrimitives())) {
+    const JO = prim.getAttribute('JOINTS_0'), W = prim.getAttribute('WEIGHTS_0'), P = prim.getAttribute('POSITION'), I = prim.getIndices();
+    if (!JO || !W || !I) continue;
+    const lr = i => { const j = JO.getElement(i, []), w = W.getElement(i, []); let L = 0, R = 0; for (let k = 0; k < 4; k++) { if (lato[j[k]] === 'L') L += w[k]; if (lato[j[k]] === 'R') R += w[k]; } return [L, R]; };
+    const y = i => P.getElement(i, [])[1];
+    let ymin = Infinity, ymax = -Infinity; for (let i = 0; i < P.getCount(); i++) { const v = y(i); if (v < ymin) ymin = v; if (v > ymax) ymax = v; }
+    const tri = []; for (let t = 0; t < I.getCount(); t += 3) tri.push([I.getScalar(t), I.getScalar(t + 1), I.getScalar(t + 2)]);
+    const ponte = v => { const s = v.map(lr); return s.some(([L]) => L > .4) && s.some(([, R]) => R > .4); };
+    const alti = tri.filter(ponte).map(v => Math.max(...v.map(y)));
+    if (!alti.length) { console.log('  gambe: già separate'); continue; }
+    const lim = ymin + .55 * (Math.max(...alti) - ymin + .15 * (ymax - ymin));
+    const keep = []; let tolti = 0;
+    for (const v of tri) {
+      const misto = v.some(i => { const [L, R] = lr(i); return L > .2 && R > .2; }) && Math.max(...v.map(y)) < lim;
+      if (ponte(v) || misto) tolti++; else keep.push(...v);
+    }
+    I.setArray(I.getArray().length > 65535 || P.getCount() > 65535 ? new Uint32Array(keep) : new (I.getArray().constructor)(keep));
+    console.log('  gambe: tolti', tolti, 'triangoli tra gli stivali');
+  }
 }

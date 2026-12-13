@@ -12,7 +12,7 @@ const loaderGltf = () => import('./modelli3d.js').then(m => m.loaderGltf());   /
 const FILE = { scheletro: 1.75, zombi: 1.75, goblin: 1.1, bandito: 1.75, troll: 1.75 };
 // versione di ogni file: i modelli restano nella cache del browser per giorni, quindi quando un file cambia si alza il
 // suo numero (finisce nell'indirizzo, ?v=…) e i browser lo riscaricano
-const VER = { scheletro: 2, zombi: 2, goblin: 2, bandito: 2, troll: 1, spada: 2, pugnale: 2, scimitarra: 2, ascia: 2, arco: 2, scudo: 2 };
+const VER = { scheletro: 2, zombi: 2, goblin: 3, bandito: 2, troll: 1, spada: 2, pugnale: 2, scimitarra: 2, ascia: 2, arco: 2, scudo: 2 };
 // id del modello sulla pedina → [nome nel menu, file, altezza (se diversa), colore, arma se la pedina non ne dice nessuna]
 export const CREATURE = {
   scheletro: ['Scheletro guerriero', 'scheletro', 0, '', 'spada_corta'],
