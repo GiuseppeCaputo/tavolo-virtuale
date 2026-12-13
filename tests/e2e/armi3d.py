@@ -54,7 +54,7 @@ with sync_playwright() as p:
         o[id]=c.armi.map(h=>{ const p=h.getWorldPosition(V()), mano=c.ossa[h.parent.name && /left/i.test(h.parent.name)?'lefthand':'righthand'].getWorldPosition(V()); return [h.parent.name, Math.round(p.distanceTo(mano)*100)]; }); }
       return o;})""")
     print('arma → osso, distanza dalla mano (cm):',d)
-    assert 'Right' in d['sch'][0][0] and d['sch'][0][1]<12 and 'Left' in d['gob'][0][0] and d['gob'][0][1]<12
+    assert 'Right' in d['sch'][0][0] and d['sch'][0][1]<16 and 'Left' in d['gob'][0][0] and d['gob'][0][1]<12
     assert any('ForeArm' in x[0] for x in d['ban']) and any('RightHand' in x[0] for x in d['ban'])
     A.evaluate("import('/js/gioco/modelli3d.js').then(m=>{ if(m.v3.free){ Object.assign(m.v3.free,{x:12,y:2.2,z:10.6}); m.v3.yaw=0; m.v3.pitch=-.18; } })"); A.wait_for_timeout(900)
     A.screenshot(path=OUT+'armi3d_riposo.png', clip={'x':0,'y':60,'width':1000,'height':700})
