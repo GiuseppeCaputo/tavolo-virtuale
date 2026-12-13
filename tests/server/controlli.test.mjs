@@ -84,6 +84,9 @@ test('spostamenti dei giocatori', async () => {
   await errore(() => muovi(db, 'p1', { tid: 'T', id: 'marco', x: 4, y: 3, via: [[3, 'x']] }), 'invalid-argument');
   await muovi(db, 'p1', { tid: 'T', id: 'marco', x: 4, y: 3 });
   assert.deepEqual(D['tables/T/tokens/marco'].pp, [], 'senza tappe il percorso si svuota');
+  // personaggio presente in tutte le scene: il percorso c'è lo stesso
+  await muovi(db, 'p1', { tid: 'T', id: 'eroe', x: 6, y: 4, via: [[5, 5]] });
+  assert.deepEqual(D['tables/T/tokens/eroe'].pp, [4, 4, 5, 5, 6, 4]);
 });
 
 test('gruppi e pedine minuscole', async () => {

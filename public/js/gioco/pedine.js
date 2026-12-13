@@ -324,7 +324,7 @@ export async function moveTo(t, x, y, solo, via) {
       const b = writeBatch(db);
       list.forEach(m => {
         const r = rawOf(m.id) || m, p = stored(m), nx = p.x + dx, ny = p.y + dy;
-        b.update(ref(m.hidden ? 'gmTokens' : 'tokens', m.id), r.scene === '*' ? { ['pos.' + S.scene]: { x: nx, y: ny } } : { x: nx, y: ny, pp: ppOf(p) });
+        b.update(ref(m.hidden ? 'gmTokens' : 'tokens', m.id), r.scene === '*' ? { ['pos.' + S.scene]: { x: nx, y: ny }, pp: ppOf(p) } : { x: nx, y: ny, pp: ppOf(p) });
       });
       return b.commit();
     });

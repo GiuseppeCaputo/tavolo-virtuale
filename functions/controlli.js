@@ -104,7 +104,7 @@ export async function muovi(db, uid, data) {
     const p0 = posOf(m.p), nx = p0.x + dx, ny = p0.y + dy;
     // il percorso (pp: partenza, tappe, arrivo) serve a chi guarda per farla camminare di lì; senza tappe resta vuoto
     const pp = via.length ? [p0.x, p0.y].concat(...via.map(([vx, vy]) => [p0.x + vx - from.x, p0.y + vy - from.y]), [nx, ny]) : [];
-    b.update(db.doc(base + '/' + m.col + '/' + m.id), m.p.scene === '*' ? { ['pos.' + active]: { x: nx, y: ny } } : { x: nx, y: ny, pp });
+    b.update(db.doc(base + '/' + m.col + '/' + m.id), m.p.scene === '*' ? { ['pos.' + active]: { x: nx, y: ny }, pp } : { x: nx, y: ny, pp });   // anche le pedine presenti in tutte le scene (i personaggi)
   }
   await b.commit();
   return { x, y };
