@@ -9,10 +9,10 @@
 const loaderGltf = () => import('./modelli3d.js').then(m => m.loaderGltf());   // solo quando serve (la vista 3D)
 
 // file → altezza in metri di una creatura di taglia 1 (le più grandi crescono con la taglia)
-const FILE = { scheletro: 1.75, zombi: 1.75, goblin: 1.1, bandito: 1.75, troll: 1.75 };
+const FILE = { scheletro: 1.75, zombi: 1.75, goblin: 1.1, bandito: 1.75, troll: 1.75, cultista: 1.75 };
 // versione di ogni file: i modelli restano nella cache del browser per giorni, quindi quando un file cambia si alza il
 // suo numero (finisce nell'indirizzo, ?v=…) e i browser lo riscaricano
-const VER = { scheletro: 2, zombi: 2, goblin: 3, bandito: 2, troll: 1, spada: 2, pugnale: 2, scimitarra: 2, ascia: 2, arco: 2, scudo: 2 };
+const VER = { scheletro: 2, zombi: 2, goblin: 3, bandito: 2, troll: 1, cultista: 1, spada: 2, pugnale: 2, scimitarra: 2, ascia: 2, arco: 2, scudo: 2 };
 // id del modello sulla pedina → [nome nel menu, file, altezza (se diversa), variante, arma se la pedina non ne dice nessuna]
 // Varianti dello stesso file (stessa famiglia): colori ricalcolati sulla texture e proporzioni/postura cambiate sulle
 // ossa (vedi «varianti» più giù). Nel menu della pedina di una creatura del bestiario escono solo i modelli della sua famiglia.
@@ -26,6 +26,9 @@ const ZOMBI_OGRE = { pelle: { l: .85, s: 1.1 }, vesti: { l: .8 }, gobbo: .16,
 const PELLE_UMANA = { tono: [8, 40], lmin: .42 };
 const BANDITO_CAPO = { pelleTono: PELLE_UMANA, vesti: { verso: 5, k: .35, s: 1.1, l: .8 }, metallo: { l: .85 }, gobbo: -.05,
   ossa: { spine2: [1.1, 1.03, 1.08], leftarm: [1.08, 1, 1.08], rightarm: [1.08, 1, 1.08], neck: [1.06, 1, 1.06] } };
+// il fanatico: i ricami rossi della tunica diventano d'oro (la tunica nera resta), più alto e impettito
+const CULTISTA_FANATICO = { pelleTono: PELLE_UMANA, vesti: { da: [335, 15], smin: .35, verso: 44, k: .9, s: 1.15, l: 1.3 }, gobbo: -.05,
+  ossa: { spine2: [1.06, 1.02, 1.05], leftarm: [1.04, 1, 1.04], rightarm: [1.04, 1, 1.04] } };
 const ASSASSINO = { pelleTono: PELLE_UMANA, vesti: { s: .35, l: .5 }, metallo: { l: .7 }, gobbo: .06,
   ossa: { spine2: [.92, 1, .92], leftarm: [.9, 1, .9], rightarm: [.9, 1, .9], leftupleg: [.94, 1, .94], rightupleg: [.94, 1, .94] } };
 export const CREATURE = {
@@ -35,6 +38,7 @@ export const CREATURE = {
   goblin_capo: ['Goblin capo', 'goblin', 1.25, GOBLIN_CAPO, 'scimitarra+scudo'],
   bandito: ['Bandito', 'bandito', 0, null, 'scimitarra'], bandito_capo: ['Capitano dei banditi', 'bandito', 1.85, BANDITO_CAPO, 'scimitarra'],
   assassino: ['Assassino / spia', 'bandito', 0, ASSASSINO, 'spada_corta'],
+  cultista: ['Cultista', 'cultista', 0, null, 'pugnale'], cultista_fanatico: ['Cultista fanatico', 'cultista', 1.8, CULTISTA_FANATICO, 'pugnale'],
   troll: ['Troll', 'troll', 1.4],                 // grande (2 caselle): circa 2,8 m; artigli, niente armi
 };
 // modelli che si possono dare a una pedina: per una creatura del bestiario solo quelli della sua famiglia (stesso file),
@@ -63,7 +67,9 @@ export const okArma = v => v === '' || /^[a-z_]{1,20}(\+scudo)?$/.test(v) && (v 
 // dai nomi delle armi (azioni del bestiario, caselle della plancia): la prima da mischia con un modello, lo scudo se c'è;
 // l'arco solo se non c'è niente da mischia
 const RX_ARMI = [['spada_corta', /spada corta|stocco/i], ['spada', /spada|spadone/i], ['scimitarra', /scimitarr/i],
-  ['pugnale', /pugnal/i], ['ascia', /ascia|asce/i]];
+  ['pugnale', /pugnal/i], ['ascia', /ascia|asce/i],
+  // finché non c'è un modello del falcetto, il falcetto rituale del cultista e la lama del patto diventano un pugnale
+  ['pugnale', /falcett|lama del patto/i]];
 export function armaDaNomi(nomi) {
   nomi = (nomi || []).map(n => String(n || '')).filter(Boolean);
   let main = '';
@@ -99,6 +105,8 @@ export function modelloPer(m) {
   if (id === 'bandit-captain') return 'bandito_capo';
   if (/^(assassin|spy|scout)$/.test(id)) return 'assassino';
   if (id === 'troll') return 'troll';
+  if (id === 'cultist') return 'cultista';
+  if (id === 'cultist-fanatic') return 'cultista_fanatico';
   return '';
 }
 
@@ -148,7 +156,7 @@ export async function creaCreatura(T, id, size, grp) {
 // Colori: la texture del modello ricalcolata una volta per variante (e tenuta per le altre pedine uguali). Ogni pixel è
 // «pelle» (verde: goblin, zombi; per gli umani pelleTono = tinte calde chiare), «metallo» (grigio, poco saturo) o «vesti»
 // (il resto: cuoio, stoffa); per ognuno h = gradi di tinta in più, s e l = saturazione e luminosità moltiplicate,
-// verso/k = tinta verso cui spingere e di quanto.
+// verso/k = tinta verso cui spingere e di quanto; da = [tinta, tinta] e smin = cambia solo i pixel di quei colori.
 const texVar = {};
 function coloraVariante(T, obj, id, V) {
   obj.traverse(o => {
@@ -168,6 +176,7 @@ function ricolora(T, map, V) {
     if (dd) { h = mx === r ? ((g - b) / dd) % 6 : mx === g ? (b - r) / dd + 2 : (r - g) / dd + 4; h *= 60; if (h < 0) h += 360; }
     const pelle = PT ? h >= PT.tono[0] && h <= PT.tono[1] && l >= PT.lmin && sa > .15 : h > 48 && h < 175 && sa > .08;
     const o = pelle ? V.pelle : sa < .1 ? V.metallo : V.vesti; if (!o) continue;
+    if (o.da && !(o.da[0] <= o.da[1] ? h >= o.da[0] && h <= o.da[1] : h >= o.da[0] || h <= o.da[1]) || (o.smin && sa < o.smin)) continue;   // solo quei colori
     h = (h + (o.h || 0) + 360) % 360;
     if (o.verso !== undefined) { const dh = ((o.verso - h + 540) % 360) - 180; h = (h + dh * o.k + 360) % 360; }
     sa = Math.min(1, sa * (o.s === undefined ? 1 : o.s)); const L = Math.min(1, l * (o.l === undefined ? 1 : o.l));
