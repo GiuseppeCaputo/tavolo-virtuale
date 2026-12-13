@@ -1,6 +1,6 @@
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from percorsi import *
 from playwright.sync_api import sync_playwright
-# Girare le pedine: maniglia in 2D (scatti di 45°, sparisce mentre la pedina si sposta) e freccia sull'anello in 3D;
+# Girare le pedine: maniglia in 2D (scatti di 15°, sparisce mentre la pedina si sposta) e freccia sull'anello in 3D;
 # l'angolo è il campo fy, lo stesso nelle due viste
 def routes(pg):
     def mk(f): return lambda route: route.fulfill(path=FAKE+f, headers={'Content-Type':'application/javascript'})
@@ -33,8 +33,9 @@ with sync_playwright() as p:
         k=rot.bounding_box(); r=tok.bounding_box(); cx=r['x']+r['width']/2; cy=r['y']+r['height']/2
         A.mouse.move(k['x']+k['width']/2,k['y']+k['height']/2); A.mouse.down(); A.mouse.move(cx+dx*.5,cy+dy*.5,steps=4); A.mouse.move(cx+dx,cy+dy,steps=4); A.mouse.up(); A.wait_for_timeout(500)
     r0=tok.bounding_box(); A.screenshot(path=OUT+'gira2d.png', clip={'x':r0['x']-80,'y':r0['y']-150,'width':260,'height':270})
-    gira(200,0); v=fy('sch'); print('verso destra: fy',v); assert abs(v+1.5708)<.01
-    gira(100,-180); v=fy('sch'); print('30° circa: fy',v,'(scatto a 45°)'); assert abs(v+.7854)<.01
+    gira(123,158); v=fy('sch'); print('verso destra: fy',v); assert abs(v+1.5708)<.01   # il pallino sta a 45° dal centro
+    gira(190,-61); v=fy('sch'); print('20° circa: fy',v,'(scatto a 15°)'); assert abs(v+.2618)<.01
+    gira(198,25); v=fy('sch'); print('45°: fy',v); assert abs(v+.7854)<.01
     tr=A.evaluate("document.querySelector('#tokens .token[data-id=sch] .face').style.transform+'|'+document.querySelector('#tokens .token[data-id=sch] .rot').style.transform"); print('2D:',tr); assert 'rotate(0.78' in tr
     p0=A.evaluate("([t])=>{const d=JSON.parse(localStorage.fakeDb)['tables/'+t+'/tokens/sch']; return [d.x,d.y]}",[tid])
     assert A.evaluate("document.querySelector('#tokens .token[data-id=sch]').classList.contains('sel')")

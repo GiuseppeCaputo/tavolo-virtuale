@@ -397,10 +397,10 @@ export function renderTokens() {
 }
 
 /* ---------- rotazione (come in Roll20) ---------- */
-// La pedina selezionata ha una maniglia (un pallino sopra): trascinandola l'immagine gira a scatti di 45°, così resta
-// allineata alle caselle. L'angolo è lo stesso campo fy della vista 3D: la creatura guarda da quella parte
+// La pedina selezionata ha una maniglia (un pallino in alto a destra): trascinandola l'immagine gira
+// a scatti di 15° (passano anche da 45° e 90°, così si allinea facilmente alle caselle). L'angolo è lo stesso campo fy della vista 3D: la creatura guarda da quella parte
 // (0 = immagine dritta = verso l'alto della mappa; in 3D fy = −angolo).
-const SCATTO = Math.PI / 4;
+const SCATTO = Math.PI / 12;
 function giraEl(el, a) {
   el.querySelector('.face').style.transform = a ? 'rotate(' + a + 'rad)' : '';
   el.querySelector('.rot').style.transform = a ? 'rotate(' + a + 'rad)' : '';
@@ -409,11 +409,12 @@ function rotDown(e) {
   e.stopPropagation(); e.preventDefault();
   const el = e.target.closest('.token'), t = S.tokens.find(x => x.id === el.dataset.id);
   if (!t || !canMove(t)) return;
+  const ang = ev => { const r = el.getBoundingClientRect(); return Math.atan2(ev.clientX - (r.left + r.width / 2), (r.top + r.height / 2) - ev.clientY); };
   rot = { el, id: t.id, a: typeof t.fy === 'number' ? -t.fy : 0 };
+  const k = e.target.getBoundingClientRect(), pos = ang({ clientX: k.left + k.width / 2, clientY: k.top + k.height / 2 }) - rot.a;   // dove sta il pallino rispetto all'immagine
   e.target.setPointerCapture(e.pointerId);
   e.target.onpointermove = ev => {
-    const r = el.getBoundingClientRect(), a = Math.atan2(ev.clientX - (r.left + r.width / 2), (r.top + r.height / 2) - ev.clientY);
-    rot.a = Math.round(a / SCATTO) * SCATTO; giraEl(el, rot.a);
+    rot.a = Math.round((ang(ev) - pos) / SCATTO) * SCATTO; giraEl(el, rot.a);
   };
   e.target.onpointerup = e.target.onpointercancel = () => {
     e.target.onpointermove = e.target.onpointerup = e.target.onpointercancel = null;
