@@ -229,6 +229,8 @@ export function tickCreatura(st, dt, moving, dir, down, faceYaw, guard) {
   else if (moving) play(st, st.act.Walk ? 'Walk' : 'Idle', .2);
   else play(st, g, .35);
   if (moving && !down && dir) st.want = Math.atan2(dir[0], dir[1]);
+  else if (st.mov && st.fw != null) st.want = st.fw;   // arrivata: torna a guardare dove indica la pedina (fy)
+  st.mov = moving && !down;
   if (st.want == null) st.want = faceYaw;        // appena comparsa: guarda verso chi la vede
   if (st.yaw === null) st.yaw = st.want;
   let d = st.want - st.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
@@ -239,5 +241,6 @@ export function tickCreatura(st, dt, moving, dir, down, faceYaw, guard) {
 }
 // chi guarda con gli occhi della creatura gira la visuale: la creatura si gira con lui. fy = direzione della
 // telecamera (v3.yaw, che guarda verso -Z); il modello guarda verso +Z, quindi mezzo giro in più
-export function giraVerso(st, fy) { if (st) st.want = fy + Math.PI; }
+// È anche la direzione scelta con la maniglia (2D o anello in 3D): fy = −direzione sulla mappa (0 = verso l'alto)
+export function giraVerso(st, fy) { if (st) st.want = st.fw = fy + Math.PI; }
 export function liberaCreatura(st) { if (st) { st.morta = true; st.mix.stopAllAction(); st.mix.uncacheRoot(st.obj); } }

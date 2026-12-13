@@ -55,7 +55,7 @@ function merge() {
     const pp = at(p), mv = moving[p.id];
     // la pedina resta dove l'ho lasciata finché il database non la mostra lì (niente salti indietro)
     if (mv && ((pp.x === mv.x && pp.y === mv.y) || Date.now() - mv.t > 15000)) delete moving[p.id];
-    const t = Object.assign({}, p, pp, priv[p.id] || {}, local[p.id] || {}, moving[p.id] ? { x: moving[p.id].x, y: moving[p.id].y } : {});
+    const t = Object.assign({}, p, pp, priv[p.id] || {}, local[p.id] || {}, moving[p.id] ? { x: moving[p.id].x, y: moving[p.id].y, pp: moving[p.id].pp } : {});
     t.id = p.id; t.owner = (local[p.id] && local[p.id].owner !== undefined ? local[p.id].owner : p.owner) || '';   // (il cambio di proprietario non ancora salvato vale)
     // giocatori: le pedine altrui nella nebbia non si mostrano (il Master le nasconde anche nei dati, vedi fogSync)
     if (!isGm() && t.owner !== S.user.uid && !areaVisible(t.x, t.y, t.size || 1)) return;
@@ -330,7 +330,7 @@ export async function moveTo(t, x, y, solo, via) {
     });
   }
   const mv = {};
-  list.forEach(m => { const p = stored(m); mv[m.id] = moving[m.id] = { x: p.x + dx, y: p.y + dy, t: Date.now() }; });
+  list.forEach(m => { const p = stored(m), pp = ppOf(p); mv[m.id] = moving[m.id] = { x: p.x + dx, y: p.y + dy, t: Date.now(), pp: Array.isArray(pp) ? pp : [] }; });
   merge();
   try { await chiama('muovi', Object.assign({ tid, id: t.id, x: from.x + dx, y: from.y + dy }, via.length ? { via } : {})); }
   catch (er) { Object.keys(mv).forEach(id => { if (moving[id] === mv[id]) delete moving[id]; }); merge(); throw er; }
@@ -400,7 +400,7 @@ export function renderTokens() {
     el.classList.toggle('hiddenTok', !!t.hidden);
     el.classList.toggle('mine', canMove(t));
     el.classList.toggle('sel', S.selected === t.id);
-    if (!rot || rot.el !== el) giraEl(el, typeof t.fy === 'number' ? -t.fy : 0);   // orientamento (campo fy, come in 3D)
+    if (!rot || rot.el !== el) giraEl(el, typeof t.fy === 'number' ? -t.fy : POS0);   // orientamento (campo fy, come in 3D)
   });
   layer.querySelectorAll('.token').forEach(el => { if (!ids.has(el.dataset.id)) tokGone(el); });
   // la selezione resta anche se la pedina sparisce per un attimo (per esempio mentre diventa nascosta);
@@ -408,31 +408,29 @@ export function renderTokens() {
 }
 
 /* ---------- rotazione (come in Roll20) ---------- */
-// La pedina selezionata ha una maniglia (un pallino in alto a destra): trascinandola l'immagine gira
-// a scatti di 15° (passano anche da 45° e 90°, così si allinea facilmente alle caselle). L'angolo è lo stesso campo fy della vista 3D: la creatura guarda da quella parte
-// (0 = immagine dritta = verso l'alto della mappa; in 3D fy = −angolo).
-const SCATTO = Math.PI / 12;
-function giraEl(el, a) {
-  el.querySelector('.face').style.transform = a ? 'rotate(' + a + 'rad)' : '';
-  el.querySelector('.rot').style.transform = a ? 'rotate(' + a + 'rad)' : '';
+// La pedina selezionata ha una maniglia (un pallino, a riposo in alto a destra): la direzione del pallino è quella in cui
+// guarda la pedina, la stessa della creatura in 3D. Trascinandolo gira a scatti di 5° (passa anche da 45° e 90°, per
+// allinearla alle caselle); l'immagine gira insieme. Campo fy, come in 3D: fy = −direzione (0 = verso l'alto della mappa).
+const SCATTO = Math.PI / 36, POS0 = Math.PI / 4;      // POS0: dove sta il pallino con l'immagine dritta (gioco.css)
+function giraEl(el, f) {                             // f = direzione in cui guarda (0 = su, in senso orario)
+  const a = f - POS0, tr = Math.abs(a) > .01 ? 'rotate(' + a + 'rad)' : '';
+  el.querySelector('.face').style.transform = tr;
+  el.querySelector('.rot').style.transform = tr;
 }
 function rotDown(e) {
   e.stopPropagation(); e.preventDefault();
   const el = e.target.closest('.token'), t = S.tokens.find(x => x.id === el.dataset.id);
   if (!t || !canMove(t)) return;
   const ang = ev => { const r = el.getBoundingClientRect(); return Math.atan2(ev.clientX - (r.left + r.width / 2), (r.top + r.height / 2) - ev.clientY); };
-  rot = { el, id: t.id, a: typeof t.fy === 'number' ? -t.fy : 0 };
-  const k = e.target.getBoundingClientRect(), pos = ang({ clientX: k.left + k.width / 2, clientY: k.top + k.height / 2 }) - rot.a;   // dove sta il pallino rispetto all'immagine
+  rot = { el, id: t.id, f: typeof t.fy === 'number' ? -t.fy : POS0, moved: false };
   e.target.setPointerCapture(e.pointerId);
-  e.target.onpointermove = ev => {
-    rot.a = Math.round((ang(ev) - pos) / SCATTO) * SCATTO; giraEl(el, rot.a);
-  };
+  e.target.onpointermove = ev => { rot.f = Math.round(ang(ev) / SCATTO) * SCATTO; rot.moved = true; giraEl(el, rot.f); };
   e.target.onpointerup = e.target.onpointercancel = () => {
     e.target.onpointermove = e.target.onpointerup = e.target.onpointercancel = null;
-    const r0 = rot; rot = null; if (!r0) return;
-    let fy = -r0.a; fy = Math.atan2(Math.sin(fy), Math.cos(fy));      // tra −π e π
+    const r0 = rot; rot = null; if (!r0 || !r0.moved) return;
+    let fy = -r0.f; fy = Math.round(Math.atan2(Math.sin(fy), Math.cos(fy)) * 1000) / 1000;      // tra −π e π
     const t2 = S.tokens.find(x => x.id === r0.id);
-    if (t2 && (typeof t2.fy !== 'number' || Math.abs(t2.fy - fy) > 1e-3)) { t2.fy = fy; setFacing(r0.id, Math.round(fy * 1000) / 1000); }
+    if (t2 && (typeof t2.fy !== 'number' || Math.abs(t2.fy - fy) > 1e-3)) { t2.fy = fy; setFacing(r0.id, fy); }
   };
 }
 

@@ -912,7 +912,7 @@ function giraEnd() {
   const g = gira3; gira3 = null; arco3D(null); if (!g) return;
   const fy = Math.round(Math.atan2(Math.sin(g.a - Math.PI), Math.cos(g.a - Math.PI)) * 1000) / 1000;
   const t = S.tokens.find(x => x.id === g.id);
-  if (t && Math.abs(Math.atan2(Math.sin(g.a - g.a0), Math.cos(g.a - g.a0))) > .01) { t.fy = fy; v3.standees[g.id].lastFy = fy; setFacing(g.id, fy); }
+  if (t && Math.abs(Math.atan2(Math.sin(g.a - g.a0), Math.cos(g.a - g.a0))) > .01) { t.fy = fy; const st = v3.standees[g.id]; st.lastFy = fy; if (st.cr) st.cr.fw = g.a; setFacing(g.id, fy); }
 }
 // punto della mappa (pixel) sotto il puntatore: pavimento, oppure il muro colpito
 function mapPointAt(e) {
