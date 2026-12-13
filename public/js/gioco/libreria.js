@@ -3,8 +3,8 @@
 // non tocca il modello. I personaggi dei giocatori invece sono unici: trascinarli li sposta nella scena che si guarda.
 //
 // Dove stanno i dati: tables/{tavolo}/library/{id}
-//   { name, color, img, imgPath, size, ca, maxHp, hd (dadi vita: se c'è, i PF si tirano per ogni copia), mon, m3, nv, hidden, folder, createdAt }
-import { CREATURE } from './creature3d.js';
+//   { name, color, img, imgPath, size, ca, maxHp, hd (dadi vita: se c'è, i PF si tirano per ogni copia), mon, m3, ara, nv, hidden, folder, createdAt }
+import { CREATURE, okArma } from './creature3d.js';
 import { ic } from '../icone.js';
 import { db, doc, collection, onSnapshot, setDoc, updateDoc, deleteDoc, writeBatch } from '../firebase.js';
 import { $, S, tid, isGm, on, toast, errMsg, esc, confirmInline, hooks, select } from './stato.js';
@@ -37,6 +37,7 @@ function entryForm(e) {
   };
   if (e.mon) o.mon = String(e.mon).slice(0, 80);
   if (CREATURE[e.m3]) o.m3 = e.m3;                     // creatura 3D animata
+  if (typeof e.ara === 'string' && okArma(e.ara)) o.ara = e.ara;   // la sua arma (dal bestiario)
   if (e.img) { o.img = e.img; o.imgPath = e.imgPath || ''; }
   return o;
 }
@@ -59,6 +60,7 @@ async function placeCopy(e, cell) {
   const t = { name, color: e.color || '', x: cell.x, y: cell.y, size: e.size || 1, owner: '', hp, maxHp: hp, ca: e.ca ?? '', bars: [], hidden: e.hidden !== false, scene: S.scene, nv: !!e.nv };
   if (e.mon) t.mon = e.mon;
   if (CREATURE[e.m3]) t.m3 = e.m3;
+  if (typeof e.ara === 'string' && okArma(e.ara)) t.ara = e.ara;
   if (e.img) { t.img = e.img; t.imgPath = e.imgPath || ''; }
   try { const [id] = await hooks.createTokens([t], 'Metti «' + name + '» sulla mappa'); select(id); }   // la scheda della copia prende il posto di quella del modello
   catch (er) { toast(errMsg(er), true); }

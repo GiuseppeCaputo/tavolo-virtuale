@@ -37,3 +37,18 @@ se cambi un nome già usato nelle scene, aggiungi il vecchio identificativo in `
 `python3 muri.py /percorso/modelli-3d` scrive `public/modelli/tex/muri/` (stili dei muri e delle porte): mattoni, pietre, intonaco e legno dal Medieval Village; intonaco scrostato e assi vecchie ricomposti; roccia generata. Tutte ripetibili.
 
 Dopo aver aggiunto modelli: `python3 icone.py` (vista dall'alto, mappa 2D) **e** `python3 icone34.py` (tre quarti, pannello Costruisci).
+
+## Creature animate e armi (Meshy)
+
+Le creature si generano con Meshy (immagine in posa a T → modello → rig → animazioni) e si scaricano come GLB «animate».
+```
+node meshy.mjs ../../public/modelli/creature/<nome>.glb <file_animate.glb> \
+  Guardia=<zombi2.glb>@Combat_Stance GuardiaNuda=<zombi2.glb>@Idle_10 --pugni
+```
+- con più file (uno per animazione): `node meshy.mjs uscita.glb modello.glb Walk=… Death=… Hit=… Attack=…`
+- `Nome=file@Animazione` prende un'animazione da un altro umanoide di Meshy (Guardia e GuardiaNuda vengono dallo zombi)
+- `--pugni` chiude le mani (Meshy non ha le ossa delle dita) e salva dove impugnano le armi
+
+Armi: `node armi.mjs /cartella/con/i/glb/di/Meshy` → `public/modelli/armi/` (misura reale, origine nel punto di presa).
+Per un'arma nuova: una riga in `armi.mjs` (file, lunghezza, presa) e una in `ARMI`/`SCELTE_ARMA` di `public/js/gioco/creature3d.js`
+(più la parola da riconoscere in `RX_ARMI`).

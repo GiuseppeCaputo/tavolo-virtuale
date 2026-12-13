@@ -19,7 +19,7 @@ import { stepField } from './percorso.js';
 import { initLights3D, applyLights3D, flickerLights3D } from './luci3d.js';
 import { tickFlames } from './fiamme3d.js';
 import { tickVivi } from './vivi3d.js';
-import { okModello, creaCreatura, tickCreatura, colpita, liberaCreatura, giraVerso } from './creature3d.js';
+import { okModello, creaCreatura, tickCreatura, colpita, liberaCreatura, giraVerso, armaCreatura, armaDi } from './creature3d.js';
 import { canMove, moveTo, isDown, tokColor, setFacing } from './pedine.js';
 import { view, barRows } from './barre.js';
 import { pointVisible, segVisible, exploring } from './nebbia.js';
@@ -384,7 +384,7 @@ function syncTokens() {
       // a terra la sagoma resta sdraiata sopra la sua base, rimpicciolita per starci dentro: niente pezzi
       // sotto la base, sotto gli oggetti vicini o nelle caselle accanto
       const R = size * 1.5 * 0.42, lieK = Math.min(1, 0.92 * 2 * R / ht);
-      s = v3.standees[t.id] = { grp, pivot, card, look, pos: null, fall: 0, yaw: 0, ht, lieK };
+      s = v3.standees[t.id] = { id: t.id, grp, pivot, card, look, pos: null, fall: 0, yaw: 0, ht, lieK };
       grp.traverse(o => { o.userData.tokId = t.id; });
       if (t.img) {                                 // immagine della pedina: arriva dallo Storage (serve il CORS, come la mappa)
         const tok = Object.assign({}, t), me = s;
@@ -404,6 +404,7 @@ function syncTokens() {
           base.visible = false;                    // la base colorata resta solo per la sagoma
           const now = S.tokens.find(x => x.id === t.id);
           if (now && typeof now.fy === 'number') giraVerso(cr, now.fy);
+          cr.tokId = t.id; armaCreatura(cr, armaDi(now || t)).catch(e => console.warn('arma 3D', e));   // l'arma in mano
         }).catch(e => console.warn('creatura 3D', t.m3, e));
       }
     }
@@ -415,6 +416,7 @@ function syncTokens() {
     s.lastHp = t.hp;
     if (s.cr && typeof t.fy === 'number' && t.fy !== s.lastFy) giraVerso(s.cr, t.fy);   // chi la impersona ha girato la visuale
     s.lastFy = t.fy;
+    if (s.cr) armaCreatura(s.cr, armaDi(t)).catch(() => {});   // arma cambiata (finestra della pedina o plancia)
     standeeBars(s, t);
     standeeConds(s, t);
     standeeDs(s, t);
@@ -510,7 +512,8 @@ function loop3D(now) {
     s.grp.position.set(s.pos[0], 0, s.pos[1]);
     if (s.cr) {                                   // creatura 3D: cammina verso la casella, a terra a 0 PF
       const dx = tg[0] - s.pos[0], dz = tg[1] - s.pos[1];
-      tickCreatura(s.cr, dt, dx * dx + dz * dz > .0016, [dx, dz], s.down, Math.atan2(cam.position.x - s.pos[0], cam.position.z - s.pos[1]));
+      tickCreatura(s.cr, dt, dx * dx + dz * dz > .0016, [dx, dz], s.down, Math.atan2(cam.position.x - s.pos[0], cam.position.z - s.pos[1]),
+        !!(S.combatToks && S.combatToks.has(s.id)));   // nell'ordine di iniziativa: in guardia
     }
     // in piedi si gira verso chi guarda; a terra cade all'indietro e resta sdraiata sopra la base.
     // Il perno scivola verso il bordo anteriore della base e la sagoma si rimpicciolisce mentre cade,

@@ -6,6 +6,10 @@
 //   oppure con un solo file «animate» di Meshy che contiene già tutte le animazioni:  node meshy.mjs <uscita.glb> <file.glb>
 //   (le riconosce dal nome: walk, idle, dead/death, hit, attack/slash/punch/bite, run)
 //   Idle mancante → la ricavo dalla camminata: media tra passo destro e sinistro (gambe unite) + respiro e ondeggiamento.
+//   Nome=<file>@<animazione>: prende quell'animazione da un altro umanoide di Meshy (stesso scheletro a 24 ossa, nomi
+//   abbinati anche tra esportazioni diverse; dei movimenti tiene solo quello delle anche, riportato all'altezza di questo).
+//   Es. Guardia=zombi2.glb@Combat_Stance
+//   --pugni: chiude le mani a pugno e salva dove impugnano le armi (vedi chiudiMani in fondo)
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { prune, dedup, resample, meshopt, textureCompress, weld } from '@gltf-transform/functions';
@@ -13,7 +17,9 @@ import { MeshoptEncoder } from 'meshoptimizer';
 import sharp from 'sharp';
 import fs from 'node:fs';
 
-const [out, base, ...rest] = process.argv.slice(2);
+const argv = process.argv.slice(2), PUGNI = argv.includes('--pugni'), PALMO = (argv.find(a => a.startsWith('--palmo=')) || '').slice(8);
+const POLLICE = (argv.find(a => a.startsWith('--pollice=')) || '').slice(10);
+const [out, base, ...rest] = argv.filter(a => !a.startsWith('--'));
 if (!out || !base) { console.error('Uso: node meshy.mjs uscita.glb modello.glb Walk=file ...'); process.exit(1); }
 await MeshoptEncoder.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder });
@@ -21,7 +27,8 @@ const doc = await io.read(base), root = doc.getRoot();
 const buf = root.listBuffers()[0];
 const nodeByName = new Map(root.listNodes().map(n => [n.getName(), n]));
 const NOMI = [['Walk', /walk/i], ['Idle', /idle/i], ['Death', /dead|death|dying/i], ['Hit', /hit|react/i], ['Attack', /attack|slash|punch|bite|combo|strike|swipe/i], ['Run', /run/i]];
-const unico = rest.length === 0 && root.listAnimations().length > 1;
+const clips = Object.fromEntries(rest.map(x => x.split('=')));
+const unico = Object.values(clips).every(f => f.includes('@')) && root.listAnimations().length > 1;
 const via = a => { a.listSamplers().forEach(s => s.dispose()); a.listChannels().forEach(c => c.dispose()); a.dispose(); };
 if (unico) {   // file unico: rinomino le animazioni che servono, tolgo le altre (e i doppioni)
   const presi = new Set();
@@ -46,9 +53,30 @@ function copia(src, nome, soloPrimo = false) {
   }
   console.log('  +', nome.padEnd(7), a.getName());
 }
-const clips = Object.fromEntries(rest.map(x => x.split('=')));
-for (const [nome, file] of Object.entries(clips)) copia(await io.read(file), nome);
-if (!unico && !clips.Idle) idleDaWalk(await io.read(clips.Walk));
+for (const [nome, file] of Object.entries(clips)) if (file.includes('@')) await prendi(nome, ...file.split('@')); else copia(await io.read(file), nome);
+if (!unico && !clips.Idle && clips.Walk) idleDaWalk(await io.read(clips.Walk));
+
+// un'animazione presa da un altro umanoide di Meshy: ossa abbinate per nome (mixamorig:Spine1 = Spine01)
+async function prendi(nome, file, clip) {
+  const NB = n => String(n).replace(/^mixamorig:?/, '').toLowerCase().replace('spine01', 'spine1').replace('spine02', 'spine2');
+  const mie = new Map(root.listNodes().map(n => [NB(n.getName()), n]));
+  const src = await io.read(file), a = src.getRoot().listAnimations().find(x => x.getName() === clip);
+  if (!a) throw new Error(file + ': manca l\'animazione ' + clip);
+  const hipsSrc = a.listChannels().find(c => NB(c.getTargetNode()?.getName()) === 'hips' && c.getTargetPath() === 'translation');
+  const k = hipsSrc ? mie.get('hips').getTranslation()[1] / hipsSrc.getSampler().getOutput().getArray()[1] : 1;
+  const anim = doc.createAnimation(nome);
+  for (const ch of a.listChannels()) {
+    const nn = NB(ch.getTargetNode()?.getName()), tgt = mie.get(nn), path = ch.getTargetPath(); if (!tgt) continue;
+    if (path === 'scale' || (path === 'translation' && nn !== 'hips')) continue;   // proporzioni diverse: solo rotazioni
+    const s = ch.getSampler(), to = s.getOutput().getArray().slice();
+    if (path === 'translation') for (let i = 0; i < to.length; i++) to[i] *= k;
+    const ai = doc.createAccessor().setType('SCALAR').setArray(new Float32Array(s.getInput().getArray())).setBuffer(buf);
+    const ao = doc.createAccessor().setType(s.getOutput().getType()).setArray(new Float32Array(to)).setBuffer(buf);
+    const ns = doc.createAnimationSampler().setInput(ai).setOutput(ao).setInterpolation(s.getInterpolation());
+    anim.addSampler(ns).addChannel(doc.createAnimationChannel().setTargetNode(tgt).setTargetPath(path).setSampler(ns));
+  }
+  console.log('  +', nome.padEnd(7), clip, '(da ' + file.split('/').pop() + ')');
+}
 
 // valore di un canale al tempo t (interpolazione lineare; per le rotazioni slerp)
 function campiona(s, t) {
@@ -94,9 +122,76 @@ function idleDaWalk(src) {
   console.log('  + Idle    (dalla camminata, con respiro)');
 }
 
+if (PUGNI) chiudiMani();
 await doc.transform(
   resample({ tolerance: 1e-4 }), prune(), dedup(), weld(),
   textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [1024, 1024], quality: 82 }),
   meshopt({ encoder: MeshoptEncoder, level: 'medium' }));
 await io.write(out, doc);
 console.log(out, (fs.statSync(out).size / 1024).toFixed(0), 'KB');
+
+// --pugni: i modelli di Meshy non hanno ossa delle dita e nascono con la mano aperta (posa a T, palmi in giù).
+// Piego i punti delle dita verso il palmo attorno a un asse (come un pugno) e salvo, nello spazio dell'osso della
+// mano, il centro del pugno e la direzione dell'impugnatura (verso il pollice) per infilarci un'arma (extras.pugni)
+function chiudiMani() {
+  const sk = root.listSkins()[0], J = sk.listJoints(), IBM = sk.getInverseBindMatrices();
+  const prim = root.listMeshes()[0].listPrimitives()[0];
+  const P = prim.getAttribute('POSITION'), JO = prim.getAttribute('JOINTS_0'), W = prim.getAttribute('WEIGHTS_0');
+  const N = prim.getAttribute('NORMAL');
+  const inv = m => { const [a,b,c,,d,e,f,,g,h,i,,x,y,z] = m;   // inversa di una matrice affine (colonne)
+    const A = e*i-f*h, B = -(d*i-f*g), C = d*h-e*g, det = a*A + b*B + c*C;
+    const r = [A, -(b*i-c*h), b*f-c*e, B, a*i-c*g, -(a*f-c*d), C, -(a*h-b*g), a*e-b*d].map(v => v / det);
+    const t = [-(r[0]*x + r[3]*y + r[6]*z), -(r[1]*x + r[4]*y + r[7]*z), -(r[2]*x + r[5]*y + r[8]*z)];
+    return [r[0],r[1],r[2],0, r[3],r[4],r[5],0, r[6],r[7],r[8],0, t[0],t[1],t[2],1]; };
+  const mulP = (m, v) => [m[0]*v[0]+m[4]*v[1]+m[8]*v[2]+m[12], m[1]*v[0]+m[5]*v[1]+m[9]*v[2]+m[13], m[2]*v[0]+m[6]*v[1]+m[10]*v[2]+m[14]];
+  const mulD = (m, v) => [m[0]*v[0]+m[4]*v[1]+m[8]*v[2], m[1]*v[0]+m[5]*v[1]+m[9]*v[2], m[2]*v[0]+m[6]*v[1]+m[10]*v[2]];
+  const sub = (a, b) => a.map((v, i) => v - b[i]), dot = (a, b) => a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+  const nrm = a => { const l = Math.hypot(...a); return a.map(v => v / l); };
+  const cross = (a, b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+  const add = (...vs) => vs.reduce((s, v) => s.map((x, i) => x + v[i]));
+  const mul = (v, k) => v.map(x => x * k);
+  const out = {};
+  for (const lato of ['Right', 'Left']) {
+    const hi = J.findIndex(j => new RegExp(lato + 'Hand$').test(j.getName())); if (hi < 0) continue;
+    const ibm = IBM.getElement(hi, []), bind = inv(ibm), wrist = [bind[12], bind[13], bind[14]];
+    const ids = [], jj = [], ww = [], v = [];
+    for (let i = 0; i < P.getCount(); i++) { JO.getElement(i, jj); W.getElement(i, ww);
+      let w = 0; for (let k = 0; k < 4; k++) if (jj[k] === hi) w += ww[k];
+      if (w > .5) ids.push(i); }
+    const pts = ids.map(i => P.getElement(i, []));
+    const cen = mul(pts.reduce((a, p) => add(a, p), [0, 0, 0]), 1 / pts.length);
+    const f = nrm(sub(cen, wrist));                               // verso le dita
+    // verso il palmo: l'asse più «sottile» della mano (PCA), con il verso scelto da --palmo (giù di base)
+    const cov = [[0,0,0],[0,0,0],[0,0,0]];
+    pts.forEach(p => { const q = sub(p, cen); const qq = sub(q, mul(f, dot(q, f))); for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) cov[a][b] += qq[a] * qq[b]; });
+    let ax = [1, 0, 0].map((_, k) => [0, 0, 0].map((__, j) => j === k ? 1 : 0)), best = null;
+    // potenza inversa approssimata: provo le direzioni perpendicolari a f e tengo quella di varianza minima
+    for (let a = 0; a < 180; a += 3) { const t = a * Math.PI / 180; const u0 = nrm(cross(f, Math.abs(f[1]) < .9 ? [0, 1, 0] : [1, 0, 0])), u1 = cross(f, u0);
+      const d = add(mul(u0, Math.cos(t)), mul(u1, Math.sin(t))); const v = [0,1,2].reduce((s, i) => s + d[i] * [0,1,2].reduce((s2, j) => s2 + cov[i][j] * d[j], 0), 0);
+      if (!best || v < best.v) best = { v, d }; }
+    let n = best.d; const PAL = { giu: [0, -1, 0], su: [0, 1, 0], avanti: [0, 0, 1], dietro: [0, 0, -1] }[PALMO] || [0, -1, 0];
+    if (dot(n, PAL) < 0) n = mul(n, -1);
+    console.log('  palmo', lato, n.map(v => v.toFixed(2)).join(','));
+    let w = nrm(cross(f, n)); const POL = { avanti: [0, 0, 1], dietro: [0, 0, -1], su: [0, 1, 0], giu: [0, -1, 0] }[POLLICE] || [0, 0, 1];
+    if (dot(w, POL) < 0) w = mul(w, -1);        // verso il pollice (in avanti di base)
+    const S = pts.map(p => dot(sub(p, wrist), f)), L = Math.max(...S), s0 = L * .5;
+    const fing = pts.filter((p, k) => S[k] > s0), hc = fing.reduce((a, p) => a + dot(sub(p, wrist), n), 0) / Math.max(1, fing.length);
+    const wmax = Math.max(...pts.map(p => dot(sub(p, wrist), w)));
+    const dmax = L - s0, r = dmax / 3.3, axis = add(wrist, mul(f, s0), mul(n, hc + r));
+    let piegati = 0;
+    ids.forEach((i, k) => {
+      const p = pts[k], d = S[k] - s0; if (d <= 0) return;
+      const rel = sub(p, wrist), wc = dot(rel, w);
+      if (wc > wmax * .45 && S[k] < L * .8) return;                // il pollice resta com'è
+      const t = dot(rel, n) - hc, th = d / r, rho = r - t;
+      const np = add(axis, mul(f, rho * Math.sin(th)), mul(n, -rho * Math.cos(th)), mul(w, wc));
+      P.setElement(i, np);
+      if (N) { const nn = N.getElement(i, []), a = dot(nn, f), b = dot(nn, n), c = dot(nn, w);   // ruoto anche la normale
+        N.setElement(i, nrm(add(mul(f, a * Math.cos(th) - b * Math.sin(th)), mul(n, a * Math.sin(th) + b * Math.cos(th)), mul(w, c)))); }
+      piegati++;
+    });
+    out[lato[0]] = { p: mulP(ibm, axis), a: nrm(mulD(ibm, w)), e: nrm(mulD(ibm, f)) };
+    console.log('  pugno', lato, piegati, 'punti');
+  }
+  root.listScenes()[0].setExtras(Object.assign({}, root.listScenes()[0].getExtras(), { pugni: out }));
+}

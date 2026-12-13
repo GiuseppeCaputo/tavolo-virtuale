@@ -3,20 +3,58 @@
 // lo ricevono da sole quando c'è un modello adatto (modelloPer). Senza m3, o se il modello non si carica, resta la sagoma.
 // I modelli sono in public/modelli/creature: generati con Meshy (piano Pro, licenza privata) dalle immagini di Giuseppe,
 // uniti e compressi con strumenti/modelli3d/meshy.mjs. Animazioni: Idle (ferma), Walk (cammina), Death (a terra),
-// Hit (colpita), Attack (attacco, per ora non usata).
+// Hit (colpita), Attack (attacco, per ora non usata), Guardia e GuardiaNuda (in combattimento, con o senza arma: prese dallo
+// zombi, valgono per tutti gli umanoidi di Meshy). Le mani sono chiuse a pugno (meshy.mjs --pugni) e il file dice dove
+// impugnano (extras.pugni): lì si infila l'arma, un modello a parte in public/modelli/armi (strumenti/modelli3d/armi.mjs).
 const loaderGltf = () => import('./modelli3d.js').then(m => m.loaderGltf());   // solo quando serve (la vista 3D)
 
 // file → altezza in metri di una creatura di taglia 1 (le più grandi crescono con la taglia)
 const FILE = { scheletro: 1.75, zombi: 1.75, goblin: 1.1, bandito: 1.75 };
-// id del modello sulla pedina → [nome nel menu, file, altezza (se diversa), colore]
+// id del modello sulla pedina → [nome nel menu, file, altezza (se diversa), colore, arma se la pedina non ne dice nessuna]
 export const CREATURE = {
-  scheletro: ['Scheletro guerriero', 'scheletro'],
+  scheletro: ['Scheletro guerriero', 'scheletro', 0, '', 'spada_corta'],
   zombi: ['Zombi', 'zombi'], zombi_ogre: ['Zombi ogre', 'zombi', 1.45, '#c8d6b0'],
   // varianti dello stesso modello: un po' più piccole e spente o più grandi e scure, per riconoscerle
-  goblin_tirapiedi: ['Goblin tirapiedi', 'goblin', 1, '#c9c6b8'], goblin: ['Goblin guerriero', 'goblin'], goblin_capo: ['Goblin capo', 'goblin', 1.25, '#e6c9a8'],
-  bandito: ['Bandito', 'bandito'], bandito_capo: ['Capitano dei banditi', 'bandito', 1.85, '#d9c4b0'],
-  assassino: ['Assassino / spia', 'bandito', 0, '#9a98a6'],
+  goblin_tirapiedi: ['Goblin tirapiedi', 'goblin', 1, '#c9c6b8', 'pugnale'], goblin: ['Goblin guerriero', 'goblin', 0, '', 'scimitarra'],
+  goblin_capo: ['Goblin capo', 'goblin', 1.25, '#e6c9a8', 'scimitarra'],
+  bandito: ['Bandito', 'bandito', 0, '', 'scimitarra'], bandito_capo: ['Capitano dei banditi', 'bandito', 1.85, '#d9c4b0', 'scimitarra'],
+  assassino: ['Assassino / spia', 'bandito', 0, '#9a98a6', 'spada_corta'],
 };
+
+/* ---------- armi in mano ---------- */
+// id → [nome, file in modelli/armi, misura rispetto al file]. Sulla pedina l'arma è una stringa: '' (nessuna), un id,
+// oppure «id+scudo»; lo scudo va sull'avambraccio sinistro, l'arco nella mano sinistra.
+export const ARMI = {
+  spada: ['Spada lunga', 'spada', 1], spada_corta: ['Spada corta', 'spada', .74], scimitarra: ['Scimitarra', 'scimitarra', 1],
+  pugnale: ['Pugnale', 'pugnale', 1], ascia: ['Ascia', 'ascia', 1], arco: ['Arco', 'arco', 1],
+};
+// scelte del menu «Arma» nella finestra della pedina
+export const SCELTE_ARMA = [['spada', 'Spada lunga'], ['spada+scudo', 'Spada lunga e scudo'], ['spada_corta', 'Spada corta'],
+  ['spada_corta+scudo', 'Spada corta e scudo'], ['scimitarra', 'Scimitarra'], ['scimitarra+scudo', 'Scimitarra e scudo'],
+  ['pugnale', 'Pugnale'], ['ascia', 'Ascia'], ['ascia+scudo', 'Ascia e scudo'], ['arco', 'Arco'], ['scudo', 'Solo scudo']];
+export const okArma = v => v === '' || /^[a-z_]{1,20}(\+scudo)?$/.test(v) && (v === 'scudo' || !!ARMI[v.split('+')[0]]);
+// dai nomi delle armi (azioni del bestiario, caselle della plancia): la prima da mischia con un modello, lo scudo se c'è;
+// l'arco solo se non c'è niente da mischia
+const RX_ARMI = [['spada_corta', /spada corta|stocco/i], ['spada', /spada|spadone/i], ['scimitarra', /scimitarr/i],
+  ['pugnale', /pugnal/i], ['ascia', /ascia|asce/i]];
+export function armaDaNomi(nomi) {
+  nomi = (nomi || []).map(n => String(n || '')).filter(Boolean);
+  let main = '';
+  for (const n of nomi) { const r = RX_ARMI.find(([, re]) => re.test(n)); if (r) { main = r[0]; break; } }
+  const scudo = nomi.some(n => /scudo/i.test(n));
+  if (!main && nomi.some(n => /\barco\b/i.test(n))) return 'arco';
+  return main ? main + (scudo ? '+scudo' : '') : (scudo ? 'scudo' : '');
+}
+// arma di una creatura del bestiario (dalle sue azioni)
+export const armaPer = m => armaDaNomi(((m && m.az) || []).map(a => a.n));
+// arma da mostrare: scelta a mano (ar, '-' = nessuna), altrimenti quella automatica (ara: bestiario o plancia),
+// altrimenti quella tipica del modello
+export function armaDi(t) {
+  if (!t) return '';
+  if (t.ar && okArma(t.ar === '-' ? '' : t.ar)) return t.ar === '-' ? '' : t.ar;
+  if (typeof t.ara === 'string' && okArma(t.ara)) return t.ara;
+  return (CREATURE[t.m3] && CREATURE[t.m3][4]) || '';
+}
 export const nomeModello = id => CREATURE[id] ? CREATURE[id][0] : '';
 export const okModello = id => !!CREATURE[id];
 
@@ -47,7 +85,7 @@ function loadFile(T, file) {
     g.scene.updateMatrixWorld(true);
     const b = new T.Box3().setFromObject(g.scene), sz = b.getSize(new T.Vector3());
     mix.stopAllAction(); mix.uncacheRoot(g.scene);
-    return { scene: g.scene, clips: g.animations, sz, min: b.min.clone(), ctr: b.getCenter(new T.Vector3()) };
+    return { scene: g.scene, clips: g.animations, sz, min: b.min.clone(), ctr: b.getCenter(new T.Vector3()), pugni: (g.scene.userData || {}).pugni || null };
   });
   return cache[file];
 }
@@ -75,10 +113,92 @@ export async function creaCreatura(T, id, size, grp) {
   if (act.Death) { act.Death.setLoop(T.LoopOnce); act.Death.clampWhenFinished = true; }
   if (act.Hit) { act.Hit.setLoop(T.LoopOnce); }
   if (act.Attack) { act.Attack.setLoop(T.LoopOnce); }
-  const st = { holder, obj, mix, act, cur: null, h: src.sz.y * k, yaw: null };
+  const ossa = {}; obj.traverse(o => { if (o.isBone) ossa[nomeOsso(o.name)] = o; });
+  const st = { T, holder, obj, mix, act, cur: null, h: src.sz.y * k, yaw: null, ossa, pugni: src.pugni, arma: '', armi: [], pw: 0 };
   play(st, 'Idle', 0);
   if (act.Idle) act.Idle.time = Math.random() * act.Idle.getClip().duration;   // non tutte in sincrono
   return st;
+}
+// nomi delle ossa: le esportazioni di Meshy li scrivono in due modi (mixamorig:Spine1 / Spine01)
+const nomeOsso = n => String(n).replace(/^mixamorig:?/, '').toLowerCase().replace('spine01', 'spine1').replace('spine02', 'spine2');
+
+const armiCache = {};
+function loadArma(file) {
+  if (!armiCache[file]) armiCache[file] = loaderGltf().then(({ l }) => l.loadAsync('modelli/armi/' + file + '.glb')).then(g => {
+    g.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+    return g.scene;
+  });
+  return armiCache[file];
+}
+// mette in mano l'arma «v» (vedi armaDi); se cambia, toglie quella di prima
+export async function armaCreatura(st, v) {
+  if (!st || !st.pugni || st.arma === v) return;
+  st.arma = v; st.armi.forEach(h => h.parent && h.parent.remove(h)); st.armi = [];
+  const T = st.T, [main, extra] = v.split('+'), scudo = main === 'scudo' || extra === 'scudo';
+  const def = ARMI[main], arco = main === 'arco';
+  // grandezza: quella vera per un umano; più piccola per i goblin, più grande per le creature grandi
+  const f = Math.max(.6, Math.min(1.4, st.h / 1.75));
+  const pezzi = [];
+  if (def) pezzi.push(loadArma(def[1]).then(sc => ({ sc, k: def[2] * f, lato: arco ? 'L' : 'R' })));
+  if (scudo) pezzi.push(loadArma('scudo').then(sc => ({ sc, k: f, scudo: true })));
+  const got = await Promise.all(pezzi);
+  if (st.arma !== v || st.morta) return;             // cambiata di nuovo mentre arrivava
+  const clone = (await loaderGltf()).clone;
+  got.forEach(({ sc, k, lato, scudo: isScudo }) => {
+    const w = clone(sc), h = new T.Group(); h.add(w);
+    if (isScudo) attaccaScudo(st, h); else attaccaMano(st, h, w, lato);
+    const ws = new T.Vector3(); h.parent.getWorldScale(ws);
+    const ref = new T.Vector3(); st.holder.getWorldScale(ref);
+    h.scale.setScalar(k * ref.x / ws.x);             // la scala del modello non deve ingrandire l'arma
+    w.traverse(o => { o.userData.tokId = st.tokId; });
+    st.armi.push(h);
+  });
+  st.lato = def ? (arco ? 'L' : 'R') : '';
+}
+// nel pugno: l'impugnatura lungo l'asse del pugno, la lama dalla parte del pollice
+function attaccaMano(st, h, w, lato) {
+  const T = st.T, G = st.pugni[lato], osso = st.ossa[lato === 'L' ? 'lefthand' : 'righthand']; if (!G || !osso) return;
+  osso.add(h); osso.updateWorldMatrix(true, false);
+  h.position.fromArray(G.p);
+  const z = new T.Vector3().fromArray(G.a).normalize(), y = new T.Vector3().fromArray(G.e);
+  y.sub(z.clone().multiplyScalar(y.dot(z))).normalize();
+  h.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(new T.Vector3().crossVectors(y, z), y, z));
+  w.rotation.x = Math.PI / 2;                        // l'arma è lungo +Y: la giro lungo l'asse del pugno
+}
+// scudo: sul dorso dell'avambraccio sinistro, verso il polso. Il posto si calcola nella posa a T del modello (bind):
+// lì i palmi guardano in giù e il dorso dell'avambraccio in su
+function attaccaScudo(st, h) {
+  const T = st.T, fa = st.ossa.leftforearm, mano = st.ossa.lefthand; let sk = null;
+  st.obj.traverse(o => { if (o.isSkinnedMesh && !sk) sk = o.skeleton; });
+  if (!fa || !mano || !sk) return;
+  const i = sk.bones.indexOf(fa), j = sk.bones.indexOf(mano); if (i < 0 || j < 0) return;
+  const inv = sk.boneInverses[i], mf = inv.clone().invert(), mh = sk.boneInverses[j].clone().invert();
+  const pf = new T.Vector3().setFromMatrixPosition(mf), ph = new T.Vector3().setFromMatrixPosition(mh);
+  const len = ph.distanceTo(pf), d = ph.clone().sub(pf).normalize();
+  const c = pf.clone().addScaledVector(d, len * .55).add(new T.Vector3(0, len * .35, 0));
+  const dir = d.clone().transformDirection(inv), out = new T.Vector3(0, 1, 0).transformDirection(inv);
+  out.sub(dir.clone().multiplyScalar(out.dot(dir))).normalize();
+  fa.add(h); h.position.copy(c.applyMatrix4(inv));
+  // la faccia dello scudo (asse Z del modello) verso fuori, il suo «su» lungo l'avambraccio
+  h.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(new T.Vector3().crossVectors(dir, out), dir, out));
+}
+// il polso si gira perché l'arma stia bene: a riposo la lama avanti e un po' in giù (non contro le gambe), in guardia
+// avanti e un po' in su, verso il nemico; l'arco sempre dritto. A terra resta com'è nell'animazione; il passaggio è
+// graduale (st.pw)
+const _q = [], _v = [];
+function polso(st, dt) {
+  const g = st.cur === 'Guardia', vuole = st.lato && (g || st.cur === 'Idle' || st.cur === 'Walk') ? 1 : 0;
+  if (vuole) st.pg = g;
+  st.pw += (vuole - st.pw) * Math.min(1, dt * 6);
+  if (st.pw < .01 || !st.lato) return;
+  const T = st.T; if (!_q.length) { _q.push(new T.Quaternion(), new T.Quaternion(), new T.Quaternion(), new T.Quaternion()); _v.push(new T.Vector3(), new T.Vector3()); }
+  const G = st.pugni[st.lato], osso = st.ossa[st.lato === 'L' ? 'lefthand' : 'righthand']; if (!G || !osso) return;
+  st.holder.updateWorldMatrix(true, true);
+  const hw = osso.getWorldQuaternion(_q[0]), aw = _v[0].fromArray(G.a).applyQuaternion(hw).normalize();
+  const want = (st.lato === 'L' ? _v[1].set(0, 1, st.pg ? .3 : .15) : st.pg ? _v[1].set(-.3, .6, .75) : _v[1].set(0, -.55, .85)).normalize().applyQuaternion(st.holder.getWorldQuaternion(_q[1]));
+  const q = _q[2].setFromUnitVectors(aw, want), pq = osso.parent.getWorldQuaternion(_q[3]).invert();
+  const target = pq.multiply(q).multiply(hw);
+  osso.quaternion.slerp(target, st.pw);
 }
 function play(st, name, fade = .25) {
   const a = st.act[name]; if (!a || st.cur === name) return;
@@ -92,13 +212,14 @@ export function colpita(st) {
   if (!st || !st.act.Hit || st.cur === 'Death') return;
   const a = st.act.Hit; a.reset(); a.setEffectiveWeight(1); a.play(); a.fadeOut(.6);
 }
-// a ogni fotogramma: cammina se si sta spostando (girata verso dove va), a terra se è a 0 PF, altrimenti ferma
 // a ogni fotogramma: cammina se si sta spostando (girata verso dove va), a terra se è a 0 PF, altrimenti ferma.
 // st.want = dove guarda da ferma: l'ultima direzione di marcia, o quella scelta da chi la «impersona» (giraVerso)
-export function tickCreatura(st, dt, moving, dir, down, faceYaw) {
+// guard = è nell'ordine di iniziativa: da ferma sta in guardia (con l'arma o a mani nude)
+export function tickCreatura(st, dt, moving, dir, down, faceYaw, guard) {
+  const g = guard && (st.arma ? st.act.Guardia : st.act.GuardiaNuda) ? (st.arma ? 'Guardia' : 'GuardiaNuda') : 'Idle';
   if (down) play(st, 'Death', .2);
   else if (moving) play(st, st.act.Walk ? 'Walk' : 'Idle', .2);
-  else play(st, 'Idle', .35);
+  else play(st, g, .35);
   if (moving && !down && dir) st.want = Math.atan2(dir[0], dir[1]);
   if (st.want == null) st.want = faceYaw;        // appena comparsa: guarda verso chi la vede
   if (st.yaw === null) st.yaw = st.want;
@@ -106,8 +227,9 @@ export function tickCreatura(st, dt, moving, dir, down, faceYaw) {
   st.yaw += d * Math.min(1, dt * 8);
   st.holder.rotation.y = st.yaw;
   st.mix.update(Math.min(dt, .1));
+  polso(st, Math.min(dt, .1));
 }
 // chi guarda con gli occhi della creatura gira la visuale: la creatura si gira con lui. fy = direzione della
 // telecamera (v3.yaw, che guarda verso -Z); il modello guarda verso +Z, quindi mezzo giro in più
 export function giraVerso(st, fy) { if (st) st.want = fy + Math.PI; }
-export function liberaCreatura(st) { if (st) { st.mix.stopAllAction(); st.mix.uncacheRoot(st.obj); } }
+export function liberaCreatura(st) { if (st) { st.morta = true; st.mix.stopAllAction(); st.mix.uncacheRoot(st.obj); } }

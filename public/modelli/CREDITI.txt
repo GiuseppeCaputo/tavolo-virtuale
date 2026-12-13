@@ -5,3 +5,5 @@ Preparati per il sito con strumenti/modelli3d (scala in metri, texture ridotte, 
 
 Creature animate (cartella creature/): generate con Meshy (meshy.ai, piano Pro: licenza privata per uso commerciale)
 a partire da immagini create per il progetto; unite e compresse con strumenti/modelli3d/meshy.mjs.
+Armi in mano alle creature (cartella armi/): generate con Meshy allo stesso modo; misura reale e punto di presa
+con strumenti/modelli3d/armi.mjs.

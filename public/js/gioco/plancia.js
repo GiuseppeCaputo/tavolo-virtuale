@@ -12,6 +12,8 @@ import { fill, sheetRef, restSheet } from './scheda.js';
 import { spellFormula } from './incantesimi.js';
 import { stealthDis, RARITA, weaponOf, isRangedWeapon, fromWeapon, loadEquip } from './equipaggiamento.js';
 import { itemIcon, itemPic, rarCls } from './oggettiimg.js';
+import { armaDaNomi } from './creature3d.js';
+import { setArmaAuto } from './pedine.js';
 
 const box = $('plancia');
 const P = { id: null, key: '', ref: null, unsub: null, s: null, pers: false, menu: null, ctx: null, bg: {}, drag: null };
@@ -38,10 +40,17 @@ function watch() {
     if (t) {
       P.ref = sheetRef(t);
       loadEquip();                                   // serve per riconoscere le armi dello zaino (trascinamento)
-      P.unsub = onSnapshot(P.ref, sn => { P.s = sn.exists() ? fill(sn.data(), tok() || {}) : null; draw(); }, () => { P.s = null; draw(); });
+      P.unsub = onSnapshot(P.ref, sn => { P.s = sn.exists() ? fill(sn.data(), tok() || {}) : null; draw(); armaInMano(); }, () => { P.s = null; draw(); });
     }
   }
   draw();
+}
+// in 3D la creatura della pedina tiene in mano l'arma di Mischia (o della seconda mano), lo scudo e, senza armi da
+// mischia, l'arco della Distanza (campo «ara» della pedina, se il giocatore non ha scelto l'arma a mano)
+function armaInMano() {
+  const t = tok(); if (!t || !P.s) return;
+  const s = P.s, h = hud(), at = i => (i >= 0 && s.atk && s.atk[i] ? s.atk[i].n : '');
+  setArmaAuto(t.id, armaDaNomi([at(h.mel), h.eq.mano2, at(h.rng)]));
 }
 function stop() { if (P.unsub) P.unsub(); P.unsub = null; P.s = null; P.ref = null; P.id = null; P.key = ''; P.menu = null; }
 

@@ -271,8 +271,10 @@ function onPub() {
   C.prevOn = nowOn; C.prevTurn = nowOn ? p.turn : undefined; C.prevNext = nowOn ? p.next : undefined; C.first = false;
   turnTokens(); render();
 }
-// pedine di turno (anello in 2D e 3D)
+// pedine di turno (anello in 2D e 3D); S.combatToks = tutte quelle nell'ordine (in 3D stanno in guardia)
 function turnTokens() {
+  const src = isGm() ? C.gm : (C.pub && C.pub.on ? C.pub : null);
+  S.combatToks = new Set(src && src.entries ? src.entries.flatMap(e => e.toks || []) : []);
   let ids = [];
   if (isGm() && C.gm && C.gm.turn) { const e = C.gm.entries.find(x => x.id === C.gm.turn); if (e) ids = e.toks; }
   else if (!isGm() && C.pub && C.pub.on && C.pub.turn) { const e = C.pub.entries.find(x => x.id === C.pub.turn); if (e) ids = e.toks; }

@@ -8,7 +8,7 @@
 // Gruppo: grp = id del gruppo (il Master sceglie le pedine con «Seleziona», poi tasto destro → Raggruppa). Spostando una pedina si spostano tutte quelle
 // del gruppo; lo muove il Master e ogni giocatore che ci ha una pedina sua. Taglia ½ = minuscola (¼ di casella):
 // sta anche sulle mezze caselle, per esempio sull'angolo di una pedina più grande («in spalla», con un gruppo).
-import { CREATURE } from './creature3d.js';
+import { CREATURE, SCELTE_ARMA, okArma } from './creature3d.js';
 import { ic } from '../icone.js';
 import { db, doc, collection, updateDoc, setDoc, writeBatch, deleteField, chiama, onSnapshot } from '../firebase.js';
 import { hpMax } from './regole.js';
@@ -85,7 +85,18 @@ function migrate() {
 
 // scelta della creatura 3D (vista 3D): sagoma o uno dei modelli animati
 const m3Row = () => '<div class="row"><label>In 3D</label><select id="eM3"><option value="">Sagoma (immagine)</option>' +
-  Object.entries(CREATURE).map(([k, v]) => '<option value="' + k + '">' + esc(v[0]) + '</option>').join('') + '</select></div>';
+  Object.entries(CREATURE).map(([k, v]) => '<option value="' + k + '">' + esc(v[0]) + '</option>').join('') + '</select></div>' +
+  // arma in mano della creatura 3D: automatica (dal bestiario o dalla plancia), nessuna, o scelta a mano
+  '<div class="row" id="eArRow"><label>Arma</label><select id="eAr"><option value="">Automatica</option><option value="-">Nessuna</option>' +
+  SCELTE_ARMA.map(([k, l]) => '<option value="' + k + '">' + esc(l) + '</option>').join('') + '</select></div>';
+// collega i due menu della finestra (il menu «Arma» si vede solo con una creatura 3D)
+function m3Wire(box, t, set) {
+  const m3 = box.querySelector('#eM3'), ar = box.querySelector('#eAr'), row = box.querySelector('#eArRow');
+  m3.value = CREATURE[t.m3] ? t.m3 : ''; ar.value = t.ar && (t.ar === '-' || okArma(t.ar)) ? t.ar : '';
+  row.hidden = !m3.value;
+  m3.onchange = e => { row.hidden = !e.target.value; set({ m3: e.target.value }); };
+  ar.onchange = e => set({ ar: e.target.value });
+}
 
 // come appare la pedina a tutti, e i suoi dati completi
 function pubForm(t) {
@@ -99,6 +110,8 @@ function pubForm(t) {
   if (!hideName && !isPlayer(t.owner)) o.nv = true;            // nome della creatura mostrato ai giocatori
   if (t.img) { o.img = t.img; o.imgPath = t.imgPath || ''; }   // immagine: il Master, o il giocatore sulla sua pedina
   if (CREATURE[t.m3]) o.m3 = t.m3;
+  if (t.ar && (t.ar === '-' || okArma(t.ar))) o.ar = t.ar;     // arma in mano scelta a mano ('-' = nessuna)
+  if (typeof t.ara === 'string' && okArma(t.ara)) o.ara = t.ara;   // arma automatica (bestiario o plancia)
   if (typeof t.fy === 'number' && isFinite(t.fy)) o.fy = Math.round(t.fy * 100) / 100;   // dove guarda la creatura 3D (visuale di chi la impersona)                            // creatura 3D animata al posto della sagoma (creature3d.js)
   if (t.luce && (t.luce.b > 0 || t.luce.d > 0)) o.luce = { b: t.luce.b, d: t.luce.d };   // luce che porta con sé (luci.js, la sceglie il Master)
   if (t.scuro > 0) o.scuro = t.scuro;                          // scurovisione in metri (luci.js, la sceglie il Master)
@@ -131,7 +144,7 @@ export const tokRefs = id => ['tokens', 'tokenPriv', 'gmTokens'].map(c => ref(c,
 // salva la pedina dove deve stare: nascosta (solo Master) oppure visibile (dati pubblici + riservati)
 // rec: etichetta per l'annulla (niente = non si registra: migrazioni e nebbia automatica)
 // campi che il proprietario può cambiare (come nelle regole del database)
-const OWN_PUB = ['hp', 'maxHp', 'hpHide', 'bars', 'conds', 'down', 'ds', 'name', 'color', 'img', 'imgPath', 'size'];
+const OWN_PUB = ['hp', 'maxHp', 'hpHide', 'bars', 'conds', 'down', 'ds', 'name', 'color', 'img', 'imgPath', 'size', 'm3', 'ar', 'ara'];
 const OWN_PRIV = ['hp', 'maxHp', 'hpHide', 'bars'];
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 function patch(cur, next, keys) {
@@ -251,6 +264,12 @@ const recFlag = {};
 export function setFacing(id, fy) {
   if (!anyTok(id)) return;
   updateDoc(ref(hid[id] ? 'gmTokens' : 'tokens', id), { fy: Math.round(fy * 100) / 100 }).catch(() => {});
+}
+// arma automatica della creatura 3D (campo ara): la plancia la tiene uguale a quella equipaggiata dal personaggio
+export function setArmaAuto(id, v) {
+  const t = anyTok(id); if (!t || t.ara === v || !okArma(v)) return;
+  t.ara = v;
+  updateDoc(ref(hid[id] ? 'gmTokens' : 'tokens', id), { ara: v }).catch(() => {});
 }
 export function change(id, f, auto) {
   if (!anyTok(id)) return;
@@ -633,7 +652,7 @@ function renderEditor() {
     q('#eColor').onchange = e => { set({ color: e.target.value }); q('#eColorDef').hidden = false; };
     q('#eColorDef').onclick = () => { set({ color: '' }); q('#eColorDef').hidden = true; q('#eColor').value = tokColor(Object.assign({}, t, { color: '' })); };
     q('#eSize').onchange = e => set({ size: Number(e.target.value) });
-    q('#eM3').value = CREATURE[t.m3] ? t.m3 : ''; q('#eM3').onchange = e => set({ m3: e.target.value });
+    m3Wire(ed, t, set);
     q('#eChar').onclick = () => hooks.openCharSheet && hooks.openCharSheet(t.id);
     q('#eImg').onchange = async e => {
       const file = e.target.files[0]; e.target.value = '';
@@ -708,7 +727,7 @@ function renderEditor() {
     ed.querySelector('#eCa').onchange = e => set({ ca: e.target.value === '' ? '' : Math.max(0, Math.min(50, Math.round(Number(e.target.value) || 0))) });
     // da minuscola a più grande: torna su una casella intera
     ed.querySelector('#eSize').onchange = e => { const v = Number(e.target.value); set(v >= 1 ? { size: v, x: Math.floor(t.x), y: Math.floor(t.y) } : { size: v }); };
-    ed.querySelector('#eM3').value = CREATURE[t.m3] ? t.m3 : ''; ed.querySelector('#eM3').onchange = e => set({ m3: e.target.value });
+    m3Wire(ed, t, set);
     bindLightRow(ed, t, set);
     // assegnata a un giocatore: deve vederla per poterla muovere, quindi diventa visibile (anche il nome)
     ed.querySelector('#eOwner').onchange = e => {
