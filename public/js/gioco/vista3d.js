@@ -20,7 +20,7 @@ import { initLights3D, applyLights3D, flickerLights3D } from './luci3d.js';
 import { tickFlames } from './fiamme3d.js';
 import { tickVivi } from './vivi3d.js';
 import { okModello, creaCreatura, tickCreatura, colpita, liberaCreatura, giraVerso, armaCreatura, armaDi } from './creature3d.js';
-import { canMove, moveTo, isDown, tokColor, setFacing } from './pedine.js';
+import { canMove, moveTo, isDown, tokColor, setFacing, viaDi } from './pedine.js';
 import { view, barRows } from './barre.js';
 import { pointVisible, segVisible, exploring } from './nebbia.js';
 import { condList } from './condizioni.js';
@@ -411,9 +411,12 @@ function syncTokens() {
         }).catch(e => console.warn('creatura 3D', t.m3, e));
       }
     }
-    const half = (t.size || 1) / 2;
-    s.target = [(g.ox + (t.x + half) * g.size) * k, (g.oy + (t.y + half) * g.size) * k];
+    const half = (t.size || 1) / 2, W = (x, y) => [(g.ox + (x + half) * g.size) * k, (g.oy + (y + half) * g.size) * k];
+    s.target = W(t.x, t.y);
     if (!s.pos) s.pos = s.target.slice();
+    // spostata con un percorso tracciato in 2D: cammina per le tappe (s.queue) invece di tagliare dritto
+    if (s.cell && (s.cell[0] !== t.x || s.cell[1] !== t.y)) { const v = viaDi(t, s.cell); s.queue = v.length ? v.map(([x, y]) => W(x, y)) : null; }
+    s.cell = [t.x, t.y];
     s.down = isDown(t);
     if (s.cr && typeof t.hp === 'number' && typeof s.lastHp === 'number' && t.hp < s.lastHp && !s.down) colpita(s.cr);   // colpita: sussulta
     s.lastHp = t.hp;
@@ -509,9 +512,15 @@ function loop3D(now) {
   if (cam.fov !== v3.fov) { cam.fov = v3.fov; cam.updateProjectionMatrix(); }
   // sagome: scivolano verso la nuova casella e si girano verso chi guarda
   Object.values(v3.standees).forEach(s => {
-    const tg = s.drag || s.target;                // trascinata dal Master: segue il puntatore
-    s.pos[0] += (tg[0] - s.pos[0]) * Math.min(1, dt * (s.drag ? 14 : 5));
-    s.pos[1] += (tg[1] - s.pos[1]) * Math.min(1, dt * (s.drag ? 14 : 5));
+    let tg = s.drag || s.target;                  // trascinata dal Master: segue il puntatore
+    if (!s.drag && s.queue && s.queue.length) {   // tappe di un percorso: ci va a passo costante, una dopo l'altra
+      tg = s.queue[0];
+      const ex = tg[0] - s.pos[0], ez = tg[1] - s.pos[1], d = Math.hypot(ex, ez), step = dt * 3 * grid().size * k3();   // 3 caselle al secondo
+      if (d <= step) { s.pos[0] = tg[0]; s.pos[1] = tg[1]; s.queue.shift(); } else { s.pos[0] += ex / d * step; s.pos[1] += ez / d * step; }
+    } else {
+      s.pos[0] += (tg[0] - s.pos[0]) * Math.min(1, dt * (s.drag ? 14 : 5));
+      s.pos[1] += (tg[1] - s.pos[1]) * Math.min(1, dt * (s.drag ? 14 : 5));
+    }
     s.grp.position.set(s.pos[0], 0, s.pos[1]);
     if (s.cr) {                                   // creatura 3D: cammina verso la casella, a terra a 0 PF
       const dx = tg[0] - s.pos[0], dz = tg[1] - s.pos[1];

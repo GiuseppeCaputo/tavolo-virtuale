@@ -309,7 +309,7 @@ select.tb{width:auto;max-width:220px;padding:0 8px}
 .token.sel.mine .rot{display:block}
 .token.sel.mine.dragging .rot{display:none}
 .token .rot i{position:absolute;left:122%;top:-6%;width:max(14px,.9em);height:max(14px,.9em);transform:translate(-50%,-50%);
-  border-radius:50%;background:#7083f0;box-shadow:0 1px 4px rgba(0,0,0,.6);pointer-events:auto;cursor:grab;touch-action:none}
+  border-radius:50%;background:var(--gold);border:2px solid #3a2c10;box-shadow:0 1px 4px rgba(0,0,0,.6);pointer-events:auto;cursor:grab;touch-action:none}
 .token.hasImg .ini{display:none}
 #cropBox{position:fixed;inset:0;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;z-index:90}
 #cropBox[hidden]{display:none}

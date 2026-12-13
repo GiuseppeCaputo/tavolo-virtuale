@@ -64,18 +64,30 @@ on('scena', () => {
 /* ---------- pedine che si spostano (2D) ---------- */
 // In linea retta dal punto di partenza a quello d'arrivo (niente percorsi: in 2D si capisce meglio così).
 // el: elemento della pedina, già messo nella casella nuova; from/to: caselle. Ritorna true se ha animato.
-export function walk2D(el, t, from, to) {
+// via = tappe del percorso tracciato (vedi pedine.js): la pedina passa da una all'altra
+export function walk2D(el, t, from, to, via) {
   el.getAnimations().forEach(a => a.cancel());
   if (!animOn()) return false;
   // da dove arriva non si vede (nebbia): niente animazione, non si rivela da dove viene
   if (!areaVisible(from[0], from[1], t.size || 1)) return false;
-  const g = grid(), cells = Math.hypot(to[0] - from[0], to[1] - from[1]);
-  const dur = Math.max(200, Math.min(700, 140 + cells * 70));
+  const g = grid(), tr = (p, k) => `translate(${(p[0] - to[0]) * g.size}px,${(p[1] - to[1]) * g.size}px)` + (k ? ' scale(1.06)' : '');
+  let a;
   el.classList.add('walking');
-  const a = el.animate([
-    { transform: `translate(${(from[0] - to[0]) * g.size}px,${(from[1] - to[1]) * g.size}px)` },
-    { transform: `translate(${(from[0] - to[0]) * g.size * .5}px,${(from[1] - to[1]) * g.size * .5}px) scale(1.06)`, offset: .5 },
-    { transform: 'none' }], { duration: dur, easing: 'ease-in-out' });
+  if (via && via.length) {
+    // a velocità costante lungo i tratti: le tappe arrivano quando tocca a loro
+    const pts = [from].concat(via, [to]), len = [0];
+    for (let i = 1; i < pts.length; i++) len.push(len[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+    const L = len[len.length - 1] || 1;
+    a = el.animate(pts.map((p, i) => ({ transform: i === pts.length - 1 ? 'none' : tr(p, i > 0 && i < pts.length - 1), offset: len[i] / L })),
+      { duration: Math.max(400, Math.min(4000, 160 * L)), easing: 'linear' });
+  } else {
+    const cells = Math.hypot(to[0] - from[0], to[1] - from[1]);
+    const dur = Math.max(200, Math.min(700, 140 + cells * 70));
+    a = el.animate([
+      { transform: tr(from) },
+      { transform: `translate(${(from[0] - to[0]) * g.size * .5}px,${(from[1] - to[1]) * g.size * .5}px) scale(1.06)`, offset: .5 },
+      { transform: 'none' }], { duration: dur, easing: 'ease-in-out' });
+  }
   const end = () => el.classList.remove('walking');
   a.onfinish = end; a.oncancel = end;
   return true;

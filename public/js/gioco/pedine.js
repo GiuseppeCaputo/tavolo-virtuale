@@ -303,17 +303,28 @@ function fogSync() {
 // solo = il Master sposta solo quella pedina (Ctrl mentre trascina), per sistemare il gruppo.
 const rawOf = id => pub[id] || hid[id];
 const stored = t => { const r = rawOf(t.id); return r ? at(r) : { x: t.x, y: t.y }; };
-export async function moveTo(t, x, y, solo) {
+// percorso (campo pp): [x0, y0, tappa1x, tappa1y, …, x, y] dalla casella di partenza a quella d'arrivo. Chi vede la
+// pedina spostarsi da «from» a dov'è ora la fa camminare per le tappe, solo se il percorso parte e arriva lì
+export function viaDi(t, from) {
+  const p = t && t.pp;
+  if (!Array.isArray(p) || p.length < 6 || p.length % 2 || p[0] !== from[0] || p[1] !== from[1] || p[p.length - 2] !== t.x || p[p.length - 1] !== t.y) return [];
+  const v = []; for (let i = 2; i < p.length - 2; i += 2) v.push([p[i], p[i + 1]]);
+  return v;
+}
+export async function moveTo(t, x, y, solo, via) {
   const list = solo ? [t] : groupOf(S.tokens.find(o => o.id === t.id) || t);
   const from = stored(t);
   let dx = x - from.x, dy = y - from.y;
+  via = (via || []).slice(0, 20);
+  // percorso di ogni pedina del gruppo: le stesse tappe, spostate come lei
+  const ppOf = p => via.length ? [p.x, p.y].concat(...via.map(([vx, vy]) => [p.x + vx - from.x, p.y + vy - from.y]), [p.x + dx, p.y + dy]) : deleteField();
   if (list.length > 1 && list.some(m => (m.size || 1) >= 1)) { dx = Math.round(dx); dy = Math.round(dy); }
   if (isGm()) {
     return undoable(list.length > 1 ? 'Sposta gruppo' : 'Sposta «' + t.name + '»', list.map(m => ref(m.hidden ? 'gmTokens' : 'tokens', m.id)), () => {
       const b = writeBatch(db);
       list.forEach(m => {
         const r = rawOf(m.id) || m, p = stored(m), nx = p.x + dx, ny = p.y + dy;
-        b.update(ref(m.hidden ? 'gmTokens' : 'tokens', m.id), r.scene === '*' ? { ['pos.' + S.scene]: { x: nx, y: ny } } : { x: nx, y: ny });
+        b.update(ref(m.hidden ? 'gmTokens' : 'tokens', m.id), r.scene === '*' ? { ['pos.' + S.scene]: { x: nx, y: ny } } : { x: nx, y: ny, pp: ppOf(p) });
       });
       return b.commit();
     });
@@ -321,7 +332,7 @@ export async function moveTo(t, x, y, solo) {
   const mv = {};
   list.forEach(m => { const p = stored(m); mv[m.id] = moving[m.id] = { x: p.x + dx, y: p.y + dy, t: Date.now() }; });
   merge();
-  try { await chiama('muovi', { tid, id: t.id, x: from.x + dx, y: from.y + dy }); }
+  try { await chiama('muovi', Object.assign({ tid, id: t.id, x: from.x + dx, y: from.y + dy }, via.length ? { via } : {})); }
   catch (er) { Object.keys(mv).forEach(id => { if (moving[id] === mv[id]) delete moving[id]; }); merge(); throw er; }
 }
 
@@ -346,7 +357,7 @@ export function renderTokens() {
     const was = el.dataset.cx !== undefined && el.dataset.sc === S.scene ? [Number(el.dataset.cx), Number(el.dataset.cy)] : null;
     el.dataset.cx = t.x; el.dataset.cy = t.y; el.dataset.sc = S.scene;
     el.style.left = (g.ox + t.x * g.size) + 'px'; el.style.top = (g.oy + t.y * g.size) + 'px';
-    if (was && (was[0] !== t.x || was[1] !== t.y)) walk2D(el, t, was, [t.x, t.y]);
+    if (was && (was[0] !== t.x || was[1] !== t.y)) walk2D(el, t, was, [t.x, t.y], viaDi(t, was));
     el.style.width = el.style.height = s + 'px';
     el.style.borderColor = tokColor(t);
     el.style.fontSize = Math.max(10, s * .36) + 'px';
@@ -431,6 +442,7 @@ let drag = null;
 hooks.cancelTokDrag = () => {
   if (!drag) return;
   window.removeEventListener('pointermove', dragMove); window.removeEventListener('pointerup', dragEnd); window.removeEventListener('pointercancel', dragEnd);
+  window.removeEventListener('contextmenu', tappa, true);
   $('arrows').querySelectorAll('.live').forEach(x => x.remove());
   drag.el.classList.remove('dragging', 'blocked'); drag.others.forEach(o => o.el.classList.remove('dragging'));
   drag = null; document.body.classList.remove('noSel'); renderTokens();
@@ -451,27 +463,41 @@ function tokenDown(e) {
     const oe = $('tokens').querySelector('[data-id="' + o.id + '"]');
     return oe && { t: o, el: oe, fx: o.x, fy: o.y, left: parseFloat(oe.style.left), top: parseFloat(oe.style.top) };
   }).filter(Boolean);
-  drag = { id: t.id, el, sx: w.x, sy: w.y, left: parseFloat(el.style.left), top: parseFloat(el.style.top), moved: false, fx: t.x, fy: t.y, size: t.size || 1, color: tokColor(t), step: STEP(t), solo, others };
+  drag = { id: t.id, el, sx: w.x, sy: w.y, left: parseFloat(el.style.left), top: parseFloat(el.style.top), moved: false, fx: t.x, fy: t.y, size: t.size || 1, color: tokColor(t), step: STEP(t), solo, others, via: [] };
   if (others.some(o => (o.t.size || 1) >= 1)) drag.step = 1;
   window.addEventListener('pointermove', dragMove);
   window.addEventListener('pointerup', dragEnd);
   window.addEventListener('pointercancel', dragEnd);
+  clearTimeout(tappaT); window.addEventListener('contextmenu', tappa, true);
 }
+// percorso personalizzato (come in Roll20): mentre si trascina col tasto sinistro, ogni clic destro fissa una tappa
+// nella casella sotto la pedina; un altro clic destro sulla stessa casella la toglie. Al rilascio la pedina passa di lì
+function tappa(e) {
+  e.preventDefault(); e.stopPropagation();
+  if (!drag || !drag.moved) return;
+  const c = drag.cur || [drag.fx, drag.fy], v = drag.via, last = v[v.length - 1];
+  if (last && last[0] === c[0] && last[1] === c[1]) v.pop();
+  else if (!(c[0] === drag.fx && c[1] === drag.fy && !v.length) && v.length < 20) v.push(c);
+  dragMove(drag.lastE);
+}
+let tappaT = 0;
+const BAD = (x, y, sz) => onProp(x, y, sz) || !areaClear(x, y, sz);
 function dragMove(e) {
-  if (!drag) return;
+  if (!drag || !e) return;
+  drag.lastE = e;
   if (e.pointerType === 'mouse' && (e.buttons & 1) === 0) return dragEnd();
   const p = toWorld(e), dx = p.x - drag.sx, dy = p.y - drag.sy;
   if (!drag.moved) { if ((Math.abs(dx) + Math.abs(dy)) * S.cam.z < 5) return; drag.moved = true; document.body.classList.add('noSel'); drag.el.classList.add('dragging'); drag.others.forEach(o => o.el.classList.add('dragging')); }
   drag.el.style.left = (drag.left + dx) + 'px'; drag.el.style.top = (drag.top + dy) + 'px';
   const [cx, cy] = snap(drag, dx, dy);
-  const ddx = cx - drag.fx, ddy = cy - drag.fy;
+  drag.cur = [cx, cy];
   // il resto del gruppo segue il dito esattamente come la pedina trascinata (al rilascio tutti cadono sulla stessa casella di scarto)
   drag.others.forEach(o => { o.el.style.left = (o.left + dx) + 'px'; o.el.style.top = (o.top + dy) + 'px'; });
   // per i giocatori: casella con un oggetto o nella nebbia = pedina e freccia rosse (al rilascio la pedina torna indietro)
-  const bad = (x, y, sz) => onProp(x, y, sz) || !areaClear(x, y, sz);
-  const blocked = !isGm() && (bad(cx, cy, drag.size) || drag.others.some(o => bad(o.t.x + ddx, o.t.y + ddy, o.t.size || 1)));
+  // anche le tappe devono essere libere
+  const blocked = !isGm() && [[cx, cy]].concat(drag.via).some(([x, y]) => BAD(x, y, drag.size) || drag.others.some(o => BAD(o.t.x + x - drag.fx, o.t.y + y - drag.fy, o.t.size || 1)));
   drag.el.classList.toggle('blocked', blocked);
-  drawArrow(drag.fx, drag.fy, cx, cy, drag.size, blocked ? '#e5534b' : drag.color);
+  drawArrow([[drag.fx, drag.fy]].concat(drag.via, [[cx, cy]]), drag.size, blocked ? '#e5534b' : drag.color);
 }
 // casella (o mezza casella per le minuscole) dove cade la pedina trascinata di dx, dy pixel
 function snap(d, dx, dy) {
@@ -481,6 +507,7 @@ function snap(d, dx, dy) {
 }
 async function dragEnd(e) {
   window.removeEventListener('pointermove', dragMove); window.removeEventListener('pointerup', dragEnd); window.removeEventListener('pointercancel', dragEnd);
+  tappaT = setTimeout(() => window.removeEventListener('contextmenu', tappa, true), 300);   // un clic destro appena dopo non apre il menu
   const d = drag; drag = null; document.body.classList.remove('noSel');
   $('arrows').querySelectorAll('.live').forEach(x => x.remove());
   if (!d) return;
@@ -489,39 +516,59 @@ async function dragEnd(e) {
   if (!d.moved) return renderTokens();
   const [x, y] = snap(d, parseFloat(d.el.style.left) - d.left, parseFloat(d.el.style.top) - d.top);
   const t = S.tokens.find(k => k.id === d.id);
+  const via = d.via.filter(([vx, vy]) => vx !== x || vy !== y);     // una tappa sulla casella d'arrivo non serve
   if (t && !isGm()) {
-    const ddx = x - d.fx, ddy = y - d.fy, all = [{ x, y, sz: t.size || 1 }].concat(d.others.map(o => ({ x: o.t.x + ddx, y: o.t.y + ddy, sz: o.t.size || 1 })));
+    const all = [];
+    via.concat([[x, y]]).forEach(([px, py]) => { const ddx = px - d.fx, ddy = py - d.fy; all.push({ x: px, y: py, sz: t.size || 1 }, ...d.others.map(o => ({ x: o.t.x + ddx, y: o.t.y + ddy, sz: o.t.size || 1 }))); });
     if (all.some(a => onProp(a.x, a.y, a.sz))) { renderTokens(); return toast('In quella casella c\'è un oggetto', true); }
     if (all.some(a => !areaClear(a.x, a.y, a.sz))) { renderTokens(); return toast('Lì c\'è la nebbia: non puoi andarci', true); }
   }
   if (t && isGm()) { const ddx = x - d.fx, ddy = y - d.fy; d.others.forEach(o => { const ot = S.tokens.find(k => k.id === o.t.id); if (ot) { ot.x += ddx; ot.y += ddy; } }); }
   if (t) { t.x = x; t.y = y; }
-  // chi trascina non vede camminare la pedina: è già dove l'ha lasciata
+  // chi trascina non vede camminare la pedina: è già dove l'ha lasciata (con un percorso invece lo percorre tutto)
   d.el.dataset.cx = x; d.el.dataset.cy = y;
   d.others.forEach(o => { o.el.dataset.cx = o.fx + x - d.fx; o.el.dataset.cy = o.fy + y - d.fy; });
   renderTokens();
+  if (via.length && t) {
+    walk2D(d.el, t, [d.fx, d.fy], [x, y], via);
+    d.others.forEach(o => walk2D(o.el, o.t, [o.fx, o.fy], [o.fx + x - d.fx, o.fy + y - d.fy], via.map(([vx, vy]) => [o.fx + vx - d.fx, o.fy + vy - d.fy])));
+  }
   // Firestore mostra subito la modifica qui e la invia agli altri; se viene rifiutata, torna indietro da sola
-  try { await moveTo(t || { id: d.id }, x, y, d.solo); }
+  try { await moveTo(t || { id: d.id }, x, y, d.solo, via); }
   catch (er) { toast(er.message || errMsg(er), true); }
 }
-// freccia di movimento (visibile solo a chi trascina). Regola 2024: ogni casella costa 1,5 m, anche in diagonale
-function drawArrow(fx, fy, tx, ty, size, color) {
+// freccia di movimento (visibile solo a chi trascina), anche spezzata nelle tappe del percorso: su ogni tappa un pallino
+// con i metri fatti fin lì, a metà dell'ultimo tratto il totale. Regola 2024: ogni casella costa 1,5 m, anche in diagonale
+const metri = m => m.toLocaleString('it-IT', { maximumFractionDigits: 1 });
+function drawArrow(pts, size, color) {
   const sv = $('arrows'); sv.querySelectorAll('.live').forEach(x => x.remove());
-  if (fx === tx && fy === ty) return;
-  const g = grid(), half = (size || 1) / 2;
-  const x1 = g.ox + (fx + half) * g.size, y1 = g.oy + (fy + half) * g.size;
-  let x2 = g.ox + (tx + half) * g.size, y2 = g.oy + (ty + half) * g.size;
-  const ang = Math.atan2(y2 - y1, x2 - x1); x2 -= Math.cos(ang) * half * g.size; y2 -= Math.sin(ang) * half * g.size;
-  const w = Math.max(3, g.size * .09), head = Math.max(12, g.size * .38);
+  const [fx, fy] = pts[0], [tx, ty] = pts[pts.length - 1];
+  if (pts.length === 2 && fx === tx && fy === ty) return;
+  const g = grid(), half = (size || 1) / 2, P = ([x, y]) => [g.ox + (x + half) * g.size, g.oy + (y + half) * g.size];
+  const w = Math.max(3, g.size * .09), head = Math.max(12, g.size * .38), fs = Math.max(13, g.size * .34);
   const grp = svgEl(sv, 'g', { class: 'live' });
+  const xy = pts.map(P), tot = [0];
+  for (let i = 1; i < pts.length; i++) tot.push(tot[i - 1] + Math.max(Math.abs(pts[i][0] - pts[i - 1][0]), Math.abs(pts[i][1] - pts[i - 1][1])) * 1.5);
+  // l'ultimo tratto si ferma al bordo della pedina, con la punta
+  let [x1, y1] = xy[xy.length - 2], [x2, y2] = xy[xy.length - 1];
+  if (x1 === x2 && y1 === y2 && xy.length > 2) [x1, y1] = xy[xy.length - 3];
+  const ang = Math.atan2(y2 - y1, x2 - x1); x2 -= Math.cos(ang) * half * g.size; y2 -= Math.sin(ang) * half * g.size;
   const ex = x2 - Math.cos(ang) * head * .9, ey = y2 - Math.sin(ang) * head * .9;
-  svgEl(grp, 'line', { x1, y1, x2: ex, y2: ey, stroke: '#000', 'stroke-width': w + 3, 'stroke-linecap': 'round', opacity: .55 });
-  svgEl(grp, 'line', { x1, y1, x2: ex, y2: ey, stroke: color, 'stroke-width': w, 'stroke-linecap': 'round', 'stroke-dasharray': (w * 3) + ' ' + (w * 1.6) });
+  const linea = xy.slice(0, -1).concat([[ex, ey]]).map(p => p.join(',')).join(' ');
+  svgEl(grp, 'polyline', { points: linea, fill: 'none', stroke: '#000', 'stroke-width': w + 3, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', opacity: .55 });
+  svgEl(grp, 'polyline', { points: linea, fill: 'none', stroke: color, 'stroke-width': w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-dasharray': (w * 3) + ' ' + (w * 1.6) });
   svgEl(grp, 'polygon', { points: [[x2, y2], [x2 - Math.cos(ang - .45) * head, y2 - Math.sin(ang - .45) * head], [x2 - Math.cos(ang + .45) * head, y2 - Math.sin(ang + .45) * head]].map(p => p.join(',')).join(' '), fill: color, stroke: '#000', 'stroke-width': 1.5 });
-  const label = (Math.max(Math.abs(tx - fx), Math.abs(ty - fy)) * 1.5).toLocaleString('it-IT', { maximumFractionDigits: 1 }) + ' m';
-  const fs = Math.max(13, g.size * .34), mx = (x1 + x2) / 2, my = (y1 + y2) / 2 - fs * .9, tw = label.length * fs * .58 + fs * .9;
-  svgEl(grp, 'rect', { x: mx - tw / 2, y: my - fs * .85, width: tw, height: fs * 1.45, rx: fs * .5, fill: 'rgba(15,12,8,.88)', stroke: color, 'stroke-width': 2 });
-  svgEl(grp, 'text', { x: mx, y: my + fs * .12, 'text-anchor': 'middle', 'dominant-baseline': 'middle', fill: '#fff', 'font-size': fs, 'font-weight': 700, 'font-family': 'Inter, sans-serif' }).textContent = label;
+  const testo = (x, y, s, f) => { svgEl(grp, 'text', { x, y: y + f * .06, 'text-anchor': 'middle', 'dominant-baseline': 'middle', fill: '#fff', 'font-size': f, 'font-weight': 700, 'font-family': 'Inter, sans-serif' }).textContent = s; };
+  // tappe: pallino con i metri percorsi fin lì
+  for (let i = 1; i < xy.length - 1; i++) {
+    const s = metri(tot[i]), f = fs * .8, r = Math.max(f * .95, s.length * f * .33);
+    svgEl(grp, 'circle', { cx: xy[i][0], cy: xy[i][1], r, fill: 'rgba(15,12,8,.9)', stroke: color, 'stroke-width': 2.5, class: 'tappa' });
+    testo(xy[i][0], xy[i][1], s, f);
+  }
+  const label = metri(tot[tot.length - 1]) + ' m';
+  const mx = (x1 + x2) / 2, my = (y1 + y2) / 2 - fs * .9, tw = label.length * fs * .58 + fs * .9;
+  svgEl(grp, 'rect', { x: mx - tw / 2, y: my - fs * .85, width: tw, height: fs * 1.45, rx: fs * .5, fill: 'rgba(15,12,8,.88)', stroke: color, 'stroke-width': 2, class: 'totale' });
+  testo(mx, my, label, fs);
 }
 
 /* ---------- elenco e scheda della pedina ---------- */

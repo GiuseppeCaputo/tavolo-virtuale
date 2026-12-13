@@ -57,6 +57,10 @@ export async function muovi(db, uid, data) {
   if (!idOk(d.id)) throw new Errore('invalid-argument', 'Pedina non valida');
   const x = d.x, y = d.y, half = v => Number.isInteger(v * 2);
   if (typeof x !== 'number' || typeof y !== 'number' || !half(x) || !half(y) || x < 0 || y < 0 || x > 2000 || y > 2000) throw new Errore('invalid-argument', 'Posizione non valida');
+  // percorso tracciato (tappe tra la partenza e l'arrivo): al massimo 20 caselle valide
+  const via = d.via === undefined ? [] : d.via;
+  if (!Array.isArray(via) || via.length > 20 || via.some(p => !Array.isArray(p) || p.length !== 2 || p.some(v => typeof v !== 'number' || !half(v) || v < 0 || v > 2000)))
+    throw new Errore('invalid-argument', 'Percorso non valido');
   const base = 'tables/' + d.tid;
   const tav = await db.doc(base).get(), active = tav.exists ? tav.data().active : '';
   if (!active) throw new Errore('failed-precondition', 'Il Master non ha ancora aperto il tavolo');
@@ -86,8 +90,9 @@ export async function muovi(db, uid, data) {
     const f = await db.doc(base + '/scenes/' + active + '/fog/main').get(), fog = f.exists ? f.data() : {};
     if (fog.mode === 'esplora' || fog.mode === 'memoria') fog.on = false;
     const rev = new Set(Array.isArray(fog.cells) ? fog.cells : []);
-    for (const m of list) {
-      const p0 = posOf(m.p), nx = p0.x + dx, ny = p0.y + dy, sz = m.p.size || 1;
+    // l'arrivo e ogni tappa, per tutte le pedine del gruppo
+    for (const [vx, vy] of via.concat([[x, y]])) for (const m of list) {
+      const p0 = posOf(m.p), nx = p0.x + vx - from.x, ny = p0.y + vy - from.y, sz = m.p.size || 1;
       if (nx < 0 || ny < 0 || nx + sz > cols || ny + sz > rows) throw new Errore('out-of-range', 'Fuori dalla mappa');
       if (onPropCells(pc, nx, ny, sz)) throw new Errore('failed-precondition', 'In quella casella c\'è un oggetto');
       if (fog.on && cellsOf(nx, ny, sz).some(k => !rev.has(k))) throw new Errore('failed-precondition', 'Lì c\'è la nebbia: non puoi andarci');
@@ -97,7 +102,9 @@ export async function muovi(db, uid, data) {
   const b = db.batch();
   for (const m of list) {
     const p0 = posOf(m.p), nx = p0.x + dx, ny = p0.y + dy;
-    b.update(db.doc(base + '/' + m.col + '/' + m.id), m.p.scene === '*' ? { ['pos.' + active]: { x: nx, y: ny } } : { x: nx, y: ny });
+    // il percorso (pp: partenza, tappe, arrivo) serve a chi guarda per farla camminare di lì; senza tappe resta vuoto
+    const pp = via.length ? [p0.x, p0.y].concat(...via.map(([vx, vy]) => [p0.x + vx - from.x, p0.y + vy - from.y]), [nx, ny]) : [];
+    b.update(db.doc(base + '/' + m.col + '/' + m.id), m.p.scene === '*' ? { ['pos.' + active]: { x: nx, y: ny } } : { x: nx, y: ny, pp });
   }
   await b.commit();
   return { x, y };

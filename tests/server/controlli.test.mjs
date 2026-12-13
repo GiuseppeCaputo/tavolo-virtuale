@@ -77,6 +77,13 @@ test('spostamenti dei giocatori', async () => {
   assert.deepEqual(await muovi(db, 'gm', { tid: 'T', id: 'orco', x: 3, y: 2 }), { x: 3, y: 2 });          // il Master può
   await muovi(db, 'p1', { tid: 'T', id: 'eroe', x: 4, y: 4 });
   assert.deepEqual(D['tables/T/tokens/eroe'].pos.S1, { x: 4, y: 4 }, 'pedina in tutte le scene: posizione per scena');
+  // percorso tracciato: le tappe restano sulla pedina (pp) per chi guarda; una tappa sulla cassa non va
+  await muovi(db, 'p1', { tid: 'T', id: 'marco', x: 4, y: 4, via: [[2, 4], [3, 5]] });
+  assert.deepEqual(D['tables/T/tokens/marco'].pp, [2, 3, 2, 4, 3, 5, 4, 4]);
+  await errore(() => muovi(db, 'p1', { tid: 'T', id: 'marco', x: 4, y: 3, via: [[3, 2]] }), 'failed-precondition');
+  await errore(() => muovi(db, 'p1', { tid: 'T', id: 'marco', x: 4, y: 3, via: [[3, 'x']] }), 'invalid-argument');
+  await muovi(db, 'p1', { tid: 'T', id: 'marco', x: 4, y: 3 });
+  assert.deepEqual(D['tables/T/tokens/marco'].pp, [], 'senza tappe il percorso si svuota');
 });
 
 test('gruppi e pedine minuscole', async () => {
