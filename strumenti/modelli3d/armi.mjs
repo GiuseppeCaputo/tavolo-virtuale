@@ -32,7 +32,18 @@ for (const [id, [file, len, presa]] of Object.entries(ARMI)) {
   const f = path.join(SRC, file + '.glb'); if (!fs.existsSync(f)) { console.log('manca', file); continue; }
   const doc = await io.read(f), root = doc.getRoot(), scene = root.listScenes()[0];
   const b = getBounds(scene), h = b.max[1] - b.min[1], k = len / h;
-  const cx = (b.min[0] + b.max[0]) / 2, cz = (b.min[2] + b.max[2]) / 2, gy = b.min[1] + h * presa;
+  const gy = b.min[1] + h * presa;
+  // l'asse dell'impugnatura: il centro dei vertici all'altezza della presa (non il centro del riquadro: nell'ascia la
+  // lama sporge da una parte e il manico finiva 10 cm fuori dalla mano)
+  const fetta = [];
+  for (const n of root.listNodes()) { const m = n.getMesh(); if (!m) continue; const W = n.getWorldMatrix();
+    for (const pr of m.listPrimitives()) { const a = pr.getAttribute('POSITION'), v = [];
+      for (let i = 0; i < a.getCount(); i++) { a.getElement(i, v);
+        const y = W[1] * v[0] + W[5] * v[1] + W[9] * v[2] + W[13];
+        if (Math.abs(y - gy) < h * .03) fetta.push([W[0] * v[0] + W[4] * v[1] + W[8] * v[2] + W[12], W[2] * v[0] + W[6] * v[1] + W[10] * v[2] + W[14]]); } } }
+  const mezzo = k2 => { const xs = fetta.map(q => q[k2]); return (Math.min(...xs) + Math.max(...xs)) / 2; };
+  const cx = fetta.length ? mezzo(0) : (b.min[0] + b.max[0]) / 2, cz = fetta.length ? mezzo(1) : (b.min[2] + b.max[2]) / 2;
+  console.log(id.padEnd(11), 'asse spostato di', ((cx - (b.min[0] + b.max[0]) / 2) * k * 100).toFixed(1), 'cm,', ((cz - (b.min[2] + b.max[2]) / 2) * k * 100).toFixed(1), 'cm');
   const wrap = doc.createNode(id).setScale([k, k, k]).setTranslation([-cx * k, -gy * k, -cz * k]);
   scene.listChildren().forEach(n => { scene.removeChild(n); wrap.addChild(n); });
   scene.addChild(wrap);
