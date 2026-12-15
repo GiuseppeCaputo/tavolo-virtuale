@@ -4,7 +4,7 @@
 // clic su una pedina per selezionarla, clic su una porta per aprirla o chiuderla. Tieni premuto: ping.
 // La libreria three.js si scarica dal web solo quando si apre la vista 3D.
 import { ic, iconPaths } from '../icone.js';
-import { $, vp, S, isGm, grid, on, emit, select, toast, esc, initials, hooks } from './stato.js';
+import { $, vp, S, tid, isGm, grid, on, emit, select, toast, esc, initials, hooks } from './stato.js';
 import { v3, k3, WALL_H, WALL_T, EYE, cnv, stoneSet, buildProp, liftOf } from './modelli3d.js';
 import { wallPiece, wallBlock, doorPanel, pillar, pesoStile, stileMuro, stilePorta, tickPulse, ORGANICI } from './muristili.js';
 const FORMA_PIENA = st => !['palizzata', 'grata', 'muretto', 'staccionata', 'roccia', 'graticcio'].includes(st);
@@ -151,7 +151,7 @@ function init3D(T) {
     const dx = e.clientX - dragL.x, dy = e.clientY - dragL.y;
     if (Math.hypot(e.clientX - dragL.sx, e.clientY - dragL.sy) > 6) cancelHold3D();
     if (Math.abs(dx) + Math.abs(dy) > 3) dragL.moved = true;
-    v3.yaw -= dx * 0.005; v3.pitch = Math.max(-1.3, Math.min(1.3, v3.pitch - dy * 0.005));
+    v3.yaw -= dx * 0.005; v3.pitch = v3.alto ? Math.max(-1.45, Math.min(-.3, v3.pitch - dy * 0.005)) : Math.max(-1.3, Math.min(1.3, v3.pitch - dy * 0.005));
     dragL.x = e.clientX; dragL.y = e.clientY;
   });
   cv.addEventListener('pointerup', e => {
@@ -169,18 +169,23 @@ function init3D(T) {
   cv.addEventListener('wheel', e => {
     e.preventDefault(); if (B() && B().wheel(e)) return;
     if (!v3.viewer && v3.free) dolly(e.deltaY > 0 ? -1 : 1);        // telecamera libera: si avvicina davvero, fino al pavimento
+    else if (v3.alto) v3.orb = Math.max(ORB_MIN, Math.min(ORB_MAX, v3.orb * (e.deltaY > 0 ? 1.12 : 1 / 1.12)));   // dall'alto: più vicino o lontano
     else v3.fov = Math.max(35, Math.min(95, v3.fov + (e.deltaY > 0 ? 4 : -4)));
   }, { passive: false });
   // pizzico con due dita (camera.js): dita che si allontanano = zoom avanti
   hooks.zoom3d = f => {
     if (!v3.viewer && v3.free) dolly(Math.log(f) * 6);
+    else if (v3.alto) v3.orb = Math.max(ORB_MIN, Math.min(ORB_MAX, v3.orb / f));
     else v3.fov = Math.max(35, Math.min(95, v3.fov / f));
   };
   hooks.cancel3dLook = () => { cancelHold3D(); dragL = null; };
   window.addEventListener('keydown', e => { if (v3.on && !e.target.closest('input,textarea,select,[contenteditable]')) v3.keys[e.key.toLowerCase()] = true; });
   window.addEventListener('keyup', e => { v3.keys[e.key.toLowerCase()] = false; });
   new ResizeObserver(() => { if (v3.on) resize3D(); }).observe(vp);
-  $('viewSel').onchange = e => { v3.viewer = e.target.value; resetViewer(false); e.target.blur(); };
+  $('viewSel').onchange = e => {
+    const v = e.target.value, alto = v.startsWith('alto:');
+    v3.viewer = alto ? v.slice(5) : v; v3.alto = alto; salvaModo(); resetViewer(false); e.target.blur();
+  };
 }
 function resize3D() {
   const w = vp.clientWidth, h = vp.clientHeight;
@@ -369,7 +374,7 @@ function syncTokens() {
   const T = v3.T, g = grid(), k = k3();
   const ids = new Set();
   S.tokens.forEach(t => {
-    if (t.id === v3.viewer) return;                 // la mia pedina non la vedo: sono io
+    if (t.id === v3.viewer && !v3.alto) return;     // in prima persona la mia pedina non la vedo: sono io
     ids.add(t.id);
     let s = v3.standees[t.id];
     // il nome non c'è: cambiando i PF di un mostro, per un attimo il nome (dati riservati) può mancare, e ricreare il
@@ -443,27 +448,37 @@ function syncTokens() {
 /* ---------- chi guarda ---------- */
 function viewerOptions() {
   const sel = $('viewSel'), mine = S.tokens.filter(t => isGm() || t.owner === S.user.uid);
-  const opts = (isGm() ? [['', 'Telecamera libera']] : []).concat(mine.map(t => [t.id, t.name]));
+  // giocatori: ogni pedina dall'alto (la telecamera gira attorno alla pedina) o in prima persona
+  const opts = (isGm() ? [['', 'Telecamera libera']].concat(mine.map(t => [t.id, t.name])) : mine.flatMap(t => [['alto:' + t.id, t.name + ' · dall\'alto'], [t.id, t.name + ' · prima persona']]));
   const key = JSON.stringify(opts);
   if (sel.dataset.k !== key) {
     sel.dataset.k = key;
     sel.innerHTML = opts.map(o => '<option value="' + o[0] + '">' + esc(o[1]) + '</option>').join('');
   }
   if (!isGm() && !opts.length) sel.innerHTML = '<option value="">Telecamera libera</option>';
-  sel.value = v3.viewer;
+  sel.value = (v3.alto ? 'alto:' : '') + v3.viewer;
 }
+// visuale scelta dal giocatore (dall'alto o prima persona), ricordata in questo browser
+const MODO_KEY = 'tv_vista3d_' + tid;
+function salvaModo() { try { localStorage.setItem(MODO_KEY, v3.alto ? 'alto' : 'prima'); } catch (e) { /* niente */ } }
+function modoSalvato() { try { return localStorage.getItem(MODO_KEY) !== 'prima'; } catch (e) { return true; } }
 function resetViewer(first) {
   if (first) {
     const own = S.tokens.find(t => t.owner === S.user.uid);
     v3.viewer = isGm() ? '' : (own ? own.id : '');        // il Master parte dalla telecamera libera
+    v3.alto = !isGm() && modoSalvato();                   // il giocatore dall'alto, se non ha scelto la prima persona
   }
   const t = S.tokens.find(x => x.id === v3.viewer);
   if (!t) {
-    v3.viewer = '';
+    v3.viewer = ''; v3.alto = false;
     const m = S.board, k = k3(), c = first && camSaved()[S.scene];
     if (c) { v3.free = { x: c.x, y: c.y, z: c.z }; v3.yaw = c.yaw; v3.pitch = c.pitch; if (c.fov) v3.fov = c.fov; }
     else { v3.free = { x: m.w * k / 2, y: 10, z: m.h * k * 0.95 }; v3.yaw = 0; v3.pitch = -0.5; }
-  } else v3.camPos = null;
+  } else {
+    v3.camPos = null;
+    if (v3.alto) { v3.pitch = Math.min(-.3, Math.max(-1.45, v3.pitch < -.3 ? v3.pitch : -.9)); if (!v3.orb) v3.orb = 9; }
+    else if (v3.pitch < -.6) v3.pitch = -.15;            // tornando in prima persona si guarda davanti
+  }
   viewerOptions();
   syncTokens();
 }
@@ -502,7 +517,10 @@ function loop3D(now) {
       if (!v3.camPos) v3.camPos = [tx, tz];
       v3.camPos[0] += (tx - v3.camPos[0]) * Math.min(1, dt * 6);     // scivola dolcemente alla nuova posizione
       v3.camPos[1] += (tz - v3.camPos[1]) * Math.min(1, dt * 6);
-      cam.position.set(v3.camPos[0], eye, v3.camPos[1]);
+      if (v3.alto) {                                // dall'alto: gira attorno alla pedina, a distanza v3.orb, guardandola
+        const cp = Math.cos(v3.pitch), d = v3.orb || 9, hy = 1.1 * Math.max(1, t.size || 1);
+        cam.position.set(v3.camPos[0] + Math.sin(v3.yaw) * cp * d, hy - Math.sin(v3.pitch) * d, v3.camPos[1] + Math.cos(v3.yaw) * cp * d);
+      } else cam.position.set(v3.camPos[0], eye, v3.camPos[1]);
     }
   } else if (v3.free) {
     const sp = (kk['shift'] ? 16 : 7) * dt, f = v3.free;
@@ -599,7 +617,7 @@ function click3D(e) {
     }
   }
   // guardando da una pedina la porta va toccata da vicino; con la telecamera libera (Master) a qualsiasi distanza
-  if (!hit || (v3.viewer && hit.distance > 12)) return moveClick3D(e);
+  if (!hit || (v3.viewer && hit.distance > (v3.alto ? v3.orb + 8 : 12))) return moveClick3D(e);
   const w = (S.walls || []).find(x => x.id === hit.object.userData.wallId);
   if (!w) return;
   toggleDoor(w);           // solo il Master: per i giocatori mostra l'avviso
@@ -1188,7 +1206,7 @@ on('scena', () => {
 // con gli occhi di una creatura 3D: quando si gira la visuale, la creatura si gira per tutti (campo fy della pedina,
 // al massimo ~3 scritture al secondo mentre si gira, più una finale quando ci si ferma)
 function sguardo() {
-  if (!v3.viewer) return;
+  if (!v3.viewer || v3.alto) return;                    // dall'alto girare la visuale non gira la pedina
   const t = S.tokens.find(x => x.id === v3.viewer);
   if (!t || !modelloDi(t)) return;
   const fy = Math.atan2(Math.sin(v3.yaw), Math.cos(v3.yaw)), now = performance.now();
@@ -1208,6 +1226,7 @@ v3.posDi = id => {
 // telecamera libera (Master): scivola fino ad avere la pedina al centro, con la stessa altezza e inclinazione
 // (selezione con un clic, dalla finestra del combattimento, o quando passa il turno)
 let fuoco = 0;
+const ORB_MIN = 3.5, ORB_MAX = 20;                      // dall'alto (giocatori): distanza minima e massima dalla pedina
 hooks.focus3D = id => {
   if (!v3.on || v3.viewer || !v3.free) return;
   const s = v3.standees[id], p = (s && s.pos) || v3.posDi(id); if (!p) return;

@@ -7,10 +7,15 @@
 import { S, hooks, isGm } from './stato.js';
 import { v3, k3 } from './modelli3d.js';
 import { level, sources, tokHidden, PROP_LUCE } from './luci.js';
+import { exploring } from './nebbia.js';
 
 const POOL = 5, SHADOWS = 2;                       // luci vere al massimo (le più vicine alla telecamera), di cui con ombra
 const phone = () => matchMedia('(pointer: coarse)').matches;
-const baseOf = lv => lv === 'luminosa' ? 1 : lv === 'fioca' ? .38 : (isGm() ? .3 : 0);
+// luce di fondo: al buio i giocatori vedono solo ciò che le luci illuminano. Con la nebbia «Esplorazione» o «Memoria»
+// resta un filo di luce (il «ricordo»): le zone già esplorate e ora fuori vista si intravedono in penombra, come in 2D.
+// Quelle mai viste restano nere comunque (pavimento coperto, muri e oggetti non disegnati), le creature fuori vista nascoste.
+const RICORDO = .3;
+const baseOf = lv => lv === 'luminosa' ? 1 : lv === 'fioca' ? .38 : (isGm() ? .3 : exploring() ? RICORDO : 0);
 // altezza della fiamma sopra il pavimento (metri), per oggetto
 const ALTEZZA = { candela: .3, candela_2: .3, candela_3: .3, candeliere: .35, candeliere_a_tre_bracci: .6, candelabro: 1.5, lanterna: 1.1,
   torcia: 1.9, lampadario: 2.6, lampadario_grande: 2.6, focolare: .9, fuoco_col_treppiede: 1, braciere: 1.45 };
@@ -67,6 +72,8 @@ export function applyLights3D(force) {
     mesh.userData = { W, H }; v3.darkMesh = mesh; v3.scene.add(mesh);
   }
   v3.darkMesh.visible = dark;
+  // col ricordo il velo scuro sul pavimento è un po' più leggero, così le stanze esplorate si leggono anche dall'alto
+  v3.darkMesh.material.opacity = !isGm() && exploring() ? .82 : 1;
   if (dark && v3.lightTexDirty) { v3.darkMesh.material.map.needsUpdate = true; v3.lightTexDirty = false; }
   // luci vere sulle sorgenti più vicine alla telecamera
   if (dark && !v3.pts.length) makePool();

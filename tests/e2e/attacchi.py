@@ -126,7 +126,10 @@ with sync_playwright() as p:
     # 7) il giocatore in 3D (guarda con la sua pedina): vede l'attacco che lo colpisce (schermo rosso e numeri)
     #    e quello che fa lui (il goblin reagisce, numeri sopra il goblin); in mira il puntatore è un mirino
     B.click('#view3dBtn'); B.wait_for_timeout(3000)
-    print('giocatore guarda da:',B.evaluate("import('/js/gioco/modelli3d.js').then(m=>m.v3.viewer)"))
+    vis=B.evaluate("import('/js/gioco/modelli3d.js').then(m=>[m.v3.viewer,m.v3.alto,!!m.v3.standees.pg])"); print('giocatore: pedina, dall\'alto, la vede:',vis)
+    assert vis==['pg',True,True], 'di base dall\'alto, con la sua pedina visibile'
+    B.select_option('#viewSel','pg'); B.wait_for_timeout(1500)      # prima persona
+    assert B.evaluate("import('/js/gioco/modelli3d.js').then(m=>[m.v3.alto,!!m.v3.standees.pg])")==[False,False]
     B.evaluate("window.__fx=[]"); A.evaluate("window.__dado=10")
     mira(A,'orco',{'arma':'Ascia bipenne','bon':5,'dmg':'1d12+3','tipo':'taglienti'},'true'); A.evaluate("import('/js/gioco/stato.js').then(s=>s.hooks.mira('pg'))"); A.wait_for_timeout(1200)
     A.click('#attCarte [data-k=si]'); A.wait_for_timeout(1200); A.click('#attCarte [data-k=dan][data-v=uno]'); B.wait_for_timeout(3500)
