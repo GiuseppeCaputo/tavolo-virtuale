@@ -45,7 +45,7 @@ with sync_playwright() as p:
     # 3D: chi guarda vede la creatura passare per le tappe
     A.click('#view3dBtn'); A.wait_for_timeout(1500)
     A.evaluate("t=>import('/js/firebase.js').then(f=>f.updateDoc(f.doc(f.db,'tables',t,'tokens','sch'),{x:9,y:9,pp:[7,5,7,9,9,9]}))", tid); A.wait_for_timeout(300)
-    q=A.evaluate("import('/js/gioco/modelli3d.js').then(m=>{const s=m.v3.standees.sch; return [s.queue?s.queue.length:-1]})"); print('3D tappe in coda:',q); assert q[0]==1
+    q=A.evaluate("import('/js/gioco/modelli3d.js').then(m=>{const s=m.v3.standees.sch; return [s.queue?s.queue.length:-1]})"); print('3D tappe in coda (tappe che restano + casella finale):',q); assert q[0]==2
     A.wait_for_timeout(3500)
     q=A.evaluate("import('/js/gioco/modelli3d.js').then(m=>{const s=m.v3.standees.sch; return [s.queue?s.queue.length:-1, Math.hypot(s.pos[0]-s.target[0],s.pos[1]-s.target[1])]})"); print('3D dopo:',q); assert q[0]==0 and q[1]<.05
     # una mossa senza tappe svuota il percorso (GM: campo tolto)

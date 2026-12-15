@@ -14,7 +14,7 @@ import { onProp } from './oggetti.js';
 import { areaGeom, sendPing } from './disegni.js';
 import { fxOf, fxTile } from './effetti.js';
 import { fxParticles, fxTick3d, softEdgeTex, fxFloorMat } from './fx3d.js';
-import { animOn } from './animazioni.js';
+import { animOn, durataPasso } from './animazioni.js';
 import { stepField } from './percorso.js';
 import { initLights3D, applyLights3D, flickerLights3D } from './luci3d.js';
 import { tickFlames } from './fiamme3d.js';
@@ -427,7 +427,14 @@ function syncTokens() {
     s.target = W(t.x, t.y);
     if (!s.pos) s.pos = s.target.slice();
     // spostata con un percorso tracciato in 2D: cammina per le tappe (s.queue) invece di tagliare dritto
-    if (s.cell && (s.cell[0] !== t.x || s.cell[1] !== t.y)) { const v = viaDi(t, s.cell); s.queue = v.length ? v.map(([x, y]) => W(x, y)) : null; }
+    // a passo costante (come il 2D, animazioni.js durataPasso): stessa durata per tutto il tragitto, tappe comprese
+    if (s.cell && (s.cell[0] !== t.x || s.cell[1] !== t.y)) {
+      s.queue = viaDi(t, s.cell).map(([x, y]) => W(x, y)).concat([s.target]);
+      let L = 0, p0 = s.pos; s.queue.forEach(p => { L += Math.hypot(p[0] - p0[0], p[1] - p0[1]); p0 = p; });
+      const cas = L / (g.size * k3());                       // caselle da percorrere
+      if (cas > 60) { s.pos = s.target.slice(); s.queue = null; s.vel = 0; }   // salto enorme (altra stanza, teletrasporto)
+      else s.vel = L / (durataPasso(cas) / 1000);            // metri al secondo
+    }
     s.cell = [t.x, t.y];
     s.down = isDown(t);
     // colpita: sussulta (se è dentro un attacco in scena, la reazione la fa l'attacco al momento dell'impatto)
@@ -539,20 +546,26 @@ function loop3D(now) {
   // sagome: scivolano verso la nuova casella e si girano verso chi guarda
   Object.values(v3.standees).forEach(s => {
     let tg = s.drag || s.target;                  // trascinata dal Master: segue il puntatore
-    if (!s.drag && s.queue && s.queue.length) {   // tappe di un percorso: ci va a passo costante, una dopo l'altra
+    if (!s.drag && s.queue && s.queue.length) {   // in cammino: passo costante (s.vel), una tappa dopo l'altra, fino alla casella
       tg = s.queue[0];
-      const ex = tg[0] - s.pos[0], ez = tg[1] - s.pos[1], d = Math.hypot(ex, ez), step = dt * 3 * grid().size * k3();   // 3 caselle al secondo
-      if (d <= step) { s.pos[0] = tg[0]; s.pos[1] = tg[1]; s.queue.shift(); } else { s.pos[0] += ex / d * step; s.pos[1] += ez / d * step; }
-    } else {
-      s.pos[0] += (tg[0] - s.pos[0]) * Math.min(1, dt * (s.drag ? 14 : 5));
-      s.pos[1] += (tg[1] - s.pos[1]) * Math.min(1, dt * (s.drag ? 14 : 5));
-    }
+      let step = dt * (s.vel || 3 * grid().size * k3());
+      while (step > 0 && s.queue.length) {          // un fotogramma lungo può superare una tappa: si prosegue sulla successiva
+        const q = s.queue[0], ex = q[0] - s.pos[0], ez = q[1] - s.pos[1], d = Math.hypot(ex, ez);
+        if (d <= step) { s.pos[0] = q[0]; s.pos[1] = q[1]; s.queue.shift(); step -= d; } else { s.pos[0] += ex / d * step; s.pos[1] += ez / d * step; step = 0; }
+      }
+      if (s.queue.length) tg = s.queue[0];
+    } else if (s.drag) {
+      s.pos[0] += (tg[0] - s.pos[0]) * Math.min(1, dt * 14);
+      s.pos[1] += (tg[1] - s.pos[1]) * Math.min(1, dt * 14);
+    } else { s.pos[0] = tg[0]; s.pos[1] = tg[1]; }
     s.grp.position.set(s.pos[0], 0, s.pos[1]);
     // la telecamera libera del Master segue la pedina selezionata mentre cammina (non mentre la trascina lui)
     if (S.selected === s.id && v3.free && !v3.viewer && !s.drag && s.prevPos) { v3.free.x += s.pos[0] - s.prevPos[0]; v3.free.z += s.pos[1] - s.prevPos[1]; }
     s.prevPos = s.pos.slice();
     if (s.cr) {                                   // creatura 3D: cammina verso la casella, a terra a 0 PF
       const dx = tg[0] - s.pos[0], dz = tg[1] - s.pos[1];
+      // gambe al passo: se lo spostamento è lunghissimo (più svelto del solito) anche la camminata accelera
+      if (s.cr.act.Walk) s.cr.act.Walk.timeScale = s.vel ? Math.max(1, Math.min(2.5, s.vel / (3 * grid().size * k3()))) : 1;
       tickCreatura(s.cr, dt, dx * dx + dz * dz > .0016, [dx, dz], s.down && !(tieni[s.id] > performance.now()), Math.atan2(cam.position.x - s.pos[0], cam.position.z - s.pos[1]),
         !!(S.combatToks && S.combatToks.has(s.id)));   // nell'ordine di iniziativa: in guardia
     }

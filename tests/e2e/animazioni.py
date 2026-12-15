@@ -45,8 +45,10 @@ with sync_playwright() as p:
     tok=A.locator('#tokens .token:has-text("Orco")').bounding_box(); tx,ty=scr(A,ox+6.5*gs,oy+2.5*gs)
     A.mouse.move(tok['x']+tok['width']/2,tok['y']+tok['height']/2); A.mouse.down(); A.mouse.move(tx,ty,steps=8); A.mouse.up(); A.wait_for_timeout(150)
     wa=walk(A,'Orco'); B.wait_for_timeout(200); wb=walk(B,'Orco')
-    print('Master (che trascina):',wa,'| giocatore:',wb); assert wa==[] and len(wb)==3 and wb[0].startswith('translate(-') and wb[0].endswith(', 0px)')
-    assert wb[-1]=='none' and ', 0px)' in wb[1]          # dritta: nessuno spostamento in verticale
+    print('Master (che trascina):',wa,'| giocatore:',wb); assert wa==[] and len(wb)==2 and wb[0].startswith('translate(-') and wb[0].endswith(', 0px)')
+    assert wb[-1]=='none'                                 # dritta e a passo costante: da dov'era a dove va, nient'altro
+    tim=B.evaluate("(i)=>{const e=[...document.querySelectorAll('#tokens .token')].find(e=>e.dataset.id===i);const a=e.getAnimations()[0];return a?[a.effect.getTiming().easing,a.effect.getTiming().duration]:null}",tid_of('Orco'))
+    print('passo:',tim); assert tim and tim[0]=='linear'
     B.wait_for_timeout(1000)
     pos=A.evaluate("import('/js/gioco/stato.js').then(s=>{const t=s.S.tokens.find(t=>t.name==='Orco');return [t.x,t.y]})"); print('arrivato:',pos); assert pos==[6,2]
     # barra dello zoom (Master): + avvicina, − allontana, il cursore va dove si vuole

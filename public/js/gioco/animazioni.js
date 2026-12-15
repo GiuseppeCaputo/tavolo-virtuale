@@ -65,29 +65,23 @@ on('scena', () => {
 // In linea retta dal punto di partenza a quello d'arrivo (niente percorsi: in 2D si capisce meglio così).
 // el: elemento della pedina, già messo nella casella nuova; from/to: caselle. Ritorna true se ha animato.
 // via = tappe del percorso tracciato (vedi pedine.js): la pedina passa da una all'altra
+// Passo delle pedine, uguale in 2D e in 3D (vista3d.js): costante, 3 caselle al secondo; uno spostamento lunghissimo
+// non dura più di 8 secondi (va più svelto). Così chi guarda in 2D e chi guarda in 3D vede arrivare la pedina insieme.
+export const PASSO_MS = 1000 / 3, MAX_PASSO = 8000;
+export const durataPasso = caselle => Math.min(MAX_PASSO, Math.max(250, caselle * PASSO_MS));
 export function walk2D(el, t, from, to, via) {
   el.getAnimations().forEach(a => a.cancel());
   if (!animOn()) return false;
   // da dove arriva non si vede (nebbia): niente animazione, non si rivela da dove viene
   if (!areaVisible(from[0], from[1], t.size || 1)) return false;
   const g = grid(), tr = (p, k) => `translate(${(p[0] - to[0]) * g.size}px,${(p[1] - to[1]) * g.size}px)` + (k ? ' scale(1.06)' : '');
-  let a;
   el.classList.add('walking');
-  if (via && via.length) {
-    // a velocità costante lungo i tratti: le tappe arrivano quando tocca a loro
-    const pts = [from].concat(via, [to]), len = [0];
-    for (let i = 1; i < pts.length; i++) len.push(len[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
-    const L = len[len.length - 1] || 1;
-    a = el.animate(pts.map((p, i) => ({ transform: i === pts.length - 1 ? 'none' : tr(p, i > 0 && i < pts.length - 1), offset: len[i] / L })),
-      { duration: Math.max(400, Math.min(4000, 160 * L)), easing: 'linear' });
-  } else {
-    const cells = Math.hypot(to[0] - from[0], to[1] - from[1]);
-    const dur = Math.max(200, Math.min(700, 140 + cells * 70));
-    a = el.animate([
-      { transform: tr(from) },
-      { transform: `translate(${(from[0] - to[0]) * g.size * .5}px,${(from[1] - to[1]) * g.size * .5}px) scale(1.06)`, offset: .5 },
-      { transform: 'none' }], { duration: dur, easing: 'ease-in-out' });
-  }
+  // a passo costante lungo i tratti (in linea retta: un tratto solo); le tappe arrivano quando tocca a loro
+  const pts = [from].concat(via || [], [to]), len = [0];
+  for (let i = 1; i < pts.length; i++) len.push(len[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  const L = len[len.length - 1] || 1;
+  const a = el.animate(pts.map((p, i) => ({ transform: i === pts.length - 1 ? 'none' : tr(p, i > 0), offset: len[i] / L })),
+    { duration: durataPasso(L), easing: 'linear' });
   const end = () => el.classList.remove('walking');
   a.onfinish = end; a.oncancel = end;
   return true;
