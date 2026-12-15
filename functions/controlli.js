@@ -159,7 +159,7 @@ export async function attacca(db, uid, data, rnd) {
   if (gm) tiro.secret = true;
   const rr = db.collection(base + '/' + (gm ? 'gmRolls' : 'rolls')).doc();
   await rr.set(tiro);
-  const att = { da: d.da, a: d.a, by: uid, gm, scene: active, arma, kind, tipo, dmg, stato: 'attesa', ts, roll: rr.id };
+  const att = { da: d.da, a: d.a, by: uid, gm, scene: active, arma, kind, tipo, dmg, adv, stato: 'attesa', ts, roll: rr.id };
   // l'attacco lo leggono tutti (per vederlo in scena): il tiro segreto del Master resta solo in gmRolls
   const num = { bon, d20, tot: r.total, crit: r.crit };
   const ra = db.collection(base + '/attacchi').doc();

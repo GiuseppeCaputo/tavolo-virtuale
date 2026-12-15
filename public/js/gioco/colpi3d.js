@@ -4,9 +4,15 @@
 // dorato, stella, scossa della visuale e reazione forte. Lo vedono tutti allo stesso modo (attacchi.js decide quando).
 import { v3 } from './modelli3d.js';
 import { azione } from './creature3d.js';
+import { iconPaths } from '../icone.js';
 
 // puntatore a forma di spada (punta in alto a sinistra) mentre si sceglie il bersaglio: lo usa anche attacchi.js
-export const SPADA_CUR = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath d='M2 2 L7 3 L22 18 L18 22 L3 7 Z' fill='%23eef0f2' stroke='%23111' stroke-width='1.3'/%3E%3Cpath d='M16 26 L26 16' stroke='%23111' stroke-width='5' stroke-linecap='round'/%3E%3Cpath d='M16 26 L26 16' stroke='%23d4a24c' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M22 22 L28 28' stroke='%23111' stroke-width='4.5' stroke-linecap='round'/%3E%3Cpath d='M22 22 L28 28' stroke='%237a5533' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E\") 2 2, crosshair";
+export const SPADA_CUR = (() => {
+  // l'icona «mischia» del gioco (stesso stile delle altre), oro con il bordo scuro; la punta in alto a destra
+  const d = iconPaths('mischia').map(x => '<path d="' + x + '"/>').join('');
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 512 512"><g fill="#e2b35a" stroke="#1b1408" stroke-width="30" paint-order="stroke" stroke-linejoin="round">' + d + '</g></svg>';
+  return 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '") 30 2, crosshair';
+})();
 const CLIP = { fendente: ['AttFendente', .58], affondo: ['AttAffondo', .5], arco: ['AttArco', .55], pugni: ['AttPugni', .35] };
 const now = () => performance.now();
 const wait = ms => new Promise(r => setTimeout(r, ms));

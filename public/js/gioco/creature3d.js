@@ -123,7 +123,9 @@ function loadFile(T, file) {
   const url = /^(https:|data:)/.test(file) ? file : 'modelli/creature/' + file + '.glb?v=' + (VER[file] || 1);
   if (!cache[file]) cache[file] = loaderGltf().then(({ l }) => l.loadAsync(url)).then(async g => {
     if (url === file) await prestaAnimazioni(T, g);   // modello di un personaggio: le animazioni che mancano
-    g.scene.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = true; } });
+    // niente ombre delle creature: le ombre delle luci si rifanno solo quando cambiano muri e oggetti (luci3d.js), e una
+    // creatura che si muove lascerebbe la sua ombra ferma sul muro
+    g.scene.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = false; } });
     // misura in piedi (prima posa di Idle): altezza, larghezza e profondità
     const mix = new T.AnimationMixer(g.scene), idle = g.animations.find(a => a.name === 'Idle');
     if (idle) { mix.clipAction(idle).play(); mix.update(0); }
@@ -243,7 +245,7 @@ const nomeOsso = n => String(n).replace(/^mixamorig:?/, '').toLowerCase().replac
 const armiCache = {};
 function loadArma(file) {
   if (!armiCache[file]) armiCache[file] = loaderGltf().then(({ l }) => l.loadAsync('modelli/armi/' + file + '.glb?v=' + (VER[file] || 1))).then(g => {
-    g.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+    g.scene.traverse(o => { if (o.isMesh) { o.castShadow = false; o.frustumCulled = false; } });
     return g.scene;
   });
   return armiCache[file];

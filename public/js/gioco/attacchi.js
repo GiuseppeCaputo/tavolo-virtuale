@@ -11,7 +11,7 @@ import { ic } from '../icone.js';
 import { db, doc, collection, onSnapshot, query, orderBy, limit, updateDoc, writeBatch, getDoc, chiama } from '../firebase.js';
 import { $, S, tid, isGm, toast, errMsg, esc, hooks } from './stato.js';
 import { v3 } from './modelli3d.js';
-import { attacco3D, mira3D, giraContro } from './colpi3d.js';
+import { attacco3D, mira3D, giraContro, SPADA_CUR } from './colpi3d.js';
 import { sheetRef, fill } from './scheda.js';
 import { acValue } from './regole.js';
 import { findMon, loadBest } from './bestiario.js';
@@ -80,6 +80,7 @@ hooks.mira = id => {
   return true;
 };
 hooks.attacca = (da, info, forza) => avviaAttacco(da, info, forza);
+document.body.style.setProperty('--curMira', SPADA_CUR);      // puntatore della mira (gioco.css)
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && A.mira) { e.stopPropagation(); fineMira(); } }, true);
 
 /* ---------- 2. ascolto ---------- */
@@ -129,7 +130,7 @@ function render() {
     if (f) return cartaDanni(a, f, mod);
     return '<div class="attCarta" data-id="' + a.id + '"><div class="attT">' + ic('armi') + ' ' + esc(nome(a.da)) + ' attacca ' + esc(nome(a.a)) + '</div>' +
       '<div class="attR">' + esc(a.arma) + ': ' + (r ? '🎲 <b>' + esc(r.d20) + '</b> ' + (r.bon < 0 ? '− ' + Math.abs(r.bon) : '+ ' + r.bon) + ' = <b class="attTot">' + esc(r.tot) + '</b>' : '…') +
-        (ca ? ' contro CA ' + ca : '') + (cri ? ' <span class="attCri">· 20 naturale!</span>' : uno ? ' <span class="small">· 1 naturale</span>' : '') + '</div>' +
+        (ca ? ' contro CA ' + ca : '') + (a.adv ? ' <span class="small">· ' + (a.adv > 0 ? 'vantaggio' : 'svantaggio') + '</span>' : '') + (cri ? ' <span class="attCri">· 20 naturale!</span>' : uno ? ' <span class="small">· 1 naturale</span>' : '') + '</div>' +
       (a.dmg ? '<div class="small muted">Danni: ' + esc(cri ? raddoppia(a.dmg) : a.dmg) + (a.tipo ? ' ' + esc(a.tipo) : '') + '</div>' : '') +
       '<div class="attB"><button class="btn small ok' + (sug === 'si' ? ' sug' : '') + '" data-k="si">' + (cri ? 'Critico' : 'Colpito') + '</button>' +
         '<button class="btn small no' + (sug === 'no' ? ' sug' : '') + '" data-k="no">Mancato</button>' +

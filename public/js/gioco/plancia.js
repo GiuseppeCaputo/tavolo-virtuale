@@ -16,7 +16,7 @@ import { armaDaNomi } from './creature3d.js';
 import { setArmaAuto, setModelloPg } from './pedine.js';
 
 const box = $('plancia');
-const P = { id: null, key: '', ref: null, unsub: null, s: null, pers: false, menu: null, ctx: null, bg: {}, drag: null };
+const P = { id: null, key: '', ref: null, unsub: null, s: null, pers: false, menu: null, ctx: null, bg: {}, drag: null, adv: 0 };
 const num = v => { const n = Math.round(Number(v)); return Number.isFinite(n) ? n : 0; };
 const OPEN_KEY = 'tv_plancia';
 const isOpen = () => { try { return localStorage.getItem(OPEN_KEY) === '1'; } catch (e) { return false; } };
@@ -183,22 +183,25 @@ async function cast(i, k) {
   if (sp.conc) s.conc = sp.n;
   save({ 'spell.list': s.spell.list, 'spell.slots': s.spell.slots, 'spell.pact': s.spell.pact, conc: s.conc || '' });
   P.menu = { kind: 'dmg', i, lv: o.lv || num(sp.lv) }; draw();
-  if (sp.kind === 'atk' && s.spell.ab) await roll(R.d20(R.spellAtk(s), 0, exh(t)), (sp.n || 'Incantesimo') + ': attacco');
+  if (sp.kind === 'atk' && s.spell.ab) { const adv = P.adv || 0; P.adv = 0; draw(); await roll(R.d20(R.spellAtk(s), adv, exh(t)), (sp.n || 'Incantesimo') + ': attacco'); }
   else if (sp.kind === 'save' && s.spell.ab) toast((sp.n || 'Incantesimo') + ': TS su ' + (R.ABIL_NAME[sp.sab] || '?') + ', CD ' + R.spellDC(s));
   else toast((sp.n || 'Incantesimo') + ' lanciato');
 }
 function rollKey(key) {
-  const s = P.s, t = tok(), [k, a] = key.split(':'), x = exh(t);
+  const s = P.s, t = tok(), [k, a] = key.split(':'), x = exh(t), adv = P.adv || 0;
+  // il vantaggio scelto vale per un tiro di d20, poi si torna a «Normale»
+  if (adv && ['atk', 'sv', 'sk', 'ini'].includes(k)) { P.adv = 0; draw(); }
+  const piu = v => Math.max(-1, Math.min(1, v + adv));
   if (k === 'atk') {
     const w = s.atk[a]; if (!w) return;
     // in combattimento: si sceglie il bersaglio e l'attacco passa dal Master (attacchi.js); fuori, il tiro di sempre
-    if (t && hooks.attacca && hooks.attacca(t.id, { arma: String(w.n || 'Attacco').slice(0, 40), bon: R.atkBonus(s, w) - 2 * x, dmg: R.dmgFormula(s, w), tipo: w.type || '' })) return;
-    return roll(R.d20(R.atkBonus(s, w), 0, x), (w.n || 'Attacco') + ': colpire');
+    if (t && hooks.attacca && hooks.attacca(t.id, { arma: String(w.n || 'Attacco').slice(0, 40), bon: R.atkBonus(s, w) - 2 * x, adv, dmg: R.dmgFormula(s, w), tipo: w.type || '' })) return;
+    return roll(R.d20(R.atkBonus(s, w), adv, x), (w.n || 'Attacco') + ': colpire');
   }
   if (k === 'dmg') { const w = s.atk[a]; return w && roll(R.dmgFormula(s, w), (w.n || 'Attacco') + ': danni'); }
-  if (k === 'sv') return roll(R.d20(R.saveBonus(s, a), 0, x), 'TS ' + R.ABIL_NAME[a]);
-  if (k === 'sk') { const arm = a === 'furtivita' && stealthDis(s); return roll(R.d20(R.skillBonus(s, a), arm ? -1 : 0, x), (R.SKILLS.find(z => z[0] === a) || [])[1] + (arm ? ' (armatura)' : '')); }
-  if (k === 'ini') return roll(R.d20(R.initBonus(s), R.initAdv(s) ? 1 : 0, x), 'Iniziativa', t ? { ini: t.id } : undefined);
+  if (k === 'sv') return roll(R.d20(R.saveBonus(s, a), adv, x), 'TS ' + R.ABIL_NAME[a]);
+  if (k === 'sk') { const arm = a === 'furtivita' && stealthDis(s); return roll(R.d20(R.skillBonus(s, a), piu(arm ? -1 : 0), x), (R.SKILLS.find(z => z[0] === a) || [])[1] + (arm ? ' (armatura)' : '')); }
+  if (k === 'ini') return roll(R.d20(R.initBonus(s), piu(R.initAdv(s) ? 1 : 0), x), 'Iniziativa', t ? { ini: t.id } : undefined);
   if (k === 'sdmg') { const sp = s.spell.list[a], lv = Number(key.split(':')[2]) || num(sp.lv); return roll(spellFormula(sp, lv, false, s), (sp.n || 'Incantesimo') + (sp.heal ? ': cura' : ': danni')); }
 }
 function rest(long) {
@@ -296,6 +299,9 @@ function body(t, s) {
     return '<div class="plW"><span class="plH">' + lbl + '</span><b class="plWn">' + esc(w.n || 'Attacco') + '</b><div class="plWb"><button class="btn small" data-act="roll:atk:' + i + '">Colpire ' + R.fmt(R.atkBonus(s, w)) + '</button><button class="btn small" data-act="roll:dmg:' + i + '" title="' + esc(f) + '">' + esc(rng) + '</button></div></div>';
   };
   o += '<div class="plWs">' + wcard('Mischia', h.mel) + wcard('Distanza', h.rng) + '</div>';
+  // vantaggio / svantaggio per il prossimo tiro di d20 (attacco, tiro salvezza, prova, iniziativa); poi torna normale
+  o += '<div class="advSeg plAdv" role="group" aria-label="Prossimo tiro">' + [[1, 'Vantaggio'], [0, 'Normale'], [-1, 'Svantaggio']].map(([v, l]) =>
+    '<button class="' + (P.adv === v ? 'on' : '') + '" data-act="adv:' + v + '">' + l + '</button>').join('') + '</div>';
   // barra rapida
   o += '<div class="plHead"><span class="plH">Barra rapida</span><button class="plPersBtn" data-act="pers">Personalizza</button></div><div class="plQuick">' +
     (h.fav.map(k => [k, favInfo(k)]).filter(x => x[1]).map(([k, f]) => '<button class="plQ' + (f.hot ? ' hot' : '') + (f.rc || '') + (f.pips && !f.pips[0] ? ' spent' : '') + '" data-act="fav:' + k + '" title="' + esc(f.n + ' · ' + f.sub) + '" aria-label="' + esc(f.n + ' ' + f.sub) + '">' + (f.pic || svg(f.ic, 22)) +
@@ -511,6 +517,7 @@ if (box) {
     if (k === 'hp') return setHp(num((t || {}).hp) + Number(a));
     if (k === 'thp') { P.menu = P.menu && P.menu.kind === 'thp' ? null : { kind: 'thp' }; draw(); const n = box.querySelector('.plThpIn'); if (n) n.focus(); return; }
     if (k === 'thpOk') { const n = box.querySelector('.plThpIn'); s.thp = Math.max(0, num(n && n.value)); P.menu = null; save({ thp: s.thp }); return draw(); }
+    if (k === 'adv') { P.adv = Number(b.dataset.act.slice(4)) || 0; return draw(); }
     if (k === 'roll') { const key = b.dataset.act.slice(5); if (P.menu && P.menu.kind !== 'dmg') P.menu = null; draw(); return rollKey(key); }
     if (k === 'res') return useRes(Number(a));
     if (k === 'use') { P.menu = null; P.ctx = null; return useItem(Number(a)); }

@@ -167,10 +167,17 @@ export function statblockHTML(m, who, att) {
 
 // un solo gestore per tutti i pulsanti di tiro (anteprima del bestiario e scheda della pedina)
 let sheetSecret = true;                       // i tiri dei mostri partono segreti
+let sheetAdv = 0;                             // vantaggio (1) / svantaggio (-1) per il prossimo tiro di d20 della scheda
+const conAdv = f => sheetAdv && /^1d20/.test(f) ? (sheetAdv > 0 ? '2d20kh1' : '2d20kl1') + f.slice(4) : f;
+const advHTML = () => '<div class="advSeg mbAdv">' + [[1, 'Vantaggio'], [0, 'Normale'], [-1, 'Svantaggio']].map(([v, l]) =>
+  '<button type="button" data-madv="' + v + '"' + (sheetAdv === v ? ' class="on"' : '') + '>' + l + '</button>').join('') + '</div>';
+function usaAdv() { const a = sheetAdv; if (a) { sheetAdv = 0; const b = mbWin.querySelector('.mbAdv'); if (b) b.outerHTML = advHTML(); } return a; }
 let sheetTok = null;                          // pedina della scheda aperta
 document.addEventListener('click', e => {
   const at = e.target.closest && e.target.closest('#mbWin .sb .atkB');
-  if (at && isGm() && sheetTok && hooks.attacca) { try { hooks.attacca(sheetTok.id, JSON.parse(at.dataset.a), true); } catch (er) { /* niente */ } return; }
+  if (at && isGm() && sheetTok && hooks.attacca) { try { hooks.attacca(sheetTok.id, Object.assign(JSON.parse(at.dataset.a), { adv: usaAdv() }), true); } catch (er) { /* niente */ } return; }
+  const ma = e.target.closest && e.target.closest('#mbWin [data-madv]');
+  if (ma) { sheetAdv = Number(ma.dataset.madv) || 0; ma.parentNode.outerHTML = advHTML(); return; }
   const b = e.target.closest && e.target.closest('.sb .rb');
   if (!b || !isGm()) return;
   const inSheet = !!b.closest('#mbWin');
@@ -178,7 +185,10 @@ document.addEventListener('click', e => {
   let label = b.dataset.l;
   // tiro visibile a tutti di una creatura con il nome nascosto: nell'etichetta niente nome
   if (!secret && inSheet && sheetTok && nameHidden(sheetTok) && sheetTok.name && label.startsWith(sheetTok.name)) label = 'Creatura' + label.slice(sheetTok.name.length);
-  roll(b.dataset.f, label.slice(0, 40), secret);   // il risultato compare nel riquadro in basso
+  // vantaggio/svantaggio della scheda della pedina: vale per il prossimo d20, poi torna normale
+  const f = inSheet && /^1d20/.test(b.dataset.f) ? conAdv(b.dataset.f) : b.dataset.f;
+  if (f !== b.dataset.f) usaAdv();
+  roll(f, label.slice(0, 40), secret);   // il risultato compare nel riquadro in basso
 });
 
 /* ---------- finestra (scheda e modulo) ---------- */
@@ -204,7 +214,7 @@ async function openSheet(t) {
   mbWin.dataset.tok = t.id;
   mbWin.innerHTML = '<div class="mbHead"><b class="mbName"></b><span class="small mbHp"></span><span class="shGrow"></span>' +
     '<label class="small" style="min-width:0"><input type="checkbox" id="mbSecret"' + (sheetSecret ? ' checked' : '') + '> ' + ic('lucchetto') + ' Tiri segreti</label>' +
-    '<button class="cbIcon" id="mbX" title="Chiudi">✕</button></div><div class="mbBody">' + statblockHTML(m, t.name, true) + '</div>';
+    '<button class="cbIcon" id="mbX" title="Chiudi">✕</button></div><div class="mbBody">' + advHTML() + statblockHTML(m, t.name, true) + '</div>';
   mbHead();
   mbWin.hidden = false;
   if (first) mbPlace();

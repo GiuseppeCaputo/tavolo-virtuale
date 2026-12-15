@@ -20,7 +20,7 @@ import { initLights3D, applyLights3D, flickerLights3D } from './luci3d.js';
 import { tickFlames } from './fiamme3d.js';
 import { tickVivi } from './vivi3d.js';
 import { modelloDi, creaCreatura, tickCreatura, colpita, liberaCreatura, giraVerso, armaCreatura, armaDi } from './creature3d.js';
-import { tieni, reaz } from './colpi3d.js';
+import { tieni, reaz, SPADA_CUR } from './colpi3d.js';
 import { canMove, moveTo, isDown, tokColor, setFacing, viaDi } from './pedine.js';
 import { view, barRows } from './barre.js';
 import { pointVisible, segVisible, exploring } from './nebbia.js';
@@ -530,6 +530,9 @@ function loop3D(now) {
       s.pos[1] += (tg[1] - s.pos[1]) * Math.min(1, dt * (s.drag ? 14 : 5));
     }
     s.grp.position.set(s.pos[0], 0, s.pos[1]);
+    // la telecamera libera del Master segue la pedina selezionata mentre cammina (non mentre la trascina lui)
+    if (S.selected === s.id && v3.free && !v3.viewer && !s.drag && s.prevPos) { v3.free.x += s.pos[0] - s.prevPos[0]; v3.free.z += s.pos[1] - s.prevPos[1]; }
+    s.prevPos = s.pos.slice();
     if (s.cr) {                                   // creatura 3D: cammina verso la casella, a terra a 0 PF
       const dx = tg[0] - s.pos[0], dz = tg[1] - s.pos[1];
       tickCreatura(s.cr, dt, dx * dx + dz * dz > .0016, [dx, dz], s.down && !(tieni[s.id] > performance.now()), Math.atan2(cam.position.x - s.pos[0], cam.position.z - s.pos[1]),
@@ -852,7 +855,7 @@ function hoverStandee(e) {
   const r = v3.renderer.domElement.getBoundingClientRect();
   v3.ray.setFromCamera(new v3.T.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), v3.camera);
   const on = !!v3.ray.intersectObjects(v3.tokGrp.children, true)[0];
-  v3.renderer.domElement.style.cursor = on ? 'pointer' : '';
+  v3.renderer.domElement.style.cursor = document.body.classList.contains('mira') ? SPADA_CUR : on ? 'pointer' : '';   // mirando: la spada
 }
 // anello dorato sotto la pedina selezionata
 function selRing3D(now) {

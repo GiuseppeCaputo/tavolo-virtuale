@@ -63,8 +63,10 @@ with sync_playwright() as p:
     w=B.inner_text('#plancia .plWs').replace('\n',' '); print('mischia/distanza:',w); assert w.count('Tridente')==2 and 'Colpire +7' in w
     print('celle zaino:',B.locator('#plancia .plCell:not(.empty)').count()); assert B.locator('#plancia .plCell:not(.empty)').count()==11
     assert B.locator('#plancia .plCell.eq').count()>=2, 'giaco e tridente evidenziati'
+    B.click('#plancia [data-act="adv:1"]'); B.wait_for_timeout(200); assert 'on' in B.get_attribute('#plancia [data-act="adv:1"]','class')
     B.locator('#plancia .plWs [data-act="roll:atk:0"]').first.click(); B.wait_for_timeout(1500)
-    print('tiri:',[r.get('label') for r in col(B,'rolls')][:3]); assert any('Tridente: colpire' in (r.get('label') or '') for r in col(B,'rolls'))
+    print('tiri:',[r.get('label') for r in col(B,'rolls')][:3]); assert any('Tridente: colpire' in (r.get('label') or '') and r['formula'].startswith('2d20kh1') for r in col(B,'rolls')), 'con vantaggio'
+    assert 'on' in B.get_attribute('#plancia [data-act="adv:0"]','class'), 'dopo il tiro torna Normale'
     # barra rapida: Ira (carica) usata
     B.click('#plancia [data-act="fav:res:0"]'); B.wait_for_timeout(1000); assert sheet()['res'][0]['u']==1, sheet()['res'][0]
     # zaino: pozione usata
