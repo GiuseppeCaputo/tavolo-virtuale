@@ -128,6 +128,11 @@ with sync_playwright() as p:
     B.click('#view3dBtn'); B.wait_for_timeout(3000)
     vis=B.evaluate("import('/js/gioco/modelli3d.js').then(m=>[m.v3.viewer,m.v3.alto,!!m.v3.standees.pg])"); print('giocatore: pedina, dall\'alto, la vede:',vis)
     assert vis==['pg',True,True], 'di base dall\'alto, con la sua pedina visibile'
+    # dall'alto il personaggio si gira dove si gira la visuale (e la direzione arriva anche al Master)
+    B.evaluate("import('/js/gioco/modelli3d.js').then(m=>{ m.v3.yaw=1.2; })"); B.wait_for_timeout(2500)
+    gy=B.evaluate("import('/js/gioco/modelli3d.js').then(m=>{ const c=m.v3.standees.pg.cr; return Math.atan2(Math.sin(c.want-Math.PI-1.2),Math.cos(c.want-Math.PI-1.2)); })")
+    fyA=A.evaluate("import('/js/gioco/stato.js').then(s=>s.S.tokens.find(t=>t.id==='pg').fy)"); print('girato con la visuale: scarto',gy,'| fy al Master',fyA)
+    assert abs(gy)<.01 and abs(fyA-1.2)<.05
     B.select_option('#viewSel','pg'); B.wait_for_timeout(1500)      # prima persona
     assert B.evaluate("import('/js/gioco/modelli3d.js').then(m=>[m.v3.alto,!!m.v3.standees.pg])")==[False,False]
     B.evaluate("window.__fx=[]"); A.evaluate("window.__dado=10")

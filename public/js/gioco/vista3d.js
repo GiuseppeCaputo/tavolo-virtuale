@@ -1206,10 +1206,15 @@ on('scena', () => {
 // con gli occhi di una creatura 3D: quando si gira la visuale, la creatura si gira per tutti (campo fy della pedina,
 // al massimo ~3 scritture al secondo mentre si gira, più una finale quando ci si ferma)
 function sguardo() {
-  if (!v3.viewer || v3.alto) return;                    // dall'alto girare la visuale non gira la pedina
+  if (!v3.viewer) return;
   const t = S.tokens.find(x => x.id === v3.viewer);
   if (!t || !modelloDi(t)) return;
   const fy = Math.atan2(Math.sin(v3.yaw), Math.cos(v3.yaw)), now = performance.now();
+  // dall'alto il mio modello si gira subito dove guarda la visuale (agli altri arriva con setFacing, qui sotto)
+  // (solo quando la visuale gira davvero: così un attacco o la camminata possono girarlo altrove finché non la muovo)
+  const me = v3.alto && v3.standees[t.id];
+  if (me && me.cr && v3.yawSg !== v3.yaw) { giraVerso(me.cr, fy); me.lastFy = fy; }
+  v3.yawSg = v3.yaw;
   const last = typeof v3.fySent === 'number' && v3.fyTok === t.id ? v3.fySent : (typeof t.fy === 'number' ? t.fy : null);
   const d = last === null ? 9 : Math.abs(Math.atan2(Math.sin(fy - last), Math.cos(fy - last)));
   if ((d > .12 && now - (v3.fyT || 0) > 350) || (d > .02 && now - (v3.fyT || 0) > 1200)) {
