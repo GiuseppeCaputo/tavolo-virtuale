@@ -8,16 +8,18 @@
 //  4. Tutti vedono l'attacco in scena: in 3D animazioni ed effetti (colpi3d.js), in 2D affondo, lampo e numeri.
 // Dati: tables/{t}/attacchi/{id} (li crea il server; il Master scrive solo stato, danni e cri).
 import { ic } from '../icone.js';
-import { db, doc, collection, onSnapshot, query, orderBy, limit, updateDoc, writeBatch, chiama } from '../firebase.js';
+import { db, doc, collection, onSnapshot, query, orderBy, limit, updateDoc, writeBatch, getDoc, chiama } from '../firebase.js';
 import { $, S, tid, isGm, toast, errMsg, esc, hooks } from './stato.js';
 import { v3 } from './modelli3d.js';
-import { attacco3D, mira3D } from './colpi3d.js';
+import { attacco3D, mira3D, giraContro } from './colpi3d.js';
+import { sheetRef, fill } from './scheda.js';
+import { acValue } from './regole.js';
 import { findMon, loadBest } from './bestiario.js';
 import { combatOn, turnoDi } from './combattimento.js';
 import { armaDi } from './creature3d.js';
 import { nameHidden } from './pedine.js';
 
-const A = { list: [], primo: true, giocati: new Set(), occupati: new Set(), mod: '', applica: {}, coda: Promise.resolve(), mira: null, fase: {} };
+const A = { list: [], primo: true, giocati: new Set(), occupati: new Set(), mod: '', applica: {}, coda: Promise.resolve(), mira: null, fase: {}, ca: {}, girati: new Set() };
 const ref = id => doc(db, 'tables', tid, 'attacchi', id);
 const tok = id => S.tokens.find(t => t.id === id);
 const nome = id => { const t = tok(id); return !t ? '?' : (!isGm() && nameHidden(t)) ? 'Creatura' : (t.name || 'Creatura'); };
@@ -49,6 +51,7 @@ export function avviaAttacco(da, info, forza) {
   const t = tok(da); if (!t) return false;
   if (!forza && !combatOn()) return false;
   if (!isGm() && !turnoDi(da)) { toast('Puoi attaccare solo nel tuo turno', true); return true; }
+  if (inAttesa().length) { toast('C\'è già un attacco in attesa del Master', true); return true; }
   const kind = info.kind || kindDi(info.arma, t);
   A.mira = { da, info: Object.assign({}, info, { kind, tipo: tipoDi(info.tipo, kind) }) };
   let b = $('attMira');
@@ -85,11 +88,26 @@ export function startAttacchi() {
     A.list = s.docs.map(d => Object.assign({ id: d.id }, d.data()));
     // all'apertura del tavolo gli attacchi già decisi non si rivedono
     if (A.primo) { A.list.forEach(a => { if (a.stato !== 'attesa') A.giocati.add(a.id); }); A.primo = false; }
+    A.list.forEach(a => { if (a.stato === 'attesa' && !A.girati.has(a.id)) { A.girati.add(a.id); delete A.ca[a.a]; giraContro(a.da, a.a); } });
     render(); gioca(); pulisci();
   }, () => {});
 }
 
 /* ---------- 3. carte del Master e attesa di chi ha attaccato ---------- */
+// un attacco alla volta: finché il Master non risponde, nessuno ne fa partire un altro (lo controlla anche il server)
+const inAttesa = () => A.list.filter(a => a.stato === 'attesa' && a.ts > Date.now() - 30 * 60 * 1000);
+// CA del bersaglio: quella della pedina (mostri) o della scheda del personaggio (il Master la può leggere)
+function caDi(t) {
+  if (!t) return 0;
+  if (Number(t.ca) > 0) return Number(t.ca);
+  if (!isGm()) return 0;
+  const c = A.ca[t.id];
+  if (c === undefined) {
+    A.ca[t.id] = 0;
+    getDoc(sheetRef(t)).then(d => { if (d.exists()) { const s = d.data(); fill(s, t); A.ca[t.id] = acValue(s) || 0; render(); } }).catch(() => {});
+  }
+  return c || 0;
+}
 // tiro per colpire: nell'attacco (giocatori) o nel tiro segreto del Master (gmRolls, già tra i tiri)
 function tiroDi(a) {
   if (a.tot !== undefined) return { d20: a.d20, tot: a.tot, crit: a.crit, bon: a.bon };
@@ -105,7 +123,7 @@ function render() {
   box.innerHTML = att.map(a => {
     if (!isGm()) return '<div class="attCarta mia" data-id="' + a.id + '">' + ic('armi') + ' <b>' + esc(a.arma) + '</b> su ' + esc(nome(a.a)) + ': <b>' + esc(a.tot) + '</b>' +
       '<span class="small"> · in attesa del Master…</span> <button class="btn small" data-k="x">Annulla</button></div>';
-    const r = tiroDi(a), t = tok(a.a), ca = t && Number(t.ca) > 0 ? Number(t.ca) : 0, cri = r && r.crit === 'max', uno = r && r.crit === 'min';
+    const r = tiroDi(a), t = tok(a.a), ca = caDi(t), cri = r && r.crit === 'max', uno = r && r.crit === 'min';
     const sug = r && ca ? (cri || (!uno && r.tot >= ca) ? 'si' : 'no') : '';
     const mod = A.mod === a.id, f = A.fase[a.id];
     if (f) return cartaDanni(a, f, mod);

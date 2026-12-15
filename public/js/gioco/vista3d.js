@@ -1105,6 +1105,7 @@ function clearHover3D() {
   v3.hlGrp.visible = false;
 }
 function hover3D(e) {
+  if (document.body.classList.contains('mira')) return clearHover3D();   // si sceglie il bersaglio di un attacco: niente casella
   const t = moverToken();
   if (!t || !v3.T) return clearHover3D();
   const cell = floorCellAt(e, t);
@@ -1207,13 +1208,19 @@ let fuoco = 0;
 hooks.focus3D = id => {
   if (!v3.on || v3.viewer || !v3.free) return;
   const s = v3.standees[id], p = (s && s.pos) || v3.posDi(id); if (!p) return;
-  const f = v3.free, alto = Math.max(.5, f.y - 1), giu = Math.max(.15, -v3.pitch);
-  const d = Math.min(25, alto / Math.tan(giu)), fx = -Math.sin(v3.yaw), fz = -Math.cos(v3.yaw);
-  const x0 = f.x, z0 = f.z, x1 = p[0] - fx * d, z1 = p[1] - fz * d, t0 = performance.now(), mio = ++fuoco;
+  // dietro e sopra il modello, guardando dove guarda lui (il modello guarda verso +Z girato di cr.yaw; la telecamera
+  // verso -Z girata di v3.yaw: stessa direzione = yaw + π). Senza modello: la direzione della pedina (fy), se c'è
+  const t = S.tokens.find(x => x.id === id), U = s && s.cr ? s.cr.h / 1.75 : 1;
+  const y1 = s && s.cr && s.cr.yaw != null ? s.cr.yaw + Math.PI : (t && typeof t.fy === 'number' ? t.fy : v3.yaw);
+  const d = 3.4 * U, alto = 2.5 * U, fx = -Math.sin(y1), fz = -Math.cos(y1);
+  const f = v3.free, x0 = f.x, y0 = f.y, z0 = f.z, w0 = v3.yaw, q0 = v3.pitch;
+  const x1 = p[0] - fx * d, z1 = p[1] - fz * d, h1 = alto, q1 = -Math.atan2(alto - 1.1 * U, d);
+  const dw = Math.atan2(Math.sin(y1 - w0), Math.cos(y1 - w0)), t0 = performance.now(), mio = ++fuoco;
   const passo = () => {
     if (mio !== fuoco || !v3.free) return;
-    const u = Math.min(1, (performance.now() - t0) / 450), e = u * u * (3 - 2 * u);
-    v3.free.x = x0 + (x1 - x0) * e; v3.free.z = z0 + (z1 - z0) * e;
+    const u = Math.min(1, (performance.now() - t0) / 600), e = u * u * (3 - 2 * u);
+    v3.free.x = x0 + (x1 - x0) * e; v3.free.z = z0 + (z1 - z0) * e; v3.free.y = y0 + (h1 - y0) * e;
+    v3.yaw = w0 + dw * e; v3.pitch = q0 + (q1 - q0) * e;
     if (u < 1) requestAnimationFrame(passo);
   };
   passo();

@@ -131,13 +131,18 @@ test('attacchi: tiro del server, in attesa del Master, solo nel proprio turno', 
   // nessun combattimento: il giocatore non può attaccare
   await errore(() => att(), 'failed-precondition');
   D['tables/T/scenes/S1/combat/main'] = { on: true, turn: 'e1', entries: [{ id: 'e1', toks: ['marco'] }, { id: 'e2', toks: ['orco'] }] };
+  const decidi = () => Object.keys(D).filter(k => k.includes('/attacchi/')).forEach(k => { D[k].stato = 'mancato'; });
   const r = await att();
+  // un attacco alla volta: finché il Master non risponde, non ne parte un altro
+  await errore(() => att(), 'failed-precondition');
+  await errore(() => attacca(db, 'gm', { tid: 'T', da: 'orco', a: 'marco' }, rnd), 'failed-precondition');
+  decidi();
   assert.equal(r.d20, 20); assert.equal(r.tot, 25); assert.equal(r.crit, 'max'); assert.equal(r.stato, 'attesa');
   assert.equal(D['tables/T/attacchi/' + r.id].a, 'orco');
   assert.equal(D['tables/T/rolls/' + r.roll].label, 'Spada lunga: colpire');      // il tiro lo vedono tutti
   assert.equal(D['tables/T/attacchi/' + r.id].dmg, '1d8+3');
   // vantaggio: due d20, tiene il più alto
-  assert.equal((await att({ adv: 1 })).tot, 25);
+  assert.equal((await att({ adv: 1 })).tot, 25); decidi();
   // non è il suo turno
   D['tables/T/scenes/S1/combat/main'].turn = 'e2';
   await errore(() => att(), 'failed-precondition');
@@ -152,6 +157,7 @@ test('attacchi: tiro del server, in attesa del Master, solo nel proprio turno', 
   await errore(() => attacca(db, 'x', { tid: 'T', da: 'marco', a: 'orco' }, rnd), 'permission-denied');
   // il Master: qualsiasi pedina, anche nascosta, senza turno; il tiro è segreto
   D['tables/T/scenes/S1/combat/main'].on = false;
+  decidi();
   const g = await attacca(db, 'gm', { tid: 'T', da: 'folletto', a: 'marco', bon: 3, kind: 'boh' }, rnd);
   assert.equal(g.kind, 'pugni'); assert.equal(g.gm, true);
   assert.ok(D['tables/T/gmRolls/' + g.roll].secret);

@@ -55,6 +55,7 @@ with sync_playwright() as p:
     A.wait_for_timeout(500); carta=A.inner_text('#attCarte'); print('carta del Master:',carta.replace('\n',' | '))
     assert 'Brakkar attacca Goblin' in carta, carta and '17' in carta and 'CA 15' in carta
     assert A.locator('#attCarte [data-k=si].sug').count()==1, 'suggerito: colpito'
+    assert mira(A,'orco',SPADA,'true') is True and A.is_hidden('#attMira'), 'un attacco alla volta: anche il Master aspetta'
     if os.environ.get('FOTO'): A.screenshot(path='/tmp/foto_carta_A.png'); B.screenshot(path='/tmp/foto_attesa_B.png')
     A.evaluate("window.__dado=4"); A.click('#attCarte [data-k=si]'); A.wait_for_timeout(1200)
     dan=A.inner_text('#attCarte'); print('carta dei danni:',dan.replace('\n',' | ')); assert 'Danni: 1d6+3 → 7' in dan and 'Applica 7' in dan
@@ -119,6 +120,9 @@ with sync_playwright() as p:
     A.bring_to_front(); A.evaluate("import('/js/gioco/stato.js').then(s=>s.hooks.focus3D('orco'))"); A.wait_for_timeout(1500)
     cen=A.evaluate("import('/js/gioco/modelli3d.js').then(m=>{ const p=m.v3.posDi('orco'), v=new m.v3.T.Vector3(p[0],0,p[1]).project(m.v3.camera); return [v.x,v.y]; })")
     print('telecamera:',c0,'→ orco sullo schermo a',cen); assert abs(cen[0])<.15
+    A.evaluate("import('/js/gioco/stato.js').then(s=>s.hooks.focus3D('gob'))"); A.wait_for_timeout(1500)
+    dietro=A.evaluate("import('/js/gioco/modelli3d.js').then(m=>{ const s=m.v3.standees.gob, y=s.cr.yaw, f=m.v3.free; return (f.x-s.pos[0])*Math.sin(y)+(f.z-s.pos[1])*Math.cos(y); })")
+    print('telecamera dietro il goblin:',dietro); assert dietro<0
     # 7) il giocatore in 3D (guarda con la sua pedina): vede l'attacco che lo colpisce (schermo rosso e numeri)
     #    e quello che fa lui (il goblin reagisce, numeri sopra il goblin); in mira il puntatore è un mirino
     B.click('#view3dBtn'); B.wait_for_timeout(3000)

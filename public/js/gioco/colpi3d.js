@@ -5,6 +5,8 @@
 import { v3 } from './modelli3d.js';
 import { azione } from './creature3d.js';
 
+// puntatore a forma di spada (punta in alto a sinistra) mentre si sceglie il bersaglio: lo usa anche attacchi.js
+export const SPADA_CUR = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath d='M2 2 L7 3 L22 18 L18 22 L3 7 Z' fill='%23eef0f2' stroke='%23111' stroke-width='1.3'/%3E%3Cpath d='M16 26 L26 16' stroke='%23111' stroke-width='5' stroke-linecap='round'/%3E%3Cpath d='M16 26 L26 16' stroke='%23d4a24c' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M22 22 L28 28' stroke='%23111' stroke-width='4.5' stroke-linecap='round'/%3E%3Cpath d='M22 22 L28 28' stroke='%237a5533' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E\") 2 2, crosshair";
 const CLIP = { fendente: ['AttFendente', .58], affondo: ['AttAffondo', .5], arco: ['AttArco', .55], pugni: ['AttPugni', .35] };
 const now = () => performance.now();
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -98,10 +100,11 @@ function freccia(A, B, U) {
   const p0 = new T.Vector3(A.pos[0], .95 * U, A.pos[1]), p1 = new T.Vector3(B.pos[0], (B.cr ? B.cr.h * .6 : U), B.pos[1]);
   G.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), p1.clone().sub(p0).normalize()); v3.scene.add(G);
   const tr = new T.Line(new T.BufferGeometry().setFromPoints([p0, p0]), new T.LineBasicMaterial({ color: 0xfff0c8, transparent: true, opacity: .6 })); v3.scene.add(tr);
-  const dur = Math.min(600, 120 + p0.distanceTo(p1) / U * 60);
+  const dur = durFreccia(A, B, U);
   return anima(dur, u => { G.position.lerpVectors(p0, p1, u); tr.geometry.setFromPoints([p0.clone().lerp(p1, Math.max(0, u - .35)), G.position.clone()]); tr.material.opacity = .6 * (1 - u * .5); })
     .then(() => { v3.scene.remove(tr); tr.geometry.dispose(); setTimeout(() => { v3.scene.remove(G); G.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }, 900); });
 }
+const durFreccia = (A, B, U) => Math.min(600, 120 + Math.hypot(A.pos[0] - B.pos[0], A.pos[1] - B.pos[1]) / U * 60);
 // lampo sul corpo del bersaglio (rosso: colpito, oro: critico)
 function lampo(cr, col, dur) {
   if (!cr) return;
@@ -116,12 +119,17 @@ function scossa(ms, px) {
   const c = v3.renderer && v3.renderer.domElement; if (!c) return;
   anima(ms, u => { const k = (1 - u) * px; c.style.transform = 'translate(' + ((Math.random() - .5) * k).toFixed(1) + 'px,' + ((Math.random() - .5) * k).toFixed(1) + 'px)'; }).then(() => { c.style.transform = ''; });
 }
+// chi ha dichiarato un attacco si gira verso il bersaglio mentre aspetta il Master
+export function giraContro(da, a) {
+  const A = v3.standees[da], B = v3.standees[a] || (a === v3.viewer ? finto(a) : null);
+  if (v3.on && A && B && A.pos && B.pos) gira(A, B);
+}
 const gira = (A, B) => { if (A.cr) A.cr.want = Math.atan2(B.pos[0] - A.pos[0], B.pos[1] - A.pos[1]); };
 
 /* L'attacco in scena. a = { da, a, kind, tipo }, e = { colpito, cri, danni, forte (colpo pesante) }
    impatto(): chiamata nel momento del colpo (il Master toglie lì i PF). Restituisce una promessa che finisce col colpo. */
 // la pedina con cui guardo (prima persona) non ha una sagoma: al suo posto un punto alla sua casella
-const finto = id => { const p = v3.posDi && v3.posDi(id); return p ? { pos: p, cr: null, io: true } : null; };
+function finto(id) { const p = v3.posDi && v3.posDi(id); return p ? { pos: p, cr: null, io: true } : null; }
 export async function attacco3D(a, e, impatto) {
   const A = v3.standees[a.da] || (a.da === v3.viewer ? finto(a.da) : null), B = v3.standees[a.a] || (a.a === v3.viewer ? finto(a.a) : null);
   if (!v3.on || !A || !B || !A.pos || !B.pos) { if (impatto) impatto(); return false; }
@@ -134,11 +142,14 @@ export async function attacco3D(a, e, impatto) {
   if (d && (a.kind === 'fendente' || a.kind === 'affondo') && A.cr.arma) setTimeout(() => scia(A.cr, d * 1000 * .4), d * 1000 * Math.max(0, imp - .22));
   const tImp = d ? d * imp * 1000 : 250;
   if (!e.colpito) {                                       // mancato: parata con un'arma in mano, altrimenti schivata
-    await wait(Math.max(0, tImp - 350));
-    if (a.kind === 'arco') await freccia(A, B, U);
-    const para = B.cr && B.cr.arma && a.kind !== 'arco' && B.cr.act.Parata;
-    if (B.cr) azione(B.cr, para ? 'Parata' : 'Schivata');
-    await wait(a.kind === 'arco' ? 0 : 350);
+    // per chi guarda, il gesto di difesa deve arrivare insieme al colpo: la schivata dà il meglio a metà (parte 0,6 s
+    // prima), la parata verso un terzo (0,5 s prima); con l'arco si conta l'arrivo della freccia
+    const para = B.cr && B.cr.arma && a.kind !== 'arco' && B.cr.act.Parata, prima = para ? 500 : 600;
+    const difesa = () => { if (B.cr) azione(B.cr, para ? 'Parata' : 'Schivata'); };
+    if (a.kind === 'arco') {
+      await wait(tImp); const df = durFreccia(A, B, U);
+      setTimeout(difesa, Math.max(0, df - prima)); await freccia(A, B, U); await wait(Math.max(0, prima - df));
+    } else { await wait(Math.max(0, tImp - prima)); difesa(); await wait(Math.min(prima, tImp)); }
     if (para) pausa([A.cr, B.cr], 70);
     scritta(() => testa(B, U), para ? 'Parato' : 'Mancato', para ? 'par' : 'man');
     delete tieni[a.a]; reaz[a.a] = now() + 1500;
@@ -188,12 +199,15 @@ export function mira3D(da) {
     const h = v3.ray.intersectObjects(v3.tokGrp.children, true).find(x => x.object.userData.tokId);
     M.id = h && h.object.userData.tokId !== da ? h.object.userData.tokId : '';
   } };
-  c.style.cursor = 'crosshair'; c.addEventListener('pointermove', M.f);
+  c.style.cursor = SPADA_CUR; c.addEventListener('pointermove', M.f);
   const giro = () => {
     if (!M) return;
     const s = M.id && v3.standees[M.id];
     M.r.visible = !!(s && s.pos);
-    if (s && s.pos) { const k = .8 + .12 * Math.sin(now() / 120); M.r.position.set(s.pos[0], .05, s.pos[1]); M.r.scale.setScalar(k * (s.ht ? s.ht / 1.6 : 1)); }
+    if (s && s.pos) {                                     // sotto il modello (le animazioni lo spostano un po' dalla casella)
+      const k = .8 + .12 * Math.sin(now() / 120), h = s.cr && s.cr.ossa && s.cr.ossa.hips, w = h ? h.getWorldPosition(new T.Vector3()) : null;
+      M.r.position.set(w ? w.x : s.pos[0], .05, w ? w.z : s.pos[1]); M.r.scale.setScalar(k * (s.ht ? s.ht / 1.6 : 1));
+    }
     M.raf = requestAnimationFrame(giro);
   };
   giro();

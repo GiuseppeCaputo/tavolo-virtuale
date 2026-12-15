@@ -147,6 +147,10 @@ export async function attacca(db, uid, data, rnd) {
     const voce = cb && cb.on && cb.turn && (cb.entries || []).find(e => e.id === cb.turn);
     if (!voce || !(voce.toks || []).includes(d.da)) throw new Errore('failed-precondition', 'Non è il tuo turno');
   }
+  // un attacco alla volta: finché il Master non risponde al precedente non ne parte un altro (nemmeno del Master)
+  const vecchio = Date.now() - 30 * 60 * 1000;
+  if ((await db.collection(base + '/attacchi').get()).docs.some(x => { const v = x.data(); return v.stato === 'attesa' && v.ts > vecchio; }))
+    throw new Errore('failed-precondition', 'C\'è già un attacco in attesa del Master');
   const formula = (adv ? (adv > 0 ? '2d20kh1' : '2d20kl1') : '1d20') + (bon ? (bon > 0 ? '+' : '') + bon : '');
   const r = rollFormula(formula, rnd), ts = Date.now();
   const d20 = r.parts[0].dice.filter(x => x.k)[0].r;
