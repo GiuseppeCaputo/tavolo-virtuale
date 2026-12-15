@@ -3,7 +3,7 @@
 // Uso: cd tests && node --test server/
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { tira, muovi } from '../../functions/controlli.js';
+import { tira, muovi, attacca } from '../../functions/controlli.js';
 
 function nuovoDb() {
   const D = {};
@@ -123,4 +123,36 @@ test('nebbia: niente pedine dei giocatori sulle caselle coperte', async () => {
   assert.deepEqual(await muovi(db, 'gm', { tid: 'T', id: 'orco', x: 6, y: 6 }), { x: 6, y: 6 });          // il Master sì
   D['tables/T/scenes/S1/fog/main'].on = false;
   assert.deepEqual(await muovi(db, 'p1', { tid: 'T', id: 'marco', x: 6, y: 7 }), { x: 6, y: 7 });          // nebbia spenta
+});
+
+test('attacchi: tiro del server, in attesa del Master, solo nel proprio turno', async () => {
+  const { db, D } = nuovoDb();
+  const att = o => attacca(db, 'p1', Object.assign({ tid: 'T', da: 'marco', a: 'orco', bon: 5, arma: 'Spada lunga', kind: 'fendente', tipo: 'taglienti', dmg: '1d8+3' }, o), rnd);
+  // nessun combattimento: il giocatore non può attaccare
+  await errore(() => att(), 'failed-precondition');
+  D['tables/T/scenes/S1/combat/main'] = { on: true, turn: 'e1', entries: [{ id: 'e1', toks: ['marco'] }, { id: 'e2', toks: ['orco'] }] };
+  const r = await att();
+  assert.equal(r.d20, 20); assert.equal(r.tot, 25); assert.equal(r.crit, 'max'); assert.equal(r.stato, 'attesa');
+  assert.equal(D['tables/T/attacchi/' + r.id].a, 'orco');
+  assert.equal(D['tables/T/rolls/' + r.roll].label, 'Spada lunga: colpire');      // il tiro lo vedono tutti
+  assert.equal(D['tables/T/attacchi/' + r.id].dmg, '1d8+3');
+  // vantaggio: due d20, tiene il più alto
+  assert.equal((await att({ adv: 1 })).tot, 25);
+  // non è il suo turno
+  D['tables/T/scenes/S1/combat/main'].turn = 'e2';
+  await errore(() => att(), 'failed-precondition');
+  D['tables/T/scenes/S1/combat/main'].turn = 'e1';
+  // pedina non sua, bersaglio nascosto o inesistente, dati sbagliati
+  await errore(() => att({ da: 'orco', a: 'marco' }), 'permission-denied');
+  await errore(() => att({ a: 'folletto' }), 'not-found');
+  await errore(() => att({ a: 'sasso' }), 'failed-precondition');
+  await errore(() => att({ a: 'marco' }), 'invalid-argument');
+  await errore(() => att({ bon: 99 }), 'invalid-argument');
+  await errore(() => att({ dmg: 'ciao' }), 'invalid-argument');
+  await errore(() => attacca(db, 'x', { tid: 'T', da: 'marco', a: 'orco' }, rnd), 'permission-denied');
+  // il Master: qualsiasi pedina, anche nascosta, senza turno; il tiro è segreto
+  D['tables/T/scenes/S1/combat/main'].on = false;
+  const g = await attacca(db, 'gm', { tid: 'T', da: 'folletto', a: 'marco', bon: 3, kind: 'boh' }, rnd);
+  assert.equal(g.kind, 'pugni'); assert.equal(g.gm, true);
+  assert.ok(D['tables/T/gmRolls/' + g.roll].secret);
 });

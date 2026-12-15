@@ -20,6 +20,7 @@ import { initLights3D, applyLights3D, flickerLights3D } from './luci3d.js';
 import { tickFlames } from './fiamme3d.js';
 import { tickVivi } from './vivi3d.js';
 import { modelloDi, creaCreatura, tickCreatura, colpita, liberaCreatura, giraVerso, armaCreatura, armaDi } from './creature3d.js';
+import { tieni } from './colpi3d.js';
 import { canMove, moveTo, isDown, tokColor, setFacing, viaDi } from './pedine.js';
 import { view, barRows } from './barre.js';
 import { pointVisible, segVisible, exploring } from './nebbia.js';
@@ -419,7 +420,8 @@ function syncTokens() {
     if (s.cell && (s.cell[0] !== t.x || s.cell[1] !== t.y)) { const v = viaDi(t, s.cell); s.queue = v.length ? v.map(([x, y]) => W(x, y)) : null; }
     s.cell = [t.x, t.y];
     s.down = isDown(t);
-    if (s.cr && typeof t.hp === 'number' && typeof s.lastHp === 'number' && t.hp < s.lastHp && !s.down) colpita(s.cr);   // colpita: sussulta
+    // colpita: sussulta (se è dentro un attacco in scena, la reazione la fa l'attacco al momento dell'impatto)
+    if (s.cr && typeof t.hp === 'number' && typeof s.lastHp === 'number' && t.hp < s.lastHp && !s.down && !(tieni[t.id] > performance.now())) colpita(s.cr);
     s.lastHp = t.hp;
     if (s.cr && typeof t.fy === 'number' && t.fy !== s.lastFy) giraVerso(s.cr, t.fy);   // chi la impersona ha girato la visuale
     s.lastFy = t.fy;
@@ -525,7 +527,7 @@ function loop3D(now) {
     s.grp.position.set(s.pos[0], 0, s.pos[1]);
     if (s.cr) {                                   // creatura 3D: cammina verso la casella, a terra a 0 PF
       const dx = tg[0] - s.pos[0], dz = tg[1] - s.pos[1];
-      tickCreatura(s.cr, dt, dx * dx + dz * dz > .0016, [dx, dz], s.down, Math.atan2(cam.position.x - s.pos[0], cam.position.z - s.pos[1]),
+      tickCreatura(s.cr, dt, dx * dx + dz * dz > .0016, [dx, dz], s.down && !(tieni[s.id] > performance.now()), Math.atan2(cam.position.x - s.pos[0], cam.position.z - s.pos[1]),
         !!(S.combatToks && S.combatToks.has(s.id)));   // nell'ordine di iniziativa: in guardia
     }
     // in piedi si gira verso chi guarda; a terra cade all'indietro e resta sdraiata sopra la base.
@@ -573,6 +575,11 @@ function click3D(e) {
   const r = v3.renderer.domElement.getBoundingClientRect();
   const p = new v3.T.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
   v3.ray.setFromCamera(p, v3.camera);
+  // si sta scegliendo il bersaglio di un attacco (attacchi.js): il clic su una pedina è il bersaglio
+  if (document.body.classList.contains('mira') && hooks.mira) {
+    const th = v3.ray.intersectObjects(v3.tokGrp.children, true).find(h => h.object.userData.tokId);
+    if (th && hooks.mira(th.object.userData.tokId)) return;
+  }
   const hit = (v3.doorMeshes && v3.doorMeshes.length) ? v3.ray.intersectObjects(v3.doorMeshes, false)[0] : null;
   if (isGm()) {                     // il Master seleziona pedine e creature per vederne le statistiche
     const th = v3.ray.intersectObjects(v3.tokGrp.children, true)[0];

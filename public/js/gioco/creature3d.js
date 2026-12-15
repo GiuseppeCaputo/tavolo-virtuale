@@ -12,7 +12,7 @@ const loaderGltf = () => import('./modelli3d.js').then(m => m.loaderGltf());   /
 const FILE = { scheletro: 1.75, zombi: 1.75, goblin: 1.1, bandito: 1.75, troll: 1.75, cultista: 1.75 };
 // versione di ogni file: i modelli restano nella cache del browser per giorni, quindi quando un file cambia si alza il
 // suo numero (finisce nell'indirizzo, ?v=…) e i browser lo riscaricano
-const VER = { scheletro: 2, zombi: 2, goblin: 3, bandito: 2, troll: 1, cultista: 1, spada: 2, pugnale: 2, scimitarra: 2, ascia: 2, arco: 2, scudo: 2 };
+const VER = { scheletro: 3, zombi: 3, goblin: 4, bandito: 3, troll: 2, cultista: 2, spada: 2, pugnale: 2, scimitarra: 2, ascia: 2, arco: 2, scudo: 2 };
 // id del modello sulla pedina → [nome nel menu, file, altezza (se diversa), variante, arma se la pedina non ne dice nessuna]
 // Varianti dello stesso file (stessa famiglia): colori ricalcolati sulla texture e proporzioni/postura cambiate sulle
 // ossa (vedi «varianti» più giù). Nel menu della pedina di una creatura del bestiario escono solo i modelli della sua famiglia.
@@ -138,7 +138,7 @@ function loadFile(T, file) {
 // Le animazioni che un modello caricato da un giocatore non ha (camminata, guardia, colpita, a terra…) gliele presta lo
 // zombi, che ha lo stesso scheletro umanoide: tracce rinominate sulle sue ossa, solo rotazioni (le proporzioni sono
 // diverse) più l'altezza delle anche riportata alla sua
-const SERVONO = ['Idle', 'Walk', 'Death', 'Hit', 'Guardia', 'GuardiaNuda'];
+const SERVONO = ['Idle', 'Walk', 'Death', 'Hit', 'Guardia', 'GuardiaNuda', 'AttFendente', 'AttAffondo', 'AttArco', 'AttPugni', 'Parata', 'Schivata', 'ColpoForte'];
 async function prestaAnimazioni(T, g) {
   const manca = SERVONO.filter(n => !g.animations.some(a => a.name === n)); if (!manca.length) return;
   const z = await loadFile(T, 'zombi');
@@ -337,14 +337,30 @@ export function colpita(st) {
   if (!st || !st.act.Hit || st.cur === 'Death') return;
   const a = st.act.Hit; a.reset(); a.setEffectiveWeight(1); a.play(); a.fadeOut(.6);
 }
+// un'azione che si fa una volta sola (attacco, parata, schivata, colpo forte): finché dura, la camminata e la guardia
+// non la interrompono; poi torna a quello che faceva. Restituisce quanto dura (secondi), 0 se il modello non ce l'ha
+export function azione(st, nome) {
+  if (!st || st.morta || st.cur === 'Death') return 0;
+  const a = st.act[nome]; if (!a) return 0;
+  const T = st.T, old = st.cur && st.act[st.cur];
+  a.reset(); a.setLoop(T.LoopOnce, 1); a.clampWhenFinished = true; a.enabled = true; a.setEffectiveWeight(1); a.play();
+  if (old && old !== a) old.crossFadeTo(a, .15, false);
+  st.cur = nome;
+  const d = a.getClip().duration;
+  st.az = Math.max(.1, d - .2);                    // poco prima della fine si torna (sfumando) alla posa di prima
+  return d;
+}
 // a ogni fotogramma: cammina se si sta spostando (girata verso dove va), a terra se è a 0 PF, altrimenti ferma.
 // st.want = dove guarda da ferma: l'ultima direzione di marcia, o quella scelta da chi la «impersona» (giraVerso)
 // guard = è nell'ordine di iniziativa: da ferma sta in guardia (con l'arma o a mani nude)
 export function tickCreatura(st, dt, moving, dir, down, faceYaw, guard) {
   const g = guard && (st.arma ? st.act.Guardia : st.act.GuardiaNuda) ? (st.arma ? 'Guardia' : 'GuardiaNuda') : 'Idle';
-  if (down) play(st, 'Death', .2);
+  if (st.az > 0) st.az -= Math.min(dt, .1) * st.mix.timeScale;   // un'azione in corso (azione): finisce prima lei
+  if (st.az > 0) { /* resta com'è */ }
+  else if (down) play(st, 'Death', .2);
   else if (moving) play(st, st.act.Walk ? 'Walk' : 'Idle', .2);
   else play(st, g, .35);
+  if (st.az > 0) moving = false;
   if (moving && !down && dir) st.want = Math.atan2(dir[0], dir[1]);
   else if (st.mov && st.fw != null) st.want = st.fw;   // arrivata: torna a guardare dove indica la pedina (fy)
   st.mov = moving && !down;

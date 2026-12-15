@@ -109,3 +109,56 @@ export async function muovi(db, uid, data) {
   await b.commit();
   return { x, y };
 }
+
+/* Attacco: {tid, da, a, bon, adv, arma, kind, tipo, dmg} → il tiro per colpire lo fa il server e l'attacco resta
+   «in attesa» (raccolta attacchi) finché il Master non dice se ha colpito: poi i danni li tira e li toglie lui.
+   da = pedina che attacca, a = bersaglio. Il giocatore attacca solo con una sua pedina, durante il suo turno di
+   combattimento, e solo bersagli che vede (non nascosti) nella scena in onda. Il Master con qualsiasi pedina, sempre;
+   il suo tiro resta segreto (gmRolls), quello del giocatore lo vedono tutti (rolls).
+   bon: bonus per colpire (dalla scheda); adv: 1 vantaggio, -1 svantaggio; dmg: formula dei danni (la tirerà il Master);
+   kind: che animazione fare (fendente, affondo, arco, pugni); tipo: tipo di danno (taglienti…). */
+const KINDS = ['fendente', 'affondo', 'arco', 'pugni'];
+export async function attacca(db, uid, data, rnd) {
+  if (data && data.warm) return { ok: true };
+  const d = data || {}, me = await membro(db, d.tid, uid), gm = me.role === 'gm';
+  if (!idOk(d.da) || !idOk(d.a) || d.da === d.a) throw new Errore('invalid-argument', 'Pedine non valide');
+  const bon = d.bon === undefined ? 0 : d.bon, adv = d.adv === undefined ? 0 : d.adv;
+  if (!Number.isInteger(bon) || bon < -20 || bon > 40 || ![-1, 0, 1].includes(adv)) throw new Errore('invalid-argument', 'Bonus non valido');
+  const txt = (v, n) => String(v === undefined || v === null ? '' : v).trim().slice(0, n);
+  const arma = txt(d.arma, 40) || 'Attacco', tipo = txt(d.tipo, 20), kind = KINDS.includes(d.kind) ? d.kind : 'pugni';
+  const dmg = txt(d.dmg, 40).replace(/\s+/g, '').replace(/−/g, '-');
+  if (dmg) { try { rollFormula(dmg, () => 1); } catch (e) { throw new Errore('invalid-argument', 'Formula dei danni non valida'); } }
+  const base = 'tables/' + d.tid;
+  const tav = await db.doc(base).get(), active = tav.exists ? tav.data().active : '';
+  if (!active) throw new Errore('failed-precondition', 'Il Master non ha ancora aperto il tavolo');
+  const leggi = async id => {
+    for (const col of gm ? ['tokens', 'gmTokens'] : ['tokens']) { const s = await db.doc(base + '/' + col + '/' + id).get(); if (s.exists) return s.data(); }
+    return null;
+  };
+  const A = await leggi(d.da), B = await leggi(d.a);
+  if (!A || !B) throw new Errore('not-found', 'Pedina non trovata');
+  const qui = p => p.scene === '*' || (p.scene || active) === active;
+  if (!qui(A) || !qui(B)) throw new Errore('failed-precondition', 'Le pedine non sono nella scena in onda');
+  if (!gm) {
+    if (A.owner !== uid) throw new Errore('permission-denied', 'Non è la tua pedina');
+    if (A.hidden || B.hidden) throw new Errore('permission-denied', 'Pedina non visibile');
+    // solo nel proprio turno: l'ordine di iniziativa pubblico dice di chi è il turno (id della voce)
+    const c = await db.doc(base + '/scenes/' + active + '/combat/main').get(), cb = c.exists ? c.data() : null;
+    const voce = cb && cb.on && cb.turn && (cb.entries || []).find(e => e.id === cb.turn);
+    if (!voce || !(voce.toks || []).includes(d.da)) throw new Errore('failed-precondition', 'Non è il tuo turno');
+  }
+  const formula = (adv ? (adv > 0 ? '2d20kh1' : '2d20kl1') : '1d20') + (bon ? (bon > 0 ? '+' : '') + bon : '');
+  const r = rollFormula(formula, rnd), ts = Date.now();
+  const d20 = r.parts[0].dice.filter(x => x.k)[0].r;
+  const name = String(me.name || '?').slice(0, 40);
+  const tiro = { by: uid, name, formula, label: (arma + ': colpire').slice(0, 40), total: r.total, parts: r.parts, crit: r.crit, ts };
+  if (gm) tiro.secret = true;
+  const rr = db.collection(base + '/' + (gm ? 'gmRolls' : 'rolls')).doc();
+  await rr.set(tiro);
+  const att = { da: d.da, a: d.a, by: uid, gm, scene: active, arma, kind, tipo, dmg, stato: 'attesa', ts, roll: rr.id };
+  // l'attacco lo leggono tutti (per vederlo in scena): il tiro segreto del Master resta solo in gmRolls
+  const num = { bon, d20, tot: r.total, crit: r.crit };
+  const ra = db.collection(base + '/attacchi').doc();
+  await ra.set(gm ? att : Object.assign({}, att, num));
+  return Object.assign({ id: ra.id, tiro: Object.assign({ id: rr.id }, tiro) }, att, num);
+}

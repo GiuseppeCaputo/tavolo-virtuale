@@ -5,7 +5,7 @@ import { setGlobalOptions } from 'firebase-functions';
 import { initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { randomInt } from 'node:crypto';
-import { tira as tiraImpl, muovi as muoviImpl, Errore } from './controlli.js';
+import { tira as tiraImpl, muovi as muoviImpl, attacca as attaccaImpl, Errore } from './controlli.js';
 
 initializeApp();
 const db = getFirestore();
@@ -24,3 +24,4 @@ const wrap = fn => async req => {
 
 export const tira = onCall(wrap((uid, data) => tiraImpl(db, uid, data, rnd)));
 export const muovi = onCall(wrap((uid, data) => muoviImpl(db, uid, data)));
+export const attacca = onCall(wrap((uid, data) => attaccaImpl(db, uid, data, rnd)));

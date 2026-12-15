@@ -44,6 +44,8 @@ beforeEach(async () => {
     await put(T + '/library/goblin', { name: 'Goblin', size: 1, maxHp: 7 });
     await put(T + '/gm/notes', { text: 'il drago è nella cripta' });
     await put(T + '/rolls/r1', { by: 'p1', total: 12 });
+    await put(T + '/attacchi/a1', { by: 'p1', da: 'marco', a: 'orco', stato: 'attesa', ts: 1 });
+    await put(T + '/attacchi/a2', { by: 'p1', da: 'marco', a: 'orco', stato: 'attesa', ts: 1 });
     await put(T + '/gmRolls/r2', { by: 'gm', total: 20 });
     await put(T + '/gmRolls/r3', { by: 'p1', total: 7, secret: true });
     await put(T + '/scenes/S1/combatGm/main', { entries: [] });
@@ -171,6 +173,22 @@ test('tiri di dado: li scrive solo il server', async () => {
   await assertFails(addDoc(collection(db('p1'), T + '/rolls'), { by: 'p1', total: 20 }));
   await assertFails(addDoc(collection(db('gm'), T + '/rolls'), { by: 'gm', total: 20 }));
   await assertSucceeds(deleteDoc(doc(db('gm'), T + '/rolls/r1')));
+});
+
+test('attacchi: li crea il server; il Master dice com\'è andata, chi attacca può annullare', async () => {
+  const A = id => doc(db('gm'), T + '/attacchi/' + id);
+  await assertSucceeds(getDoc(doc(db('p2'), T + '/attacchi/a1')));
+  await assertFails(addDoc(collection(db('p1'), T + '/attacchi'), { by: 'p1', stato: 'attesa' }));
+  await assertFails(addDoc(collection(db('gm'), T + '/attacchi'), { by: 'gm', stato: 'attesa' }));
+  await assertFails(updateDoc(doc(db('p1'), T + '/attacchi/a1'), { stato: 'colpito', danni: 9 }));
+  await assertFails(updateDoc(doc(db('p2'), T + '/attacchi/a1'), { stato: 'annullato' }));
+  await assertFails(updateDoc(A('a1'), { stato: 'colpito', danni: -3 }));
+  await assertFails(updateDoc(A('a1'), { stato: 'colpito', a: 'marco' }));
+  await assertSucceeds(updateDoc(A('a1'), { stato: 'colpito', danni: 9, cri: true }));
+  await assertFails(updateDoc(A('a1'), { stato: 'mancato' }));                 // già deciso
+  await assertSucceeds(updateDoc(doc(db('p1'), T + '/attacchi/a2'), { stato: 'annullato' }));
+  await assertSucceeds(deleteDoc(A('a1')));
+  await assertFails(deleteDoc(doc(db('p1'), T + '/attacchi/a2')));
 });
 
 test('tiri segreti dei giocatori: li vedono lui e il Master', async () => {

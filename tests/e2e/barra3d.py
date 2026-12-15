@@ -28,7 +28,7 @@ with sync_playwright() as p:
     A.click('#view3dBtn'); A.wait_for_timeout(4000)
     vis=A.evaluate("[...document.querySelectorAll('#toolbar > *')].filter(b=>b.offsetParent).map(b=>[b.id||b.className,Math.round(b.getBoundingClientRect().top)])")
     print('3D, barra:',vis)
-    ids=[v[0] for v in vis]; tops=set(v[1] for v in vis); assert 'setBtn' in ids and 'cbBtn' not in ids and 'toolBtn' not in ids and A.is_visible('#viewSel') and len(tops)==1
+    ids=[v[0] for v in vis]; tops=set(v[1] for v in vis); assert 'setBtn' in ids and 'toolBtn' not in ids and A.is_visible('#viewSel') and len(tops)==1
     print('niente riquadro:',A.locator('#hud3d').count()==0); assert A.locator('#hud3d').count()==0
     print('telecamere:',A.evaluate("[...document.querySelectorAll('#viewSel option')].map(o=>o.textContent)"))
     # barre sopra le pedine: dalle ⚙️ Impostazioni anche in 3D

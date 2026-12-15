@@ -1273,3 +1273,31 @@ body.pgPage{padding:0 12px 40px}
 .plCell.lift,.plSlot.lift{transform:scale(1.1);box-shadow:0 0 0 2px var(--gold);z-index:2}
 .plSlot{-webkit-touch-callout:none;user-select:none}
 .plCtxT{padding:4px 8px 2px;font-size:11px}
+
+/* ---------- attacchi con la conferma del Master (attacchi.js, colpi3d.js) ---------- */
+#attMira{position:fixed;left:50%;top:58px;transform:translateX(-50%);z-index:130;display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:10px;
+  background:var(--panel);border:1px solid var(--gold);color:var(--text);box-shadow:0 6px 22px #000a;font-size:14px}
+#attMira[hidden]{display:none}
+#attMira svg{width:16px;height:16px;color:var(--gold)}
+body.mira .token, body.mira #view3d canvas{cursor:crosshair}
+#attCarte{position:fixed;left:16px;bottom:30px;z-index:125;display:flex;flex-direction:column;gap:8px;max-width:min(420px,calc(100vw - 32px))}
+.attCarta{background:var(--panel);border:1px solid var(--gold);border-radius:12px;padding:10px 12px;color:var(--text);box-shadow:0 8px 26px #000b;font-size:14px}
+.attCarta svg{width:15px;height:15px;color:var(--gold);vertical-align:-2px}
+.attCarta.mia{border-color:var(--line);display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.attT{font-weight:800;color:var(--gold);margin-bottom:4px}
+.attR{margin:2px 0 4px}.attR b{font-size:17px}.attCri{color:#ffd24a;font-weight:800}
+.attB{display:flex;gap:6px;margin-top:8px;align-items:center}.attB .btn{flex:1}
+.attB .btn.ok.sug{border-color:var(--ok);box-shadow:0 0 0 1px var(--ok) inset}
+.attB .btn.no.sug{border-color:var(--red);box-shadow:0 0 0 1px var(--red) inset}
+.attMod{display:flex;gap:8px;align-items:center;margin-top:8px}.attMod input[type=number]{width:90px}
+.sb .atkB{font-size:12px;padding:2px 7px;margin-right:4px;border-radius:6px;border:1px solid var(--gold);background:transparent;color:var(--gold);cursor:pointer}
+.sb .atkB svg{width:12px;height:12px;vertical-align:-1px}
+.fxN{position:fixed;z-index:140;pointer-events:none;font:800 30px Inter,system-ui,sans-serif;transform:translate(-50%,-50%);text-shadow:0 2px 0 #000,0 0 8px #000;white-space:nowrap;text-align:center;line-height:1.05}
+.fxN.dan{color:#ff5a4f}.fxN.cri{color:#ffd24a;font-size:36px;letter-spacing:1px}.fxN.man{color:#d8d8d8;font-size:22px}.fxN.par{color:#bcd7ff;font-size:22px}
+.fxN small{display:block;font-size:13px;font-weight:700;opacity:.9;letter-spacing:0}
+.fx2Freccia{position:fixed;left:0;top:0;z-index:139;pointer-events:none;width:34px;height:3px;margin:-1.5px 0 0 -34px;border-radius:2px;
+  background:linear-gradient(90deg,transparent,#e9dcc0 40%,#fff 100%);box-shadow:0 0 6px #ffe7b0}
+.fx2Anello{position:fixed;z-index:139;pointer-events:none;border-radius:50%;transform:translate(-50%,-50%) scale(.4);border:3px solid #ffe2b0;box-shadow:0 0 14px #ffb04a;animation:fx2a .45s ease-out forwards}
+.fx2Anello.cri{border-color:#ffd24a;box-shadow:0 0 22px #ffd24a}
+@keyframes fx2a{to{transform:translate(-50%,-50%) scale(1.5);opacity:0}}
+@media (max-width:800px){ #attCarte{bottom:calc(46vh + 12px);left:8px} }

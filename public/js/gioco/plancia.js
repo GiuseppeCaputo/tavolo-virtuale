@@ -189,7 +189,12 @@ async function cast(i, k) {
 }
 function rollKey(key) {
   const s = P.s, t = tok(), [k, a] = key.split(':'), x = exh(t);
-  if (k === 'atk') { const w = s.atk[a]; return w && roll(R.d20(R.atkBonus(s, w), 0, x), (w.n || 'Attacco') + ': colpire'); }
+  if (k === 'atk') {
+    const w = s.atk[a]; if (!w) return;
+    // in combattimento: si sceglie il bersaglio e l'attacco passa dal Master (attacchi.js); fuori, il tiro di sempre
+    if (t && hooks.attacca && hooks.attacca(t.id, { arma: String(w.n || 'Attacco').slice(0, 40), bon: R.atkBonus(s, w) - 2 * x, dmg: R.dmgFormula(s, w), tipo: w.type || '' })) return;
+    return roll(R.d20(R.atkBonus(s, w), 0, x), (w.n || 'Attacco') + ': colpire');
+  }
   if (k === 'dmg') { const w = s.atk[a]; return w && roll(R.dmgFormula(s, w), (w.n || 'Attacco') + ': danni'); }
   if (k === 'sv') return roll(R.d20(R.saveBonus(s, a), 0, x), 'TS ' + R.ABIL_NAME[a]);
   if (k === 'sk') { const arm = a === 'furtivita' && stealthDis(s); return roll(R.d20(R.skillBonus(s, a), arm ? -1 : 0, x), (R.SKILLS.find(z => z[0] === a) || [])[1] + (arm ? ' (armatura)' : '')); }

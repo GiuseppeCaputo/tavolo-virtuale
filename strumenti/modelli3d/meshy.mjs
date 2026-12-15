@@ -10,22 +10,23 @@
 //   abbinati anche tra esportazioni diverse; dei movimenti tiene solo quello delle anche, riportato all'altezza di questo).
 //   Es. Guardia=zombi2.glb@Combat_Stance
 //   --pugni: chiude le mani a pugno e salva dove impugnano le armi (chiudiMani, in public/js/gioco/preparamodello.js)
+//   --tieni: con un GLB del gioco come base (anche già compresso) tiene tutte le sue animazioni e aggiunge le nuove
 //   --gambe: toglie la «membrana» che Meshy a volte lascia tra gli stivali (separaGambe, nello stesso file)
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { prune, dedup, resample, meshopt, textureCompress, weld } from '@gltf-transform/functions';
-import { MeshoptEncoder } from 'meshoptimizer';
+import { MeshoptEncoder, MeshoptDecoder } from 'meshoptimizer';
 import sharp from 'sharp';
 import fs from 'node:fs';
 // chiudiMani e separaGambe sono le stesse che usa il browser per i modelli caricati dai giocatori
 import { chiudiMani, separaGambe } from '../../public/js/gioco/preparamodello.js';
 
-const argv = process.argv.slice(2), PUGNI = argv.includes('--pugni'), GAMBE = argv.includes('--gambe'), PALMO = (argv.find(a => a.startsWith('--palmo=')) || '').slice(8);
+const argv = process.argv.slice(2), TIENI = argv.includes('--tieni'), PUGNI = argv.includes('--pugni'), GAMBE = argv.includes('--gambe'), PALMO = (argv.find(a => a.startsWith('--palmo=')) || '').slice(8);
 const POLLICE = (argv.find(a => a.startsWith('--pollice=')) || '').slice(10);
 const [out, base, ...rest] = argv.filter(a => !a.startsWith('--'));
 if (!out || !base) { console.error('Uso: node meshy.mjs uscita.glb modello.glb Walk=file ...'); process.exit(1); }
-await MeshoptEncoder.ready;
-const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder });
+await MeshoptEncoder.ready; await MeshoptDecoder.ready;
+const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
 const doc = await io.read(base), root = doc.getRoot();
 const buf = root.listBuffers()[0];
 const nodeByName = new Map(root.listNodes().map(n => [n.getName(), n]));
@@ -37,7 +38,7 @@ if (unico) {   // file unico: rinomino le animazioni che servono, tolgo le altre
   const presi = new Set();
   root.listAnimations().forEach(a => {
     const m = NOMI.find(([n, re]) => re.test(a.getName()) && !presi.has(n));
-    if (m) { console.log('  +', m[0].padEnd(7), a.getName()); presi.add(m[0]); a.setName(m[0]); } else { console.log('  -', a.getName()); via(a); }
+    if (m) { console.log('  +', m[0].padEnd(7), a.getName()); presi.add(m[0]); a.setName(m[0]); } else if (TIENI) console.log('  =', a.getName()); else { console.log('  -', a.getName()); via(a); }
   });
 } else root.listAnimations().forEach(via);   // via le animazioni del file base (Meshy ci mette una posa di un fotogramma)
 
@@ -128,7 +129,8 @@ function idleDaWalk(src) {
 if (PUGNI) chiudiMani(doc, { palmo: PALMO, pollice: POLLICE }, m => console.log('  ' + m));
 await doc.transform(
   resample({ tolerance: 1e-4 }), prune(), dedup(), weld(),
-  textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [1024, 1024], quality: 82 }),
+  // con --tieni le texture sono già quelle del gioco (webp): ricomprimerle le peggiorerebbe e basta
+  ...(TIENI ? [] : [textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [1024, 1024], quality: 82 })]),
   meshopt({ encoder: MeshoptEncoder, level: 'medium' }));
 if (GAMBE) separaGambe(doc, m => console.log('  ' + m));
 await io.write(out, doc);

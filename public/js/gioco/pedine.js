@@ -469,6 +469,7 @@ function tokenDown(e) {
   e.preventDefault(); e.stopPropagation();
   const el = e.currentTarget, t = S.tokens.find(x => x.id === el.dataset.id);
   if (!t) return;
+  if (hooks.mira && hooks.mira(t.id)) return;            // si sta scegliendo il bersaglio di un attacco (attacchi.js)
   const solo = isGm() && (e.ctrlKey || e.metaKey);
   // pedina che fa parte di una selezione multipla: si trascina tutta la selezione
   if (!solo && hooks.selDrag && hooks.selDrag(e, t.id, () => select(t.id))) return;

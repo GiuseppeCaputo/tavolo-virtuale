@@ -414,6 +414,19 @@ service cloud.firestore {
         allow read: if signedIn() && isMember(tid);
         allow delete: if signedIn() && isGm(tid);
       }
+      // Attacchi: li crea il server (funzione «attacca», con il tiro per colpire) in attesa del Master, che dice se hanno
+      // colpito (stato) e con quanti danni; chi ha attaccato può annullare il suo finché è in attesa
+      match /attacchi/{a} {
+        allow read: if signedIn() && isMember(tid);
+        allow update: if signedIn() && resource.data.stato == 'attesa' && (
+          (isGm(tid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stato', 'danni', 'cri'])
+            && request.resource.data.stato in ['colpito', 'mancato', 'annullato']
+            && (!('danni' in request.resource.data) || (request.resource.data.danni is int && request.resource.data.danni >= 0 && request.resource.data.danni < 10000))
+            && (!('cri' in request.resource.data) || request.resource.data.cri is bool)) ||
+          (isMember(tid) && resource.data.by == me() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stato'])
+            && request.resource.data.stato == 'annullato'));
+        allow delete: if signedIn() && isGm(tid);
+      }
 
       match /members/{uid} {
         allow read: if isAdmin() || (signedIn() && isMember(tid));

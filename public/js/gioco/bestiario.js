@@ -126,7 +126,14 @@ function linkMods(str, who, what) {
   return esc(str).replace(/([A-Za-zÀ-ÿ' ]+?) ([+−-]\d+)/g, (m0, n, v) =>
     n + ' <button class="rb" data-f="1d20' + dice(v) + '" data-l="' + esc(who) + ': ' + esc((what ? what + ' ' : '') + n.trim()) + '">' + v + '</button>');
 }
-export function statblockHTML(m, who) {
+// attacco di un'azione della scheda («Tiro per Colpire …: +5 … 7 (1d8 + 3) danni taglienti»): bonus, danni e tipo
+function attDi(e) {
+  const b = String(e.d || '').match(/Tiro per Colpire[^:]*: ([+−-]\d+)/); if (!b) return null;
+  const d = String(e.d).match(/\d+ \((\d+d\d+(?: [+−-] \d+)?)\)/), t = String(e.d).match(/danni (\w+)/i);
+  return { arma: String(e.n).replace(/\s*\(.*\)$/, '').slice(0, 40), bon: Number(dice(b[1])), dmg: d ? dice(d[1]) : '', tipo: t ? t[1] : '' };
+}
+// att: nella scheda della pedina (Master), accanto a ogni attacco il pulsante ⚔ per attaccare un bersaglio sulla mappa
+export function statblockHTML(m, who, att) {
   const L = [];
   const ini = m.ini !== undefined ? m.ini : Math.floor(((m.ab || [10, 10])[1] - 10) / 2);
   const iniS = (ini >= 0 ? '+' : '') + ini;
@@ -148,7 +155,11 @@ export function statblockHTML(m, who) {
   SECTIONS.forEach(([k, title]) => {
     if (!m[k] || !m[k].length) return;
     L.push('<h4>' + title + '</h4>');
-    m[k].forEach(e => L.push('<p><b><i>' + esc(e.n) + '.</i></b> ' + linkify(e.d, who + ' · ' + String(e.n).replace(/\s*\(.*\)$/, '')) + '</p>'));
+    m[k].forEach(e => {
+      const a = att && attDi(e);
+      const bt = a ? '<button class="atkB" title="Attacca: poi tocca il bersaglio sulla mappa" data-a="' + esc(JSON.stringify(a)) + '">' + ic('armi') + ' Attacca</button> ' : '';
+      L.push('<p>' + bt + '<b><i>' + esc(e.n) + '.</i></b> ' + linkify(e.d, who + ' · ' + String(e.n).replace(/\s*\(.*\)$/, '')) + '</p>');
+    });
   });
   L.push('</div>');
   return L.join('');
@@ -158,6 +169,8 @@ export function statblockHTML(m, who) {
 let sheetSecret = true;                       // i tiri dei mostri partono segreti
 let sheetTok = null;                          // pedina della scheda aperta
 document.addEventListener('click', e => {
+  const at = e.target.closest && e.target.closest('#mbWin .sb .atkB');
+  if (at && isGm() && sheetTok && hooks.attacca) { try { hooks.attacca(sheetTok.id, JSON.parse(at.dataset.a), true); } catch (er) { /* niente */ } return; }
   const b = e.target.closest && e.target.closest('.sb .rb');
   if (!b || !isGm()) return;
   const inSheet = !!b.closest('#mbWin');
@@ -191,7 +204,7 @@ async function openSheet(t) {
   mbWin.dataset.tok = t.id;
   mbWin.innerHTML = '<div class="mbHead"><b class="mbName"></b><span class="small mbHp"></span><span class="shGrow"></span>' +
     '<label class="small" style="min-width:0"><input type="checkbox" id="mbSecret"' + (sheetSecret ? ' checked' : '') + '> ' + ic('lucchetto') + ' Tiri segreti</label>' +
-    '<button class="cbIcon" id="mbX" title="Chiudi">✕</button></div><div class="mbBody">' + statblockHTML(m, t.name) + '</div>';
+    '<button class="cbIcon" id="mbX" title="Chiudi">✕</button></div><div class="mbBody">' + statblockHTML(m, t.name, true) + '</div>';
   mbHead();
   mbWin.hidden = false;
   if (first) mbPlace();

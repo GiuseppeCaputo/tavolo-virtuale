@@ -33,6 +33,7 @@ import './plancia.js';
 import './annulla.js';
 import './selezione.js';
 import { startChat } from './chat.js';
+import { startAttacchi } from './attacchi.js';
 import { startHandouts } from './dispense.js';
 import { startMusic } from './musica.js';
 import { startDiary } from './diario.js';
@@ -105,6 +106,7 @@ function listen() {
   if (isGm()) onSnapshot(query(collection(db, ...T('gmRolls')), orderBy('ts', 'desc'), limit(40)), s => setGmRolls(docs(s)), fail);
   else onSnapshot(query(collection(db, ...T('gmRolls')), where('by', '==', S.user.uid)), s => setGmRolls(docs(s)), fail);
   startChat();          // chat del tavolo e chat segrete
+  startAttacchi();      // attacchi con la conferma del Master
   startHandouts();      // dispense
   startMusic();         // musica e suoni
   startDiary();         // diario delle sessioni

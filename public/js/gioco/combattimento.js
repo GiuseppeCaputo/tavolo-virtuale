@@ -21,6 +21,12 @@ import { dsHTML } from './tirimorte.js';
 import { nameHidden, tokColor } from './pedine.js';
 
 const C = { pub: null, gm: null, mode: '', unsub: [], lastPub: '', min: false, open: false, prevTurn: undefined, prevOn: false, first: true };
+// per gli attacchi (attacchi.js): c'è un combattimento in corso? è il turno di questa pedina?
+export const combatOn = () => !!(C.pub && C.pub.on);
+export function turnoDi(id) {
+  const p = C.pub, e = p && p.on && p.turn && (p.entries || []).find(x => x.id === p.turn);
+  return !!e && (e.toks || []).includes(id);
+}
 const floatWin = $('cbWin'), dockBox = $('cbDock');
 let win = floatWin;                       // dove si disegna: la finestra fluttuante o il riquadro nel pannello
 const pubRef = () => doc(db, ...sp('combat', 'main'));
