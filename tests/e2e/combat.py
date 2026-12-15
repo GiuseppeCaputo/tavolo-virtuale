@@ -121,6 +121,10 @@ with sync_playwright() as p:
     # togli Marco: diventa non partecipante
     A.click('#cbWin .cbRow:has-text("Marco") [data-act=del]'); A.click('#cbWin .cbRow:has-text("Marco") [data-act=del]'); A.wait_for_timeout(1000)
     print('Marco tolto → giocatore:',B.inner_text('#cbWin').replace('\n',' | ')[:120])
+    # spostando la sua pedina non rientra (il vecchio tiro d'iniziativa non conta più)
+    A.evaluate("import('/js/gioco/stato.js').then(s=>{ const t=s.S.tokens.find(x=>x.name==='Marco il Nano'); s.hooks.changeTok(t.id,{x:t.x+1}); })"); A.wait_for_timeout(1500)
+    dentro=A.evaluate("import('/js/gioco/stato.js').then(s=>{ const t=s.S.tokens.find(x=>x.name==='Marco il Nano'); return Object.entries(JSON.parse(localStorage.fakeDb)).filter(([k])=>k.includes('/combatGm/')).some(([k,v])=>v.entries.some(e=>e.toks.includes(t.id))); })")
+    print('Marco spostato, di nuovo nel combattimento?',dentro); assert not dentro
     A.check('#cbHideOthers'); A.wait_for_timeout(1000); print('nascondi a chi non partecipa → finestra giocatore visibile:',B.is_visible('#cbWin'))
     A.click('#cbDockBtn'); A.wait_for_timeout(400); print('agganciata: finestra',A.is_visible('#cbWin'),'| pannello',A.is_visible('#cbDock'),A.inner_text('#cbDock .cbTurn') if A.locator('#cbDock .cbTurn').count() else '')
     A.screenshot(path=OUT+'dock.png')

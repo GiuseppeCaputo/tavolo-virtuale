@@ -16,7 +16,14 @@ export const SPADA_CUR = (() => {
 const CLIP = { fendente: ['AttFendente', .58], affondo: ['AttAffondo', .5], arco: ['AttArco', .55], pugni: ['AttPugni', .35] };
 const now = () => performance.now();
 const wait = ms => new Promise(r => setTimeout(r, ms));
-const anima = (dur, f) => new Promise(ok => { const t0 = now(); const g = () => { const u = Math.min(1, (now() - t0) / dur); f(u); if (u < 1) requestAnimationFrame(g); else ok(); }; g(); });
+// animazione a fotogrammi; finisce comunque dopo «dur» anche se la pagina non disegna (scheda in secondo piano), così
+// gli attacchi in coda non restano bloccati e non arrivano in ritardo
+const anima = (dur, f) => new Promise(ok => {
+  const t0 = now(); let fine = false;
+  const chiudi = () => { if (fine) return; fine = true; f(1); ok(); };
+  const g = () => { if (fine) return; const u = Math.min(1, (now() - t0) / dur); if (u >= 1) return chiudi(); f(u); requestAnimationFrame(g); };
+  setTimeout(chiudi, dur + 150); g();
+});
 
 // pedine che stanno subendo un attacco (vista3d.js lo chiede qui): tieni = fino all'impatto non cade;
 // reaz = fino a fine reazione niente sussulto automatico quando scendono i PF (la reazione la fa l'attacco)

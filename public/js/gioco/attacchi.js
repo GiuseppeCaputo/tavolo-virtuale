@@ -234,7 +234,9 @@ function gioca() {
     if (a.stato === 'attesa' || A.giocati.has(a.id)) return;
     A.giocati.add(a.id);
     if (a.stato === 'annullato') return;
-    A.coda = A.coda.then(() => scena(a)).catch(() => {});
+    // una scena alla volta, ma mai più di 9 secondi: un attacco non deve far aspettare quelli dopo
+    const fine = () => { if (a.id in A.applica) applica(a.id); };
+    A.coda = A.coda.then(() => Promise.race([scena(a), new Promise(r => setTimeout(r, 9000))])).then(fine, fine);
   });
 }
 async function scena(a) {
@@ -243,7 +245,8 @@ async function scena(a) {
   const morto = hp !== null && (a.id in A.applica ? hp - dan <= 0 : hp <= 0);
   const e = { colpito: a.stato === 'colpito', cri: !!a.cri, danni: dan, forte: !!(t && t.maxHp > 0 && dan >= t.maxHp / 2), morto };
   const impatto = () => applica(a.id);
-  if (a.scene !== S.scene) return impatto();
+  // altra scena, o pagina in secondo piano (non disegna): niente scena, i PF scendono subito
+  if (a.scene !== S.scene || document.hidden) return impatto();
   if (v3.on) { if (await attacco3D(a, e, impatto)) return; }
   else await attacco2D(a, e, impatto);
 }

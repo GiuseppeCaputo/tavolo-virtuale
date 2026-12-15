@@ -1211,11 +1211,23 @@ let fuoco = 0;
 hooks.focus3D = id => {
   if (!v3.on || v3.viewer || !v3.free) return;
   const s = v3.standees[id], p = (s && s.pos) || v3.posDi(id); if (!p) return;
-  // dietro e sopra il modello, guardando dove guarda lui (il modello guarda verso +Z girato di cr.yaw; la telecamera
-  // verso -Z girata di v3.yaw: stessa direzione = yaw + π). Senza modello: la direzione della pedina (fy), se c'è
+  // dall'alto e un po' dietro il modello (come piace al Master: si vede la pedina e lo spazio attorno), guardando dove
+  // guarda lui (il modello guarda verso +Z girato di cr.yaw; la telecamera verso -Z girata di v3.yaw: yaw + π).
+  // Senza modello: la direzione della pedina (fy), se c'è. Se un muro sta in mezzo, gira attorno finché la vede.
   const t = S.tokens.find(x => x.id === id), U = s && s.cr ? s.cr.h / 1.75 : 1;
-  const y1 = s && s.cr && s.cr.yaw != null ? s.cr.yaw + Math.PI : (t && typeof t.fy === 'number' ? t.fy : v3.yaw);
-  const d = 3.4 * U, alto = 2.5 * U, fx = -Math.sin(y1), fz = -Math.cos(y1);
+  let y1 = s && s.cr && s.cr.yaw != null ? s.cr.yaw + Math.PI : (t && typeof t.fy === 'number' ? t.fy : v3.yaw);
+  let d = 3.6 + 1.2 * U, alto = 5.6 + 1.2 * U;
+  const T = v3.T, occhio = new T.Vector3(p[0], 1.1 * U, p[1]), muri = v3.wallGrp ? [v3.wallGrp] : [];
+  const libera = (yy, dd, hh) => {
+    if (!muri.length) return true;
+    const c = new T.Vector3(p[0] + Math.sin(yy) * dd, hh, p[1] + Math.cos(yy) * dd), dir = c.clone().sub(occhio), L = dir.length();
+    return !new T.Raycaster(occhio, dir.normalize(), 0.3, L).intersectObjects(muri, true).length;
+  };
+  if (!libera(y1, d, alto)) {
+    const prova = [1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6].map(k => y1 + k * Math.PI / 6).find(yy => libera(yy, d, alto));
+    if (prova !== undefined) y1 = prova; else { d = 1.4; alto = 8; }      // chiusa tra i muri: quasi dall'alto
+  }
+  const fx = -Math.sin(y1), fz = -Math.cos(y1);
   const f = v3.free, x0 = f.x, y0 = f.y, z0 = f.z, w0 = v3.yaw, q0 = v3.pitch;
   const x1 = p[0] - fx * d, z1 = p[1] - fz * d, h1 = alto, q1 = -Math.atan2(alto - 1.1 * U, d);
   const dw = Math.atan2(Math.sin(y1 - w0), Math.cos(y1 - w0)), t0 = performance.now(), mio = ++fuoco;

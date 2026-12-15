@@ -167,7 +167,7 @@ async function applyIniRolls() {
       changed = true; names.push((tok(r.ini) || {}).name + ' ' + r.total);
     } else {
       const t = tok(r.ini);                            // non partecipa ancora: entra, se è un personaggio di questa scena
-      if (!t || !isPlayerTok(t)) continue;
+      if (!t || !isPlayerTok(t) || ((g.fuori || {})[t.id] || 0) >= r.ts) continue;   // tolto dal Master dopo quel tiro
       iniBusy = true;
       const [e] = await makeEntries([t.id], false);
       iniBusy = false;
@@ -248,6 +248,8 @@ function removeEntry(id) {
   const g = clone(), i = g.entries.findIndex(e => e.id === id);
   if (i < 0) return;
   if (g.turn === id) { const nx = g.entries.slice(i + 1).concat(g.entries.slice(0, i)).find(e => alive(e) && !dead(e)); g.turn = nx ? nx.id : null; }
+  // tolto a mano: il suo vecchio tiro d'iniziativa non lo rimette dentro (solo un tiro nuovo)
+  g.fuori = Object.assign({}, g.fuori); g.entries[i].toks.forEach(t => { g.fuori[t] = Date.now(); });
   g.entries.splice(i, 1);
   save(g);
 }
@@ -281,8 +283,8 @@ function onPub() {
     C.wasMine = !!mine;
     if (!myTurn(p, mine)) C.ended = '';                      // il turno è passato (o il Master è tornato indietro dopo)
     if (nowOn && !C.first && mine) {
-      if (p.turn === mine.id && C.prevTurn !== mine.id) toast('⚔ Tocca a te!');
-      else if (p.next === mine.id && C.prevNext !== mine.id && p.turn !== mine.id) toast('Sei il prossimo');
+      // «Tocca a te» lo dice già la scritta grande «È il tuo turno!» (animazioni.js): niente avviso doppio
+      if (p.next === mine.id && C.prevNext !== mine.id && p.turn !== mine.id) toast('Sei il prossimo');
     }
     if (nowOn && mine && C.min && p.turn === mine.id && p.turn !== C.prevTurn) C.min = false;
     if (!isGm() && nowOn && mine && !C.first && p.turn === mine.id && C.prevTurn !== mine.id) turnoCambiato(mine.id, false);
