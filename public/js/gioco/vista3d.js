@@ -49,6 +49,7 @@ async function toggle3D() {
     const T = await loadThree();
     if (!v3.renderer) init3D(T);
     v3.on = true; S.mode3d = true;
+    v3.salta = true;     // rientrando in 3D le pedine sono già dove stanno ora: niente camminate di spostamenti vecchi
     vp.classList.add('mode3d');
     $('view3dBtn').innerHTML = ic('mappa') + ' Torna al 2D';
     setTool('move');
@@ -170,13 +171,13 @@ function init3D(T) {
     e.preventDefault(); if (B() && B().wheel(e)) return;
     if (!v3.viewer && v3.free) dolly(e.deltaY > 0 ? -1 : 1);        // telecamera libera: si avvicina davvero, fino al pavimento
     else if (v3.alto) v3.orb = Math.max(ORB_MIN, Math.min(ORB_MAX, v3.orb * (e.deltaY > 0 ? 1.12 : 1 / 1.12)));   // dall'alto: più vicino o lontano
-    else v3.fov = Math.max(35, Math.min(95, v3.fov + (e.deltaY > 0 ? 4 : -4)));
+    else v3.fov = Math.max(20, Math.min(95, v3.fov + (e.deltaY > 0 ? 4 : -4)));
   }, { passive: false });
   // pizzico con due dita (camera.js): dita che si allontanano = zoom avanti
   hooks.zoom3d = f => {
     if (!v3.viewer && v3.free) dolly(Math.log(f) * 6);
     else if (v3.alto) v3.orb = Math.max(ORB_MIN, Math.min(ORB_MAX, v3.orb / f));
-    else v3.fov = Math.max(35, Math.min(95, v3.fov / f));
+    else v3.fov = Math.max(20, Math.min(95, v3.fov / f));
   };
   hooks.cancel3dLook = () => { cancelHold3D(); dragL = null; };
   window.addEventListener('keydown', e => { if (v3.on && !e.target.closest('input,textarea,select,[contenteditable]')) v3.keys[e.key.toLowerCase()] = true; });
@@ -375,7 +376,7 @@ function standeeTexture(t, img) {
 function cammino(s, t, W) {
   const g = grid();
   s.target = W(t.x, t.y);
-  if (!s.pos) s.pos = s.target.slice();
+  if (!s.pos || v3.salta) { s.pos = s.target.slice(); s.queue = null; }
   if (s.cell && (s.cell[0] !== t.x || s.cell[1] !== t.y)) {
     s.queue = viaDi(t, s.cell).map(([x, y]) => W(x, y)).concat([s.target]);
     let L = 0, p0 = s.pos; s.queue.forEach(p => { L += Math.hypot(p[0] - p0[0], p[1] - p0[1]); p0 = p; });
@@ -466,6 +467,7 @@ function syncTokens() {
     turnRing(s, t);
     if (s.card.material.color) s.card.material.color.setHex(s.down ? 0x777777 : 0xffffff);
   });
+  v3.salta = false;
   Object.keys(v3.standees).forEach(id => { if (!ids.has(id)) { v3.tokGrp.remove(v3.standees[id].grp); liberaCreatura(v3.standees[id].cr); delete v3.standees[id]; } });
 }
 
@@ -1260,7 +1262,7 @@ v3.posDi = id => {
 // telecamera libera (Master): scivola fino ad avere la pedina al centro, con la stessa altezza e inclinazione
 // (selezione con un clic, dalla finestra del combattimento, o quando passa il turno)
 let fuoco = 0;
-const ORB_MIN = 3.5, ORB_MAX = 20;                      // dall'alto (giocatori): distanza minima e massima dalla pedina
+const ORB_MIN = 1.5, ORB_MAX = 20;                      // dall'alto (giocatori): distanza minima e massima dalla pedina
 hooks.focus3D = id => {
   if (!v3.on || v3.viewer || !v3.free) return;
   const s = v3.standees[id], p = (s && s.pos) || v3.posDi(id); if (!p) return;

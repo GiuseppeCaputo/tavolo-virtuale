@@ -52,4 +52,9 @@ with sync_playwright() as p:
     A.click('#view3dBtn'); A.wait_for_timeout(600)
     A.mouse.move(*cell(9,9)); A.mouse.down(); A.mouse.move(*cell(8,9),steps=6); A.mouse.up(); A.wait_for_timeout(700)
     d=A.evaluate("t=>JSON.parse(localStorage.fakeDb)['tables/'+t+'/tokens/sch']", tid); print('senza tappe:',d['x'],d.get('pp')); assert d['x']==8 and 'pp' not in d
+    # spostata mentre il Master è in 2D: rientrando in 3D è già al suo posto (niente camminata di uno spostamento vecchio)
+    A.click('#view3dBtn'); A.wait_for_timeout(1500); A.click('#view3dBtn'); A.wait_for_timeout(800)
+    A.evaluate("t=>import('/js/firebase.js').then(f=>f.updateDoc(f.doc(f.db,'tables',t,'tokens','sch'),{x:3,y:3,pp:[]}))", tid); A.wait_for_timeout(1500)
+    A.click('#view3dBtn'); A.wait_for_timeout(400)
+    q=A.evaluate("import('/js/gioco/modelli3d.js').then(m=>{const s=m.v3.standees.sch; return [s.queue?s.queue.length:0, Math.hypot(s.pos[0]-s.target[0],s.pos[1]-s.target[1])]})"); print('rientro in 3D: coda, distanza dall\'arrivo',q); assert q[0]==0 and q[1]<.01
     print('errori',errs); assert not errs; b.close()
