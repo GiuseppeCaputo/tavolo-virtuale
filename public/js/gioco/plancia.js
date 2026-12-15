@@ -13,7 +13,7 @@ import { spellFormula } from './incantesimi.js';
 import { stealthDis, RARITA, weaponOf, isRangedWeapon, fromWeapon, loadEquip } from './equipaggiamento.js';
 import { itemIcon, itemPic, rarCls } from './oggettiimg.js';
 import { armaDaNomi } from './creature3d.js';
-import { setArmaAuto } from './pedine.js';
+import { setArmaAuto, setModelloPg } from './pedine.js';
 
 const box = $('plancia');
 const P = { id: null, key: '', ref: null, unsub: null, s: null, pers: false, menu: null, ctx: null, bg: {}, drag: null };
@@ -51,6 +51,8 @@ function armaInMano() {
   const t = tok(); if (!t || !P.s) return;
   const s = P.s, h = hud(), at = i => (i >= 0 && s.atk && s.atk[i] ? s.atk[i].n : '');
   setArmaAuto(t.id, armaDaNomi([at(h.mel), h.eq.mano2, at(h.rng)]));
+  // modello 3D della pagina del personaggio sulla sua pedina (solo per i personaggi dell'account)
+  if (t.char) setModelloPg(t.id, s.m3url || '', s.m3h);
 }
 function stop() { if (P.unsub) P.unsub(); P.unsub = null; P.s = null; P.ref = null; P.id = null; P.key = ''; P.menu = null; }
 
@@ -261,7 +263,7 @@ function body(t, s) {
   if (P.menu && P.menu.kind === 'thp') o += '<div class="plMenuInline"><input type="number" min="0" class="plThpIn" value="' + (num(s.thp) || '') + '" placeholder="PF temporanei"><button class="btn small" data-act="thpOk">OK</button></div>';
   // figura con le caselle
   if (h.fig !== 'off') {
-    const img = s.img || t.img || '';
+    const img = s.m3img || s.img || t.img || '';      // con un modello 3D, la sua foto al posto dell'immagine
     const bg = img ? figBg(img) : '';
     o += '<div class="plFig ' + (h.fig === 'small' ? 'small' : '') + '"' + (bg ? ' style="background:' + bg + '"' : '') + '>' + (img ? '<img alt="" src="' + esc(img) + '">' : '<span class="small muted plNoImg">Carica l\'immagine dalla pagina del personaggio</span>');
     const ac = '<div class="plAc"><svg viewBox="0 0 56 64" aria-hidden="true"><path d="M28 2 4 10v20c0 16 11 27 24 32 13-5 24-16 24-32V10z"/></svg><span>CA</span><b>' + R.acValue(s) + '</b></div>';

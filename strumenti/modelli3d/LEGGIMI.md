@@ -52,3 +52,12 @@ node meshy.mjs ../../public/modelli/creature/<nome>.glb <file_animate.glb> \
 Armi: `node armi.mjs /cartella/con/i/glb/di/Meshy` → `public/modelli/armi/` (misura reale, origine nel punto di presa).
 Per un'arma nuova: una riga in `armi.mjs` (file, lunghezza, presa) e una in `ARMI`/`SCELTE_ARMA` di `public/js/gioco/creature3d.js`
 (più la parola da riconoscere in `RX_ARMI`).
+
+## Modelli dei personaggi (caricati dai giocatori)
+
+La pagina del personaggio prepara nel browser il GLB caricato (public/js/modellopg.js) con le stesse funzioni dello
+strumento (public/js/gioco/preparamodello.js: controllo dello scheletro, nomi delle animazioni, pugni, gambe) e con
+glTF-Transform impacchettato per il browser in public/js/vendor/gltf-transform.js. Per rifare il pacchetto:
+```
+npx esbuild browser-entry.mjs --bundle --format=esm --minify --target=es2020 --outfile=../../public/js/vendor/gltf-transform.js --external:node:*
+```

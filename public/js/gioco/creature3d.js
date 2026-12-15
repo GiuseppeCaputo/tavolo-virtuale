@@ -89,7 +89,14 @@ export function armaDi(t) {
   return (CREATURE[t.m3] && CREATURE[t.m3][4]) || '';
 }
 export const nomeModello = id => CREATURE[id] ? CREATURE[id][0] : '';
-export const okModello = id => !!CREATURE[id];
+export const okModello = id => !!CREATURE[id] || modelloPg(id);
+// modello 3D di un personaggio (pagina del personaggio): chiave «@<altezza>@<indirizzo>»
+const modelloPg = id => typeof id === 'string' && /^@[\d.]+@(https:|data:)/.test(id);
+// quale modello mostra una pedina: quello del personaggio, altrimenti quello del campo m3
+export function modelloDi(t) {
+  if (t && typeof t.m3u === 'string' && /^(https:\/\/firebasestorage\.googleapis\.com\/|data:)/.test(t.m3u)) return '@' + (+t.m3h || 1.75) + '@' + t.m3u;
+  return t && CREATURE[t.m3] ? t.m3 : '';
+}
 
 // modello adatto a una creatura del bestiario (id inglese «m.id», nome italiano «m.n», tipo «m.t»); '' se non c'è
 export function modelloPer(m) {
@@ -113,7 +120,9 @@ export function modelloPer(m) {
 /* ---------- caricamento: ogni file si scarica una volta, poi si copia per ogni pedina ---------- */
 const cache = {};
 function loadFile(T, file) {
-  if (!cache[file]) cache[file] = loaderGltf().then(({ l }) => l.loadAsync('modelli/creature/' + file + '.glb?v=' + (VER[file] || 1))).then(g => {
+  const url = /^(https:|data:)/.test(file) ? file : 'modelli/creature/' + file + '.glb?v=' + (VER[file] || 1);
+  if (!cache[file]) cache[file] = loaderGltf().then(({ l }) => l.loadAsync(url)).then(async g => {
+    if (url === file) await prestaAnimazioni(T, g);   // modello di un personaggio: le animazioni che mancano
     g.scene.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = true; } });
     // misura in piedi (prima posa di Idle): altezza, larghezza e profondità
     const mix = new T.AnimationMixer(g.scene), idle = g.animations.find(a => a.name === 'Idle');
@@ -126,15 +135,43 @@ function loadFile(T, file) {
   return cache[file];
 }
 
+// Le animazioni che un modello caricato da un giocatore non ha (camminata, guardia, colpita, a terra…) gliele presta lo
+// zombi, che ha lo stesso scheletro umanoide: tracce rinominate sulle sue ossa, solo rotazioni (le proporzioni sono
+// diverse) più l'altezza delle anche riportata alla sua
+const SERVONO = ['Idle', 'Walk', 'Death', 'Hit', 'Guardia', 'GuardiaNuda'];
+async function prestaAnimazioni(T, g) {
+  const manca = SERVONO.filter(n => !g.animations.some(a => a.name === n)); if (!manca.length) return;
+  const z = await loadFile(T, 'zombi');
+  const mie = {}; let hips = null;
+  g.scene.traverse(o => { if (o.isBone) { mie[nomeOsso(o.name)] = o.name; if (nomeOsso(o.name) === 'hips') hips = o; } });
+  let zh = null; z.scene.traverse(o => { if (o.isBone && nomeOsso(o.name) === 'hips') zh = o; });
+  const k = hips && zh && zh.position.y ? hips.position.y / zh.position.y : 1;
+  for (const n of manca) {
+    const c = z.clips.find(a => a.name === n); if (!c) continue;
+    const tracce = [];
+    for (const tr of c.tracks) {
+      const i = tr.name.lastIndexOf('.'), osso = nomeOsso(tr.name.slice(0, i)), prop = tr.name.slice(i + 1), mio = mie[osso];
+      if (!mio || prop === 'scale' || (prop === 'position' && osso !== 'hips')) continue;
+      const t2 = tr.clone(); t2.name = mio + '.' + prop;
+      if (prop === 'position') t2.values = t2.values.map(v => v * k);
+      tracce.push(t2);
+    }
+    g.animations.push(new T.AnimationClip(n, c.duration, tracce));
+  }
+}
+
 // crea il modello di una pedina dentro «grp»: risolve con lo stato da animare (tick), o null se non si può
+// (id: una chiave di CREATURE, oppure quella del modello di un personaggio, vedi modelloDi)
 export async function creaCreatura(T, id, size, grp) {
-  const def = CREATURE[id]; if (!def) return null;
+  let def = CREATURE[id];
+  if (!def && modelloPg(id)) { const [, h, u] = id.match(/^@([\d.]+)@(.*)$/); def = ['', u, +h, null, '']; }
+  if (!def) return null;
   const [, file, h0, V] = def;
   const src = await loadFile(T, file), { clone } = await loaderGltf();
   const obj = clone(src.scene);
   if (V) coloraVariante(T, obj, id, V);
   const s = size || 1, cell = s * 1.5;
-  const want = (h0 || FILE[file] || 1.7) * Math.max(s, .5);
+  const want = (h0 || FILE[file] || 1.7) * (def[0] ? Math.max(s, .5) : 1);   // un personaggio ha l'altezza scelta da lui
   // in altezza come deve essere, ma senza uscire troppo dalle sue caselle (le ali del drago possono sporgere un po')
   const k = Math.min(want / src.sz.y, cell * 1.02 / Math.max(src.sz.x, src.sz.z, .01));
   const holder = new T.Group();                  // gira verso dove cammina

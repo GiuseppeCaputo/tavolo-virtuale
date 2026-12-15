@@ -19,7 +19,7 @@ import { stepField } from './percorso.js';
 import { initLights3D, applyLights3D, flickerLights3D } from './luci3d.js';
 import { tickFlames } from './fiamme3d.js';
 import { tickVivi } from './vivi3d.js';
-import { okModello, creaCreatura, tickCreatura, colpita, liberaCreatura, giraVerso, armaCreatura, armaDi } from './creature3d.js';
+import { modelloDi, creaCreatura, tickCreatura, colpita, liberaCreatura, giraVerso, armaCreatura, armaDi } from './creature3d.js';
 import { canMove, moveTo, isDown, tokColor, setFacing, viaDi } from './pedine.js';
 import { view, barRows } from './barre.js';
 import { pointVisible, segVisible, exploring } from './nebbia.js';
@@ -371,7 +371,7 @@ function syncTokens() {
     if (t.id === v3.viewer) return;                 // la mia pedina non la vedo: sono io
     ids.add(t.id);
     let s = v3.standees[t.id];
-    const look = [t.name, tokColor(t), t.img, t.size, !!t.hidden, okModello(t.m3) ? t.m3 : ''].join('|');
+    const look = [t.name, tokColor(t), t.img, t.size, !!t.hidden, modelloDi(t)].join('|');
     if (!s || s.look !== look) {
       if (s) { v3.tokGrp.remove(s.grp); liberaCreatura(s.cr); }
       const size = t.size || 1, wd = size * 1.5 * 0.85, ht = wd * 1.31;
@@ -397,9 +397,10 @@ function syncTokens() {
       }
       // creatura 3D animata: appena il modello è arrivato la sagoma diventa invisibile (resta per il clic,
       // le condizioni e i tiri contro la morte); se il modello non arriva resta la sagoma
-      if (okModello(t.m3)) {
+      const mod = modelloDi(t);
+      if (mod) {
         const me = s, op = mat.opacity;
-        creaCreatura(T, t.m3, size, grp).then(cr => {
+        creaCreatura(T, mod, size, grp).then(cr => {
           if (!cr) return;
           if (v3.standees[t.id] !== me) { grp.remove(cr.holder); liberaCreatura(cr); return; }
           cr.obj.traverse(o => { o.userData.tokId = t.id; if (o.isMesh && t.hidden) { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = op; } });
@@ -408,7 +409,7 @@ function syncTokens() {
           const now = S.tokens.find(x => x.id === t.id);
           if (now && typeof now.fy === 'number') giraVerso(cr, now.fy);
           cr.tokId = t.id; armaCreatura(cr, armaDi(now || t)).catch(e => console.warn('arma 3D', e));   // l'arma in mano
-        }).catch(e => console.warn('creatura 3D', t.m3, e));
+        }).catch(e => console.warn('creatura 3D', mod.slice(0, 80), e));
       }
     }
     const half = (t.size || 1) / 2, W = (x, y) => [(g.ox + (x + half) * g.size) * k, (g.oy + (y + half) * g.size) * k];
@@ -1172,7 +1173,7 @@ on('scena', () => {
 function sguardo() {
   if (!v3.viewer) return;
   const t = S.tokens.find(x => x.id === v3.viewer);
-  if (!t || !okModello(t.m3)) return;
+  if (!t || !modelloDi(t)) return;
   const fy = Math.atan2(Math.sin(v3.yaw), Math.cos(v3.yaw)), now = performance.now();
   const last = typeof v3.fySent === 'number' && v3.fyTok === t.id ? v3.fySent : (typeof t.fy === 'number' ? t.fy : null);
   const d = last === null ? 9 : Math.abs(Math.atan2(Math.sin(fy - last), Math.cos(fy - last)));

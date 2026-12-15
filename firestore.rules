@@ -29,7 +29,10 @@ service cloud.firestore {
         && (!('m3' in d) || (d.m3 is string && d.m3.matches('^[a-z_]{1,30}$')))
         && (!('fy' in d) || (d.fy is number && d.fy >= -7 && d.fy <= 7))
         && (!('ar' in d) || (d.ar is string && d.ar.matches('^[a-z_+-]{1,30}$')))
-        && (!('ara' in d) || (d.ara is string && d.ara.matches('^[a-z_+]{0,30}$')));
+        && (!('ara' in d) || (d.ara is string && d.ara.matches('^[a-z_+]{0,30}$')))
+        // modello 3D del personaggio (pagina del personaggio): indirizzo dello Storage e altezza in metri
+        && (!('m3u' in d) || (d.m3u is string && d.m3u.size() < 1000 && d.m3u.matches('^https://firebasestorage[.]googleapis[.]com/.*')))
+        && (!('m3h' in d) || (d.m3h is number && d.m3h >= 0.5 && d.m3h <= 4));
     }
     // collegamento della pedina a un personaggio dell'account: solo a un personaggio proprio
     function okChar(d) {
@@ -38,7 +41,7 @@ service cloud.firestore {
     // pedina nuova creata da un giocatore: sua, nella scena in onda, senza campi del Master
     function myNewTok(tid, d) {
       return isMember(tid) && d.owner == me() && d.scene == activeScene(tid) && okLook(d)
-        && d.keys().hasOnly(['name', 'color', 'x', 'y', 'size', 'owner', 'scene', 'createdAt', 'img', 'imgPath', 'hp', 'maxHp', 'hpHide', 'bars', 'down', 'm3', 'fy', 'ar', 'ara']);
+        && d.keys().hasOnly(['name', 'color', 'x', 'y', 'size', 'owner', 'scene', 'createdAt', 'img', 'imgPath', 'hp', 'maxHp', 'hpHide', 'bars', 'down', 'm3', 'fy', 'ar', 'ara', 'm3u', 'm3h']);
     }
 
     // Profilo dell'utente e il suo elenco "I miei tavoli": solo lui.
@@ -126,7 +129,7 @@ service cloud.firestore {
         allow update: if signedIn() && (
           (isGm(tid) && okTokName(request.resource.data.name)) ||
           (resource.data.owner == me()
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hp', 'maxHp', 'hpHide', 'bars', 'conds', 'down', 'ds', 'name', 'color', 'img', 'imgPath', 'size', 'm3', 'fy', 'ar', 'ara'])
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hp', 'maxHp', 'hpHide', 'bars', 'conds', 'down', 'ds', 'name', 'color', 'img', 'imgPath', 'size', 'm3', 'fy', 'ar', 'ara', 'm3u', 'm3h'])
             && okLook(request.resource.data)
             && (!('ds' in request.resource.data) || (request.resource.data.ds is map && request.resource.data.ds.keys().hasOnly(['s', 'f'])))
             && (!('bars' in request.resource.data) || (request.resource.data.bars is list && request.resource.data.bars.size() <= 6))

@@ -1065,6 +1065,8 @@ body.pgPage{padding:0 12px 40px}
 .pgPortrait{flex:0 0 220px;height:300px;border-radius:8px;background:var(--bg);display:flex;align-items:center;justify-content:center;overflow:hidden;border:1px solid var(--line)}
 .pgPortrait img{max-width:100%;max-height:100%;object-fit:contain}
 .pgSide{display:flex;flex-direction:column;gap:8px;align-items:flex-start;max-width:340px}
+.pgM3 .pgSide{max-width:520px}
+.btn.dis{opacity:.5;pointer-events:none}
 .pgTok{width:96px;height:96px;border-radius:50%;border:3px solid var(--gold);background:var(--bg) center/cover no-repeat}
 #shWin.solo{position:static;width:auto;height:auto;max-width:1000px;max-height:none;margin:0 auto;resize:none;overflow:visible}
 #shWin.solo .shHead{cursor:default}

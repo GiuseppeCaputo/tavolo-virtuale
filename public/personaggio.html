@@ -8,6 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="css/gioco.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js"}}</script>
 <script>try{var p=localStorage.getItem('tv_theme')||'dark';document.documentElement.dataset.theme=p==='auto'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):p}catch(e){}</script>
 <!-- precarica: moduli (strumenti/precarica.py) -->
 <link rel="modulepreload" href="js/firebase.js">
@@ -42,6 +43,18 @@
     <label class="btn pri" id="pgUpLbl"><input type="file" id="pgFile" accept="image/*" hidden> Carica immagine</label>
     <button class="btn" id="pgRecrop" hidden>Cambia il ritaglio della pedina</button>
     <button class="btn danger" id="pgImgDel" hidden>Togli l'immagine</button>
+  </div>
+</section>
+<!-- modello 3D del personaggio (modellopg.js): in gioco al posto della sagoma, e la sua foto nella plancia -->
+<section id="pgM3" class="pgImg pgM3">
+  <div class="pgPortrait" id="pgM3Foto"><span class="muted small">Nessun modello 3D</span></div>
+  <div class="pgSide">
+    <b>Modello 3D</b>
+    <p class="small muted">Un file <b>.glb</b> di un umanoide con lo scheletro («riggato»), in posa a T: per esempio da Meshy (Rig, poi Download → GLB) o da Mixamo. Nella vista 3D del tavolo la pedina diventa questo modello, con le animazioni, la guardia in combattimento e l'arma della plancia in mano; la sua foto va nella plancia al posto dell'immagine.</p>
+    <label class="small">Altezza in gioco <input type="number" id="pgM3H" min="0.6" max="3.5" step="0.05" value="1.75" style="width:80px"> m</label>
+    <label class="btn pri" id="pgM3Lbl"><input type="file" id="pgM3File" accept=".glb,model/gltf-binary" hidden> Carica modello 3D</label>
+    <button class="btn danger" id="pgM3Del" hidden>Togli il modello 3D</button>
+    <div class="small" id="pgM3Stato"></div>
   </div>
 </section>
 <div id="shWin" hidden></div>

@@ -141,6 +141,10 @@ test('pedine dei giocatori: ognuno crea, cambia (nome, immagine, taglia) ed elim
   await assertSucceeds(updateDoc(doc(db('p1'), T + '/tokens/b1'), { ar: 'spada+scudo', ara: '' }));   // arma in mano (3D)
   await assertFails(updateDoc(doc(db('p1'), T + '/tokens/b1'), { ar: 'Spada <b>' }));
   await assertFails(updateDoc(doc(db('p1'), T + '/tokens/b1'), { ara: 7 }));
+  // modello 3D del personaggio: solo un indirizzo dello Storage, altezza ragionevole
+  await assertSucceeds(updateDoc(doc(db('p1'), T + '/tokens/b1'), { m3u: 'https://firebasestorage.googleapis.com/v0/b/x/o/users%2Fp1%2Fchars%2Fa.glb?alt=media', m3h: 1.6 }));
+  await assertFails(updateDoc(doc(db('p1'), T + '/tokens/b1'), { m3u: 'https://altro.sito/a.glb' }));
+  await assertFails(updateDoc(doc(db('p1'), T + '/tokens/b1'), { m3h: 9 }));
   await assertFails(updateDoc(doc(db('p1'), T + '/tokens/b1'), { name: '' }));
   await assertFails(updateDoc(doc(db('p1'), T + '/tokens/b1'), { owner: 'p2' }));
   await assertFails(updateDoc(doc(db('p2'), T + '/tokens/b1'), { name: 'Rubata' }));

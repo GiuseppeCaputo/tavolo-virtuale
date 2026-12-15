@@ -93,6 +93,11 @@ const m3Row = () => '<div class="row"><label>In 3D</label><select id="eM3"></sel
 function m3Wire(box, t, set) {
   const m3 = box.querySelector('#eM3'), ar = box.querySelector('#eAr'), row = box.querySelector('#eArRow');
   // modelli possibili: per una creatura del bestiario solo le varianti della sua famiglia (goblin: tirapiedi, guerriero, capo)
+  if (okUrlModello(t.m3u)) {                                       // il personaggio ha il suo modello 3D (pagina del personaggio)
+    m3.innerHTML = '<option>Modello del personaggio</option>'; m3.disabled = true;
+    row.hidden = false; ar.value = t.ar && (t.ar === '-' || okArma(t.ar)) ? t.ar : ''; ar.onchange = e => set({ ar: e.target.value });
+    return;
+  }
   const ok = modelliPer(t);
   if (CREATURE[t.m3] && !ok.includes(t.m3)) ok.unshift(t.m3);       // quello che ha già resta nell'elenco
   m3.innerHTML = '<option value="">Sagoma (immagine)</option>' + ok.map(k => '<option value="' + k + '">' + esc(CREATURE[k][0]) + '</option>').join('');
@@ -116,6 +121,7 @@ function pubForm(t) {
   if (CREATURE[t.m3]) o.m3 = t.m3;
   if (t.ar && (t.ar === '-' || okArma(t.ar))) o.ar = t.ar;     // arma in mano scelta a mano ('-' = nessuna)
   if (typeof t.ara === 'string' && okArma(t.ara)) o.ara = t.ara;   // arma automatica (bestiario o plancia)
+  if (okUrlModello(t.m3u)) { o.m3u = t.m3u; if (typeof t.m3h === 'number') o.m3h = t.m3h; }   // modello 3D del personaggio
   if (typeof t.fy === 'number' && isFinite(t.fy)) o.fy = Math.round(t.fy * 100) / 100;   // dove guarda la creatura 3D (visuale di chi la impersona)                            // creatura 3D animata al posto della sagoma (creature3d.js)
   if (t.luce && (t.luce.b > 0 || t.luce.d > 0)) o.luce = { b: t.luce.b, d: t.luce.d };   // luce che porta con sé (luci.js, la sceglie il Master)
   if (t.scuro > 0) o.scuro = t.scuro;                          // scurovisione in metri (luci.js, la sceglie il Master)
@@ -268,6 +274,16 @@ const recFlag = {};
 export function setFacing(id, fy) {
   if (!anyTok(id)) return;
   updateDoc(ref(hid[id] ? 'gmTokens' : 'tokens', id), { fy: Math.round(fy * 100) / 100 }).catch(() => {});
+}
+// modello 3D caricato nella pagina del personaggio (Storage; in prova un indirizzo data:)
+export const okUrlModello = u => typeof u === 'string' && /^(https:\/\/firebasestorage\.googleapis\.com\/|data:)/.test(u);
+// la pedina del personaggio usa il suo modello 3D (la plancia lo tiene uguale a quello della pagina del personaggio)
+export function setModelloPg(id, url, h) {
+  const t = anyTok(id); if (!t) return;
+  const u = okUrlModello(url) ? url : '', hh = Math.round(Math.min(4, Math.max(.5, +h || 1.75)) * 100) / 100;
+  if ((t.m3u || '') === u && (!u || t.m3h === hh)) return;
+  t.m3u = u; t.m3h = hh;
+  updateDoc(ref(hid[id] ? 'gmTokens' : 'tokens', id), u ? { m3u: u, m3h: hh } : { m3u: deleteField(), m3h: deleteField() }).catch(() => {});
 }
 // arma automatica della creatura 3D (campo ara): la plancia la tiene uguale a quella equipaggiata dal personaggio
 export function setArmaAuto(id, v) {
@@ -643,6 +659,7 @@ async function bringChar(c, dup) {
     const t = { id, name: String(c.nome || 'Personaggio').slice(0, 40), color: '', x: cell.x, y: cell.y, size: 1, owner: u, scene: S.scene, hp: mx, maxHp: mx, hpHide: false, bars: [],
       createdAt: Date.now(), char: { u, c: cid } };
     if (c.tokImg) { t.img = c.tokImg; t.imgPath = c.tokImgPath || ''; }
+    if (okUrlModello(c.m3url)) { t.m3u = c.m3url; t.m3h = +c.m3h || 1.75; }   // il suo modello 3D
     const b = writeBatch(db);
     b.set(ref('tokens', id), pubForm(t)); b.set(ref('tokenPriv', id), privForm(t));
     await b.commit();
