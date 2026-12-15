@@ -133,7 +133,13 @@ with sync_playwright() as p:
     gy=B.evaluate("import('/js/gioco/modelli3d.js').then(m=>{ const c=m.v3.standees.pg.cr; return Math.atan2(Math.sin(c.want-Math.PI-1.2),Math.cos(c.want-Math.PI-1.2)); })")
     fyA=A.evaluate("import('/js/gioco/stato.js').then(s=>s.S.tokens.find(t=>t.id==='pg').fy)"); print('girato con la visuale: scarto',gy,'| fy al Master',fyA)
     assert abs(gy)<.01 and abs(fyA-1.2)<.05
-    B.select_option('#viewSel','pg'); B.wait_for_timeout(1500)      # prima persona
+    # la telecamera segue la pedina mentre cammina (non salta all'arrivo): 3 caselle = 1 s
+    B.bring_to_front(); B.wait_for_timeout(500)
+    for modo in ('alto','prima'):
+        if modo=='prima': B.select_option('#viewSel','pg'); B.wait_for_timeout(1500)
+        c0,c1=B.evaluate("d=>Promise.all([import('/js/gioco/pedine.js'),import('/js/gioco/stato.js'),import('/js/gioco/modelli3d.js')]).then(([p,s,m])=>{ const t=s.S.tokens.find(x=>x.id==='pg'), c0=m.v3.camPos.slice(); p.moveTo(t,t.x,t.y+d).catch(()=>{}); return new Promise(r=>setTimeout(()=>r([c0,m.v3.camPos.slice()]),400)); })", 3 if modo=='alto' else -3)
+        B.wait_for_timeout(1500); c2=B.evaluate("import('/js/gioco/modelli3d.js').then(m=>m.v3.camPos.slice())")
+        f=(c1[1]-c0[1])/((c2[1]-c0[1]) or 1); print('telecamera',modo,': a metà strada',round(f,2)); assert .15<f<.8, 'segue la pedina, non salta'
     assert B.evaluate("import('/js/gioco/modelli3d.js').then(m=>[m.v3.alto,!!m.v3.standees.pg])")==[False,False]
     B.evaluate("window.__fx=[]"); A.evaluate("window.__dado=10")
     mira(A,'orco',{'arma':'Ascia bipenne','bon':5,'dmg':'1d12+3','tipo':'taglienti'},'true'); A.evaluate("import('/js/gioco/stato.js').then(s=>s.hooks.mira('pg'))"); A.wait_for_timeout(1200)

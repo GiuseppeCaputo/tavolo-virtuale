@@ -370,11 +370,39 @@ function standeeTexture(t, img) {
   const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace;
   return tex;
 }
+// La pedina va verso la sua casella a passo costante (come il 2D, animazioni.js durataPasso): stessa durata per tutto
+// il tragitto, tappe del percorso tracciato comprese. Vale per le sagome e per la pedina con cui guardo (v3.io).
+function cammino(s, t, W) {
+  const g = grid();
+  s.target = W(t.x, t.y);
+  if (!s.pos) s.pos = s.target.slice();
+  if (s.cell && (s.cell[0] !== t.x || s.cell[1] !== t.y)) {
+    s.queue = viaDi(t, s.cell).map(([x, y]) => W(x, y)).concat([s.target]);
+    let L = 0, p0 = s.pos; s.queue.forEach(p => { L += Math.hypot(p[0] - p0[0], p[1] - p0[1]); p0 = p; });
+    const cas = L / (g.size * k3());                       // caselle da percorrere
+    if (cas > 60) { s.pos = s.target.slice(); s.queue = null; s.vel = 0; }   // salto enorme (altra stanza, teletrasporto)
+    else s.vel = L / (durataPasso(cas) / 1000);            // metri al secondo
+  }
+  s.cell = [t.x, t.y];
+}
+// un fotogramma di cammino: passo costante, una tappa dopo l'altra (un fotogramma lungo può superarne una)
+function passo(s, dt) {
+  let step = dt * (s.vel || 3 * grid().size * k3());
+  while (step > 0 && s.queue && s.queue.length) {
+    const q = s.queue[0], ex = q[0] - s.pos[0], ez = q[1] - s.pos[1], d = Math.hypot(ex, ez);
+    if (d <= step) { s.pos[0] = q[0]; s.pos[1] = q[1]; s.queue.shift(); step -= d; } else { s.pos[0] += ex / d * step; s.pos[1] += ez / d * step; step = 0; }
+  }
+  if (!s.queue || !s.queue.length) { s.pos[0] = s.target[0]; s.pos[1] = s.target[1]; }
+}
 function syncTokens() {
   const T = v3.T, g = grid(), k = k3();
   const ids = new Set();
   S.tokens.forEach(t => {
-    if (t.id === v3.viewer && !v3.alto) return;     // in prima persona la mia pedina non la vedo: sono io
+    if (t.id === v3.viewer && !v3.alto) {           // in prima persona la mia pedina non la vedo: sono io
+      if (!v3.io || v3.io.id !== t.id) v3.io = { id: t.id };   // ma cammina, e la telecamera va con lei
+      const h = (t.size || 1) / 2; cammino(v3.io, t, (x, y) => [(g.ox + (x + h) * g.size) * k, (g.oy + (y + h) * g.size) * k]);
+      return;
+    }
     ids.add(t.id);
     let s = v3.standees[t.id];
     // il nome non c'è: cambiando i PF di un mostro, per un attimo il nome (dati riservati) può mancare, e ricreare il
@@ -424,18 +452,7 @@ function syncTokens() {
       s.nm = t.name; const m = s.card.material; m.map.dispose(); m.map = standeeTexture(t, s.imgEl); m.needsUpdate = true;
     }
     const half = (t.size || 1) / 2, W = (x, y) => [(g.ox + (x + half) * g.size) * k, (g.oy + (y + half) * g.size) * k];
-    s.target = W(t.x, t.y);
-    if (!s.pos) s.pos = s.target.slice();
-    // spostata con un percorso tracciato in 2D: cammina per le tappe (s.queue) invece di tagliare dritto
-    // a passo costante (come il 2D, animazioni.js durataPasso): stessa durata per tutto il tragitto, tappe comprese
-    if (s.cell && (s.cell[0] !== t.x || s.cell[1] !== t.y)) {
-      s.queue = viaDi(t, s.cell).map(([x, y]) => W(x, y)).concat([s.target]);
-      let L = 0, p0 = s.pos; s.queue.forEach(p => { L += Math.hypot(p[0] - p0[0], p[1] - p0[1]); p0 = p; });
-      const cas = L / (g.size * k3());                       // caselle da percorrere
-      if (cas > 60) { s.pos = s.target.slice(); s.queue = null; s.vel = 0; }   // salto enorme (altra stanza, teletrasporto)
-      else s.vel = L / (durataPasso(cas) / 1000);            // metri al secondo
-    }
-    s.cell = [t.x, t.y];
+    cammino(s, t, W);
     s.down = isDown(t);
     // colpita: sussulta (se è dentro un attacco in scena, la reazione la fa l'attacco al momento dell'impatto)
     if (s.cr && typeof t.hp === 'number' && typeof s.lastHp === 'number' && t.hp < s.lastHp && !s.down && !(reaz[t.id] > performance.now())) colpita(s.cr);
@@ -482,7 +499,7 @@ function resetViewer(first) {
     if (c) { v3.free = { x: c.x, y: c.y, z: c.z }; v3.yaw = c.yaw; v3.pitch = c.pitch; if (c.fov) v3.fov = c.fov; }
     else { v3.free = { x: m.w * k / 2, y: 10, z: m.h * k * 0.95 }; v3.yaw = 0; v3.pitch = -0.5; }
   } else {
-    v3.camPos = null;
+    v3.camPos = null; v3.io = null;
     if (v3.alto) { v3.pitch = Math.min(-.3, Math.max(-1.45, v3.pitch < -.3 ? v3.pitch : -.9)); if (!v3.orb) v3.orb = 9; }
     else if (v3.pitch < -.6) v3.pitch = -.15;            // tornando in prima persona si guarda davanti
   }
@@ -521,9 +538,16 @@ function loop3D(now) {
     if (t) {
       const half = (t.size || 1) / 2, eye = EYE + ((t.size || 1) - 1) * 1.2;
       const tx = (g.ox + (t.x + half) * g.size) * k, tz = (g.oy + (t.y + half) * g.size) * k;
-      if (!v3.camPos) v3.camPos = [tx, tz];
-      v3.camPos[0] += (tx - v3.camPos[0]) * Math.min(1, dt * 6);     // scivola dolcemente alla nuova posizione
-      v3.camPos[1] += (tz - v3.camPos[1]) * Math.min(1, dt * 6);
+      // la telecamera va con la pedina mentre cammina (la sua sagoma dall'alto, il «me» che cammina in prima persona)
+      const io = v3.alto ? v3.standees[t.id] : v3.io;
+      if (io && io.pos && io.id === t.id) {
+        if (!v3.alto) passo(v3.io, dt);
+        v3.camPos = io.pos.slice();
+      } else {
+        if (!v3.camPos) v3.camPos = [tx, tz];
+        v3.camPos[0] += (tx - v3.camPos[0]) * Math.min(1, dt * 6);   // non c'è ancora: scivola alla casella
+        v3.camPos[1] += (tz - v3.camPos[1]) * Math.min(1, dt * 6);
+      }
       if (v3.alto) {                                // dall'alto: gira attorno alla pedina, a distanza v3.orb, guardandola
         const cp = Math.cos(v3.pitch), d = v3.orb || 9, hy = 1.1 * Math.max(1, t.size || 1);
         cam.position.set(v3.camPos[0] + Math.sin(v3.yaw) * cp * d, hy - Math.sin(v3.pitch) * d, v3.camPos[1] + Math.cos(v3.yaw) * cp * d);
@@ -546,18 +570,10 @@ function loop3D(now) {
   // sagome: scivolano verso la nuova casella e si girano verso chi guarda
   Object.values(v3.standees).forEach(s => {
     let tg = s.drag || s.target;                  // trascinata dal Master: segue il puntatore
-    if (!s.drag && s.queue && s.queue.length) {   // in cammino: passo costante (s.vel), una tappa dopo l'altra, fino alla casella
-      tg = s.queue[0];
-      let step = dt * (s.vel || 3 * grid().size * k3());
-      while (step > 0 && s.queue.length) {          // un fotogramma lungo può superare una tappa: si prosegue sulla successiva
-        const q = s.queue[0], ex = q[0] - s.pos[0], ez = q[1] - s.pos[1], d = Math.hypot(ex, ez);
-        if (d <= step) { s.pos[0] = q[0]; s.pos[1] = q[1]; s.queue.shift(); step -= d; } else { s.pos[0] += ex / d * step; s.pos[1] += ez / d * step; step = 0; }
-      }
-      if (s.queue.length) tg = s.queue[0];
-    } else if (s.drag) {
+    if (s.drag) {
       s.pos[0] += (tg[0] - s.pos[0]) * Math.min(1, dt * 14);
       s.pos[1] += (tg[1] - s.pos[1]) * Math.min(1, dt * 14);
-    } else { s.pos[0] = tg[0]; s.pos[1] = tg[1]; }
+    } else { passo(s, dt); if (s.queue && s.queue.length) tg = s.queue[0]; }   // in cammino: verso la prossima tappa
     s.grp.position.set(s.pos[0], 0, s.pos[1]);
     // la telecamera libera del Master segue la pedina selezionata mentre cammina (non mentre la trascina lui)
     if (S.selected === s.id && v3.free && !v3.viewer && !s.drag && s.prevPos) { v3.free.x += s.pos[0] - s.prevPos[0]; v3.free.z += s.pos[1] - s.prevPos[1]; }
