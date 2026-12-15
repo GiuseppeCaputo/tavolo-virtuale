@@ -13,7 +13,7 @@
 // dopo aver controllato che sia davvero il suo turno, passa al successivo.
 import { ic } from '../icone.js';
 import { db, doc, collection, setDoc, deleteDoc, onSnapshot } from '../firebase.js';
-import { $, S, tid, sp, isGm, on, emit, toast, errMsg, esc, confirmInline, initials, phone } from './stato.js';
+import { $, S, tid, sp, isGm, on, emit, toast, errMsg, esc, confirmInline, initials, phone, select, hooks } from './stato.js';
 import { centerOn } from './camera.js';
 import { loadBest, findMon } from './bestiario.js';
 import { condIconsHTML } from './condizioni.js';
@@ -41,13 +41,14 @@ let docked = ls(DOCK_KEY) === '1';
 
 /* ---------- ascolto (per scena) ---------- */
 on('scena', () => {
-  C.unsub.forEach(u => u()); C.unsub = [];
+  C.unsub.forEach(u => u()); C.unsub = []; ultimoTurno = undefined;
   C.pub = null; C.gm = null; C.gmLoaded = false; C.reqs = []; C.mode = ''; C.lastPub = ''; C.prevTurn = undefined; C.prevOn = false; C.first = true;
   if (!S.scene) return render();
   C.unsub.push(onSnapshot(pubRef(), s => { C.pub = s.exists() ? s.data() : null; onPub(); }, () => {}));
   if (isGm()) C.unsub.push(onSnapshot(gmRef(), s => {
     C.gm = s.exists() ? s.data() : null;
     C.gmLoaded = true;
+    turnoCambiato(C.gm && C.gm.turn, true);
     if (C.gm) { C.mode = ''; publish(); applyIniRolls(); }   // anche i tiri d'iniziativa arrivati prima dello stato
     turnTokens(); render(); checkReqs();
   }, () => {}));
@@ -58,6 +59,17 @@ on('pedine', () => { if (isGm() && C.gm) publish(); turnTokens(); render(); });
 on('membri', () => render());
 on('tiri', () => { if (isGm() && C.gm && C.gmLoaded) applyIniRolls(); });
 
+// passa il turno: si seleziona la pedina che deve agire (il Master vede la sua scheda nel pannello, il giocatore la
+// plancia) e in 3D la telecamera libera del Master ci va sopra. Solo quando il turno cambia davvero, non all'apertura.
+let ultimoTurno;
+function turnoCambiato(turn, gm) {
+  if (gm) { const prima = ultimoTurno; ultimoTurno = turn || null; if (!turn || turn === prima || prima === undefined) return; }
+  const e = ((gm ? C.gm : C.pub) || {}).entries; const voce = e && e.find(x => x.id === turn);
+  const t = voce && voce.toks.map(tok).find(x => x && (gm || x.owner === S.user.uid));
+  if (!t) return;
+  select(t.id);
+  if (gm) { centerOn(t); if (hooks.focus3D) hooks.focus3D(t.id); const tab = document.querySelector('.tab[data-pane="pTok"]'); if (tab && !phone()) tab.click(); }
+}
 /* ---------- Master: stato completo e versione pubblica ---------- */
 const alive = e => e.toks.some(id => tok(id));
 // sconfitto: tutte le sue pedine hanno PF a 0 (o non ci sono più)
@@ -273,6 +285,7 @@ function onPub() {
       else if (p.next === mine.id && C.prevNext !== mine.id && p.turn !== mine.id) toast('Sei il prossimo');
     }
     if (nowOn && mine && C.min && p.turn === mine.id && p.turn !== C.prevTurn) C.min = false;
+    if (!isGm() && nowOn && mine && !C.first && p.turn === mine.id && C.prevTurn !== mine.id) turnoCambiato(mine.id, false);
   }
   C.prevOn = nowOn; C.prevTurn = nowOn ? p.turn : undefined; C.prevNext = nowOn ? p.next : undefined; C.first = false;
   turnTokens(); render();
@@ -412,7 +425,9 @@ function wire(gm) {
   if (!docked) dragWin(q('#cbHead'));
   win.querySelectorAll('.cbRow[data-id] .cbName').forEach(n => n.onclick = () => {
     const id = n.closest('.cbRow').dataset.id, e = (gm ? C.gm.entries : C.pub.entries).find(x => x.id === id);
-    const t = e && e.toks.map(tok).find(Boolean); if (t) centerOn(t);
+    const t = e && e.toks.map(tok).find(Boolean); if (!t) return;
+    centerOn(t); if (hooks.focus3D) hooks.focus3D(t.id);
+    if (gm || t.owner === S.user.uid) select(t.id);        // il Master (o il giocatore con la sua) la seleziona: scheda o plancia
   });
   if (!gm) { const eb = q('.cbEndTurn'); if (eb) eb.onclick = endTurn; return; }
   if (C.mode) {

@@ -10,8 +10,9 @@ const now = () => performance.now();
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const anima = (dur, f) => new Promise(ok => { const t0 = now(); const g = () => { const u = Math.min(1, (now() - t0) / dur); f(u); if (u < 1) requestAnimationFrame(g); else ok(); }; g(); });
 
-// pedine che stanno subendo un attacco: fino all'impatto niente sussulto automatico né caduta (vista3d.js lo chiede qui)
-export const tieni = {};
+// pedine che stanno subendo un attacco (vista3d.js lo chiede qui): tieni = fino all'impatto non cade;
+// reaz = fino a fine reazione niente sussulto automatico quando scendono i PF (la reazione la fa l'attacco)
+export const tieni = {}, reaz = {};
 
 // punto sullo schermo di un punto 3D
 function schermo(p) {
@@ -119,11 +120,13 @@ const gira = (A, B) => { if (A.cr) A.cr.want = Math.atan2(B.pos[0] - A.pos[0], B
 
 /* L'attacco in scena. a = { da, a, kind, tipo }, e = { colpito, cri, danni, forte (colpo pesante) }
    impatto(): chiamata nel momento del colpo (il Master toglie lì i PF). Restituisce una promessa che finisce col colpo. */
+// la pedina con cui guardo (prima persona) non ha una sagoma: al suo posto un punto alla sua casella
+const finto = id => { const p = v3.posDi && v3.posDi(id); return p ? { pos: p, cr: null, io: true } : null; };
 export async function attacco3D(a, e, impatto) {
-  const A = v3.standees[a.da], B = v3.standees[a.a];
+  const A = v3.standees[a.da] || (a.da === v3.viewer ? finto(a.da) : null), B = v3.standees[a.a] || (a.a === v3.viewer ? finto(a.a) : null);
   if (!v3.on || !A || !B || !A.pos || !B.pos) { if (impatto) impatto(); return false; }
   const U = (A.cr || B.cr) ? (A.cr || B.cr).h / 1.75 : 1;      // le misure degli effetti seguono la taglia
-  tieni[a.a] = now() + 8000;
+  tieni[a.a] = reaz[a.a] = now() + 8000;
   gira(A, B); gira(B, A);
   await wait(250);
   const [clip, imp] = CLIP[a.kind] || CLIP.pugni;
@@ -138,7 +141,7 @@ export async function attacco3D(a, e, impatto) {
     await wait(a.kind === 'arco' ? 0 : 350);
     if (para) pausa([A.cr, B.cr], 70);
     scritta(() => testa(B, U), para ? 'Parato' : 'Mancato', para ? 'par' : 'man');
-    delete tieni[a.a];
+    delete tieni[a.a]; reaz[a.a] = now() + 1500;
     if (impatto) impatto();
     await wait(d ? d * (1 - imp) * 1000 : 400);
     return true;
@@ -154,10 +157,44 @@ export async function attacco3D(a, e, impatto) {
   else fxStella(p, U, cri ? 1.4 : 1);
   if (cri) { fxStella(p, U, 1.1, 0xffd27a); scossa(300, 14); }
   scritta(() => testa(B, U), (cri ? 'CRITICO!<br>' : '') + '−' + (e.danni || 0) + (tipo ? '<small>' + tipo.replace(/[<>&"]/g, '') + '</small>' : ''), cri ? 'cri' : 'dan', cri ? 1700 : 1300);
-  delete tieni[a.a];
+  if (B.io) dolore(cri);                                  // colpito io (prima persona): lo schermo si arrossa
+  delete tieni[a.a]; reaz[a.a] = now() + 2500;
   if (impatto) impatto();
   if (B.cr && !e.morto) { if (cri || e.forte) azione(B.cr, 'ColpoForte'); else { const h = B.cr.act.Hit; if (h) { h.reset(); h.setEffectiveWeight(1); h.play(); h.fadeOut(.7); } } }
   await wait(d ? d * (1 - imp) * 1000 + 300 : 600);
   return true;
 }
-function testa(s, U) { return new v3.T.Vector3(s.pos[0], (s.cr ? s.cr.h : 1.75 * U) * 1.08, s.pos[1]); }
+// sopra la testa; per la pedina con cui guardo, davanti agli occhi un po' in basso
+function testa(s, U) {
+  if (s.io) { const c = v3.camera, d = new v3.T.Vector3(); c.getWorldDirection(d); return c.position.clone().addScaledVector(d, 1.6).add(new v3.T.Vector3(0, -.25, 0)); }
+  return new v3.T.Vector3(s.pos[0], (s.cr ? s.cr.h : 1.75 * U) * 1.08, s.pos[1]);
+}
+function dolore(cri) {
+  const d = document.createElement('div'); d.className = 'fxDolore' + (cri ? ' cri' : ''); document.body.appendChild(d);
+  setTimeout(() => d.remove(), 900);
+}
+
+/* ---------- mira in 3D: puntatore a mirino e anello rosso sotto la pedina che si punta ---------- */
+let M = null;
+export function mira3D(da) {
+  if (M) { M.c.removeEventListener('pointermove', M.f); M.c.style.cursor = ''; if (M.r) { v3.scene.remove(M.r); M.r.geometry.dispose(); M.r.material.dispose(); } cancelAnimationFrame(M.raf); M = null; }
+  if (!da || !v3.on || !v3.renderer) return;
+  const T = v3.T, c = v3.renderer.domElement;
+  const r = new T.Mesh(new T.RingGeometry(.55, .7, 48), new T.MeshBasicMaterial({ color: 0xff3b2f, transparent: true, depthWrite: false, side: T.DoubleSide }));
+  r.rotation.x = -Math.PI / 2; r.visible = false; r.renderOrder = 998; v3.scene.add(r);
+  M = { c, r, id: '', raf: 0, f: e => {
+    const b = c.getBoundingClientRect();
+    v3.ray.setFromCamera(new T.Vector2(((e.clientX - b.left) / b.width) * 2 - 1, -((e.clientY - b.top) / b.height) * 2 + 1), v3.camera);
+    const h = v3.ray.intersectObjects(v3.tokGrp.children, true).find(x => x.object.userData.tokId);
+    M.id = h && h.object.userData.tokId !== da ? h.object.userData.tokId : '';
+  } };
+  c.style.cursor = 'crosshair'; c.addEventListener('pointermove', M.f);
+  const giro = () => {
+    if (!M) return;
+    const s = M.id && v3.standees[M.id];
+    M.r.visible = !!(s && s.pos);
+    if (s && s.pos) { const k = .8 + .12 * Math.sin(now() / 120); M.r.position.set(s.pos[0], .05, s.pos[1]); M.r.scale.setScalar(k * (s.ht ? s.ht / 1.6 : 1)); }
+    M.raf = requestAnimationFrame(giro);
+  };
+  giro();
+}

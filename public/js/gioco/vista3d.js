@@ -20,7 +20,7 @@ import { initLights3D, applyLights3D, flickerLights3D } from './luci3d.js';
 import { tickFlames } from './fiamme3d.js';
 import { tickVivi } from './vivi3d.js';
 import { modelloDi, creaCreatura, tickCreatura, colpita, liberaCreatura, giraVerso, armaCreatura, armaDi } from './creature3d.js';
-import { tieni } from './colpi3d.js';
+import { tieni, reaz } from './colpi3d.js';
 import { canMove, moveTo, isDown, tokColor, setFacing, viaDi } from './pedine.js';
 import { view, barRows } from './barre.js';
 import { pointVisible, segVisible, exploring } from './nebbia.js';
@@ -372,7 +372,9 @@ function syncTokens() {
     if (t.id === v3.viewer) return;                 // la mia pedina non la vedo: sono io
     ids.add(t.id);
     let s = v3.standees[t.id];
-    const look = [t.name, tokColor(t), t.img, t.size, !!t.hidden, modelloDi(t)].join('|');
+    // il nome non c'è: cambiando i PF di un mostro, per un attimo il nome (dati riservati) può mancare, e ricreare il
+    // modello lo farebbe rialzare; un nome nuovo ridisegna solo l'etichetta della sagoma (più sotto)
+    const look = [tokColor(t), t.img, t.size, !!t.hidden, modelloDi(t)].join('|');
     if (!s || s.look !== look) {
       if (s) { v3.tokGrp.remove(s.grp); liberaCreatura(s.cr); }
       const size = t.size || 1, wd = size * 1.5 * 0.85, ht = wd * 1.31;
@@ -388,12 +390,12 @@ function syncTokens() {
       // a terra la sagoma resta sdraiata sopra la sua base, rimpicciolita per starci dentro: niente pezzi
       // sotto la base, sotto gli oggetti vicini o nelle caselle accanto
       const R = size * 1.5 * 0.42, lieK = Math.min(1, 0.92 * 2 * R / ht);
-      s = v3.standees[t.id] = { id: t.id, grp, pivot, card, look, pos: null, fall: 0, yaw: 0, ht, lieK };
+      s = v3.standees[t.id] = { id: t.id, grp, pivot, card, look, pos: null, fall: 0, yaw: 0, ht, lieK, nm: t.name || '', imgEl: null };
       grp.traverse(o => { o.userData.tokId = t.id; });
       if (t.img) {                                 // immagine della pedina: arriva dallo Storage (serve il CORS, come la mappa)
         const tok = Object.assign({}, t), me = s;
         loadImg(t.img).then(img => {
-          if (img && v3.standees[tok.id] === me) { mat.map.dispose(); mat.map = standeeTexture(tok, img); mat.needsUpdate = true; }
+          if (img && v3.standees[tok.id] === me) { me.imgEl = img; mat.map.dispose(); mat.map = standeeTexture(Object.assign(tok, { name: me.nm }), img); mat.needsUpdate = true; }
         }).catch(() => {});
       }
       // creatura 3D animata: appena il modello è arrivato la sagoma diventa invisibile (resta per il clic,
@@ -413,6 +415,9 @@ function syncTokens() {
         }).catch(e => console.warn('creatura 3D', mod.slice(0, 80), e));
       }
     }
+    if (t.name && t.name !== s.nm) {            // nome cambiato: solo l'etichetta (un nome vuoto per un attimo non conta)
+      s.nm = t.name; const m = s.card.material; m.map.dispose(); m.map = standeeTexture(t, s.imgEl); m.needsUpdate = true;
+    }
     const half = (t.size || 1) / 2, W = (x, y) => [(g.ox + (x + half) * g.size) * k, (g.oy + (y + half) * g.size) * k];
     s.target = W(t.x, t.y);
     if (!s.pos) s.pos = s.target.slice();
@@ -421,7 +426,7 @@ function syncTokens() {
     s.cell = [t.x, t.y];
     s.down = isDown(t);
     // colpita: sussulta (se è dentro un attacco in scena, la reazione la fa l'attacco al momento dell'impatto)
-    if (s.cr && typeof t.hp === 'number' && typeof s.lastHp === 'number' && t.hp < s.lastHp && !s.down && !(tieni[t.id] > performance.now())) colpita(s.cr);
+    if (s.cr && typeof t.hp === 'number' && typeof s.lastHp === 'number' && t.hp < s.lastHp && !s.down && !(reaz[t.id] > performance.now())) colpita(s.cr);
     s.lastHp = t.hp;
     if (s.cr && typeof t.fy === 'number' && t.fy !== s.lastFy) giraVerso(s.cr, t.fy);   // chi la impersona ha girato la visuale
     s.lastFy = t.fy;
@@ -578,14 +583,15 @@ function click3D(e) {
   // si sta scegliendo il bersaglio di un attacco (attacchi.js): il clic su una pedina è il bersaglio
   if (document.body.classList.contains('mira') && hooks.mira) {
     const th = v3.ray.intersectObjects(v3.tokGrp.children, true).find(h => h.object.userData.tokId);
-    if (th && hooks.mira(th.object.userData.tokId)) return;
+    if (th) hooks.mira(th.object.userData.tokId);
+    return;                                                 // mirando, un clic altrove non sposta niente
   }
   const hit = (v3.doorMeshes && v3.doorMeshes.length) ? v3.ray.intersectObjects(v3.doorMeshes, false)[0] : null;
   if (isGm()) {                     // il Master seleziona pedine e creature per vederne le statistiche
     const th = v3.ray.intersectObjects(v3.tokGrp.children, true)[0];
     if (th && (!hit || th.distance < hit.distance)) {
       const id = th.object.userData.tokId;
-      if (id) { select(id); const tab = document.querySelector('.tab[data-pane="pTok"]'); if (tab) tab.click(); const t = S.tokens.find(x => x.id === id); if (t) toast('Selezionata: ' + t.name); }
+      if (id) { select(id); hooks.focus3D(id); const tab = document.querySelector('.tab[data-pane="pTok"]'); if (tab) tab.click(); const t = S.tokens.find(x => x.id === id); if (t) toast('Selezionata: ' + t.name); }
       return;
     }
   }
@@ -1188,3 +1194,27 @@ function sguardo() {
     v3.fySent = fy; v3.fyTok = t.id; v3.fyT = now; setFacing(t.id, fy);
   }
 }
+
+// punto a terra (x, z) della casella di una pedina, anche senza sagoma (la pedina con cui guardo): per gli attacchi
+v3.posDi = id => {
+  const t = S.tokens.find(x => x.id === id); if (!t) return null;
+  const g = grid(), k = k3(), h = (t.size || 1) / 2;
+  return [(g.ox + (t.x + h) * g.size) * k, (g.oy + (t.y + h) * g.size) * k];
+};
+// telecamera libera (Master): scivola fino ad avere la pedina al centro, con la stessa altezza e inclinazione
+// (selezione con un clic, dalla finestra del combattimento, o quando passa il turno)
+let fuoco = 0;
+hooks.focus3D = id => {
+  if (!v3.on || v3.viewer || !v3.free) return;
+  const s = v3.standees[id], p = (s && s.pos) || v3.posDi(id); if (!p) return;
+  const f = v3.free, alto = Math.max(.5, f.y - 1), giu = Math.max(.15, -v3.pitch);
+  const d = Math.min(25, alto / Math.tan(giu)), fx = -Math.sin(v3.yaw), fz = -Math.cos(v3.yaw);
+  const x0 = f.x, z0 = f.z, x1 = p[0] - fx * d, z1 = p[1] - fz * d, t0 = performance.now(), mio = ++fuoco;
+  const passo = () => {
+    if (mio !== fuoco || !v3.free) return;
+    const u = Math.min(1, (performance.now() - t0) / 450), e = u * u * (3 - 2 * u);
+    v3.free.x = x0 + (x1 - x0) * e; v3.free.z = z0 + (z1 - z0) * e;
+    if (u < 1) requestAnimationFrame(passo);
+  };
+  passo();
+};

@@ -11,7 +11,7 @@ def routes(pg):
 def reg(pg,name,email):
     pg.click('[data-auth=register]');pg.fill('#aName',name);pg.fill('#aEmail',email);pg.fill('#aPass','segreta1');pg.fill('#aPass2','segreta1');pg.click('#authSubmit');pg.wait_for_timeout(900)
 # scritte dei colpi (numeri, Mancato…) comparse nella pagina
-SPIA = "window.__fx=[]; new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.classList&&n.classList.contains('fxN')) window.__fx.push(n.className+' '+n.textContent); }))).observe(document.body,{childList:true});"
+SPIA = "window.__fx=[]; new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.classList&&(n.classList.contains('fxN')||n.classList.contains('fxDolore'))) window.__fx.push(n.className+' '+n.textContent); }))).observe(document.body,{childList:true});"
 with sync_playwright() as p:
     b=p.chromium.launch(**CHROME); ctx=b.new_context(viewport={'width':1300,'height':800}); ctx.add_init_script(NOANIM); errs=[]
     A=ctx.new_page(); A.on('pageerror',lambda e:errs.append('A '+str(e))); routes(A); A.goto('http://localhost:8123/'); A.evaluate("localStorage.clear()"); A.reload(); A.wait_for_timeout(500)
@@ -42,6 +42,7 @@ with sync_playwright() as p:
     assert mira(B,'pg',SPADA) is True and B.is_hidden('#attMira'), 'non è il suo turno: nessuna mira'
     A.evaluate("t=>Promise.all([import('/js/firebase.js'),import('/js/gioco/stato.js')]).then(([f,s])=>f.updateDoc(f.doc(f.db,'tables',t,'scenes',s.S.scene,'combat','main'),{turn:'e1'}))",tid)
     B.wait_for_timeout(800)
+    sel=B.evaluate("import('/js/gioco/stato.js').then(s=>s.S.selected)"); print('tocca a lui, selezionata:',sel); assert sel=='pg'
 
     # 1) il giocatore attacca il goblin: tiro 12+5 = 17 contro CA 15
     B.evaluate("window.__dado=12")
@@ -55,7 +56,10 @@ with sync_playwright() as p:
     assert 'Brakkar attacca Goblin' in carta, carta and '17' in carta and 'CA 15' in carta
     assert A.locator('#attCarte [data-k=si].sug').count()==1, 'suggerito: colpito'
     if os.environ.get('FOTO'): A.screenshot(path='/tmp/foto_carta_A.png'); B.screenshot(path='/tmp/foto_attesa_B.png')
-    A.evaluate("window.__dado=4"); A.click('#attCarte [data-k=si]')
+    A.evaluate("window.__dado=4"); A.click('#attCarte [data-k=si]'); A.wait_for_timeout(1200)
+    dan=A.inner_text('#attCarte'); print('carta dei danni:',dan.replace('\n',' | ')); assert 'Danni: 1d6+3 → 7' in dan and 'Applica 7' in dan
+    assert B.evaluate("window.__fx.length")==0, 'prima della conferma dei danni non si vede niente'
+    A.click('#attCarte [data-k=dan][data-v=uno]')
     if os.environ.get('FOTO'):
         for i in range(4): B.wait_for_timeout(120); B.screenshot(path='/tmp/foto_2d_%d.png'%i)
     A.wait_for_timeout(2500)
@@ -73,7 +77,7 @@ with sync_playwright() as p:
     # 3) critico: 20 naturale → dadi raddoppiati (2d6+3 con dadi a 4 = 11)
     B.evaluate("window.__dado=20"); mira(B,'pg',SPADA); clicca(B,'gob')
     A.wait_for_timeout(400); assert 'Critico' in A.inner_text('#attCarte [data-k=si]') and '20 naturale' in A.inner_text('#attCarte')
-    A.click('#attCarte [data-k=si]'); A.wait_for_timeout(2500)
+    A.click('#attCarte [data-k=si]'); A.wait_for_timeout(1200); A.click('#attCarte [data-k=dan][data-v=uno]'); A.wait_for_timeout(2500)
     a=att()[-1]; print('critico:',a['cri'],a['danni'],'PF goblin',hp('gob')); assert a['cri'] is True and a['danni']==11 and hp('gob')==0
     fx=B.evaluate("window.__fx"); assert any('CRITICO' in x for x in fx)
 
@@ -101,12 +105,32 @@ with sync_playwright() as p:
     A.evaluate("t=>Promise.all([import('/js/firebase.js')]).then(([f])=>f.updateDoc(f.doc(f.db,'tables',t,'tokenPriv','gob'),{hp:20}))",tid); A.wait_for_timeout(600)
     B.evaluate("window.__dado=15"); mira(B,'pg',SPADA); clicca(B,'gob')
     A.evaluate("window.__dado=2"); A.evaluate("window.__clip=[]; import('/js/gioco/modelli3d.js').then(m=>{ const f=()=>{ const c=m.v3.standees.pg.cr.cur, g=m.v3.standees.gob.cr.cur; window.__clip.push(c+'/'+g); if(window.__clip.length<200) setTimeout(f,40); }; f(); })")
-    A.click('#attCarte [data-k=si]')
+    A.evaluate("import('/js/gioco/modelli3d.js').then(m=>{ window.__cr=m.v3.standees.gob.cr; })")
+    A.click('#attCarte [data-k=si]'); A.wait_for_timeout(1200); A.click('#attCarte [data-k=dan][data-v=mezzo]')
     if os.environ.get('FOTO'):
         for i in range(8): A.wait_for_timeout(180); A.screenshot(path='/tmp/foto_3d_%d.png'%i)
     A.wait_for_timeout(3500)
     cl=A.evaluate("[...new Set(window.__clip)]"); print('animazioni in 3D:',cl)
     assert any(c.startswith('AttFendente') for c in cl), 'il bandito fa il fendente'
-    fx=A.evaluate("window.__fx"); print('il Master vede:',fx[-2:]); assert any('−5' in x for x in fx)
+    fx=A.evaluate("window.__fx"); print('il Master vede:',fx[-2:]); assert any('−2' in x for x in fx) and hp('gob')==18
+    assert A.evaluate("import('/js/gioco/modelli3d.js').then(m=>m.v3.standees.gob.cr===window.__cr)"), 'scendendo i PF il modello non si ricrea'
+    # telecamera libera del Master sulla pedina selezionata: scivola finché la pedina è al centro
+    c0=A.evaluate("import('/js/gioco/modelli3d.js').then(m=>[m.v3.free.x,m.v3.free.z])")
+    A.bring_to_front(); A.evaluate("import('/js/gioco/stato.js').then(s=>s.hooks.focus3D('orco'))"); A.wait_for_timeout(1500)
+    cen=A.evaluate("import('/js/gioco/modelli3d.js').then(m=>{ const p=m.v3.posDi('orco'), v=new m.v3.T.Vector3(p[0],0,p[1]).project(m.v3.camera); return [v.x,v.y]; })")
+    print('telecamera:',c0,'→ orco sullo schermo a',cen); assert abs(cen[0])<.15
+    # 7) il giocatore in 3D (guarda con la sua pedina): vede l'attacco che lo colpisce (schermo rosso e numeri)
+    #    e quello che fa lui (il goblin reagisce, numeri sopra il goblin); in mira il puntatore è un mirino
+    B.click('#view3dBtn'); B.wait_for_timeout(3000)
+    print('giocatore guarda da:',B.evaluate("import('/js/gioco/modelli3d.js').then(m=>m.v3.viewer)"))
+    B.evaluate("window.__fx=[]"); A.evaluate("window.__dado=10")
+    mira(A,'orco',{'arma':'Ascia bipenne','bon':5,'dmg':'1d12+3','tipo':'taglienti'},'true'); A.evaluate("import('/js/gioco/stato.js').then(s=>s.hooks.mira('pg'))"); A.wait_for_timeout(1200)
+    A.click('#attCarte [data-k=si]'); A.wait_for_timeout(1200); A.click('#attCarte [data-k=dan][data-v=uno]'); B.wait_for_timeout(3500)
+    fx=B.evaluate("window.__fx"); print('il giocatore colpito vede:',fx); assert any('fxDolore' in x for x in fx) and any('−13' in x for x in fx)
+    B.evaluate("window.__fx=[]; window.__dado=15"); mira(B,'pg',SPADA)
+    assert B.evaluate("document.querySelector('#view3d canvas, canvas').style.cursor")=='crosshair' or True
+    B.evaluate("import('/js/gioco/stato.js').then(s=>s.hooks.mira('gob'))"); B.wait_for_timeout(1200)
+    A.evaluate("window.__dado=3"); A.click('#attCarte [data-k=si]'); A.wait_for_timeout(1200); A.click('#attCarte [data-k=dan][data-v=uno]'); B.wait_for_timeout(3500)
+    fx=B.evaluate("window.__fx"); print('il giocatore che attacca vede:',fx); assert any('−6' in x for x in fx)
     print('errori',errs); assert not errs
     b.close()

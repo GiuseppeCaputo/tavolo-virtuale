@@ -11,12 +11,13 @@ import { ic } from '../icone.js';
 import { db, doc, collection, onSnapshot, query, orderBy, limit, updateDoc, writeBatch, chiama } from '../firebase.js';
 import { $, S, tid, isGm, toast, errMsg, esc, hooks } from './stato.js';
 import { v3 } from './modelli3d.js';
-import { attacco3D } from './colpi3d.js';
+import { attacco3D, mira3D } from './colpi3d.js';
+import { findMon, loadBest } from './bestiario.js';
 import { combatOn, turnoDi } from './combattimento.js';
 import { armaDi } from './creature3d.js';
 import { nameHidden } from './pedine.js';
 
-const A = { list: [], primo: true, giocati: new Set(), occupati: new Set(), mod: '', applica: {}, coda: Promise.resolve(), mira: null };
+const A = { list: [], primo: true, giocati: new Set(), occupati: new Set(), mod: '', applica: {}, coda: Promise.resolve(), mira: null, fase: {} };
 const ref = id => doc(db, 'tables', tid, 'attacchi', id);
 const tok = id => S.tokens.find(t => t.id === id);
 const nome = id => { const t = tok(id); return !t ? '?' : (!isGm() && nameHidden(t)) ? 'Creatura' : (t.name || 'Creatura'); };
@@ -57,9 +58,16 @@ export function avviaAttacco(da, info, forza) {
   b.querySelector('button').onclick = fineMira;
   b.hidden = false;
   document.body.classList.add('mira');
+  document.querySelectorAll('#tokens .token.attaccante').forEach(x => x.classList.remove('attaccante'));
+  const el = tokEl(da); if (el) el.classList.add('attaccante');
+  mira3D(da);
   return true;
 }
-function fineMira() { A.mira = null; const b = $('attMira'); if (b) b.hidden = true; document.body.classList.remove('mira'); }
+function fineMira() {
+  A.mira = null; const b = $('attMira'); if (b) b.hidden = true; document.body.classList.remove('mira');
+  document.querySelectorAll('#tokens .token.attaccante').forEach(x => x.classList.remove('attaccante'));
+  mira3D(null);
+}
 // clic su una pedina mentre si sceglie il bersaglio (pedine.js in 2D, vista3d.js in 3D)
 hooks.mira = id => {
   if (!A.mira) return false;
@@ -99,7 +107,8 @@ function render() {
       '<span class="small"> · in attesa del Master…</span> <button class="btn small" data-k="x">Annulla</button></div>';
     const r = tiroDi(a), t = tok(a.a), ca = t && Number(t.ca) > 0 ? Number(t.ca) : 0, cri = r && r.crit === 'max', uno = r && r.crit === 'min';
     const sug = r && ca ? (cri || (!uno && r.tot >= ca) ? 'si' : 'no') : '';
-    const mod = A.mod === a.id;
+    const mod = A.mod === a.id, f = A.fase[a.id];
+    if (f) return cartaDanni(a, f, mod);
     return '<div class="attCarta" data-id="' + a.id + '"><div class="attT">' + ic('armi') + ' ' + esc(nome(a.da)) + ' attacca ' + esc(nome(a.a)) + '</div>' +
       '<div class="attR">' + esc(a.arma) + ': ' + (r ? '🎲 <b>' + esc(r.d20) + '</b> ' + (r.bon < 0 ? '− ' + Math.abs(r.bon) : '+ ' + r.bon) + ' = <b class="attTot">' + esc(r.tot) + '</b>' : '…') +
         (ca ? ' contro CA ' + ca : '') + (cri ? ' <span class="attCri">· 20 naturale!</span>' : uno ? ' <span class="small">· 1 naturale</span>' : '') + '</div>' +
@@ -120,37 +129,68 @@ document.addEventListener('click', e => {
   if (k === 'x') return updateDoc(ref(id), { stato: 'annullato' }).catch(er => toast(errMsg(er), true));
   if (!isGm()) return;
   if (k === 'mod') { A.mod = A.mod === id ? '' : id; return render(); }
+  if (k === 'indietro') { delete A.fase[id]; A.mod = ''; return render(); }
+  const f = A.fase[id];
+  if (k === 'dan' && f) return decidi(a, true, VALORE[b.dataset.v](f.tot), f.cri);
   if (k === 'modOk') {
     const c = b.closest('.attCarta'), v = parseInt(c.querySelector('.attDan').value, 10);
     if (!(v >= 0)) return toast('Scrivi i danni', true);
-    return decidi(a, true, v, c.querySelector('.attCriC').checked);
+    const cc = c.querySelector('.attCriC');
+    return decidi(a, true, v, f ? f.cri : !!(cc && cc.checked));
   }
-  decidi(a, k === 'si');
+  if (k === 'si') return tiraDanni(a);
+  if (k === 'no') decidi(a, false);
 });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.classList && e.target.classList.contains('attDan')) { const b = e.target.closest('.attCarta').querySelector('[data-k="modOk"]'); if (b) b.click(); } });
 
+// resistenze, immunità e vulnerabilità del bersaglio (scheda del bestiario) per quel tipo di danno
+function difese(t, tipo) {
+  const m = t && t.mon ? findMon(t.mon) : null; if (!m) return { righe: [], sug: '' };
+  const r = String(tipo || '').toLowerCase().slice(0, 6), has = v => !!r && String(v || '').toLowerCase().includes(r);
+  const righe = [['Immune', m.imm], ['Resistente', m.res], ['Vulnerabile', m.vul]].filter(([, v]) => v).map(([n, v]) => [n, v, has(v)]);
+  const sug = has(m.imm) ? 'zero' : has(m.res) ? 'mezzo' : has(m.vul) ? 'doppio' : 'uno';
+  return { righe, sug };
+}
+const VALORE = { uno: n => n, mezzo: n => Math.floor(n / 2), doppio: n => n * 2, zero: () => 0 };
+// seconda carta: i danni tirati, da confermare (resistenze, danni in più scritti a mano…); poi l'attacco va in scena
+function cartaDanni(a, f, mod) {
+  const t = tok(a.a), d = difese(t, a.tipo), sug = d.sug || 'uno', n = f.tot;
+  const bt = (k, lab) => '<button class="btn small' + (k === sug ? ' sug' : '') + '" data-k="dan" data-v="' + k + '">' + lab + ' <b>' + VALORE[k](n) + '</b></button>';
+  return '<div class="attCarta" data-id="' + a.id + '"><div class="attT">' + ic('armi') + ' ' + esc(nome(a.da)) + ' colpisce ' + esc(nome(a.a)) + (f.cri ? ' <span class="attCri">· critico</span>' : '') + '</div>' +
+    '<div class="attR">Danni: ' + esc(f.formula) + ' → <b>' + n + '</b> ' + esc(a.tipo || '') + '</div>' +
+    d.righe.map(([k, v, si]) => '<div class="small' + (si ? ' attDif' : ' muted') + '">' + k + ': ' + esc(v) + '</div>').join('') +
+    '<div class="attB attB2">' + bt('uno', 'Applica') + bt('mezzo', '½') + bt('doppio', '×2') + bt('zero', 'Immune') + '</div>' +
+    '<div class="attB"><button class="btn small' + (mod ? ' on' : '') + '" data-k="mod">Modifica</button><button class="btn small" data-k="indietro">Indietro</button><button class="cbIcon" data-k="x" title="Annulla l\'attacco">✕</button></div>' +
+    (mod ? '<div class="attMod"><input type="number" min="0" max="9999" class="attDan" placeholder="Danni" aria-label="Danni" value="' + n + '">' +
+      '<button class="btn small pri" data-k="modOk">Applica</button></div>' : '') + '</div>';
+}
 // il Master decide: i danni (tirati, o scritti a mano) e lo stato; i PF li toglie al momento del colpo (gioca)
 async function decidi(a, colpito, fissi, criFisso) {
   if (A.occupati.has(a.id)) return;
   A.occupati.add(a.id);
   try {
-    const r = tiroDi(a), cri = fissi !== undefined ? !!criFisso : !!(r && r.crit === 'max');
-    let danni = 0;
-    if (colpito) {
-      if (fissi !== undefined) danni = fissi;
-      else if (a.dmg) {
-        const t = tok(a.da), lab = ((t && nameHidden(t) ? '' : (t ? t.name + ' · ' : '')) + a.arma + (cri ? ': critico' : ': danni')).slice(0, 40);
-        const rr = hooks.roll ? await hooks.roll(cri ? raddoppia(a.dmg) : a.dmg, lab, !!a.gm) : null;
-        if (!rr) return;
-        danni = Math.max(0, rr.total);
-      } else { A.mod = a.id; render(); toast('Scrivi i danni e premi Colpito'); return; }
-    }
-    A.mod = '';
+    const cri = !!criFisso, danni = colpito ? Math.max(0, fissi || 0) : 0;
+    A.mod = ''; delete A.fase[a.id];
     A.applica[a.id] = colpito ? danni : 0;
     setTimeout(() => applica(a.id), 9000);                // se la scena non parte (altra scena, pagina nascosta…)
     await updateDoc(ref(a.id), colpito ? { stato: 'colpito', danni, cri } : { stato: 'mancato' });
   } catch (er) { toast(errMsg(er), true); delete A.applica[a.id]; }
   finally { A.occupati.delete(a.id); }
+}
+// Colpito: si tirano i danni (dadi raddoppiati sul critico) e si passa alla carta dei danni
+async function tiraDanni(a) {
+  if (A.occupati.has(a.id)) return;
+  const r = tiroDi(a), cri = !!(r && r.crit === 'max');
+  if (!a.dmg) { A.fase[a.id] = { tot: 0, formula: '—', cri }; A.mod = a.id; render(); toast('Scrivi i danni e premi Applica'); return; }
+  A.occupati.add(a.id);
+  try {
+    const t = tok(a.da), f = cri ? raddoppia(a.dmg) : a.dmg, lab = ((t && nameHidden(t) ? '' : (t ? t.name + ' · ' : '')) + a.arma + (cri ? ': critico' : ': danni')).slice(0, 40);
+    const rr = hooks.roll ? await hooks.roll(f, lab, !!a.gm) : null;
+    if (!rr) return;
+    A.fase[a.id] = { tot: Math.max(0, rr.total), formula: f, cri };
+    if (tok(a.a) && tok(a.a).mon) loadBest().then(render).catch(() => {});   // le difese stanno nel bestiario
+    render();
+  } finally { A.occupati.delete(a.id); }
 }
 function applica(id) {
   if (!(id in A.applica)) return;

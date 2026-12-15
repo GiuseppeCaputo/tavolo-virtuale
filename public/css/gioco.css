@@ -1301,3 +1301,13 @@ body.mira .token, body.mira #view3d canvas{cursor:crosshair}
 .fx2Anello.cri{border-color:#ffd24a;box-shadow:0 0 22px #ffd24a}
 @keyframes fx2a{to{transform:translate(-50%,-50%) scale(1.5);opacity:0}}
 @media (max-width:800px){ #attCarte{bottom:calc(46vh + 12px);left:8px} }
+.attB2{flex-wrap:wrap}.attB2 .btn{flex:1 1 22%}.attB .btn.sug{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold) inset}
+.attDif{color:#ffd24a;font-weight:700}
+body.mira #viewport,body.mira #tokens .token{cursor:crosshair}
+body.mira #tokens .token:not(.attaccante):hover{filter:drop-shadow(0 0 6px #ff3b2f) drop-shadow(0 0 2px #ff3b2f);z-index:20}
+body.mira #tokens .token:not(.attaccante):not(.down):hover::after{content:'';position:absolute;inset:-7px;border-radius:50%;border:2px dashed #ff3b2f;animation:miraGira 3s linear infinite;pointer-events:none}
+body.mira #tokens .token.attaccante{filter:drop-shadow(0 0 6px var(--gold))}
+@keyframes miraGira{to{transform:rotate(360deg)}}
+.fxDolore{position:fixed;inset:0;z-index:138;pointer-events:none;background:radial-gradient(ellipse at center,transparent 45%,rgba(200,20,10,.55) 100%);animation:fxDol .9s ease-out forwards}
+.fxDolore.cri{background:radial-gradient(ellipse at center,transparent 35%,rgba(230,30,10,.75) 100%)}
+@keyframes fxDol{0%{opacity:0}12%{opacity:1}100%{opacity:0}}
