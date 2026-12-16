@@ -18,6 +18,7 @@ import { findMon, loadBest } from './bestiario.js';
 import { combatOn, turnoDi } from './combattimento.js';
 import { armaDi } from './creature3d.js';
 import { nameHidden } from './pedine.js';
+import { fineMuovi } from './movimento.js';
 
 const A = { list: [], primo: true, giocati: new Set(), occupati: new Set(), mod: '', applica: {}, coda: Promise.resolve(), mira: null, fase: {}, ca: {}, girati: new Set() };
 const ref = id => doc(db, 'tables', tid, 'attacchi', id);
@@ -60,6 +61,7 @@ export function avviaAttacco(da, info, forza) {
   b.querySelector('b').textContent = info.arma || 'Attacco';
   b.querySelector('button').onclick = fineMira;
   b.hidden = false;
+  fineMuovi();                                   // scegliendo chi colpire, «Muovi» si chiude
   document.body.classList.add('mira');
   document.querySelectorAll('#tokens .token.attaccante').forEach(x => x.classList.remove('attaccante'));
   const el = tokEl(da); if (el) el.classList.add('attaccante');

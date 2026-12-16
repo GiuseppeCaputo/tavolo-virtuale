@@ -626,6 +626,8 @@ function onAct(e) {
     // solo nella barra in basso
     if (k === 'tab') { P.tab = a; P.menu = null; return drawBar(); }
     if (k === 'eco') { const ee = eco(); ee[a] = !ee[a]; return drawBar(); }
+    // un'altra azione (attacco, incantesimo, oggetto, prova, fine turno…) chiude «Muovi»; cambiare scheda della barra no
+    if (MV.on && k !== 'muovi' && k !== 'tab' && k !== 'eco') { fineMuovi(); drawBar(); }
     if (k === 'muovi') { if (MV.on) { fineMuovi(); return drawBar(); } if (s && t) muovi(s, t); return drawBar(); }
     if (k === 'difendi') { usaEco('az'); return toast('Difendi (Schivata): fino al tuo prossimo turno chi ti attacca ha svantaggio'); }
     if (k === 'fine') { if (hooks.fineTurno) hooks.fineTurno(); return; }

@@ -82,7 +82,9 @@ with sync_playwright() as p:
     # fuori portata: 1 casella rimasta → (9,9) non si raggiunge
     xy=B.evaluate("([x,y])=>Promise.all([import('/js/gioco/stato.js')]).then(([s])=>{const g=s.grid(),r=s.vp.getBoundingClientRect(),cam=s.S.cam;return [r.left+cam.x+(g.ox+(x+.5)*g.size)*cam.z, r.top+cam.y+(g.oy+(y+.5)*g.size)*cam.z]})",[9,9])
     B.mouse.click(xy[0],xy[1]); B.wait_for_timeout(500); d=A.evaluate("t=>JSON.parse(localStorage.fakeDb)['tables/'+t+'/tokens/pg']",tid); assert [d['x'],d['y']]==[9,5]
-    B.keyboard.press('Escape'); B.wait_for_timeout(200); assert B.is_hidden('#mvBanner')
+    # un attacco dalla barra chiude «Muovi» (si sceglie chi colpire)
+    B.click('#hudBar .hbS[aria-label="Tridente"]'); B.wait_for_timeout(300); assert B.is_hidden('#mvBanner') and B.locator('#arrows .muovi').count()==0
+    B.keyboard.press('Escape'); B.wait_for_timeout(200)
     # Fine turno
     B.click('#hudBar [data-act=fine]'); B.wait_for_timeout(800)
     req=A.evaluate("()=>Object.keys(JSON.parse(localStorage.fakeDb)).filter(k=>k.includes('/combatReq/')||k.includes('/reqs/')||k.includes('combatReqs'))"); print('richiesta di fine turno:',req)
@@ -98,6 +100,8 @@ with sync_playwright() as p:
     # nomi sopra le creature 3D (impostazione «Nomi»), e una creatura a terra non si gira più
     B.wait_for_timeout(1500)
     k=B.evaluate("import('/js/gioco/modelli3d.js').then(m=>m.v3.standees.gob.barsKey)"); print('etichetta del goblin:',k); assert 'Goblin' in k
+    assert 'Brakkar' not in B.evaluate("import('/js/gioco/modelli3d.js').then(m=>m.v3.standees.pg.barsKey||'')"), 'il proprio nome non serve'
+    hy=B.evaluate("import('/js/gioco/modelli3d.js').then(m=>{const s=m.v3.standees.pg;return s.barsSpr?[+(s.barsSpr.position.y-s.barsSpr.scale.y/2).toFixed(2),+s.cr.h.toFixed(2)]:null})"); print('barre (base) / altezza modello:',hy); assert hy and hy[0]>hy[1]
     B.evaluate("document.getElementById('setBtn').click()"); B.click('.setNav [data-s=map]'); B.click('#namesBtn'); B.wait_for_timeout(500)
     assert 'Goblin' not in B.evaluate("import('/js/gioco/modelli3d.js').then(m=>m.v3.standees.gob.barsKey)")
     B.click('#namesBtn'); B.click('#setX'); B.wait_for_timeout(300)

@@ -736,8 +736,9 @@ function turnRing(s, t) {
 function standeeBars(s, t) {
   const rows = view.bars && !s.down ? barRows(t) : [];
   // nome sopra le creature 3D (la sagoma col nome scritto è nascosta): si accende e spegne con «Nomi» nelle impostazioni
-  const nome = view.names && s.cr && t.name ? t.name : '';
-  const key = JSON.stringify([rows, nome]);
+  // (il proprio personaggio no: il giocatore sa chi è)
+  const nome = view.names && s.cr && t.name && !(t.owner && t.owner === S.user.uid && !isGm()) ? t.name : '';
+  const key = JSON.stringify([rows, nome, s.cr ? Math.round(s.cr.h * 10) : 0]);
   if (s.barsKey === key) return;
   s.barsKey = key;
   if (s.barsSpr) {
@@ -748,11 +749,12 @@ function standeeBars(s, t) {
   if (!rows.length && !nome) return;
   const T = v3.T, W = 320, RH = 40, CH = nome ? 38 : 0, H = rows.length * RH + CH + (rows.length ? 8 : 4);
   const [c, x] = cnv(W, H);
-  x.fillStyle = 'rgba(12,10,8,.78)'; x.beginPath(); x.roundRect(0, 0, W, H, 12); x.fill();
+  // sfondo solo dietro le barre; il nome è solo scritta (bordata di nero, si legge su ogni pavimento)
+  if (rows.length) { x.fillStyle = 'rgba(12,10,8,.78)'; x.beginPath(); x.roundRect(0, CH, W, H - CH, 12); x.fill(); }
   if (nome) {
-    x.font = 'bold 26px Inter, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.font = 'bold 27px Inter, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
     let n = nome; while (x.measureText(n).width > W - 24 && n.length > 3) n = n.slice(0, -2) + '…';
-    x.lineWidth = 5; x.strokeStyle = '#000'; x.strokeText(n, W / 2, 4 + CH / 2); x.fillStyle = s.down ? '#a39882' : '#f2e6cf'; x.fillText(n, W / 2, 4 + CH / 2);
+    x.lineJoin = 'round'; x.lineWidth = 7; x.strokeStyle = 'rgba(0,0,0,.85)'; x.strokeText(n, W / 2, 2 + CH / 2); x.fillStyle = s.down ? '#a39882' : '#f2e6cf'; x.fillText(n, W / 2, 2 + CH / 2);
   }
   rows.forEach((b, i) => {
     const y = CH + 4 + i * RH, pct = b.m > 0 ? Math.max(0, Math.min(1, b.v / b.m)) : 0;
@@ -768,7 +770,10 @@ function standeeBars(s, t) {
   const spr = new T.Sprite(new T.SpriteMaterial({ map: tex, transparent: true }));
   const w = Math.max(1.6, (t.size || 1) * 1.6);
   spr.scale.set(w, w * H / W, 1);
-  spr.position.y = 0.06 + s.card.geometry.parameters.height + .12 + w * H / W / 2;   // dalla misura della sagoma, non dalla sua posizione (che cambia quando cade)
+  // sopra la testa: l'altezza del modello 3D (alcuni sono più alti della sagoma) o quella della sagoma; dalla misura,
+  // non dalla posizione (che cambia quando cade). Un po' di margine: attaccando alzano le braccia
+  const testa = s.cr ? s.cr.h + .06 + .25 : 0.06 + s.card.geometry.parameters.height + .12;
+  spr.position.y = Math.max(testa, 0.06 + s.card.geometry.parameters.height * .5) + w * H / W / 2;
   spr.userData.tokId = t.id;
   s.grp.add(spr); s.barsSpr = spr;
 }
