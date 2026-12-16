@@ -16,7 +16,13 @@ function apply(s, g) {
   s.inv = s.inv || { items: [], coins: {} }; s.inv.items = s.inv.items || [];
   const items = s.inv.items;
   if (g.kind === 'dai') {
-    if (items.some(it => it.gid === g.gid)) return '';
+    if (items.some(it => it.gid === g.gid || (it.dono && it.dono === g.gid))) return '';
+    if (g.da) {                                     // da un altro giocatore: si somma a uno uguale che c'è già
+      const same = items.find(it => it.n === g.item.n && (it.gid || '') === (g.item.gid || '') && !it.nonId && !g.item.nonId);
+      if (same) { same.q = (Number(same.q) || 1) + (Number(g.item.q) || 1); same.dono = g.gid; }
+      else items.push(Object.assign({}, g.item, { dono: g.gid, nuovo: true }));
+      return g.da + ' ti ha dato: ' + g.item.n + (g.item.q > 1 ? ' ×' + g.item.q : '');
+    }
     items.push(Object.assign({}, g.item));
     return 'Il Master ti ha dato: ' + g.item.n + (g.item.q > 1 ? ' ×' + g.item.q : '');
   }
@@ -37,8 +43,9 @@ function apply(s, g) {
 
 async function take(d) {
   const g = d.data();
-  const sref = g.char && g.char.u ? doc(db, 'users', g.char.u, 'chars', g.char.c) : doc(db, 'tables', tid, 'sheets', g.tok);
-  const t = S.tokens.find(x => x.id === g.tok);
+  // il collegamento al personaggio dell'account lo sa il Master; da un altro giocatore no: lo si legge dalla propria pedina
+  const t = S.tokens.find(x => x.id === g.tok), ch = g.char && g.char.u ? g.char : t && t.char && t.char.u === S.user.uid ? t.char : null;
+  const sref = ch ? doc(db, 'users', ch.u, 'chars', ch.c) : doc(db, 'tables', tid, 'sheets', g.tok);
   const msg = await runTransaction(db, async tx => {
     const gs = await tx.get(d.ref); if (!gs.exists()) return '';
     const ss = await tx.get(sref);

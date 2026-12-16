@@ -222,8 +222,13 @@ service cloud.firestore {
       }
       match /doni/{d} {
         allow read: if signedIn() && (isGm(tid) || resource.data.to == me());
-        allow create: if signedIn() && isGm(tid) && request.resource.data.by == me()
-          && request.resource.data.kind in ['dai', 'id', 'img'] && request.resource.data.to is string;
+        // il Master dà, identifica e cambia immagine; un giocatore può dare un oggetto del suo zaino a un altro del tavolo
+        allow create: if signedIn() && request.resource.data.by == me() && request.resource.data.to is string && (
+          (isGm(tid) && request.resource.data.kind in ['dai', 'id', 'img'])
+          || (isMember(tid) && request.resource.data.kind == 'dai' && request.resource.data.to != me()
+            && exists(memberPath(tid, request.resource.data.to))
+            && request.resource.data.keys().hasOnly(['to', 'tok', 'char', 'kind', 'gid', 'item', 'by', 'at', 'da'])
+            && request.resource.data.da is string && request.resource.data.da.size() <= 60));
         allow update: if false;
         allow delete: if signedIn() && (isGm(tid) || (isMember(tid) && resource.data.to == me()));
       }

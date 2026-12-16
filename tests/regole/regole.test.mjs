@@ -474,7 +474,14 @@ test('Compendio: oggetti del Master e oggetti in consegna ai giocatori', async (
   await assertFails(getDoc(doc(db('p1'), T + '/oggetti/o1')));                          // i giocatori non vedono il catalogo
   await assertFails(setDoc(doc(db('p1'), T + '/oggetti/o2'), og));
   const dono = { to: 'p1', tok: 'marco', char: null, kind: 'dai', gid: 'g1', item: { n: 'Anello d\'argento', q: 1, nonId: true }, by: 'gm' };
-  await assertFails(setDoc(doc(db('p1'), T + '/doni/g1'), Object.assign({}, dono, { by: 'p1' })));   // solo il Master dà
+  await assertFails(setDoc(doc(db('p1'), T + '/doni/g1'), Object.assign({}, dono, { by: 'p1' })));   // a se stesso no
+  // un giocatore dà un oggetto del suo zaino a un altro giocatore del tavolo (non a chi non c'è, non identifica)
+  const dalp1 = { to: 'p2', tok: 'elfa', char: null, kind: 'dai', gid: 'x1', item: { n: 'Corda', q: 1 }, by: 'p1', da: 'Marco' };
+  await assertSucceeds(setDoc(doc(db('p1'), T + '/doni/x1'), dalp1));
+  await assertFails(setDoc(doc(db('p1'), T + '/doni/x2'), Object.assign({}, dalp1, { to: 'estraneo' })));
+  await assertFails(setDoc(doc(db('p1'), T + '/doni/x3'), Object.assign({}, dalp1, { kind: 'id' })));
+  await assertFails(setDoc(doc(db('p1'), T + '/doni/x4'), Object.assign({}, dalp1, { by: 'p2' })));
+  await assertFails(setDoc(doc(db('p1'), T + '/doni/x5'), Object.assign({}, dalp1, { extra: 1 })));
   await assertFails(setDoc(doc(db('gm'), T + '/doni/g1'), Object.assign({}, dono, { by: 'p1' })));   // a nome suo
   await assertSucceeds(setDoc(doc(db('gm'), T + '/doni/g1'), dono));
   await assertSucceeds(getDocs(query(collection(db('p1'), T + '/doni'), where('to', '==', 'p1'))));

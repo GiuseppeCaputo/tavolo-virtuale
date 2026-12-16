@@ -5,8 +5,8 @@
 // I dati sono quelli della scheda del personaggio (stesso documento: nel tavolo o nell'account): la plancia li legge
 // e cambia solo ciò che si usa giocando (PF, cariche, slot, quantità) e le sue scelte (campo hud della scheda).
 import { ICONE } from '../icone.js';
-import { onSnapshot, updateDoc } from '../firebase.js';
-import { $, S, isGm, hooks, on, emit, toast, errMsg, esc, phone } from './stato.js';
+import { db, doc, setDoc, onSnapshot, updateDoc, serverTimestamp } from '../firebase.js';
+import { $, S, tid, isGm, hooks, on, emit, toast, errMsg, esc, phone, confirmInline, memberName } from './stato.js';
 import * as R from './regole.js';
 import { fill, sheetRef, restSheet } from './scheda.js';
 import { spellFormula } from './incantesimi.js';
@@ -400,6 +400,17 @@ function ctxHTML() {
   if (at.length) o += row('unq:' + c.i, 'Togli dalla casella <span class="muted">(' + esc(at.map(slotName).join(', ')) + ')</span>');
   if (it.d || it.rar || it.note) o += '<div class="plCtxD">' + (it.rar || it.note ? (it.rar ? '<b style="color:' + (RARITA[it.rar] || 'inherit') + '">' + esc(it.rar) + '</b>' : '') + (it.rar && it.note ? ' · ' : '') + esc(it.note || '') + (it.d ? '<br>' : '') : '') + esc(it.d || '').replace(/\n/g, '<br>') + '</div>';
   if (!at.length && slotsFor(it).length) o += '<div class="plCtxT small muted">Trascinalo su una casella per equipaggiarlo</div>';
+  // dare a un altro giocatore del tavolo (il suo personaggio), o eliminare; con più pezzi: uno o tutti
+  const q = Math.max(1, num(it.q)), chi = destinatari();
+  if (c.dai) {
+    o += '<div class="plCtxT small muted">Dai ' + (q > 1 ? (c.tutti ? 'tutti (' + q + ')' : '1') : '') + ' a…</div>';
+    if (q > 1) o += row('daiN:' + c.i, c.tutti ? 'Solo 1' : 'Tutti (' + q + ')');
+    o += chi.length ? chi.map(t => row('daiA:' + c.i + ':' + t.id, esc(t.name || 'Personaggio') + ' <span class="muted">(' + esc(memberName(t.owner)) + ')</span>')).join('') : '<div class="plCtxT small muted">Nessun altro giocatore con un personaggio in questa scena</div>';
+  } else {
+    if (!isGm()) o += row('dai:' + c.i, 'Dai a un giocatore…');
+    o += row('delIt:' + c.i + ':1', q > 1 ? 'Elimina 1' : 'Elimina');
+    if (q > 1) o += row('delIt:' + c.i + ':' + q, 'Elimina tutti (' + q + ')');
+  }
   return o + '</div>';
 }
 function openCtx(i, x, y) {
@@ -409,6 +420,51 @@ function openCtx(i, x, y) {
   P.ctx = { i, x: Math.max(4, Math.min(x, innerWidth - 240)), y: Math.max(4, Math.min(y, innerHeight - 260)) };
   draw();
   const m = box.querySelector('.plCtx'); if (m) { const r = m.getBoundingClientRect(); if (r.bottom > innerHeight - 4) m.style.top = Math.max(4, innerHeight - r.height - 4) + 'px'; const f = m.querySelector('.plCtxI'); if (f) f.focus(); }
+}
+// personaggi degli altri giocatori in questa scena (a chi si può dare un oggetto)
+function destinatari() {
+  const io = tok();
+  return S.tokens.filter(t => t.owner && t.owner !== S.user.uid && !t.hidden && (!io || t.id !== io.id) &&
+    (S.members || []).some(m => m.id === t.owner && m.role !== 'gm'));
+}
+// toglie q pezzi dell'oggetto i dallo zaino (tutti se q ≥ quantità); se non ne resta nessuno con quel nome, lo
+// toglie anche dalle caselle. Vale anche per la scheda aperta (sennò il suo prossimo salvataggio lo rimetterebbe).
+// Risponde con l'oggetto tolto (con la quantità tolta)
+function togliOggetto(i, q) {
+  const s = P.s, it = s.inv.items[i]; if (!it) return null;
+  const tot = Math.max(1, num(it.q)), tutto = q >= tot, tolto = Object.assign({}, it, { q: tutto ? tot : q });
+  delete tolto.nuovo;
+  const mut = sc => {
+    const its = sc.inv && sc.inv.items; if (!its) return;
+    const j = its.findIndex(x => x.n === it.n && (x.gid || '') === (it.gid || '')); if (j < 0) return;
+    if (tutto) its.splice(j, 1); else its[j].q = num(its[j].q) - q;
+  };
+  mut(s);
+  const patch = { 'inv.items': s.inv.items };
+  if (tutto && !s.inv.items.some(x => low(x.n) === low(it.n))) {
+    const h = hud(), at = whereIs(it, h);
+    if (at.length) {
+      const nh = Object.assign({}, s.hud || {}), eq = Object.assign({}, h.eq);
+      at.forEach(k => { if (WSLOT[k]) nh[WSLOT[k][0]] = -1; else eq[k] = ''; });
+      nh.eq = eq; s.hud = nh; patch.hud = nh;
+    }
+  }
+  if (hooks.sheetLocal && P.ref) hooks.sheetLocal(P.ref.path, mut);
+  save(patch); draw();
+  return tolto;
+}
+// lo consegna al personaggio di un altro giocatore (doni.js lo mette nel suo zaino, anche se adesso non c'è)
+async function daiOggetto(i, tokId, q) {
+  const t = S.tokens.find(x => x.id === tokId), it = P.s && P.s.inv.items[i]; if (!t || !it) return;
+  const gid = doc(db, 'tables', tid, 'doni', 'x').id + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  const item = Object.assign({}, it, { q: Math.min(q, Math.max(1, num(it.q))) }); delete item.nuovo; delete item.att;
+  const io = tok();
+  try {
+    await setDoc(doc(db, 'tables', tid, 'doni', gid), { to: t.owner, tok: t.id, char: null, kind: 'dai', gid, item, by: S.user.uid,
+      da: String((io && io.name) || memberName(S.user.uid)).slice(0, 60), at: serverTimestamp() });
+    togliOggetto(i, item.q);
+    toast('Hai dato ' + it.n + (item.q > 1 ? ' ×' + item.q : '') + ' a ' + (t.name || 'Personaggio'));
+  } catch (er) { toast(errMsg(er), true); }
 }
 function closeCtx() { if (P.ctx) { P.ctx = null; draw(); } }
 function placeMenu() { /* il menu è disegnato in linea, sotto il blocco: niente da posizionare */ }
@@ -643,6 +699,10 @@ function onAct(e) {
     if (k === 'roll') { const key = b.dataset.act.slice(5); if (P.menu && P.menu.kind !== 'dmg') P.menu = null; draw(); return rollKey(key); }
     if (k === 'res') { if (root === bar) usaEco('bo'); return useRes(Number(a)); }
     if (k === 'use') { P.menu = null; P.ctx = null; if (root === bar) usaEco(/pozione/i.test((s.inv.items[Number(a)] || {}).n || '') ? 'bo' : 'az'); return useItem(Number(a)); }
+    if (k === 'dai') { P.ctx.dai = true; P.ctx.tutti = false; return draw(); }
+    if (k === 'daiN') { P.ctx.tutti = !P.ctx.tutti; return draw(); }
+    if (k === 'daiA') { const it = s.inv.items[Number(a)], n = P.ctx && P.ctx.tutti && it ? Math.max(1, num(it.q)) : 1; P.ctx = null; draw(); return daiOggetto(Number(a), c, n); }
+    if (k === 'delIt') { if (!confirmInline(b, 'Sicuro? Clicca ancora')) return; P.ctx = null; const it = togliOggetto(Number(a), Number(c)); if (it) toast('Eliminato: ' + it.n + (it.q > 1 ? ' ×' + it.q : '')); return; }
     if (k === 'unq') { const it = s.inv.items[Number(a)]; P.ctx = null; return it && takeOut(whereIs(it, h)); }
     if (k === 'wsel') { P.menu = null; return saveHud({ [a]: Number(c) }); }
     if (k === 'wadd') {
