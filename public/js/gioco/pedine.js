@@ -67,7 +67,13 @@ function merge() {
     if (h.off) old.push(Object.assign({}, h, { id: h.id }));
     else if (inScene(h)) list.push(Object.assign({}, h, at(h), { hidden: true }, local[h.id] || {}, { id: h.id }));
   });
+  // cambiato solo dove guardano (fy: chi gira la visuale in 3D lo manda anche 3 volte al secondo): si girano le pedine
+  // e basta, senza ridisegnare tutto (luci con i muri, 3D, combattimento…) su ogni pagina del tavolo
+  const firma = list.map(t => JSON.stringify(Object.assign({}, t, { fy: 0 }))).join('\n') + '|' + old.length;
+  const soloSguardo = firma === merge.firma && S.tokens.length === list.length;
+  merge.firma = firma;
   S.tokens = list;
+  if (soloSguardo) { emit('sguardi'); return; }
   if (old.length && hooks.oldReady) hooks.oldReady(old);
   emit('pedine');
   if (isGm() && loaded.pub && loaded.priv && loaded.hid && S.members.length && !merge.migrated) { merge.migrated = true; migrate(); }
@@ -964,6 +970,11 @@ export const sizeSelect = id => '<select id="' + id + '"><option value="0.5">Min
 
 const renderAll = () => { renderTokens(); renderTokList(); renderEditor(); };
 on('pedine', () => { renderAll(); refreshTokMenu(); });
+// solo l'orientamento è cambiato: si girano le pedine 2D (tranne quella che sto girando io a mano)
+on('sguardi', () => S.tokens.forEach(t => {
+  if (typeof t.fy !== 'number' || (rot && rot.id === t.id)) return;
+  const el = $('tokens').querySelector('.token[data-id="' + t.id + '"]'); if (el) giraEl(el, -t.fy);
+}));
 on('membri', merge);               // il proprietario decide quali PF sono pubblici
 on('scena', merge);                 // cambio di scena: si mostrano le pedine della nuova
 on('nebbia', merge);                // la nebbia nasconde mostri e PNG ai giocatori

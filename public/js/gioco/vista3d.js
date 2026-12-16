@@ -1264,6 +1264,14 @@ function moveClick3D(e) {
 /* ---------- collegamenti con il resto del gioco ---------- */
 hooks.ping3d = (p, color, name) => { if (v3.T && v3.scene) showPing3D(p, { color, name }); };
 ['pedine', 'mappa', 'muri', 'oggetti', 'disegni', 'membri', 'nebbia', 'scena'].forEach(ev => on(ev, () => { if (v3.on) update3D(); }));
+// solo l'orientamento è cambiato (pedine.js): si girano le creature 3D, senza ricostruire la scena
+on('sguardi', () => {
+  if (!v3.on) return;
+  S.tokens.forEach(t => {
+    const s = v3.standees[t.id];
+    if (s && s.cr && typeof t.fy === 'number' && t.fy !== s.lastFy) { s.lastFy = t.fy; giraVerso(s.cr, t.fy); }
+  });
+});
 on('selezione', () => { if (v3.on) syncTokens(); });
 on('turno', () => { if (v3.on) syncTokens(); });
 // il Master cambia la scena in onda: il giocatore torna alla vista 2D (la scena nuova la vede prima dall'alto)

@@ -91,5 +91,11 @@ with sync_playwright() as p:
     nt=B.evaluate("import('/js/gioco/modelli3d.js').then(m=>m.v3.mvTiles?m.v3.mvTiles.count:0)"); print('3D: caselle raggiungibili',nt); assert nt>5
     if os.environ.get('FOTO'): B.screenshot(path='/tmp/barra_3d.png')
     B.keyboard.press('Escape'); B.wait_for_timeout(300); assert B.evaluate("import('/js/gioco/modelli3d.js').then(m=>!m.v3.mvTiles)")
+    # girare la visuale manda solo l'orientamento: le pagine girano le pedine senza ridisegnare tutto (luci, 3D, combattimento)
+    for pg in (A,B): pg.evaluate("import('/js/gioco/stato.js').then(s=>{window.__np=0;window.__ns=0;s.on('pedine',()=>window.__np++);s.on('sguardi',()=>window.__ns++)})")
+    B.evaluate("import('/js/gioco/pedine.js').then(p=>p.setFacing('pg',1.23))"); A.wait_for_timeout(900)
+    np=[pg.evaluate("[window.__np,window.__ns]") for pg in (A,B)]; print('ridisegni dopo una girata (pedine, sguardi):',np)
+    assert all(x[0]==0 and x[1]>=1 for x in np)
+    assert abs(A.evaluate("import('/js/gioco/stato.js').then(s=>s.S.tokens.find(t=>t.id==='pg').fy)")-1.23)<.01
     print('errori',errs); assert not errs
     b.close()
