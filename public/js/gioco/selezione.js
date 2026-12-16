@@ -242,6 +242,7 @@ async function removeSel(only) {
   if (!toks.length && !props.length) return;
   const n = toks.length + props.length;
   try {
+    if (toks.length && hooks.avvisoSchede && !(await hooks.avvisoSchede(toks))) return;   // schede solo nel tavolo (scheda.js)
     await undoable(n > 1 ? 'Elimina ' + n + ' elementi' : 'Elimina', toks.flatMap(t => tokRefs(t.id)).concat(props.map(p => propRef(p.id))), async () => {
       if (toks.length) await deleteTokens(toks.map(t => t.id));
       if (props.length) { const b = writeBatch(db); props.forEach(p => b.delete(propRef(p.id))); await b.commit(); }

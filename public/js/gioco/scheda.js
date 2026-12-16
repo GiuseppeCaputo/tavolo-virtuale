@@ -5,7 +5,7 @@
 // Dati: tables/{tid}/sheets/{pedina} (li leggono il Master e il proprietario). I PF attuali, i tiri contro
 // la morte e l'Indebolimento sono quelli della pedina; i PF massimi calcolati si copiano sulla pedina.
 import { ic } from '../icone.js';
-import { db, doc, setDoc, updateDoc, deleteDoc, onSnapshot, collection } from '../firebase.js';
+import { db, doc, setDoc, updateDoc, deleteDoc, onSnapshot, collection, getDoc } from '../firebase.js';
 import { $, S, tid, isGm, hooks, on, toast, errMsg, esc, confirmInline, phone } from './stato.js';
 import * as R from './regole.js';
 import { cleanDs } from './tirimorte.js';
@@ -95,18 +95,62 @@ export function openAccountSheet(u, c) {
     W.s = data; render();
   }, er => toast(errMsg(er), true));
 }
+// una scheda rimasta solo nel tavolo diventa un personaggio dell'account di chi la salva (giocatore, o Master per i
+// suoi PNG). data: la scheda (se manca si legge); table: il tavolo dove resta collegata ('' se la pedina se ne va)
+export async function schedaInAccount(t, data, table) {
+  if (!data) { const sn = await getDoc(ref(t.id)); if (!sn.exists()) return null; data = sn.data(); }
+  const u = S.user.uid, c = doc(collection(db, 'users', u, 'chars')).id;
+  await setDoc(charRef({ u, c }), Object.assign(JSON.parse(JSON.stringify(data)), { owner: u, table: table === undefined ? tid : table,
+    nome: String(data.nome || t.name || 'Personaggio').slice(0, 40), img: data.img || '', imgPath: data.imgPath || '', tokImg: t.img || '', tokImgPath: t.imgPath || '', ts: Date.now() }));
+  return { u, c };
+}
 // la scheda di una pedina diventa un personaggio dell'account (resta collegata alla pedina di questo tavolo)
 async function toAccount(t) {
-  const u = S.user.uid, c = doc(collection(db, 'users', u, 'chars')).id;
-  const data = Object.assign(JSON.parse(JSON.stringify(W.s)), { owner: u, table: tid, img: W.s.img || '', imgPath: W.s.imgPath || '', tokImg: t.img || '', tokImgPath: t.imgPath || '', ts: Date.now() });
   try {
-    await setDoc(charRef({ u, c }), data);
-    await updateDoc(doc(db, 'tables', tid, 'tokenPriv', t.id), { char: { u, c } });
+    const ch = await schedaInAccount(t, W.s);
+    await updateDoc(doc(db, 'tables', tid, 'tokenPriv', t.id), { char: ch });
     await deleteDoc(ref(t.id)).catch(() => {});
-    t.char = { u, c };
+    t.char = ch;
     W.dirty = false; const id = t.id; close(); openSheet(id);
     toast('Scheda salvata nei tuoi personaggi');
   } catch (er) { toast(errMsg(er), true); }
+}
+// Prima di eliminare pedine: quelle con una scheda rimasta solo nel tavolo (non salvata in un account) la perderebbero.
+// Avvisa e lascia scegliere: salvarle nei propri personaggi (le proprie pedine; il Master anche i PNG) ed eliminare,
+// eliminare tutto, o annullare. Risponde true se si può procedere con l'eliminazione.
+export async function avvisoSchede(toks) {
+  const sole = [];
+  for (const t of toks.filter(x => !x.char)) {
+    try { const sn = await getDoc(ref(t.id)); if (sn.exists()) sole.push([t, sn.data()]); } catch (e) { /* non leggibile: niente avviso */ }
+  }
+  if (!sole.length) return true;
+  const mia = t => t.owner === S.user.uid || (isGm() && !t.owner);
+  const salvabili = sole.filter(([t]) => mia(t)), altre = sole.filter(([t]) => !mia(t));
+  return new Promise(res => {
+    const m = $('modal'), body = $('modalBody');
+    const nomi = l => l.map(([t]) => '<b>' + esc(t.name || 'Senza nome') + '</b>').join(', ');
+    body.innerHTML = '<h3 style="margin-top:0">' + ic('scheda') + ' Scheda non salvata</h3>' +
+      (salvabili.length ? '<p>' + nomi(salvabili) + ': la scheda è solo in questo tavolo. Eliminando la pedina si perde, a meno che non la salvi nei tuoi personaggi (la ritrovi nella pagina iniziale e la riporti in qualsiasi tavolo).</p>' : '') +
+      (altre.length ? '<p>' + nomi(altre) + ': la scheda è solo in questo tavolo e appartiene a un giocatore: eliminando la pedina si perde' + (isGm() ? ' (puoi annullare con Ctrl+Z)' : '') + '.</p>' : '') +
+      '<div class="row" style="justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:14px">' +
+      '<button class="btn" data-r="no">Annulla</button><button class="btn danger" data-r="del">Elimina anche la scheda</button>' +
+      (salvabili.length ? '<button class="btn pri" data-r="save">' + ic('scheda') + ' Salva nei miei personaggi ed elimina</button>' : '') + '</div>';
+    m.hidden = false;
+    const fine = v => { m.hidden = true; body.innerHTML = ''; $('modalClose').removeEventListener('click', chiudi); res(v); };
+    const chiudi = () => fine(false);
+    $('modalClose').addEventListener('click', chiudi);
+    body.querySelectorAll('[data-r]').forEach(b => { b.onclick = async () => {
+      const r = b.dataset.r;
+      if (r === 'no') return fine(false);
+      if (r === 'del') return fine(true);
+      b.disabled = true;
+      try {
+        for (const [t, d] of salvabili) await schedaInAccount(t, d, '');
+        toast(salvabili.length > 1 ? salvabili.length + ' schede salvate nei tuoi personaggi' : 'Scheda salvata nei tuoi personaggi');
+        fine(true);
+      } catch (er) { b.disabled = false; toast(errMsg(er), true); }
+    }; });
+  });
 }
 export function close() {
   if (W.solo) { if (W.dirty) save(true); location.href = 'index.html'; return; }
@@ -266,7 +310,7 @@ export function render() {
     '<div class="shHead"><b class="shTitle"></b>' + (gmOther ? '<span class="small muted">(Master)</span>' : '') + '<span class="shGrow"></span>' +
     (E() ? '' : '<span class="shAdv" title="Vale per il prossimo tiro">' + [[0, 'Normale'], [1, 'Vantaggio'], [-1, 'Svantaggio']].map(([v, l]) => '<button data-adv="' + v + '" class="' + (W.adv === v ? 'on' : '') + '">' + l + '</button>').join('') + '</span>') +
     (W.solo ? '' : '<span class="shMode"><button data-mode="edit" class="' + (E() ? 'on' : '') + '">' + ic('modifica') + ' Modifica</button><button data-mode="play" class="' + (E() ? '' : 'on') + '">' + ic('dadi') + ' Gioca</button></span>') +
-    (E() && !W.solo && !W.char && t.owner === S.user.uid ? '<button class="btn small" id="shToAcc" title="Sposta questa scheda nei tuoi personaggi: la ritrovi in tutti i tavoli">' + ic('scheda') + ' Salva nei miei personaggi</button>' : '') +
+    (E() && !W.solo && !W.char && (t.owner === S.user.uid || (isGm() && !t.owner)) ? '<button class="btn small" id="shToAcc" title="Sposta questa scheda nei tuoi personaggi: la ritrovi in tutti i tavoli">' + ic('scheda') + ' Salva nei miei personaggi</button>' : '') +
     (E() ? '' : '<button class="cbIcon shSecBtn' + (secretOn() ? ' on' : '') + '" id="shSec" title="' + (secretOn() ? 'Tiri segreti: attivi (' + (isGm() ? 'li vedi solo tu' : 'li vedete tu e il Master') + ')' : 'Tiri segreti: no (li vedono tutti)') + '">' + (secretOn() ? ic('lucchetto') : ic('sblocca')) + '</button>') +
     '<button class="cbIcon" id="shTheme" title="Tema della scheda: ' + THEME_LABEL[shTheme()] + '">' + THEME_ICON[shTheme()] + '</button>' +
     '<button class="cbIcon" id="shX" title="Chiudi">✕</button></div>' +
@@ -750,3 +794,5 @@ if (btn) btn.onclick = () => {
   openSheet(sel.id);
 };
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !W.solo && !win.hidden && !win.contains(document.activeElement)) close(); });
+
+hooks.avvisoSchede = avvisoSchede;

@@ -777,7 +777,7 @@ function renderEditor() {
     q('#eImgDel').onclick = () => { const old = t.imgPath; change(t.id, { img: '', imgPath: '' }); dropImage(old, t.id); };
     q('#eDel').onclick = async e => {
       if (!confirmInline(e.currentTarget)) return;
-      try { await deleteMine(t); select(null); toast('Pedina eliminata'); } catch (er) { toast(errMsg(er), true); }
+      try { if (hooks.avvisoSchede && !(await hooks.avvisoSchede([t]))) return; await deleteMine(t); select(null); toast('Pedina eliminata'); } catch (er) { toast(errMsg(er), true); }
     };
   } else {
     const opts = '<option value="">Master (PNG o mostro)</option>' + S.members.filter(m => m.role === 'player').map(m => '<option value="' + esc(m.id) + '">' + esc(m.name) + '</option>').join('');
