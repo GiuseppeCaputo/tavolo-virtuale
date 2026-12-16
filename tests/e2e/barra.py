@@ -1,0 +1,87 @@
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from percorsi import *
+from playwright.sync_api import sync_playwright
+# Barra in basso (stile Baldur's Gate 3), fila dei turni del giocatore, «Muovi» con il percorso, «Fine turno».
+# (impostazione presa dalla prova degli attacchi): il giocatore (solo nel suo turno) sceglie il bersaglio, il server tira, il Master
+# conferma (Colpito / Mancato / Modifica), i danni si tirano e i PF scendono; tutti vedono l'attacco (2D e 3D).
+def routes(pg):
+    def mk(f): return lambda route: route.fulfill(path=FAKE+f, headers={'Content-Type':'application/javascript'})
+    for name,f in [('firebase-app.js','fake-app.js'),('firebase-auth.js','fake-auth.js'),('firebase-firestore.js','fake-firestore.js'),('firebase-storage.js','fake-storage.js'),('firebase-functions.js','fake-functions.js')]: pg.route('**/firebasejs/*/'+name, mk(f))
+    pg.route('**/functions/*.js', lambda route: route.fulfill(path=FUNC+route.request.url.split('/')[-1], headers={'Content-Type':'application/javascript','Access-Control-Allow-Origin':'*'}))
+    pg.route('**/three@0.160.0/build/three.module.min.js', lambda route: route.fulfill(path=THREE, headers={'Content-Type':'application/javascript','Access-Control-Allow-Origin':'*'}))
+    pg.route('**/fonts.googleapis.com/**', lambda route: route.fulfill(body='', headers={'Content-Type':'text/css'}))
+def reg(pg,name,email):
+    pg.click('[data-auth=register]');pg.fill('#aName',name);pg.fill('#aEmail',email);pg.fill('#aPass','segreta1');pg.fill('#aPass2','segreta1');pg.click('#authSubmit');pg.wait_for_timeout(900)
+# scritte dei colpi (numeri, Mancato…) comparse nella pagina
+SPIA = "window.__fx=[]; new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.classList&&(n.classList.contains('fxN')||n.classList.contains('fxDolore'))) window.__fx.push(n.className+' '+n.textContent); }))).observe(document.body,{childList:true});"
+with sync_playwright() as p:
+    b=p.chromium.launch(**CHROME); ctx=b.new_context(viewport={'width':1300,'height':800}); ctx.add_init_script(NOANIM); errs=[]
+    A=ctx.new_page(); A.on('pageerror',lambda e:errs.append('A '+str(e))); routes(A); A.goto('http://localhost:8123/'); A.evaluate("localStorage.clear()"); A.reload(); A.wait_for_timeout(500)
+    reg(A,'Giuseppe','g@t.it'); A.fill('#newTableName','La Cripta');A.click('#newTableForm button');A.wait_for_timeout(700);A.click('#mkInv');A.wait_for_timeout(400)
+    url=A.inner_text('#invUrl')
+    B=ctx.new_page(); B.on('pageerror',lambda e:errs.append('B '+str(e))); routes(B); B.goto(url); B.wait_for_timeout(500); reg(B,'Marco','m@t.it'); B.click('#joinBtn'); B.wait_for_timeout(700)
+    A.click('#playLink'); A.wait_for_timeout(1200); B.click('#playLink'); B.wait_for_timeout(1200)
+    tid=A.evaluate("new URLSearchParams(location.search).get('t')")
+    uidB=B.evaluate("import('/js/gioco/stato.js').then(s=>s.S.user.uid)")
+    A.evaluate("""([t,u])=>Promise.all([import('/js/firebase.js'),import('/js/gioco/stato.js')]).then(([f,s])=>{
+      const K=(id,o,hp,ca)=>Promise.all([f.setDoc(f.doc(f.db,'tables',t,'tokens',id),Object.assign({x:0,y:0,size:1,owner:'',color:'',scene:s.S.scene},o)),
+        f.setDoc(f.doc(f.db,'tables',t,'tokenPriv',id),{owner:o.owner||'',hp,maxHp:hp,ca,hpHide:false,bars:[]})]);
+      return Promise.all([K('pg',{name:'Brakkar',x:4,y:4,owner:u,m3:'bandito',ar:'scimitarra'},30,16),K('gob',{name:'Goblin',x:5,y:4,m3:'goblin',ar:'scimitarra'},20,15),K('orco',{name:'Orco',x:8,y:8},15,13)]);
+    })""", [tid,uidB])
+    A.wait_for_timeout(1500)
+    for pg in (A,B): pg.evaluate(SPIA)
+    def att(): return A.evaluate("Object.entries(JSON.parse(localStorage.fakeDb)).filter(([k])=>k.includes('/attacchi/')).map(([k,v])=>Object.assign({_id:k.split('/').pop()},v)).sort((a,b)=>a.ts-b.ts)")
+    def hp(id): return A.evaluate("import('/js/gioco/stato.js').then(s=>(s.S.tokens.find(t=>t.id==='%s')||{}).hp)"%id)
+    def mira(pg,da,info,forza='false'): return pg.evaluate("([d,i])=>import('/js/gioco/stato.js').then(s=>s.hooks.attacca(d,i,%s))"%forza,[da,info])
+    def clicca(pg,id): pg.click('#tokens .token[data-id="%s"]'%id); pg.wait_for_timeout(1200)
+    SPADA={'arma':'Scimitarra','bon':5,'dmg':'1d6+3','tipo':'Taglienti'}
+
+    # scheda del personaggio (pedina senza personaggio dell'account: la scheda sta nel tavolo)
+    A.evaluate("t=>import('/js/firebase.js').then(f=>f.setDoc(f.doc(f.db,'tables',t,'sheets','pg'),{v:1,nome:'Brakkar',speed:'9 m',classes:[{n:'Barbaro',lv:7}],ab:{for:18,des:14,cos:16,int:8,sag:12,car:10},atk:[{n:'Tridente',ab:'for',prof:true,dmg:'1d8',addMod:true,type:'Perforanti'},{n:'Arco corto',ab:'des',prof:true,dmg:'1d6',addMod:true,type:'Perforanti'}],inv:{items:[{n:'Pozione di guarigione',q:2},{n:'Corda di canapa',q:1}]},res:[{n:'Ira',max:'4',u:1}]}))",tid)
+    B.wait_for_timeout(1500); B.evaluate("import('/js/gioco/stato.js').then(s=>s.select('pg'))"); B.wait_for_timeout(1200)
+    assert B.is_visible('#hudBar'), 'barra in basso per il giocatore'
+    assert A.is_hidden('#hudBar'), 'non per il Master (per ora)'
+    nomi=B.evaluate("[...document.querySelectorAll('#hudBar .hbS[data-act]')].map(b=>b.getAttribute('aria-label'))"); print('icone:',nomi)
+    assert 'Tridente' in nomi and 'Arco corto' in nomi and 'Ira' in nomi and 'Pozione di guarigione' in nomi and 'Corda di canapa' not in nomi
+    assert B.is_disabled('#hudBar [data-act=muovi]') and B.is_disabled('#hudBar [data-act=fine]'), 'fuori dal combattimento: niente Muovi né Fine turno'
+    assert B.locator('#plancia [data-act^="roll:atk"]').count()==0, 'il pannello di destra non tira più'
+    B.click('#hudBar [data-act="tab:prove"]'); B.wait_for_timeout(200); assert B.locator('#hudBar .hbS[data-act^="roll:sk:"]').count()==18
+    B.click('#hudBar [data-act="tab:tutto"]'); B.wait_for_timeout(200)
+    # il dettaglio passando sopra
+    B.hover('#hudBar .hbS[aria-label="Tridente"]'); B.wait_for_timeout(200); tip=B.inner_text('#hbTip'); print('dettaglio:',tip.replace('\n',' | ')); assert 'Colpire' in tip and '+7' in tip
+    # combattimento: tocca a Brakkar
+    A.evaluate("t=>Promise.all([import('/js/firebase.js'),import('/js/gioco/stato.js')]).then(([f,s])=>f.setDoc(f.doc(f.db,'tables',t,'scenes',s.S.scene,'combat','main'),{on:true,round:1,started:true,turn:'e1',next:'',entries:[{id:'e1',toks:['pg'],name:'Brakkar',pc:true,ini:15,set:true},{id:'e2',toks:['gob'],name:'Goblin',pc:false,ini:12,set:true}]}))",tid)
+    B.wait_for_timeout(1200)
+    assert B.is_visible('#cbStrip') and B.locator('#cbStrip .sp').count()==2 and B.is_hidden('#cbWin'), 'il giocatore vede i ritratti, non la finestra'
+    print('fila dei turni:',B.inner_text('#cbStrip').replace('\n',' | '))
+    assert B.locator('#cbStrip .sp.on.me').count()==1
+    risorse=B.inner_text('#hudBar .hbRes'); print('risorse:',risorse.replace('\n',' ')); assert '9 m' in risorse
+    if os.environ.get('FOTO'): B.screenshot(path='/tmp/barra_2d.png')
+    # Muovi: caselle colorate, percorso attorno al goblin (5,4), conferma con un clic su (7,4)
+    B.click('#hudBar [data-act=muovi]'); B.wait_for_timeout(400)
+    n=B.locator('#arrows .muovi rect').count(); print('caselle raggiungibili:',n); assert n>20 and B.is_visible('#mvBanner')
+    xy=B.evaluate("([x,y])=>Promise.all([import('/js/gioco/stato.js'),import('/js/gioco/camera.js')]).then(([s,c])=>{const g=s.grid(),r=s.vp.getBoundingClientRect(),cam=s.S.cam;return [r.left+cam.x+(g.ox+(x+.5)*g.size)*cam.z, r.top+cam.y+(g.oy+(y+.5)*g.size)*cam.z]})",[7,4])
+    B.mouse.move(xy[0],xy[1]); B.wait_for_timeout(300)
+    assert B.locator('#arrows .live').count()==1, 'percorso disegnato'
+    if os.environ.get('FOTO'): B.screenshot(path='/tmp/barra_muovi.png')
+    B.mouse.click(xy[0],xy[1]); B.wait_for_timeout(1500)
+    d=A.evaluate("t=>JSON.parse(localStorage.fakeDb)['tables/'+t+'/tokens/pg']",tid); print('arrivata a',d['x'],d['y'],'tappe',d.get('pp'))
+    assert [d['x'],d['y']]==[7,4] and d.get('pp'), 'arriva girando attorno al goblin'
+    assert B.is_hidden('#mvBanner') and B.locator('#arrows .muovi').count()==0
+    risorse=B.inner_text('#hudBar .hbRes'); print('dopo il passo:',risorse.replace('\n',' ')); assert '4,5 m' in risorse
+    # fuori portata: 3 caselle rimaste → (7,9) non si raggiunge
+    B.click('#hudBar [data-act=muovi]'); B.wait_for_timeout(300)
+    xy=B.evaluate("([x,y])=>Promise.all([import('/js/gioco/stato.js')]).then(([s])=>{const g=s.grid(),r=s.vp.getBoundingClientRect(),cam=s.S.cam;return [r.left+cam.x+(g.ox+(x+.5)*g.size)*cam.z, r.top+cam.y+(g.oy+(y+.5)*g.size)*cam.z]})",[7,9])
+    B.mouse.click(xy[0],xy[1]); B.wait_for_timeout(500); d=A.evaluate("t=>JSON.parse(localStorage.fakeDb)['tables/'+t+'/tokens/pg']",tid); assert [d['x'],d['y']]==[7,4]
+    B.keyboard.press('Escape'); B.wait_for_timeout(200); assert B.is_hidden('#mvBanner')
+    # Fine turno
+    B.click('#hudBar [data-act=fine]'); B.wait_for_timeout(800)
+    req=A.evaluate("()=>Object.keys(JSON.parse(localStorage.fakeDb)).filter(k=>k.includes('/combatReq/')||k.includes('/reqs/')||k.includes('combatReqs'))"); print('richiesta di fine turno:',req)
+    assert 'In attesa' in B.inner_text('#hudBar .hbEnd')
+    # in 3D (dall'alto) la barra resta
+    B.click('#view3dBtn'); B.wait_for_timeout(3000); assert B.is_visible('#hudBar')
+    B.click('#hudBar [data-act=muovi]'); B.wait_for_timeout(500)
+    nt=B.evaluate("import('/js/gioco/modelli3d.js').then(m=>m.v3.mvTiles?m.v3.mvTiles.count:0)"); print('3D: caselle raggiungibili',nt); assert nt>5
+    if os.environ.get('FOTO'): B.screenshot(path='/tmp/barra_3d.png')
+    B.keyboard.press('Escape'); B.wait_for_timeout(300); assert B.evaluate("import('/js/gioco/modelli3d.js').then(m=>!m.v3.mvTiles)")
+    print('errori',errs); assert not errs
+    b.close()

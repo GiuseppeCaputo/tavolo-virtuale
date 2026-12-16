@@ -313,11 +313,50 @@ function avatar(id, color) {
 }
 const condsOf = ids => { const t = tok(ids[0]); return t ? condIconsHTML(t, 4) + dsHTML(t) : ''; };
 
+// Giocatori: al posto della finestra, la fila dei ritratti in alto (ordine dei turni, come in Baldur's Gate 3).
+// Il turno si passa con «Fine turno» nella barra in basso (plancia.js); il Master tiene la sua finestra.
+function renderStrip(p, mine, show) {
+  let el = $('cbStrip');
+  if (!el) { el = document.createElement('div'); el.id = 'cbStrip'; document.body.appendChild(el); }
+  if (!show) { el.hidden = true; el.innerHTML = ''; document.body.classList.remove('stripOn'); return; }
+  el.hidden = false; document.body.classList.add('stripOn');
+  const ritratto = e => {
+    const t = tok(e.toks[0]), cur = p.started && p.turn === e.id, me = mine && e.id === mine.id;
+    const hp = t && typeof t.hp === 'number' && t.maxHp > 0 && e.pc ? '<i><b style="width:' + Math.max(0, Math.min(100, t.hp / t.maxHp * 100)) + '%"></b></i>' : '<i></i>';
+    const face = t && t.img ? '<span class="sf" style="background-image:url(&quot;' + esc(t.img) + '&quot;)"></span>' : '<span class="sf" style="background:' + esc(t ? tokColor(t) : '#555') + '">' + esc(e.name ? initials(e.name) : '?') + '</span>';
+    return '<button class="sp' + (cur ? ' on' : '') + (me ? ' me' : '') + (e.pc ? '' : ' en') + (e.dead ? ' dead' : '') + '" data-id="' + e.id + '" title="' + esc(e.name + (e.ini != null ? ' · iniziativa ' + e.ini : '')) + '">' +
+      face + '<small>' + esc(e.name) + '</small>' + hp + (e.dead ? '<span class="sk">' + ic('morto') + '</span>' : '') + '</button>';
+  };
+  const testa = !p.started ? 'Iniziativa…' : 'Round ' + p.round;
+  const aspetta = !p.started ? p.entries.filter(e => !e.set).map(e => e.name) : [];
+  el.innerHTML = '<span class="sr">' + testa + '</span>' + p.entries.map(ritratto).join('') +
+    (p.started && !p.turn ? '<span class="sr small">turno del Master</span>' : '') +
+    (aspetta.length ? '<span class="sr small">in attesa: ' + esc(aspetta.join(', ')) + (mine && !mine.set ? ' · tira l\'iniziativa dalla barra' : '') + '</span>' : '');
+  el.querySelectorAll('.sp').forEach(b => b.onclick = () => {
+    const e = p.entries.find(x => x.id === b.dataset.id), t = e && e.toks.map(tok).find(Boolean); if (!t) return;
+    centerOn(t); if (t.owner === S.user.uid) select(t.id);
+  });
+}
+// per la barra in basso: chiave del turno (per azzerare azioni e movimento), è il mio turno?, passa il turno
+export const turnoKey = () => { const p = C.pub; return p && p.on ? p.round + '|' + (p.turn || '') : ''; };
+export const mioTurno = id => !!(C.pub && C.pub.started) && turnoDi(id);
+hooks.fineTurno = () => endTurn();
+hooks.turnoFinito = () => !!(C.pub && C.ended === endKey(C.pub));
 function render() {
   const gm = isGm(), g = C.gm, p = C.pub;
   const active = gm ? (!!g || !!C.mode) : !!(p && p.on);
   const mine = !gm && myEntry(p);
   const hiddenForMe = !gm && p && p.hideOthers && !mine;
+  // giocatore con la barra in basso (plancia.js; schermo grande e scheda compilata): solo la fila dei ritratti.
+  // Senza barra (telefono, pedina senza scheda) resta la finestra di prima, che ha «Termina turno».
+  const conBarra = !gm && document.body.classList.contains('hudOn');
+  renderStrip(p, mine, conBarra && active && !hiddenForMe);
+  if (conBarra) {
+    floatWin.hidden = true; dockBox.hidden = true; floatWin.innerHTML = dockBox.innerHTML = '';
+    emit('turnoBarra');
+    return;
+  }
+  if (!gm) emit('turnoBarra');
   if (!active || hiddenForMe || (!gm && !C.open)) { floatWin.hidden = true; dockBox.hidden = true; floatWin.innerHTML = dockBox.innerHTML = ''; $('cbBtn').classList.toggle('live', false); return; }
   $('cbBtn').classList.toggle('live', gm && !!g);
   win = docked ? dockBox : floatWin;
@@ -523,3 +562,4 @@ $('cbBtn').onclick = () => {
   if (!C.gm) C.mode = C.mode ? '' : 'start';
   C.min = false; saveMin(); render();
 };
+on('hudCambiata', () => render());

@@ -1,0 +1,111 @@
+// «Muovi» (barra in basso, durante il combattimento): si colorano le caselle che la pedina raggiunge con i metri che le
+// restano; passandoci sopra si vede il percorso più breve (gira attorno a muri, porte chiuse, oggetti che bloccano e
+// pedine nemiche; tra gli alleati si passa) con i metri, e un clic lo conferma: la pedina cammina lungo il percorso.
+// Ogni passo, anche in diagonale, vale 1,5 m (regole 2024). In 2D e in 3D (vista3d.js usa hooks.muovi3D).
+import { $, S, grid, hooks, toast, svgEl } from './stato.js';
+import { toWorld } from './camera.js';
+import { stepField } from './percorso.js';
+import { onProp } from './oggetti.js';
+import { areaClear } from './nebbia.js';
+import { moveTo, drawArrow, isDown } from './pedine.js';
+
+export const MV = { on: false };
+const metri = m => m.toLocaleString('it-IT', { maximumFractionDigits: 1 }) + ' m';
+const giocatore = t => !!t.owner && (S.members || []).some(m => m.id === t.owner && m.role !== 'gm');
+const sopra = (o, x, y, sz) => o.x < x + sz && x < o.x + (o.size || 1) && o.y < y + sz && y < o.y + (o.size || 1);
+
+// il calcolo: dove arriva con quei metri (passando tra gli alleati, non tra i nemici)
+function campo(t, passi) {
+  const sz = t.size || 1, altri = S.tokens.filter(o => o.id !== t.id && !o.hidden && !isDown(o));
+  const nemico = (x, y) => altri.some(o => !giocatore(o) && sopra(o, x, y, sz));
+  const ok = (x, y) => !onProp(x, y, sz) && areaClear(x, y, sz) && !nemico(x, y);
+  const { dist, prev } = stepField(t.x, t.y, sz, passi, ok);
+  // ci si può fermare solo dove non c'è nessuno (vivo)
+  const libera = (x, y) => !altri.some(o => sopra(o, x, y, sz));
+  return { dist, prev, libera };
+}
+// percorso fino alla casella (caselle dal primo passo all'arrivo), o null se non ci arriva
+function percorso(x, y) {
+  const k = x + ',' + y, f = MV.f;
+  if (!f.dist.has(k) || (x === MV.t.x && y === MV.t.y) || !f.libera(x, y)) return null;
+  const out = [];
+  for (let c = k; c && c !== MV.t.x + ',' + MV.t.y; c = f.prev.get(c)) out.unshift(c.split(',').map(Number));
+  return out;
+}
+// le tappe da mandare al server: solo gli angoli (dove cambia direzione), al massimo 20
+function angoli(cells, da) {
+  const pts = [da].concat(cells), via = [];
+  for (let i = 1; i < pts.length - 1; i++) {
+    const a = [pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]], b = [pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]];
+    if (a[0] !== b[0] || a[1] !== b[1]) via.push(pts[i]);
+  }
+  return via.slice(0, 20);
+}
+
+/* ---------- avvio e fine ---------- */
+// t: la pedina, metriRimasti: quanto può ancora muoversi, fatto(m): metri usati quando si sposta
+export function avviaMuovi(t, metriRimasti, fatto) {
+  fineMuovi();
+  const passi = Math.floor(metriRimasti / 1.5 + 1e-6);
+  if (passi < 1) { toast('Non ti restano metri di movimento in questo turno', true); return false; }
+  MV.on = true; MV.t = t; MV.passi = passi; MV.fatto = fatto; MV.f = campo(t, passi); MV.cur = null;
+  document.body.classList.add('muovi');
+  let b = $('mvBanner');
+  if (!b) { b = document.createElement('div'); b.id = 'mvBanner'; document.body.appendChild(b); }
+  b.innerHTML = 'Muovi: scegli la casella · ti restano <b>' + metri(passi * 1.5) + '</b> <span class="small">· Esc per annullare</span> <button class="cbIcon" title="Annulla">✕</button>';
+  b.querySelector('button').onclick = fineMuovi; b.hidden = false;
+  disegna2D();
+  if (hooks.muovi3D) hooks.muovi3D(MV);
+  return true;
+}
+export function fineMuovi() {
+  if (!MV.on) return;
+  MV.on = false; MV.cur = null;
+  document.body.classList.remove('muovi');
+  const b = $('mvBanner'); if (b) b.hidden = true;
+  const sv = $('arrows'); if (sv) sv.querySelectorAll('.muovi, .live').forEach(x => x.remove());
+  if (hooks.muovi3D) hooks.muovi3D(null);
+}
+// passando sopra una casella: il percorso (2D: freccia con i metri; 3D: lo disegna vista3d)
+export function passaSopra(x, y) {
+  if (!MV.on) return null;
+  const c = percorso(x, y), key = x + ',' + y + '|' + !!c;
+  if (MV.cur === key) return c;
+  MV.cur = key;
+  const sv = $('arrows'); if (sv) sv.querySelectorAll('.live').forEach(e => e.remove());
+  if (c && sv && !S.mode3d) drawArrow([[MV.t.x, MV.t.y]].concat(angoli(c, [MV.t.x, MV.t.y]), [[x, y]]), MV.t.size || 1, '#ffc857');
+  return c;
+}
+// clic sulla casella: si va (true se ci va)
+export function scegli(x, y) {
+  if (!MV.on) return false;
+  const c = percorso(x, y);
+  if (!c) { toast(MV.f.dist.has(x + ',' + y) ? 'La casella è occupata' : 'Lì non ci arrivi con il movimento che ti resta', true); return false; }
+  const t = MV.t, via = angoli(c, [t.x, t.y]), m = c.length * 1.5, fatto = MV.fatto;
+  fineMuovi();
+  moveTo(t, x, y, true, via).then(() => { if (fatto) fatto(m); }).catch(er => toast(er.message || 'Spostamento non salvato, riprova', true));
+  return true;
+}
+
+/* ---------- 2D: caselle colorate e clic sulla mappa ---------- */
+function disegna2D() {
+  const sv = $('arrows'); if (!sv) return;
+  sv.querySelectorAll('.muovi').forEach(x => x.remove());
+  const g = grid(), sz = MV.t.size || 1, grp = svgEl(sv, 'g', { class: 'muovi' });
+  MV.f.dist.forEach((d, k) => {
+    const [x, y] = k.split(',').map(Number);
+    if (!d || !MV.f.libera(x, y)) return;
+    svgEl(grp, 'rect', { x: g.ox + x * g.size + 2, y: g.oy + y * g.size + 2, width: g.size * sz - 4, height: g.size * sz - 4, rx: 4, fill: 'rgba(255,200,87,.16)', stroke: 'rgba(255,200,87,.45)', 'stroke-width': 1.5 });
+  });
+}
+const cella = e => { const p = toWorld(e), g = grid(), sz = MV.t.size || 1; return [Math.floor((p.x - g.ox) / g.size - (sz - 1) / 2), Math.floor((p.y - g.oy) / g.size - (sz - 1) / 2)]; };
+const vp = $('viewport');
+if (vp) {
+  vp.addEventListener('pointermove', e => { if (MV.on && !S.mode3d) { const [x, y] = cella(e); passaSopra(x, y); } });
+  vp.addEventListener('pointerdown', e => {
+    if (!MV.on || S.mode3d || e.button !== 0) return;
+    e.stopPropagation(); e.preventDefault();
+    const [x, y] = cella(e); scegli(x, y);
+  }, true);
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && MV.on) { e.stopPropagation(); fineMuovi(); } }, true);

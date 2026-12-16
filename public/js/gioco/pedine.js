@@ -558,7 +558,7 @@ async function dragEnd(e) {
 // freccia di movimento (visibile solo a chi trascina), anche spezzata nelle tappe del percorso: su ogni tappa un pallino
 // con i metri fatti fin lì, a metà dell'ultimo tratto il totale. Regola 2024: ogni casella costa 1,5 m, anche in diagonale
 const metri = m => m.toLocaleString('it-IT', { maximumFractionDigits: 1 });
-function drawArrow(pts, size, color) {
+export function drawArrow(pts, size, color) {
   const sv = $('arrows'); sv.querySelectorAll('.live').forEach(x => x.remove());
   const [fx, fy] = pts[0], [tx, ty] = pts[pts.length - 1];
   if (pts.length === 2 && fx === tx && fy === ty) return;

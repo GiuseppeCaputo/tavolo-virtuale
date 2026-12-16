@@ -16,6 +16,7 @@ import { fxOf, fxTile } from './effetti.js';
 import { fxParticles, fxTick3d, softEdgeTex, fxFloorMat } from './fx3d.js';
 import { animOn, durataPasso } from './animazioni.js';
 import { stepField } from './percorso.js';
+import { MV, passaSopra, scegli } from './movimento.js';
 import { initLights3D, applyLights3D, flickerLights3D } from './luci3d.js';
 import { tickFlames } from './fiamme3d.js';
 import { tickVivi } from './vivi3d.js';
@@ -632,6 +633,8 @@ function click3D(e) {
   const r = v3.renderer.domElement.getBoundingClientRect();
   const p = new v3.T.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
   v3.ray.setFromCamera(p, v3.camera);
+  // «Muovi» (movimento.js): il clic sceglie la casella d'arrivo, e basta
+  if (MV.on) { const c = floorCellAt(e, MV.t); if (c) scegli(c[0], c[1]); return; }
   // si sta scegliendo il bersaglio di un attacco (attacchi.js): il clic su una pedina è il bersaglio
   if (document.body.classList.contains('mira') && hooks.mira) {
     const th = v3.ray.intersectObjects(v3.tokGrp.children, true).find(h => h.object.userData.tokId);
@@ -1158,6 +1161,7 @@ function clearHover3D() {
 }
 function hover3D(e) {
   if (document.body.classList.contains('mira')) return clearHover3D();   // si sceglie il bersaglio di un attacco: niente casella
+  if (MV.on) return hoverMuovi(e);
   const t = moverToken();
   if (!t || !v3.T) return clearHover3D();
   const cell = floorCellAt(e, t);
@@ -1175,6 +1179,37 @@ function hover3D(e) {
   hl.key = key;
   showCell3D(cell, sz, ok, ok ? (steps * 1.5).toLocaleString('it-IT', { maximumFractionDigits: 1 }) + ' m' : '✕');
 }
+// «Muovi»: casella puntata con i metri del percorso più breve, e il percorso disegnato sul pavimento
+function hoverMuovi(e) {
+  const c = floorCellAt(e, MV.t), sz = MV.t.size || 1;
+  if (!c) { clearHover3D(); linea3D(null); return; }
+  const via = passaSopra(c[0], c[1]);
+  showCell3D(c, sz, !!via, via ? (via.length * 1.5).toLocaleString('it-IT', { maximumFractionDigits: 1 }) + ' m' : '✕');
+  linea3D(via ? [[MV.t.x, MV.t.y]].concat(via) : null, sz);
+}
+// le caselle raggiungibili (mv = stato di movimento.js, null = via) e la linea del percorso
+const W3 = (x, y, sz) => { const g = grid(), k = k3(); return [(g.ox + (x + sz / 2) * g.size) * k, (g.oy + (y + sz / 2) * g.size) * k]; };
+function linea3D(cells, sz) {
+  const T = v3.T; if (!T) return;
+  if (v3.mvLine) { v3.scene.remove(v3.mvLine); v3.mvLine.geometry.dispose(); v3.mvLine.material.dispose(); v3.mvLine = null; }
+  if (!cells) return;
+  const pts = cells.map(([x, y]) => { const [a, b] = W3(x, y, sz || 1); return new T.Vector3(a, .06, b); });
+  v3.mvLine = new T.Line(new T.BufferGeometry().setFromPoints(pts), new T.LineBasicMaterial({ color: 0xffc857, transparent: true, opacity: .95, depthTest: false }));
+  v3.mvLine.renderOrder = 9; v3.scene.add(v3.mvLine);
+}
+hooks.muovi3D = mv => {
+  if (!v3.T || !v3.scene) return;
+  if (v3.mvTiles) { v3.scene.remove(v3.mvTiles); v3.mvTiles.geometry.dispose(); v3.mvTiles.material.dispose(); v3.mvTiles = null; }
+  linea3D(null); clearHover3D();
+  if (!mv) return;
+  const T = v3.T, sz = mv.t.size || 1, side = grid().size * k3() * sz * .92, celle = [];
+  mv.f.dist.forEach((d, k) => { const [x, y] = k.split(',').map(Number); if (d && mv.f.libera(x, y)) celle.push([x, y]); });
+  const geo = new T.PlaneGeometry(side, side); geo.rotateX(-Math.PI / 2);
+  const m = new T.InstancedMesh(geo, new T.MeshBasicMaterial({ color: 0xffc857, transparent: true, opacity: .22, depthWrite: false }), Math.max(1, celle.length));
+  const M = new T.Matrix4();
+  celle.forEach(([x, y], i) => { const [a, b] = W3(x, y, sz); M.makeTranslation(a, .02, b); m.setMatrixAt(i, M); });
+  m.count = celle.length; m.renderOrder = 2; v3.mvTiles = m; v3.scene.add(m);
+};
 // casella evidenziata sul pavimento con l'etichetta (metri o ✕)
 function showCell3D(cell, sz, ok, text) {
   const hl = hlMeshes(), g = grid(), k = k3();
