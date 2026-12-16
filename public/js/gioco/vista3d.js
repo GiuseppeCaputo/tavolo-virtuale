@@ -16,13 +16,13 @@ import { fxOf, fxTile } from './effetti.js';
 import { fxParticles, fxTick3d, softEdgeTex, fxFloorMat } from './fx3d.js';
 import { animOn, durataPasso } from './animazioni.js';
 import { stepField } from './percorso.js';
-import { MV, passaSopra, scegli } from './movimento.js';
+import { MV, passaSopra, scegli, puntiPercorso } from './movimento.js';
 import { initLights3D, applyLights3D, flickerLights3D } from './luci3d.js';
 import { tickFlames } from './fiamme3d.js';
 import { tickVivi } from './vivi3d.js';
 import { modelloDi, creaCreatura, tickCreatura, colpita, liberaCreatura, giraVerso, armaCreatura, armaDi } from './creature3d.js';
 import { tieni, reaz, SPADA_CUR } from './colpi3d.js';
-import { canMove, moveTo, isDown, tokColor, setFacing, viaDi } from './pedine.js';
+import { canMove, moveTo, isDown, tokColor, setFacing, viaDi, soloConMuovi, AVVISO_MUOVI } from './pedine.js';
 import { view, barRows } from './barre.js';
 import { pointVisible, segVisible, exploring } from './nebbia.js';
 import { condList } from './condizioni.js';
@@ -52,6 +52,7 @@ async function toggle3D() {
     v3.on = true; S.mode3d = true;
     v3.salta = true;     // rientrando in 3D le pedine sono già dove stanno ora: niente camminate di spostamenti vecchi
     vp.classList.add('mode3d');
+    menuScompare();
     $('view3dBtn').innerHTML = ic('mappa') + ' Torna al 2D';
     setTool('move');
     v3.floorKey = ''; v3.wallsKey = ''; v3.propsKey = ''; v3.emaKey = ''; v3.drawKey = '';
@@ -1116,7 +1117,7 @@ function tokDragStop() { if (tokDrag) { tokDrag.st.drag = null; tokDrag = null; 
 function moverToken() {
   if (!v3.viewer) return null;
   const t = S.tokens.find(x => x.id === v3.viewer);
-  return t && canMove(t) ? t : null;
+  return t && canMove(t) && !soloConMuovi(t) ? t : null;     // in combattimento solo con «Muovi» (movimento.js)
 }
 
 // Casella del pavimento sotto il puntatore (null se fuori dalla mappa o dietro un muro)
@@ -1193,9 +1194,13 @@ function linea3D(cells, sz) {
   const T = v3.T; if (!T) return;
   if (v3.mvLine) { v3.scene.remove(v3.mvLine); v3.mvLine.geometry.dispose(); v3.mvLine.material.dispose(); v3.mvLine = null; }
   if (!cells) return;
-  const pts = cells.map(([x, y]) => { const [a, b] = W3(x, y, sz || 1); return new T.Vector3(a, .06, b); });
-  v3.mvLine = new T.Line(new T.BufferGeometry().setFromPoints(pts), new T.LineBasicMaterial({ color: 0xffc857, transparent: true, opacity: .95, depthTest: false }));
-  v3.mvLine.renderOrder = 9; v3.scene.add(v3.mvLine);
+  // pallini bianchi lungo il percorso (come in 2D)
+  const pts = puntiPercorso(cells, .3), cw = grid().size * k3();
+  const geo = new T.CircleGeometry(cw * .06, 12); geo.rotateX(-Math.PI / 2);
+  const m = new T.InstancedMesh(geo, new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .95, depthTest: false }), Math.max(1, pts.length));
+  const M = new T.Matrix4();
+  pts.forEach(([x, y], i) => { const [a, b] = W3(x, y, sz || 1); M.makeTranslation(a, .06, b); m.setMatrixAt(i, M); });
+  m.count = pts.length; m.renderOrder = 9; v3.mvLine = m; v3.scene.add(m);
 }
 hooks.muovi3D = mv => {
   if (!v3.T || !v3.scene) return;
@@ -1237,6 +1242,7 @@ let touchPick = null;
 function moveClick3D(e) {
   hover3D(e);
   const t = moverToken(), h = v3.hl && v3.hl.on && v3.hl.target;
+  if (!t) { const io = S.tokens.find(x => x.id === v3.viewer); if (io && soloConMuovi(io)) toast(AVVISO_MUOVI); }
   if (!t || !h) { touchPick = null; return; }
   if (e.pointerType === 'touch') {
     const key = t.id + ':' + h.x + ',' + h.y;
@@ -1330,3 +1336,29 @@ hooks.focus3D = id => {
   };
   passo();
 };
+
+// In 3D il menu in alto (#toolbar) si nasconde: compare portando il mouse in cima, toccando la linguetta «Menu»,
+// o finché si usa (un menu a tendina aperto); se ne va poco dopo che il mouse è uscito
+let tbT = 0;
+function menuScompare() {
+  const tb = $('toolbar'); if (!tb || $('tbHandle')) return;
+  // nel browser automatico delle prove resta fermo (cliccano i pulsanti), salvo chi prova proprio questo (tv_menu3d)
+  let prova = false; try { prova = localStorage.getItem('tv_menu3d') === '1'; } catch (e) { /* niente */ }
+  if (navigator.webdriver && !prova) return;
+  document.body.classList.add('menu3dScompare');
+  const h = document.createElement('div'); h.id = 'tbHandle'; h.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m6 9 6 6 6-6"/></svg>Menu';
+  vp.appendChild(h);
+  const mostra = () => { clearTimeout(tbT); tb.classList.add('vis'); vp.classList.add('tbVis'); };
+  const nascondi = (ms = 700) => { clearTimeout(tbT); tbT = setTimeout(() => { if (tb.matches(':focus-within') || tb.matches(':hover')) return; tb.classList.remove('vis'); vp.classList.remove('tbVis'); }, ms); };
+  h.addEventListener('mouseenter', mostra);
+  h.addEventListener('click', () => (tb.classList.contains('vis') ? nascondi(0) : mostra()));
+  tb.addEventListener('mouseenter', () => { if (vp.classList.contains('mode3d')) mostra(); });
+  tb.addEventListener('mouseleave', () => { if (vp.classList.contains('mode3d')) nascondi(); });
+  tb.addEventListener('focusout', () => { if (vp.classList.contains('mode3d')) nascondi(); });
+  vp.addEventListener('pointermove', e => {
+    if (!vp.classList.contains('mode3d') || e.pointerType === 'touch') return;
+    if (e.clientY - vp.getBoundingClientRect().top < 14) mostra();
+  });
+  // toccando il 3D (telefono, tablet) il menu aperto si richiude
+  vp.addEventListener('pointerdown', e => { if (vp.classList.contains('mode3d') && !tb.contains(e.target) && e.target !== h) nascondi(0); });
+}

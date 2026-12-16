@@ -330,7 +330,12 @@ export function viaDi(t, from) {
   const v = []; for (let i = 2; i < p.length - 2; i += 2) v.push([p[i], p[i + 1]]);
   return v;
 }
-export async function moveTo(t, x, y, solo, via) {
+// In combattimento il giocatore con la barra in basso (plancia.js) si muove solo con «Muovi» (movimento.js), che
+// conta i metri e passa daMuovi = true: trascinare la pedina o cliccare sul pavimento in 3D non la spostano.
+export const soloConMuovi = t => !!t && !isGm() && document.body.classList.contains('hudOn') && !!(S.combatToks && S.combatToks.has(t.id));
+export const AVVISO_MUOVI = 'In combattimento ti muovi con il pulsante «Muovi» della barra in basso';
+export async function moveTo(t, x, y, solo, via, daMuovi) {
+  if (!daMuovi && soloConMuovi(t)) throw new Error(AVVISO_MUOVI);
   const list = solo ? [t] : groupOf(S.tokens.find(o => o.id === t.id) || t);
   const from = stored(t);
   let dx = x - from.x, dy = y - from.y;
@@ -470,6 +475,7 @@ function tokenDown(e) {
   const el = e.currentTarget, t = S.tokens.find(x => x.id === el.dataset.id);
   if (!t) return;
   if (hooks.mira && hooks.mira(t.id)) return;            // si sta scegliendo il bersaglio di un attacco (attacchi.js)
+  if (soloConMuovi(t)) { select(t.id); return toast(AVVISO_MUOVI); }   // in combattimento: solo con «Muovi»
   const solo = isGm() && (e.ctrlKey || e.metaKey);
   // pedina che fa parte di una selezione multipla: si trascina tutta la selezione
   if (!solo && hooks.selDrag && hooks.selDrag(e, t.id, () => select(t.id))) return;

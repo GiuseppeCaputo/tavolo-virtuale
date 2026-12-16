@@ -41,6 +41,7 @@ with sync_playwright() as p:
     assert B.is_visible('#hudBar'), 'barra in basso per il giocatore'
     assert A.is_hidden('#hudBar'), 'non per il Master (per ora)'
     nomi=B.evaluate("[...document.querySelectorAll('#hudBar .hbS[data-act]')].map(b=>b.getAttribute('aria-label'))"); print('icone:',nomi)
+    assert B.locator('#hudBar .hbS[aria-label="Pozione di guarigione"] .oiPic, #hudBar .hbS[aria-label="Pozione di guarigione"] svg').count()>=1
     assert 'Tridente' in nomi and 'Arco corto' in nomi and 'Ira' in nomi and 'Pozione di guarigione' in nomi and 'Corda di canapa' not in nomi
     assert B.is_disabled('#hudBar [data-act=muovi]') and B.is_disabled('#hudBar [data-act=fine]'), 'fuori dal combattimento: niente Muovi né Fine turno'
     assert B.locator('#plancia [data-act^="roll:atk"]').count()==0, 'il pannello di destra non tira più'
@@ -56,12 +57,15 @@ with sync_playwright() as p:
     assert B.locator('#cbStrip .sp.on.me').count()==1
     risorse=B.inner_text('#hudBar .hbRes'); print('risorse:',risorse.replace('\n',' ')); assert '9 m' in risorse
     if os.environ.get('FOTO'): B.screenshot(path='/tmp/barra_2d.png')
+    # in combattimento trascinare la pedina non la sposta: solo «Muovi»
+    r=B.evaluate("import('/js/gioco/pedine.js').then(p=>import('/js/gioco/stato.js').then(s=>p.moveTo(s.S.tokens.find(t=>t.id==='pg'),4,6).then(()=>'mossa',e=>e.message)))"); print('spostamento normale in combattimento:',r)
+    assert 'Muovi' in r
     # Muovi: caselle colorate, percorso attorno al goblin (5,4), conferma con un clic su (7,4)
     B.click('#hudBar [data-act=muovi]'); B.wait_for_timeout(400)
     n=B.locator('#arrows .muovi rect').count(); print('caselle raggiungibili:',n); assert n>20 and B.is_visible('#mvBanner')
     xy=B.evaluate("([x,y])=>Promise.all([import('/js/gioco/stato.js'),import('/js/gioco/camera.js')]).then(([s,c])=>{const g=s.grid(),r=s.vp.getBoundingClientRect(),cam=s.S.cam;return [r.left+cam.x+(g.ox+(x+.5)*g.size)*cam.z, r.top+cam.y+(g.oy+(y+.5)*g.size)*cam.z]})",[7,4])
     B.mouse.move(xy[0],xy[1]); B.wait_for_timeout(300)
-    assert B.locator('#arrows .live').count()==1, 'percorso disegnato'
+    assert B.locator('#arrows .live circle').count()>6, 'percorso a pallini'
     if os.environ.get('FOTO'): B.screenshot(path='/tmp/barra_muovi.png')
     B.mouse.click(xy[0],xy[1]); B.wait_for_timeout(1500)
     d=A.evaluate("t=>JSON.parse(localStorage.fakeDb)['tables/'+t+'/tokens/pg']",tid); print('arrivata a',d['x'],d['y'],'tappe',d.get('pp'))
@@ -77,8 +81,12 @@ with sync_playwright() as p:
     B.click('#hudBar [data-act=fine]'); B.wait_for_timeout(800)
     req=A.evaluate("()=>Object.keys(JSON.parse(localStorage.fakeDb)).filter(k=>k.includes('/combatReq/')||k.includes('/reqs/')||k.includes('combatReqs'))"); print('richiesta di fine turno:',req)
     assert 'In attesa' in B.inner_text('#hudBar .hbEnd')
-    # in 3D (dall'alto) la barra resta
+    # in 3D (dall'alto) la barra resta; il menu in alto si nasconde (qui lo si prova: tv_menu3d)
+    B.evaluate("localStorage.setItem('tv_menu3d','1')")
     B.click('#view3dBtn'); B.wait_for_timeout(3000); assert B.is_visible('#hudBar')
+    op=B.evaluate("getComputedStyle(document.getElementById('toolbar')).opacity"); print('menu in alto in 3D, opacità:',op); assert float(op)<.1 and B.is_visible('#tbHandle')
+    r=B.locator('#tbHandle').bounding_box(); B.mouse.move(r['x']+r['width']/2,r['y']+r['height']/2); B.wait_for_timeout(400); assert float(B.evaluate("getComputedStyle(document.getElementById('toolbar')).opacity"))>.9
+    B.mouse.move(500,500); B.wait_for_timeout(1200); assert float(B.evaluate("getComputedStyle(document.getElementById('toolbar')).opacity"))<.1
     B.click('#hudBar [data-act=muovi]'); B.wait_for_timeout(500)
     nt=B.evaluate("import('/js/gioco/modelli3d.js').then(m=>m.v3.mvTiles?m.v3.mvTiles.count:0)"); print('3D: caselle raggiungibili',nt); assert nt>5
     if os.environ.get('FOTO'): B.screenshot(path='/tmp/barra_3d.png')

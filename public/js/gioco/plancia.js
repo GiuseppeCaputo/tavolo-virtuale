@@ -534,7 +534,8 @@ function icone(s, t, tab) {
   const out = [], h = hud();
   if (tab === 'tutto' || tab === 'armi') s.atk.forEach((w, i) => {
     const f = R.dmgFormula(s, w);
-    out.push({ ic: RANGED(w) ? 'distanza' : 'mischia', n: w.n || 'Attacco', act: 'roll:atk:' + i, alt: 'roll:dmg:' + i, eco: 'az',
+    const it = s.inv.items.find(x => String(x.n).toLowerCase() === String(w.n).toLowerCase());
+    out.push({ ic: RANGED(w) ? 'distanza' : 'mischia', pic: itemPic(it || { n: w.n }, 30), n: w.n || 'Attacco', act: 'roll:atk:' + i, alt: 'roll:dmg:' + i, eco: 'az',
       tip: [['Colpire', R.fmt(R.atkBonus(s, w))], ['Danni', f + (w.type ? ' ' + String(w.type).toLowerCase() : '')]], g: (RANGED(w) ? 'Attacco a distanza' : 'Attacco in mischia') + ' · clic destro: solo danni' });
   });
   if (tab === 'tutto' || tab === 'magie') s.spell.list.forEach((sp, i) => {
@@ -547,7 +548,7 @@ function icone(s, t, tab) {
   if (tab === 'tutto' || tab === 'oggetti') s.inv.items.forEach((it, i) => {
     if (num(it.q) <= 0 || !(tab === 'oggetti' || CONSUMA.test(it.n) || h.fav.includes('item:' + i))) return;
     const [ic, col] = itemIcon(it.n);
-    out.push({ ic, col, n: it.n, act: 'use:' + i, eco: /pozione/i.test(it.n) ? 'bo' : 'az', q: num(it.q) > 1 ? num(it.q) : '', tip: [['Quantità', num(it.q)]].concat(it.g ? [['Note', it.g]] : []), g: 'Oggetto · clic: usa' });
+    out.push({ ic, col, pic: itemPic(it, 30), rc: rarCls(it), n: it.n, act: 'use:' + i, eco: /pozione/i.test(it.n) ? 'bo' : 'az', q: num(it.q) > 1 ? num(it.q) : '', tip: [['Quantità', num(it.q)]].concat(it.g ? [['Note', it.g]] : []), g: 'Oggetto · clic: usa' });
   });
   if (tab === 'tutto') {
     out.push({ ic: 'combattimento', col: '#f0c060', n: 'Iniziativa', act: 'roll:ini', tip: [['Bonus', R.fmt(R.initBonus(s))]], g: 'Prova · tira l\'iniziativa' });
@@ -574,16 +575,16 @@ function drawBar() {
     '<div class="hbHp" title="Punti ferita"><b style="width:' + Math.max(0, Math.min(100, cur / mx * 100)) + '%"></b><span>' + cur + ' / ' + mx + (tmp ? ' +' + tmp : '') + '</span></div>';
   const pip = (k, cls, lab) => '<button class="hbE' + (e[k] ? ' used' : '') + '" data-act="eco:' + k + '" title="' + lab + (e[k] ? ' (usata: clic per ridarla)' : '') + '"><i class="' + cls + '"></i>' + lab + '</button>';
   const risorse = cb ? '<div class="hbRes">' + pip('az', 'az', 'Azione') + pip('bo', 'bo', 'Bonus') + pip('re', 're', 'Reazione') +
-    '<span class="hbMv" title="Movimento rimasto in questo turno">' + svg('sposta', 14) + '<u><b style="width:' + (vel ? resta / vel * 100 : 0) + '%"></b></u>' + resta.toLocaleString('it-IT') + ' m</span></div>' : '';
+    '<span class="hbMv" title="Movimento rimasto in questo turno">' + svg('passi', 15) + '<u><b style="width:' + (vel ? resta / vel * 100 : 0) + '%"></b></u>' + resta.toLocaleString('it-IT') + ' m</span></div>' : '';
   const lista = icone(s, t, P.tab), n = Math.max(24, Math.ceil(lista.length / 12) * 12);
-  const cella = (o, i) => o ? '<button class="hbS' + (o.spent ? ' spent' : '') + '" data-act="' + o.act + '"' + (o.alt ? ' data-alt="' + o.alt + '"' : '') + ' data-i="' + i + '" aria-label="' + esc(o.n) + '">' +
-    (o.eco ? '<i class="ec ' + o.eco + '"></i>' : '') + svg(o.ic, 28, o.col) + (o.q !== '' && o.q !== undefined ? '<span class="q">' + esc(o.q) + '</span>' : '') + '</button>' : '<span class="hbS vuota"></span>';
+  const cella = (o, i) => o ? '<button class="hbS' + (o.spent ? ' spent' : '') + (o.rc || '') + '" data-act="' + o.act + '"' + (o.alt ? ' data-alt="' + o.alt + '"' : '') + ' data-i="' + i + '" aria-label="' + esc(o.n) + '">' +
+    (o.eco ? '<i class="ec ' + o.eco + '"></i>' : '') + (o.pic || svg(o.ic, 28, o.col)) + (o.q !== '' && o.q !== undefined ? '<span class="q">' + esc(o.q) + '</span>' : '') + '</button>' : '<span class="hbS vuota"></span>';
   P.barList = lista;
   const tabs = '<div class="hbTabs">' + TABS.map(([k, l, ic]) => '<button class="' + (P.tab === k ? 'on' : '') + '" data-act="tab:' + k + '" title="' + l + '">' + svg(ic, 14) + l + '</button>').join('') + '</div>';
   const griglia = '<div class="hbGrid">' + Array.from({ length: n }, (_, i) => cella(lista[i], i)).join('') + '</div>';
   const adv = '<div class="hbAdv">' + [[1, 'V', 'Vantaggio'], [0, 'N', 'Normale'], [-1, 'S', 'Svantaggio']].map(([v, l, tt]) => '<button class="' + (P.adv === v ? 'on' : '') + '" data-act="adv:' + v + '" title="' + tt + ' (prossimo tiro di d20)">' + l + '</button>').join('') + '</div>';
   const fin = hooks.turnoFinito && hooks.turnoFinito();
-  const lato = '<div class="hbSide">' + adv + '<div class="hbRow"><button class="hbR' + (MV.on ? ' on' : '') + '" data-act="muovi"' + (mio ? '' : ' disabled') + ' title="' + (mio ? 'Muovi: scegli la casella' : 'Muovi: nel tuo turno di combattimento (fuori ti muovi come sempre)') + '">' + svg('sposta', 22) + '</button>' +
+  const lato = '<div class="hbSide">' + adv + '<div class="hbRow"><button class="hbR' + (MV.on ? ' on' : '') + '" data-act="muovi"' + (mio ? '' : ' disabled') + ' title="' + (mio ? 'Muovi: scegli la casella' : 'Muovi: nel tuo turno di combattimento (fuori ti muovi come sempre)') + '">' + svg('passi', 24) + '</button>' +
     '<button class="hbR" data-act="difendi"' + (mio ? '' : ' disabled') + ' title="Difendi (Schivata): chi ti attacca ha svantaggio fino al tuo prossimo turno">' + svg('scudo', 22) + '</button></div></div>' +
     '<button class="hbEnd" data-act="fine"' + (mio && !fin ? '' : ' disabled') + ' title="' + (fin ? 'Turno terminato: aspetta il Master' : mio ? 'Passa il turno' : 'Fine turno: nel tuo turno') + '">' + svg('clessidra', 26) + '<span>' + (fin ? 'In attesa' : 'Fine turno') + '</span></button>';
   let menu = '';

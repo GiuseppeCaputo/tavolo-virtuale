@@ -7,7 +7,7 @@ import { toWorld } from './camera.js';
 import { stepField } from './percorso.js';
 import { onProp } from './oggetti.js';
 import { areaClear } from './nebbia.js';
-import { moveTo, drawArrow, isDown } from './pedine.js';
+import { moveTo, isDown } from './pedine.js';
 
 export const MV = { on: false };
 const metri = m => m.toLocaleString('it-IT', { maximumFractionDigits: 1 }) + ' m';
@@ -73,7 +73,7 @@ export function passaSopra(x, y) {
   if (MV.cur === key) return c;
   MV.cur = key;
   const sv = $('arrows'); if (sv) sv.querySelectorAll('.live').forEach(e => e.remove());
-  if (c && sv && !S.mode3d) drawArrow([[MV.t.x, MV.t.y]].concat(angoli(c, [MV.t.x, MV.t.y]), [[x, y]]), MV.t.size || 1, '#ffc857');
+  if (c && sv && !S.mode3d) pallini2D(sv, [[MV.t.x, MV.t.y]].concat(c), MV.t.size || 1, c.length * 1.5);
   return c;
 }
 // clic sulla casella: si va (true se ci va)
@@ -83,8 +83,27 @@ export function scegli(x, y) {
   if (!c) { toast(MV.f.dist.has(x + ',' + y) ? 'La casella è occupata' : 'Lì non ci arrivi con il movimento che ti resta', true); return false; }
   const t = MV.t, via = angoli(c, [t.x, t.y]), m = c.length * 1.5, fatto = MV.fatto;
   fineMuovi();
-  moveTo(t, x, y, true, via).then(() => { if (fatto) fatto(m); }).catch(er => toast(er.message || 'Spostamento non salvato, riprova', true));
+  moveTo(t, x, y, true, via, true).then(() => { if (fatto) fatto(m); }).catch(er => toast(er.message || 'Spostamento non salvato, riprova', true));
   return true;
+}
+
+// percorso a pallini bianchi (come in Baldur's Gate 3), un anello sulla casella d'arrivo e i metri
+export function puntiPercorso(cells, passo) {
+  const out = [];
+  for (let i = 1; i < cells.length; i++) {
+    const [ax, ay] = cells[i - 1], [bx, by] = cells[i], L = Math.hypot(bx - ax, by - ay), n = Math.max(1, Math.round(L / passo));
+    for (let j = i === 1 ? 1 : 0; j < n; j++) out.push([ax + (bx - ax) * j / n, ay + (by - ay) * j / n]);
+  }
+  return out;
+}
+function pallini2D(sv, cells, sz, m) {
+  const g = grid(), h = sz / 2, grp = svgEl(sv, 'g', { class: 'live' }), P = ([x, y]) => [g.ox + (x + h) * g.size, g.oy + (y + h) * g.size];
+  const r = Math.max(2.5, g.size * .07);
+  puntiPercorso(cells, .3).forEach(p => { const [cx, cy] = P(p); svgEl(grp, 'circle', { cx, cy, r: r + 1.2, fill: 'rgba(0,0,0,.45)' }); svgEl(grp, 'circle', { cx, cy, r, fill: '#fff' }); });
+  const [ex, ey] = P(cells[cells.length - 1]);
+  svgEl(grp, 'circle', { cx: ex, cy: ey, r: g.size * sz * .36, fill: 'none', stroke: '#fff', 'stroke-width': Math.max(2, g.size * .05), opacity: .9 });
+  const fs = Math.max(12, g.size * .3), t = svgEl(grp, 'text', { x: ex, y: ey - g.size * sz * .5, 'text-anchor': 'middle', fill: '#fff', 'font-size': fs, 'font-weight': 800, 'font-family': 'Inter, sans-serif', stroke: '#000', 'stroke-width': 3, 'paint-order': 'stroke' });
+  t.textContent = metri(m);
 }
 
 /* ---------- 2D: caselle colorate e clic sulla mappa ---------- */
