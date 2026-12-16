@@ -154,7 +154,7 @@ function init3D(T) {
     const dx = e.clientX - dragL.x, dy = e.clientY - dragL.y;
     if (Math.hypot(e.clientX - dragL.sx, e.clientY - dragL.sy) > 6) cancelHold3D();
     if (Math.abs(dx) + Math.abs(dy) > 3) dragL.moved = true;
-    v3.yaw -= dx * 0.005; v3.pitch = v3.alto ? Math.max(-1.45, Math.min(-.3, v3.pitch - dy * 0.005)) : Math.max(-1.3, Math.min(1.3, v3.pitch - dy * 0.005));
+    v3.yaw -= dx * 0.005; v3.pitch = v3.alto ? Math.max(-1.45, Math.min(-.5, v3.pitch - dy * 0.005)) : Math.max(-1.3, Math.min(1.3, v3.pitch - dy * 0.005));
     dragL.x = e.clientX; dragL.y = e.clientY;
   });
   cv.addEventListener('pointerup', e => {
@@ -504,7 +504,7 @@ function resetViewer(first) {
     else { v3.free = { x: m.w * k / 2, y: 10, z: m.h * k * 0.95 }; v3.yaw = 0; v3.pitch = -0.5; }
   } else {
     v3.camPos = null; v3.io = null;
-    if (v3.alto) { v3.pitch = Math.min(-.3, Math.max(-1.45, v3.pitch < -.3 ? v3.pitch : -.9)); if (!v3.orb) v3.orb = 9; }
+    if (v3.alto) { v3.pitch = Math.min(-.5, Math.max(-1.45, v3.pitch < -.5 ? v3.pitch : -1)); if (!v3.orb) v3.orb = 9; }
     else if (v3.pitch < -.6) v3.pitch = -.15;            // tornando in prima persona si guarda davanti
   }
   viewerOptions();
@@ -553,7 +553,7 @@ function loop3D(now) {
         v3.camPos[1] += (tz - v3.camPos[1]) * Math.min(1, dt * 6);
       }
       if (v3.alto) {                                // dall'alto: gira attorno alla pedina, a distanza v3.orb, guardandola
-        const cp = Math.cos(v3.pitch), d = v3.orb || 9, hy = 1.1 * Math.max(1, t.size || 1);
+        const cp = Math.cos(v3.pitch), d = v3.orb || 9, hy = 2.1 * Math.max(1, t.size || 1);   // guarda sopra la testa: il personaggio sta un po' sotto il centro e non copre la visuale
         cam.position.set(v3.camPos[0] + Math.sin(v3.yaw) * cp * d, hy - Math.sin(v3.pitch) * d, v3.camPos[1] + Math.cos(v3.yaw) * cp * d);
       } else cam.position.set(v3.camPos[0], eye, v3.camPos[1]);
     }

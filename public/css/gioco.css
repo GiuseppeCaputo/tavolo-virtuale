@@ -1384,3 +1384,6 @@ body.menu3dScompare #viewport.mode3d #tbHandle{display:flex}
 #viewport.mode3d.tbVis #tbHandle{opacity:0;pointer-events:none}
 body.menu3dScompare:has(#viewport.mode3d:not(.tbVis)) #cbStrip{top:22px}
 .hbS .oiPic{width:34px;height:34px;object-fit:contain;border-radius:3px}
+#fpsBox{position:absolute;right:10px;top:10px;z-index:7;pointer-events:none;padding:4px 9px;border-radius:8px;background:#0d0c0ad9;border:1px solid var(--line);
+  font:600 11px/1.3 Inter,sans-serif;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+#fpsBox b{font-size:15px;color:#3fb950}#fpsBox.mid b{color:#e3b341}#fpsBox.bad b{color:#e5534b}#fpsBox span{margin-left:4px}

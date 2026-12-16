@@ -70,7 +70,8 @@ function merge() {
   // cambiato solo dove guardano (fy: chi gira la visuale in 3D lo manda anche 3 volte al secondo): si girano le pedine
   // e basta, senza ridisegnare tutto (luci con i muri, 3D, combattimento…) su ogni pagina del tavolo
   const firma = list.map(t => JSON.stringify(Object.assign({}, t, { fy: 0 }))).join('\n') + '|' + old.length;
-  const soloSguardo = firma === merge.firma && S.tokens.length === list.length;
+  const fyPrima = Object.fromEntries(S.tokens.map(t => [t.id, t.fy]));
+  const soloSguardo = firma === merge.firma && S.tokens.length === list.length && list.some(t => t.fy !== fyPrima[t.id]);
   merge.firma = firma;
   S.tokens = list;
   if (soloSguardo) { emit('sguardi'); return; }

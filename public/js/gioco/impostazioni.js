@@ -25,3 +25,30 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && !win.hidde
 win.querySelectorAll('.setNav button').forEach(b => { b.onclick = () => show(b.dataset.s); });
 $('themeSel').onchange = e => setTheme(e.target.value);
 
+
+// Contatore FPS (Aspetto): immagini al secondo, tempo medio di un fotogramma e «scatti» (fotogrammi oltre 50 ms)
+// dell'ultimo secondo. Misura il giro di disegno del browser: vale in 2D e in 3D.
+let fpsOn = false; try { fpsOn = localStorage.getItem('tv_fps') === '1'; } catch (e) { /* niente */ }
+const fpsBox = document.createElement('div'); fpsBox.id = 'fpsBox'; fpsBox.hidden = true; $('viewport').appendChild(fpsBox);
+let fpsRaf = 0, fr = [], prev = 0, lastShow = 0;
+function fpsTick(now) {
+  if (prev) fr.push(now - prev); prev = now;
+  if (now - lastShow > 500) {                       // si aggiorna due volte al secondo, sull'ultimo secondo
+    lastShow = now;
+    let sum = 0, n = 0, worst = 0, slow = 0;
+    for (let i = fr.length - 1; i >= 0 && sum < 1000; i--) { const d = fr[i]; sum += d; n++; worst = Math.max(worst, d); if (d > 50) slow++; }
+    fr = fr.slice(-n);
+    const fps = sum ? Math.round(n * 1000 / sum) : 0;
+    fpsBox.className = fps >= 50 && !slow ? 'ok' : fps >= 30 ? 'mid' : 'bad';
+    fpsBox.innerHTML = '<b>' + fps + '</b> FPS <span>' + (n ? (sum / n).toFixed(1) : '–') + ' ms · max ' + Math.round(worst) + ' ms · scatti ' + slow + '</span>';
+  }
+  fpsRaf = requestAnimationFrame(fpsTick);
+}
+function fpsUI() {
+  $('fpsBtn').classList.toggle('on', fpsOn);
+  fpsBox.hidden = !fpsOn;
+  cancelAnimationFrame(fpsRaf); fpsRaf = 0; fr = []; prev = 0;
+  if (fpsOn) fpsRaf = requestAnimationFrame(fpsTick);
+}
+$('fpsBtn').onclick = () => { fpsOn = !fpsOn; try { localStorage.setItem('tv_fps', fpsOn ? '1' : '0'); } catch (e) { /* niente */ } fpsUI(); };
+fpsUI();

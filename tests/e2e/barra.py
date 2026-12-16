@@ -89,7 +89,13 @@ with sync_playwright() as p:
     B.mouse.move(500,500); B.wait_for_timeout(1200); assert float(B.evaluate("getComputedStyle(document.getElementById('toolbar')).opacity"))<.1
     B.click('#hudBar [data-act=muovi]'); B.wait_for_timeout(500)
     nt=B.evaluate("import('/js/gioco/modelli3d.js').then(m=>m.v3.mvTiles?m.v3.mvTiles.count:0)"); print('3D: caselle raggiungibili',nt); assert nt>5
+    # contatore FPS dalle impostazioni (Aspetto)
+    B.evaluate("document.getElementById('setBtn').click()"); B.click('.setNav [data-s=look]'); B.click('#fpsBtn'); B.click('#setX'); B.wait_for_timeout(1300)
+    t=B.inner_text('#fpsBox'); print('contatore:',t); assert 'FPS' in t and 'scatti' in t and B.is_visible('#fpsBox')
+    # telecamera dall'alto: sopra la testa del personaggio
+    cy=B.evaluate("import('/js/gioco/modelli3d.js').then(m=>[+m.v3.camera.position.y.toFixed(2),+m.v3.pitch.toFixed(2)])"); print('telecamera (altezza, inclinazione):',cy); assert cy[1]<=-.5
     if os.environ.get('FOTO'): B.screenshot(path='/tmp/barra_3d.png')
+    B.evaluate("document.getElementById('setBtn').click()"); B.click('#fpsBtn'); B.click('#setX'); assert B.is_hidden('#fpsBox')
     B.keyboard.press('Escape'); B.wait_for_timeout(300); assert B.evaluate("import('/js/gioco/modelli3d.js').then(m=>!m.v3.mvTiles)")
     # girare la visuale manda solo l'orientamento: le pagine girano le pedine senza ridisegnare tutto (luci, 3D, combattimento)
     for pg in (A,B): pg.evaluate("import('/js/gioco/stato.js').then(s=>{window.__np=0;window.__ns=0;s.on('pedine',()=>window.__np++);s.on('sguardi',()=>window.__ns++)})")
