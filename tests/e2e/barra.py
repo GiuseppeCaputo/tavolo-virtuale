@@ -70,12 +70,18 @@ with sync_playwright() as p:
     B.mouse.click(xy[0],xy[1]); B.wait_for_timeout(1500)
     d=A.evaluate("t=>JSON.parse(localStorage.fakeDb)['tables/'+t+'/tokens/pg']",tid); print('arrivata a',d['x'],d['y'],'tappe',d.get('pp'))
     assert [d['x'],d['y']]==[7,4] and d.get('pp'), 'arriva girando attorno al goblin'
-    assert B.is_hidden('#mvBanner') and B.locator('#arrows .muovi').count()==0
+    # Muovi resta attivo con i metri rimasti (il movimento si può spezzare)
+    assert B.is_visible('#mvBanner') and '4,5 m' in B.inner_text('#mvBanner') and B.locator('#arrows .muovi rect').count()>5
     risorse=B.inner_text('#hudBar .hbRes'); print('dopo il passo:',risorse.replace('\n',' ')); assert '4,5 m' in risorse
-    # fuori portata: 3 caselle rimaste → (7,9) non si raggiunge
-    B.click('#hudBar [data-act=muovi]'); B.wait_for_timeout(300)
-    xy=B.evaluate("([x,y])=>Promise.all([import('/js/gioco/stato.js')]).then(([s])=>{const g=s.grid(),r=s.vp.getBoundingClientRect(),cam=s.S.cam;return [r.left+cam.x+(g.ox+(x+.5)*g.size)*cam.z, r.top+cam.y+(g.oy+(y+.5)*g.size)*cam.z]})",[7,9])
-    B.mouse.click(xy[0],xy[1]); B.wait_for_timeout(500); d=A.evaluate("t=>JSON.parse(localStorage.fakeDb)['tables/'+t+'/tokens/pg']",tid); assert [d['x'],d['y']]==[7,4]
+    # in campo aperto va dritto: da (7,4) a (9,5) nessuna tappa in mezzo
+    xy=B.evaluate("([x,y])=>import('/js/gioco/stato.js').then(s=>{const g=s.grid(),r=s.vp.getBoundingClientRect(),cam=s.S.cam;return [r.left+cam.x+(g.ox+(x+.5)*g.size)*cam.z, r.top+cam.y+(g.oy+(y+.5)*g.size)*cam.z]})",[9,5])
+    B.mouse.move(xy[0],xy[1]); B.wait_for_timeout(200); B.mouse.click(xy[0],xy[1]); B.wait_for_timeout(1500)
+    d=A.evaluate("t=>JSON.parse(localStorage.fakeDb)['tables/'+t+'/tokens/pg']",tid); print('dritto a',d['x'],d['y'],'tappe',d.get('pp'))
+    assert [d['x'],d['y']]==[9,5] and len(d.get('pp') or [])<=4
+    assert B.is_visible('#mvBanner') and '1,5 m' in B.inner_text('#mvBanner')
+    # fuori portata: 1 casella rimasta → (9,9) non si raggiunge
+    xy=B.evaluate("([x,y])=>Promise.all([import('/js/gioco/stato.js')]).then(([s])=>{const g=s.grid(),r=s.vp.getBoundingClientRect(),cam=s.S.cam;return [r.left+cam.x+(g.ox+(x+.5)*g.size)*cam.z, r.top+cam.y+(g.oy+(y+.5)*g.size)*cam.z]})",[9,9])
+    B.mouse.click(xy[0],xy[1]); B.wait_for_timeout(500); d=A.evaluate("t=>JSON.parse(localStorage.fakeDb)['tables/'+t+'/tokens/pg']",tid); assert [d['x'],d['y']]==[9,5]
     B.keyboard.press('Escape'); B.wait_for_timeout(200); assert B.is_hidden('#mvBanner')
     # Fine turno
     B.click('#hudBar [data-act=fine]'); B.wait_for_timeout(800)
@@ -89,6 +95,17 @@ with sync_playwright() as p:
     B.mouse.move(500,500); B.wait_for_timeout(1200); assert float(B.evaluate("getComputedStyle(document.getElementById('toolbar')).opacity"))<.1
     B.click('#hudBar [data-act=muovi]'); B.wait_for_timeout(500)
     nt=B.evaluate("import('/js/gioco/modelli3d.js').then(m=>m.v3.mvTiles?m.v3.mvTiles.count:0)"); print('3D: caselle raggiungibili',nt); assert nt>5
+    # nomi sopra le creature 3D (impostazione «Nomi»), e una creatura a terra non si gira più
+    B.wait_for_timeout(1500)
+    k=B.evaluate("import('/js/gioco/modelli3d.js').then(m=>m.v3.standees.gob.barsKey)"); print('etichetta del goblin:',k); assert 'Goblin' in k
+    B.evaluate("document.getElementById('setBtn').click()"); B.click('.setNav [data-s=map]'); B.click('#namesBtn'); B.wait_for_timeout(500)
+    assert 'Goblin' not in B.evaluate("import('/js/gioco/modelli3d.js').then(m=>m.v3.standees.gob.barsKey)")
+    B.click('#namesBtn'); B.click('#setX'); B.wait_for_timeout(300)
+    A.evaluate("t=>import('/js/firebase.js').then(f=>f.updateDoc(f.doc(f.db,'tables',t,'tokens','gob'),{hp:0,down:true}))",tid); B.wait_for_timeout(3500)
+    print('stato goblin',B.evaluate("import('/js/gioco/modelli3d.js').then(m=>[m.v3.standees.gob.cr.cur,m.v3.standees.gob.down])"))
+    y0=B.evaluate("import('/js/gioco/modelli3d.js').then(m=>m.v3.standees.gob.cr.yaw)")
+    A.evaluate("import('/js/gioco/pedine.js').then(p=>p.setFacing('gob',2.5))"); B.wait_for_timeout(1500)
+    y1=B.evaluate("import('/js/gioco/modelli3d.js').then(m=>m.v3.standees.gob.cr.yaw)"); print('goblin a terra, rotazione prima/dopo:',y0,y1); assert abs(y1-y0)<.01
     # contatore FPS dalle impostazioni (Aspetto)
     B.evaluate("document.getElementById('setBtn').click()"); B.click('.setNav [data-s=look]'); B.click('#fpsBtn'); B.click('#setX'); B.wait_for_timeout(1300)
     t=B.inner_text('#fpsBox'); print('contatore:',t); assert 'FPS' in t and 'scatti' in t and B.is_visible('#fpsBox')

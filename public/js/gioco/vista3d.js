@@ -16,7 +16,7 @@ import { fxOf, fxTile } from './effetti.js';
 import { fxParticles, fxTick3d, softEdgeTex, fxFloorMat } from './fx3d.js';
 import { animOn, durataPasso } from './animazioni.js';
 import { stepField } from './percorso.js';
-import { MV, passaSopra, scegli, puntiPercorso } from './movimento.js';
+import { MV, passaSopra, scegli, puntiPercorso, tracciato } from './movimento.js';
 import { initLights3D, applyLights3D, flickerLights3D } from './luci3d.js';
 import { tickFlames } from './fiamme3d.js';
 import { tickVivi } from './vivi3d.js';
@@ -63,7 +63,9 @@ async function toggle3D() {
     // i materiali si preparano tutti prima del primo fotogramma (sul PC in parallelo): niente scatti all'inizio
     if (v3.renderer.compileAsync) {
       v3.renderer.domElement.style.visibility = 'hidden';
+      v3.compila = [];                             // materiali tolti mentre si preparano: si buttano dopo (three li sta guardando)
       try { await v3.renderer.compileAsync(v3.scene, v3.camera); } catch (e) { /* si prepareranno al primo disegno */ }
+      v3.compila.forEach(m => { if (m.map) m.map.dispose(); m.dispose(); }); v3.compila = null;
       v3.renderer.domElement.style.visibility = '';
       if (!v3.on) return;
     }
@@ -448,6 +450,7 @@ function syncTokens() {
           const now = S.tokens.find(x => x.id === t.id);
           if (now && typeof now.fy === 'number') giraVerso(cr, now.fy);
           cr.tokId = t.id; armaCreatura(cr, armaDi(now || t)).catch(e => console.warn('arma 3D', e));   // l'arma in mano
+          if (now) standeeBars(me, now);           // il nome sopra la testa, ora che c'è il modello
         }).catch(e => console.warn('creatura 3D', mod.slice(0, 80), e));
       }
     }
@@ -583,10 +586,15 @@ function loop3D(now) {
     if (S.selected === s.id && v3.free && !v3.viewer && !s.drag && s.prevPos) { v3.free.x += s.pos[0] - s.prevPos[0]; v3.free.z += s.pos[1] - s.prevPos[1]; }
     s.prevPos = s.pos.slice();
     if (s.cr) {                                   // creatura 3D: cammina verso la casella, a terra a 0 PF
-      const dx = tg[0] - s.pos[0], dz = tg[1] - s.pos[1];
+      // finché ha tappe davanti cammina (anche passando sopra una tappa: niente fermate di un fotogramma, che la
+      // mettevano in guardia e la giravano per un attimo); se è sopra una tappa guarda già verso la successiva
+      const cammina = !!(s.queue && s.queue.length) && !s.drag;
+      let dx = tg[0] - s.pos[0], dz = tg[1] - s.pos[1];
+      if (cammina && dx * dx + dz * dz < .0016 && s.queue.length > 1) { dx = s.queue[1][0] - s.pos[0]; dz = s.queue[1][1] - s.pos[1]; }
+      const muove = cammina || dx * dx + dz * dz > .0016;
       // gambe al passo: se lo spostamento è lunghissimo (più svelto del solito) anche la camminata accelera
       if (s.cr.act.Walk) s.cr.act.Walk.timeScale = s.vel ? Math.max(1, Math.min(2.5, s.vel / (3 * grid().size * k3()))) : 1;
-      tickCreatura(s.cr, dt, dx * dx + dz * dz > .0016, [dx, dz], s.down && !(tieni[s.id] > performance.now()), Math.atan2(cam.position.x - s.pos[0], cam.position.z - s.pos[1]),
+      tickCreatura(s.cr, dt, muove, dx * dx + dz * dz > 1e-6 ? [dx, dz] : null, s.down && !(tieni[s.id] > performance.now()), Math.atan2(cam.position.x - s.pos[0], cam.position.z - s.pos[1]),
         !!(S.combatToks && S.combatToks.has(s.id)));   // nell'ordine di iniziativa: in guardia
     }
     // in piedi si gira verso chi guarda; a terra cade all'indietro e resta sdraiata sopra la base.
@@ -727,14 +735,25 @@ function turnRing(s, t) {
 // barre sopra la sagoma (se sono attive)
 function standeeBars(s, t) {
   const rows = view.bars && !s.down ? barRows(t) : [];
-  const key = JSON.stringify(rows);
+  // nome sopra le creature 3D (la sagoma col nome scritto è nascosta): si accende e spegne con «Nomi» nelle impostazioni
+  const nome = view.names && s.cr && t.name ? t.name : '';
+  const key = JSON.stringify([rows, nome]);
   if (s.barsKey === key) return;
   s.barsKey = key;
-  if (s.barsSpr) { s.grp.remove(s.barsSpr); s.barsSpr.material.map.dispose(); s.barsSpr.material.dispose(); s.barsSpr = null; }
-  if (!rows.length) return;
-  const T = v3.T, W = 320, RH = 40, CH = 0, H = rows.length * RH + 8;
+  if (s.barsSpr) {
+    s.grp.remove(s.barsSpr);
+    if (v3.compila) v3.compila.push(s.barsSpr.material); else { s.barsSpr.material.map.dispose(); s.barsSpr.material.dispose(); }
+    s.barsSpr = null;
+  }
+  if (!rows.length && !nome) return;
+  const T = v3.T, W = 320, RH = 40, CH = nome ? 38 : 0, H = rows.length * RH + CH + (rows.length ? 8 : 4);
   const [c, x] = cnv(W, H);
   x.fillStyle = 'rgba(12,10,8,.78)'; x.beginPath(); x.roundRect(0, 0, W, H, 12); x.fill();
+  if (nome) {
+    x.font = 'bold 26px Inter, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    let n = nome; while (x.measureText(n).width > W - 24 && n.length > 3) n = n.slice(0, -2) + '…';
+    x.lineWidth = 5; x.strokeStyle = '#000'; x.strokeText(n, W / 2, 4 + CH / 2); x.fillStyle = s.down ? '#a39882' : '#f2e6cf'; x.fillText(n, W / 2, 4 + CH / 2);
+  }
   rows.forEach((b, i) => {
     const y = CH + 4 + i * RH, pct = b.m > 0 ? Math.max(0, Math.min(1, b.v / b.m)) : 0;
     x.fillStyle = '#000a'; x.beginPath(); x.roundRect(8, y + 4, W - 16, RH - 8, 7); x.fill();
@@ -1186,7 +1205,7 @@ function hoverMuovi(e) {
   if (!c) { clearHover3D(); linea3D(null); return; }
   const via = passaSopra(c[0], c[1]);
   showCell3D(c, sz, !!via, via ? (via.length * 1.5).toLocaleString('it-IT', { maximumFractionDigits: 1 }) + ' m' : '✕');
-  linea3D(via ? [[MV.t.x, MV.t.y]].concat(via) : null, sz);
+  linea3D(via ? tracciato(via) : null, sz);
 }
 // le caselle raggiungibili (mv = stato di movimento.js, null = via) e la linea del percorso
 const W3 = (x, y, sz) => { const g = grid(), k = k3(); return [(g.ox + (x + sz / 2) * g.size) * k, (g.oy + (y + sz / 2) * g.size) * k]; };

@@ -4,7 +4,7 @@
 // Ogni passo, anche in diagonale, vale 1,5 m (regole 2024). In 2D e in 3D (vista3d.js usa hooks.muovi3D).
 import { $, S, grid, hooks, toast, svgEl } from './stato.js';
 import { toWorld } from './camera.js';
-import { stepField } from './percorso.js';
+import { stepField, stepBlocked } from './percorso.js';
 import { onProp } from './oggetti.js';
 import { areaClear } from './nebbia.js';
 import { moveTo, isDown } from './pedine.js';
@@ -22,24 +22,64 @@ function campo(t, passi) {
   const { dist, prev } = stepField(t.x, t.y, sz, passi, ok);
   // ci si può fermare solo dove non c'è nessuno (vivo)
   const libera = (x, y) => !altri.some(o => sopra(o, x, y, sz));
-  return { dist, prev, libera };
+  return { dist, prev, libera, ok, sz };
 }
-// percorso fino alla casella (caselle dal primo passo all'arrivo), o null se non ci arriva
+// percorso fino alla casella (caselle dal primo passo all'arrivo), o null se non ci arriva.
+// Di percorsi lunghi uguali (in passi) ce ne sono tanti: si sceglie quello più vicino alla linea dritta
+// dalla pedina all'arrivo (a pari merito: senza cambiare direzione), così non fa zig-zag strani.
 function percorso(x, y) {
-  const k = x + ',' + y, f = MV.f;
-  if (!f.dist.has(k) || (x === MV.t.x && y === MV.t.y) || !f.libera(x, y)) return null;
-  const out = [];
-  for (let c = k; c && c !== MV.t.x + ',' + MV.t.y; c = f.prev.get(c)) out.unshift(c.split(',').map(Number));
+  const f = MV.f, t = MV.t, k = x + ',' + y;
+  if (!f.dist.has(k) || (x === t.x && y === t.y) || !f.libera(x, y)) return null;
+  const lx = x - t.x, ly = y - t.y, L = Math.hypot(lx, ly) || 1;
+  const scarto = (cx, cy) => Math.abs((cx - t.x) * ly - (cy - t.y) * lx) / L;   // distanza dalla linea dritta
+  const out = [[x, y]];
+  let cx = x, cy = y, dir = null;
+  for (let d = f.dist.get(k); d > 0; d--) {
+    let best = null, bv = Infinity;
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+      if (!dx && !dy) continue;
+      const nx = cx + dx, ny = cy + dy;
+      if (f.dist.get(nx + ',' + ny) !== d - 1 || stepBlocked(nx, ny, cx, cy, f.sz)) continue;
+      const v = scarto(nx, ny) + (dir && (dir[0] !== dx || dir[1] !== dy) ? .01 : 0);
+      if (v < bv) { bv = v; best = [nx, ny, dx, dy]; }
+    }
+    if (!best) return null;
+    cx = best[0]; cy = best[1]; dir = [best[2], best[3]];
+    if (d > 1) out.unshift([cx, cy]);
+  }
   return out;
 }
-// le tappe da mandare al server: solo gli angoli (dove cambia direzione), al massimo 20
+// si può andare dritti da a a b? niente muri sulla linea, e ogni casella che attraversa è percorribile
+function dritto(a, b) {
+  const f = MV.f;
+  if (stepBlocked(a[0], a[1], b[0], b[1], f.sz)) return false;
+  const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) * 4);
+  for (let i = 1; i < n; i++) {
+    const px = a[0] + (b[0] - a[0]) * i / n, py = a[1] + (b[1] - a[1]) * i / n;
+    // la pedina occupa le caselle che tocca: con le coordinate non intere si controllano entrambe
+    for (const cx of new Set([Math.floor(px + 1e-6), Math.ceil(px - 1e-6)])) for (const cy of new Set([Math.floor(py + 1e-6), Math.ceil(py - 1e-6)])) {
+      if (!f.ok(cx, cy)) return false;
+    }
+  }
+  return true;
+}
+// le tappe da mandare al server: solo gli angoli veri. Si cammina dritti finché si può (niente muri, oggetti
+// o nemici sulla linea) e si gira solo dove serve; al massimo 20 tappe
 function angoli(cells, da) {
   const pts = [da].concat(cells), via = [];
-  for (let i = 1; i < pts.length - 1; i++) {
-    const a = [pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]], b = [pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]];
-    if (a[0] !== b[0] || a[1] !== b[1]) via.push(pts[i]);
+  let i = 0;
+  while (i < pts.length - 1) {
+    let j = pts.length - 1;
+    while (j > i + 1 && !dritto(pts[i], pts[j])) j--;
+    if (j < pts.length - 1) via.push(pts[j]);
+    i = j;
   }
   return via.slice(0, 20);
+}
+// il tracciato da disegnare (pallini): partenza, angoli, arrivo
+export function tracciato(cells) {
+  const da = [MV.t.x, MV.t.y];
+  return [da].concat(angoli(cells, da), [cells[cells.length - 1]]);
 }
 
 /* ---------- avvio e fine ---------- */
@@ -73,7 +113,7 @@ export function passaSopra(x, y) {
   if (MV.cur === key) return c;
   MV.cur = key;
   const sv = $('arrows'); if (sv) sv.querySelectorAll('.live').forEach(e => e.remove());
-  if (c && sv && !S.mode3d) pallini2D(sv, [[MV.t.x, MV.t.y]].concat(c), MV.t.size || 1, c.length * 1.5);
+  if (c && sv && !S.mode3d) pallini2D(sv, tracciato(c), MV.t.size || 1, c.length * 1.5);
   return c;
 }
 // clic sulla casella: si va (true se ci va)

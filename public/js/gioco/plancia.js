@@ -527,6 +527,15 @@ function eco() {
   if (P.eco.key !== k) P.eco = { key: k, az: false, bo: false, re: false, mv: 0 };
   return P.eco;
 }
+// «Muovi»: dopo uno spostamento resta attivo con i metri che restano (il movimento si può spezzare: un pezzo,
+// un attacco, il resto); si chiude con Esc, con lo stesso pulsante, a metri finiti o a fine turno
+function muovi(s, t) {
+  avviaMuovi(t, velocita(s, t) - eco().mv, m => {
+    eco().mv += m; drawBar();
+    const ora = S.tokens.find(x => x.id === t.id), sc = P.s;
+    if (ora && sc && combatOn() && mioTurno(ora.id) && velocita(sc, ora) - eco().mv >= 1.5) { muovi(sc, ora); drawBar(); }
+  });
+}
 function usaEco(k) { const t = tok(); if (!combatOn() || !t || !mioTurno(t.id)) return; eco()[k] = true; drawBar(); }
 const velocita = (s, t) => Math.max(0, (parseFloat(String(s.speed || '9').replace(',', '.')) || 9) - exh(t) * R.EXH_SPEED);
 // le icone della barra: { ic, col, n (nome), sub, act, alt (tasto destro), eco ('az'|'bo'|'re'), q (numero), tip }
@@ -617,7 +626,7 @@ function onAct(e) {
     // solo nella barra in basso
     if (k === 'tab') { P.tab = a; P.menu = null; return drawBar(); }
     if (k === 'eco') { const ee = eco(); ee[a] = !ee[a]; return drawBar(); }
-    if (k === 'muovi') { if (MV.on) { fineMuovi(); return drawBar(); } if (s && t) { const ee = eco(); avviaMuovi(t, velocita(s, t) - ee.mv, m => { eco().mv += m; drawBar(); }); } return drawBar(); }
+    if (k === 'muovi') { if (MV.on) { fineMuovi(); return drawBar(); } if (s && t) muovi(s, t); return drawBar(); }
     if (k === 'difendi') { usaEco('az'); return toast('Difendi (Schivata): fino al tuo prossimo turno chi ti attacca ha svantaggio'); }
     if (k === 'fine') { if (hooks.fineTurno) hooks.fineTurno(); return; }
     if (k === 'bspell') { const key = 'spell:' + a; P.menu = P.menu && P.menu.key === key ? null : { kind: 'fav', key, bar: true }; return draw(); }
@@ -686,6 +695,8 @@ on('pedine', watch);
 on('selezione', watch);
 on('membri', watch);
 on('tavolo', watch);
-on('turnoBarra', drawBar);
-on('turno', drawBar);
+// a fine turno (o fuori dal combattimento) «Muovi» si chiude
+const chiudiMuovi = () => { if (MV.on && !(combatOn() && MV.t && mioTurno(MV.t.id))) fineMuovi(); };
+on('turnoBarra', () => { chiudiMuovi(); drawBar(); });
+on('turno', () => { chiudiMuovi(); drawBar(); });
 window.addEventListener('resize', () => drawBar());
