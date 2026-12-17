@@ -1401,3 +1401,4 @@ body.hudGmOn #rollPops{bottom:150px}
 body.stripOn #attMira{top:140px}
 body.mira #toast,body.muovi #toast{top:200px}
 .hbModi{display:flex;gap:2px;margin-left:6px}.hbModi button{font:700 10px Inter,sans-serif;padding:2px 6px;border:1px solid var(--line);border-radius:4px;background:#16120ee6;color:var(--muted);cursor:pointer}.hbModi button.on{border-color:var(--hbG);color:var(--hbG)}
+body.miraArea #viewport,body.miraArea #c3d{cursor:crosshair}

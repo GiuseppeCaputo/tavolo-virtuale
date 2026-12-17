@@ -6,10 +6,11 @@
 //     quando l'attacco parte
 //   - Multiattacco: la sequenza dei suoi attacchi (1/3 → 2/3 → 3/3); finito un attacco parte da solo il successivo
 //     (se c'è una sola scelta); l'Azione si consuma una volta; «Salta» e «Fine» per chiudere prima
-//   - azioni con tiro salvezza (soffi, veleni, sguardi): si scelgono i bersagli sulla mappa, il gioco tira il TS di
-//     ognuno (bonus dalla scheda: bestiario per le creature, scheda per i personaggi) e i danni una volta sola; la carta
-//     mostra chi supera e chi no, danni pieni / metà / zero (con resistenze e immunità) e l'effetto da ricordare;
-//     «Applica» toglie i PF
+//   - azioni con tiro salvezza (soffi, veleni, sguardi): le azioni ad area si mirano sulla mappa con la loro figura
+//     (areamira.js: chi c'è dentro diventa bersaglio), le altre si scelgono toccando le pedine; i TS delle creature li
+//     tira il gioco (bonus dal bestiario), quelli dei personaggi li tirano i giocatori (il Master segna superato o
+//     fallito); i danni si tirano una volta; la carta mostra danni pieni / metà / zero (con resistenze e immunità) e
+//     l'effetto da ricordare; «Applica» toglie i PF
 //   - Ricarica (5–6, 6): usata, si spegne; a inizio turno della creatura il d6 la riaccende; «si ricarica dopo un
 //     riposo» e «N/Giorno» contano gli usi. Clic destro su un'azione spenta: la riaccende (riposo, errore)
 //   - Balzo («salta fino a 9 m spendendo 3 m di movimento»): si sceglie dove atterra, sopra oggetti e creature
@@ -27,9 +28,7 @@ import { itemPic } from './oggettiimg.js';
 import { azioniDi, tsMostro, velocita, MODI } from './azionimostri.js';
 import { avviaAttacco, inAttesa, difese, VALORE } from './attacchi.js';
 import { roll } from './dadi.js';
-import { sheetRef, fill } from './scheda.js';
-import { saveBonus } from './regole.js';
-import { getDoc } from '../firebase.js';
+import { avviaArea, fineArea } from './areamira.js';
 
 const svg = (n, sz = 18, col) => '<svg width="' + sz + '" height="' + sz + '" viewBox="0 0 512 512" aria-hidden="true"' + (col ? ' style="color:' + col + '"' : '') + '>' + (ICONE[n] || ICONE.oggetti) + '</svg>';
 const G = { modo: {}, eco: { key: '', az: false, bo: false, re: false, mv: 0 }, adv: 0, list: [], tok: '', mon: '', az: [], seq: null, ts: null, carta: null, ric: '' };
@@ -242,20 +241,28 @@ on('attacchi', () => {
 
 /* ---------- tiri salvezza ---------- */
 // si scelgono i bersagli sulla mappa (una creatura: basta un clic; più creature: clic per aggiungere/togliere, poi «Tira»)
-function avviaTs(t, az, fatto) {
+function avviaTs(t, az, fatto, sel) {
   chiudiTs();
-  G.ts = { da: t.id, az, fatto, sel: new Set(), prima: hooks.mira };
+  // un'azione ad area (cono, linea, sfera…): prima si mira la figura, chi c'è dentro diventa il bersaglio
+  if (az.ts.forma && !sel) return avviaArea(t, az.ts.forma, az.ts.tipo, az.n, ids => avviaTs(t, az, fatto, ids));
+  G.ts = { da: t.id, az, fatto, sel: new Set(sel || []), prima: hooks.mira };
   hooks.mira = id => { sceltoTs(id); return true; };
   document.body.classList.add('mira');
   let b = $('attMira');
   if (!b) { b = document.createElement('div'); b.id = 'attMira'; document.body.appendChild(b); }
   b.hidden = false;
-  bannerTs();
+  bannerTs(); evidenzia();
+}
+// i bersagli scelti si vedono: in 2D un alone arancione, in 3D l'anello sotto la pedina (come le aree)
+function evidenzia() {
+  const q = G.ts, sel = q ? q.sel : new Set();
+  document.querySelectorAll('#tokens .token').forEach(el => el.classList.toggle('bersaglio', sel.has(el.dataset.id)));
+  setTimeout(() => { if (hooks.areaMarks3d) hooks.areaMarks3d(new Map([...((G.ts && G.ts.sel) || [])].map(id => [id, '#ff9a4a']))); }, 30);
 }
 function bannerTs() {
   const b = $('attMira'), q = G.ts; if (!b || !q) return;
-  const x = q.az.ts;
-  b.innerHTML = '<b></b>: ' + (x.una ? 'tocca il bersaglio' : 'tocca i bersagli (' + q.sel.size + ') <button class="btn small pri" data-ts="tira"' + (q.sel.size ? '' : ' disabled') + '>Tira i TS</button>') +
+  const x = q.az.ts, nomi = [...q.sel].map(id => (S.tokens.find(o => o.id === id) || {}).name || '?');
+  b.innerHTML = '<b></b>: ' + (x.una ? 'tocca il bersaglio' : 'bersagli (' + q.sel.size + ')' + (nomi.length ? ': <span class="small">' + esc(nomi.join(', ')) + '</span>' : '') + ' · tocca una pedina per aggiungerla o toglierla <button class="btn small pri" data-ts="tira"' + (q.sel.size ? '' : ' disabled') + '>Tira i TS</button>') +
     ' <span class="small">· ' + esc(x.area || '') + ' · Esc per annullare</span> <button class="cbIcon" data-ts="x" title="Annulla">✕</button>';
   b.querySelector('b').textContent = q.az.n + ' (TS ' + x.abN + ' CD ' + x.cd + ')';
   b.onclick = e => { const k = e.target.closest('[data-ts]'); if (!k) return; if (k.dataset.ts === 'x') chiudiTs(); else tiraTs(); };
@@ -264,7 +271,7 @@ function sceltoTs(id) {
   const q = G.ts; if (!q) return;
   if (id === q.da) return toast('Scegli i bersagli, non la creatura stessa');
   if (q.sel.has(id)) q.sel.delete(id); else q.sel.add(id);
-  document.querySelectorAll('#tokens .token').forEach(el => el.classList.toggle('bersaglio', q.sel.has(el.dataset.id)));
+  evidenzia();
   if (q.az.ts.una) return tiraTs();
   bannerTs();
 }
@@ -273,15 +280,12 @@ function chiudiTs() {
   hooks.mira = q.prima; G.ts = null;
   document.body.classList.remove('mira');
   document.querySelectorAll('#tokens .token.bersaglio').forEach(el => el.classList.remove('bersaglio'));
+  if (hooks.areaMarks3d) hooks.areaMarks3d(new Map());
   const b = $('attMira'); if (b) { b.hidden = true; b.onclick = null; }
 }
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && G.ts) { e.stopPropagation(); chiudiTs(); } }, true);
-// bonus al TS di un bersaglio: creatura → bestiario; personaggio → la sua scheda
-async function bonusTs(b, ab) {
-  if (b.mon) { const m = findMon(b.mon); return m ? tsMostro(m, ab) : 0; }
-  try { const sn = await getDoc(sheetRef(b)); if (sn.exists()) return saveBonus(fill(sn.data()), ab); } catch (e) { /* niente */ }
-  return 0;
-}
+// bonus al TS di una creatura del bestiario (i personaggi tirano da soli)
+const bonusTs = (b, ab) => { const m = findMon(b.mon); return m ? tsMostro(m, ab) : 0; };
 async function tiraTs() {
   const q = G.ts; if (!q || !q.sel.size) return;
   const t = S.tokens.find(x => x.id === q.da), az = q.az, x = az.ts, ids = [...q.sel], fatto = q.fatto;
@@ -293,7 +297,9 @@ async function tiraTs() {
   const righe = [];
   for (const id of ids) {
     const b = S.tokens.find(o => o.id === id); if (!b) continue;
-    const bon = await bonusTs(b, x.ab);
+    // i personaggi dei giocatori il TS lo tirano loro: nella carta il Master segna superato o fallito
+    if (!b.mon) { righe.push({ id, nome: b.name || 'Personaggio', tot: '', ok: null, pg: true }); continue; }
+    const bon = bonusTs(b, x.ab);
     const r = await roll('1d20' + (bon ? (bon > 0 ? '+' : '') + bon : ''), (b.name || 'Creatura') + ': TS ' + x.abN, !!b.mon);
     if (!r || r.total === undefined) continue;
     righe.push({ id, nome: b.name || 'Creatura', tot: r.total, ok: r.total >= x.cd });
@@ -310,23 +316,26 @@ function cartaTs() {
   const c = G.carta; if (!c) { box.hidden = true; box.innerHTML = ''; return; }
   box.hidden = false;
   c.righe.forEach(r => {
-    const base = !c.x.dmg ? 0 : r.ok ? (c.x.meta ? Math.floor(c.danni / 2) : 0) : c.danni;
+    const base = !c.x.dmg || r.ok === null ? 0 : r.ok ? (c.x.meta ? Math.floor(c.danni / 2) : 0) : c.danni;
     r.val = VALORE[difese(S.tokens.find(o => o.id === r.id), c.x.tipo).sug || 'uno'](base);
   });
   box.innerHTML = '<div class="attCarta"><div class="attT">' + svg('fuoco', 16, '#ff9a4a') + ' ' + esc(c.az.n) + ' · TS ' + esc(c.x.abN) + ' CD ' + c.x.cd + '</div>' +
     (c.x.dmg ? '<div class="small muted">Danni ' + esc(c.x.dmg) + ' = <b>' + c.danni + '</b> ' + esc(c.x.tipo) + (c.x.meta ? ' · metà a chi supera' : ' · niente a chi supera') + '</div>' : '') +
-    '<table class="tsT">' + c.righe.map((r, i) => '<tr data-r="' + i + '" title="Clic per cambiare superato / fallito"><td>' + esc(r.nome) + '</td><td><b>' + r.tot + '</b></td><td class="' + (r.ok ? 'ok' : 'no') + '">' + (r.ok ? 'superato' : 'fallito') + '</td><td>' + (c.x.dmg ? '−' + r.val + ' PF' : '') + '</td></tr>').join('') + '</table>' +
+    '<table class="tsT">' + c.righe.map((r, i) => r.pg && r.ok === null
+      ? '<tr class="pg"><td>' + esc(r.nome) + '</td><td colspan="2" class="small muted">tira il giocatore (CD ' + c.x.cd + ')</td><td><button class="btn small ok" data-pg="' + i + ':1">Superato</button> <button class="btn small no" data-pg="' + i + ':0">Fallito</button></td></tr>'
+      : '<tr data-r="' + i + '" title="Clic per cambiare superato / fallito"><td>' + esc(r.nome) + '</td><td><b>' + (r.pg ? '🎲' : r.tot) + '</b></td><td class="' + (r.ok ? 'ok' : 'no') + '">' + (r.ok ? 'superato' : 'fallito') + '</td><td>' + (c.x.dmg ? '−' + r.val + ' PF' : '') + '</td></tr>').join('') + '</table>' +
     (c.x.effetto && c.x.effetto.length > 2 ? '<div class="small muted">Se fallisce: ' + esc(c.x.effetto) + '</div>' : '') +
-    '<div class="attB">' + (c.x.dmg ? '<button class="btn small ok" data-c="applica">Applica i danni</button>' : '<button class="btn small ok" data-c="chiudi">Fatto</button>') + '<button class="cbIcon" data-c="x" title="Chiudi senza applicare">✕</button></div></div>';
+    '<div class="attB">' + (c.x.dmg ? '<button class="btn small ok" data-c="applica"' + (c.righe.some(r => r.ok === null) ? ' disabled title="Segna prima i tiri dei giocatori"' : '') + '>Applica i danni</button>' : '<button class="btn small ok" data-c="chiudi">Fatto</button>') + '<button class="cbIcon" data-c="x" title="Chiudi senza applicare">✕</button></div></div>';
 }
 function clicCarta(e) {
   const c = G.carta; if (!c) return;
+  const pg = e.target.closest('[data-pg]'); if (pg) { const [i, v] = pg.dataset.pg.split(':'); c.righe[Number(i)].ok = v === '1'; return cartaTs(); }
   const r = e.target.closest('tr[data-r]'); if (r) { const x = c.righe[Number(r.dataset.r)]; x.ok = !x.ok; return cartaTs(); }
   const k = e.target.closest('[data-c]'); if (!k) return;
   if (k.dataset.c === 'applica') c.righe.forEach(x => { const b = S.tokens.find(o => o.id === x.id); if (b && x.val && typeof b.hp === 'number' && hooks.changeTok) hooks.changeTok(b.id, { hp: Math.max(0, b.hp - x.val) }); });
   G.carta = null; cartaTs();
 }
-function chiudiTutto() { chiudiTs(); G.seq = null; }
+function chiudiTutto() { chiudiTs(); fineArea(); G.seq = null; }
 
 /* ---------- dettaglio passandoci sopra (lo stesso riquadro della barra dei giocatori) ---------- */
 function tipOn(ev) {

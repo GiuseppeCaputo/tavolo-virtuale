@@ -89,14 +89,32 @@ with sync_playwright() as p:
     hp0=A.evaluate("import('/js/gioco/stato.js').then(s=>s.S.tokens.find(t=>t.id==='pg').hp)")
     A.evaluate("window.__dado=1")
     A.click('#hudBarGm .hbS[aria-label="Soffio di Fuoco"]'); A.wait_for_timeout(300)
-    print('banner:',A.inner_text('#attMira').replace('\n',' ')); A.evaluate("import('/js/gioco/stato.js').then(s=>s.hooks.mira('pg'))"); A.wait_for_timeout(300)
-    A.click('#attMira [data-ts=tira]'); A.wait_for_timeout(3500)
-    carta=A.inner_text('#tsCarta'); print('carta TS:',carta.replace('\n',' | ')); assert 'Brakkar' in carta and 'fallito' in carta
+    assert A.evaluate("document.body.classList.contains('miraArea')"), 'si mira il cono'
+    # il mouse su Brakkar (4,4): il cono parte dal mephit (5,4) verso di lui e lo prende
+    xy=A.evaluate("([x,y])=>import('/js/gioco/stato.js').then(s=>{const g=s.grid(),r=s.vp.getBoundingClientRect(),cam=s.S.cam;return [r.left+cam.x+(g.ox+(x+.5)*g.size)*cam.z, r.top+cam.y+(g.oy+(y+.5)*g.size)*cam.z]})",[3,4])
+    A.mouse.move(xy[0],xy[1]); A.wait_for_timeout(300)
+    dentro=A.evaluate("[...document.querySelectorAll('#tokens .token.inArea')].map(e=>e.dataset.id)"); print('nel cono:',dentro); assert 'pg' in dentro
+    if os.environ.get('FOTO'): A.screenshot(path='/tmp/cono2d.png')
+    A.mouse.click(xy[0],xy[1]); A.wait_for_timeout(600)
+    bt=' '.join(A.text_content('#attMira').split()); print('bersagli:',bt); assert 'Brakkar' in bt
+    assert A.evaluate("!!document.querySelector('#tokens .token[data-id=pg].bersaglio')"), 'Brakkar evidenziato'
+    A.click('#attMira [data-ts=tira]'); A.wait_for_timeout(2500)
+    carta=A.inner_text('#tsCarta'); print('carta TS:',carta.replace('\n',' | ')); assert 'tira il giocatore' in carta and A.is_disabled('#tsCarta [data-c=applica]')
+    A.click('#tsCarta [data-pg="0:0"]'); A.wait_for_timeout(300); assert 'fallito' in A.inner_text('#tsCarta')
     A.click('#tsCarta [data-c=applica]'); A.wait_for_timeout(1200); A.evaluate("window.__dado=0")
     hp1=A.evaluate("import('/js/gioco/stato.js').then(s=>s.S.tokens.find(t=>t.id==='pg').hp)"); print('PF di Brakkar:',hp0,'→',hp1); assert hp1==hp0-2
     assert 'spent' in A.get_attribute('#hudBarGm .hbS[aria-label="Soffio di Fuoco"]','class'), 'scarica'
     A.click('#hudBarGm .hbS[aria-label="Soffio di Fuoco"]',button='right'); A.wait_for_timeout(500)
     ms=A.evaluate("import('/js/gioco/stato.js').then(s=>s.S.tokens.find(t=>t.id==='gob').mst)"); print('stato ricariche:',ms); assert not (ms.get('s') or {}).get('Soffio di Fuoco'), 'clic destro: ricaricata'
+    # in 3D: il cono segue il mouse sul pavimento
+    A.click('#view3dBtn'); A.wait_for_timeout(4000)
+    A.click('#hudBarGm .hbS[aria-label="Soffio di Fuoco"]'); A.wait_for_timeout(300)
+    vb=A.locator('#viewport').bounding_box(); A.mouse.move(vb['x']+vb['width']*.45, vb['y']+vb['height']*.6); A.wait_for_timeout(600)
+    m3=A.evaluate("import('/js/gioco/stato.js').then(s=>(s.S.draws||[]).filter(d=>d.id==='__mira').length)"); print('anteprima 3D:',m3); assert m3==1
+    if os.environ.get('FOTO'): A.screenshot(path='/tmp/cono3d.png')
+    A.keyboard.press('Escape'); A.wait_for_timeout(300)
+    assert A.evaluate("import('/js/gioco/stato.js').then(s=>(s.S.draws||[]).filter(d=>d.id==='__mira').length)")==0
+    A.click('#view3dBtn'); A.wait_for_timeout(1500)
     # ricarica a inizio turno: scarico, il giro passa, torna al mephit con il d6 truccato a 6 → di nuovo disponibile
     A.evaluate("t=>import('/js/firebase.js').then(f=>f.updateDoc(f.doc(f.db,'tables',t,'tokenPriv','gob'),{mst:{s:{'Soffio di Fuoco':1},g:{},k:''}}))",tid); A.wait_for_timeout(800)
     gira=lambda turn,rnd: A.evaluate("([t,turn,r])=>Promise.all([import('/js/firebase.js'),import('/js/gioco/stato.js')]).then(([f,s])=>Promise.all(['combat','combatGm'].map(c=>f.updateDoc(f.doc(f.db,'tables',t,'scenes',s.S.scene,c,'main'),{turn,round:r}))))",[tid,turn,rnd])

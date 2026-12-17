@@ -45,7 +45,7 @@ export function analizza(e, sez) {
     const chi = (d.slice(t.index + t[0].length).match(/^,?\s*([^.]*?)\.\s*(?:Fallimento|$)/i) || [])[1] || '';
     o.tipo = 'ts';
     o.ts = { ab: ABIL[t[1].toLowerCase()], abN: t[1], ab2: t[2] ? ABIL[t[2].toLowerCase()] : '', cd: Number(t[3]), dmg: dm ? dadi(dm[1]) : '', tipo: dm ? dm[2].toLowerCase() : '',
-      meta: /Successo:\s*Met[àa] dei danni/i.test(d), una: /^\s*una creatura/i.test(chi), area: chi.trim(),
+      meta: /Successo:\s*Met[àa] dei danni/i.test(d), una: /^\s*una creatura/i.test(chi), area: chi.trim(), forma: forma(chi),
       effetto: fall.replace(/\d+ \(\d+d\d+(?:\s*[+−-]\s*\d+)?\)\s*danni (?:da )?\w+,?\s*(e\s*)?/i, '').trim().slice(0, 220) };
     return o;
   }
@@ -57,6 +57,21 @@ export function analizza(e, sez) {
   return o;
 }
 
+// la figura di un'azione ad area, per mirarla sulla mappa (disegni.js: cono, linea, sfera, cilindro, cubo, emanazione)
+//   «in un Cono di 18 m» · «in una Linea lunga 27 m e larga 1,5 m» · «in una Sfera con raggio di 6 m centrata su un punto
+//   entro 36 m» · «in un Cilindro con raggio di 3 m … entro 150 m» · «in un Cubo di 3 m» · «in un'Emanazione di 3 m»
+// → { shape, size (m), w (linea), gitt (m: fin dove si può mettere il centro) } o null (una creatura: si sceglie e basta)
+export function forma(chi) {
+  const c = String(chi || ''), n = re => { const m = c.match(re); return m ? metri(m[1]) : 0; };
+  const entro = n(/(?:centrat\w+ su|parte da) un punto entro ([\d,]+) m/i);
+  if (/\bCono\b/i.test(c)) return { shape: 'cono', size: n(/Cono di ([\d,]+) m/i) || 4.5 };
+  if (/\bLinea\b/i.test(c)) return { shape: 'linea', size: n(/lunga ([\d,]+) m/i) || 9, w: n(/larga ([\d,]+) m/i) || 1.5 };
+  if (/\bSfera\b/i.test(c)) return { shape: 'sfera', size: n(/raggio di ([\d,]+) m/i) || 3, gitt: entro };
+  if (/\bCilindro\b/i.test(c)) return { shape: 'cilindro', size: n(/raggio di ([\d,]+) m/i) || 3, gitt: entro };
+  if (/\bCubo\b/i.test(c)) return { shape: 'cubo', size: n(/Cubo di ([\d,]+) m/i) || 3 };
+  if (/Emanazione/i.test(c)) return { shape: 'emanazione', size: n(/Emanazione di ([\d,]+) m/i) || 3 };
+  return null;
+}
 // I passi di un multiattacco, con i nomi delle azioni della creatura: [{ scelte: [indice, …] }, …] (indici in «azioni»,
 // la lista analizzata della creatura); null se il testo non si capisce. Le sostituzioni («Può sostituire un attacco
 // con …») diventano una scelta in più in ogni passo.

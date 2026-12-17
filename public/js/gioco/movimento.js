@@ -174,14 +174,23 @@ function pallini2D(sv, cells, sz, m) {
 }
 
 /* ---------- 2D: caselle colorate e clic sulla mappa ---------- */
+// le caselle che la pedina può occupare arrivando (una creatura Grande ne copre 2×2: si colorano tutte, una volta sola,
+// senza quadrati sovrapposti)
+export function caselleRaggiunte(mv) {
+  const sz = mv.t.size || 1, set = new Set();
+  mv.f.dist.forEach((d, k) => {
+    const [x, y] = k.split(',').map(Number);
+    if (!d || !mv.f.libera(x, y)) return;
+    for (let i = 0; i < sz; i++) for (let j = 0; j < sz; j++) set.add((x + i) + ',' + (y + j));
+  });
+  return [...set].map(k => k.split(',').map(Number));
+}
 function disegna2D() {
   const sv = $('arrows'); if (!sv) return;
   sv.querySelectorAll('.muovi').forEach(x => x.remove());
-  const g = grid(), sz = MV.t.size || 1, grp = svgEl(sv, 'g', { class: 'muovi' });
-  MV.f.dist.forEach((d, k) => {
-    const [x, y] = k.split(',').map(Number);
-    if (!d || !MV.f.libera(x, y)) return;
-    svgEl(grp, 'rect', { x: g.ox + x * g.size + 2, y: g.oy + y * g.size + 2, width: g.size * sz - 4, height: g.size * sz - 4, rx: 4, fill: 'rgba(255,200,87,.16)', stroke: 'rgba(255,200,87,.45)', 'stroke-width': 1.5 });
+  const g = grid(), grp = svgEl(sv, 'g', { class: 'muovi' });
+  caselleRaggiunte(MV).forEach(([x, y]) => {
+    svgEl(grp, 'rect', { x: g.ox + x * g.size + 2, y: g.oy + y * g.size + 2, width: g.size - 4, height: g.size - 4, rx: 4, fill: 'rgba(255,200,87,.16)', stroke: 'rgba(255,200,87,.45)', 'stroke-width': 1.5 });
   });
 }
 const cella = e => { const p = toWorld(e), g = grid(), sz = MV.t.size || 1; return [Math.floor((p.x - g.ox) / g.size - (sz - 1) / 2), Math.floor((p.y - g.oy) / g.size - (sz - 1) / 2)]; };
