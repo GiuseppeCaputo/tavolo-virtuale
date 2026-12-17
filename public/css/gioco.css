@@ -1212,7 +1212,7 @@ body.pgPage{padding:0 12px 40px}
 .plCtxI:disabled{opacity:.45;cursor:default}
 .plCtxSub{display:flex;flex-direction:column;margin:0 0 3px 10px;border-left:1px solid var(--line);max-height:180px;overflow:auto}
 .plCtxSub .plCtxI{font-size:12px;padding:4px 8px}
-.plCtxD{max-height:160px;overflow:auto;font-size:12px;line-height:1.4;color:var(--muted);border-left:2px solid var(--gold);padding:2px 8px;margin:0 0 3px 6px}
+.plCtxD{font-size:11.5px;line-height:1.35;color:var(--muted);padding:2px 8px 4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .plCell{-webkit-touch-callout:none;user-select:none}
 /* 2026-12-09.03: armi in basso nel riquadro della figura (Mischia, seconda mano, CA, Distanza, munizioni) */
 #plancia .plFig{height:410px}

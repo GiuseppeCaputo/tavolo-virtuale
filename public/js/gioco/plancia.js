@@ -10,7 +10,7 @@ import { $, S, tid, isGm, hooks, on, emit, toast, errMsg, esc, phone, confirmInl
 import * as R from './regole.js';
 import { fill, sheetRef, restSheet } from './scheda.js';
 import { spellFormula } from './incantesimi.js';
-import { stealthDis, RARITA, weaponOf, isRangedWeapon, fromWeapon, loadEquip } from './equipaggiamento.js';
+import { stealthDis, weaponOf, isRangedWeapon, fromWeapon, loadEquip } from './equipaggiamento.js';
 import { itemIcon, itemPic, rarCls } from './oggettiimg.js';
 import { armaDaNomi } from './creature3d.js';
 import { setArmaAuto, setModelloPg } from './pedine.js';
@@ -395,11 +395,12 @@ function figBg(url) {
 function ctxHTML() {
   const s = P.s, c = P.ctx, it = s && s.inv.items[c.i]; if (!it) return '';
   const h = hud(), at = whereIs(it, h), row = (act, txt, dis) => '<button class="plCtxI" role="menuitem" data-act="' + act + '"' + (dis ? ' disabled' : '') + '>' + txt + '</button>';
-  let o = '<div class="plCtx" role="menu" style="left:' + c.x + 'px;top:' + c.y + 'px"><div class="plCtxH"><span class="pic' + rarCls(it) + '">' + itemPic(it, 18) + '</span><b' + (it.rar ? ' style="color:' + (RARITA[it.rar] || 'inherit') + '"' : '') + '>' + esc(it.n) + (num(it.q) > 1 ? ' ×' + num(it.q) : '') + '</b></div>';
+  // menu snello: niente immagine e nome (si vedono già nella casella), solo le azioni e una riga di descrizione
+  let o = '<div class="plCtx" role="menu" aria-label="' + esc(it.n) + '" style="left:' + c.x + 'px;top:' + c.y + 'px">';
   if (consumable(it)) o += row('use:' + c.i, 'Usa', num(it.q) <= 0);
   if (at.length) o += row('unq:' + c.i, 'Togli dalla casella <span class="muted">(' + esc(at.map(slotName).join(', ')) + ')</span>');
-  if (it.d || it.rar || it.note) o += '<div class="plCtxD">' + (it.rar || it.note ? (it.rar ? '<b style="color:' + (RARITA[it.rar] || 'inherit') + '">' + esc(it.rar) + '</b>' : '') + (it.rar && it.note ? ' · ' : '') + esc(it.note || '') + (it.d ? '<br>' : '') : '') + esc(it.d || '').replace(/\n/g, '<br>') + '</div>';
-  if (!at.length && slotsFor(it).length) o += '<div class="plCtxT small muted">Trascinalo su una casella per equipaggiarlo</div>';
+  const desc = [it.rar, it.note, it.d].filter(Boolean).join(' · ');
+  if (desc) o += '<div class="plCtxD" title="' + esc(desc) + '">' + esc(desc) + '</div>';
   // dare a un altro giocatore del tavolo (il suo personaggio), o eliminare; con più pezzi: uno o tutti
   const q = Math.max(1, num(it.q)), chi = destinatari();
   if (c.dai) {
