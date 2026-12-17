@@ -233,20 +233,47 @@ function castOpts(sp) {
   const pm = R.pactMax(s); if (pm.n && pm.lv >= l) out.push({ k: 'p', lv: pm.lv, left: pm.n - num(s.spell.pact.u), label: 'Patto ' + pm.lv + '°' });
   return out;
 }
-async function cast(i, k) {
+async function cast(i, k, ec) {
   const s = P.s, sp = s.spell.list[i], t = tok(); if (!sp) return;
   const o = castOpts(sp).find(x => x.k === k); if (!o || o.left <= 0) return toast('Nessuno slot libero', true);
-  if (k === 'f') sp.fu = 1; else if (k === 'p') s.spell.pact.u = num(s.spell.pact.u) + 1; else if (k[0] === 's') s.spell.slots[o.lv - 1].u = num(s.spell.slots[o.lv - 1].u) + 1;
-  if (sp.conc) s.conc = sp.n;
-  save({ 'spell.list': s.spell.list, 'spell.slots': s.spell.slots, 'spell.pact': s.spell.pact, conc: s.conc || '' });
+  const lv = o.lv || num(sp.lv);
+  // slot (o lancio gratuito), concentrazione e azione: si consumano quando l'incantesimo parte davvero
+  const consuma = () => {
+    if (k === 'f') sp.fu = 1; else if (k === 'p') s.spell.pact.u = num(s.spell.pact.u) + 1; else if (k[0] === 's') s.spell.slots[o.lv - 1].u = num(s.spell.slots[o.lv - 1].u) + 1;
+    if (sp.conc) s.conc = sp.n;
+    save({ 'spell.list': s.spell.list, 'spell.slots': s.spell.slots, 'spell.pact': s.spell.pact, conc: s.conc || '' });
+    if (ec) ec();
+  };
   // un incantesimo ad area con tiro salvezza (palla di fuoco, mani brucianti…): si punta la figura sulla mappa, chi è
   // dentro va al Master come proposta (barramaster.js), e i danni li tira lui. Esc: niente area (si fa a voce)
   const fa = t && sp.kind === 'save' && formaIncantesimo(sp);
-  if (fa) { draw(); return areaIncantesimo(t, sp, fa, o.lv || num(sp.lv)); }
-  P.menu = { kind: 'dmg', i, lv: o.lv || num(sp.lv) }; draw();
+  if (fa) { consuma(); draw(); return areaIncantesimo(t, sp, fa, lv); }
+  // un incantesimo con tiro per colpire (dardo di fuoco, raggio rovente, stretta folgorante…): come un attacco con
+  // l'arma, si sceglie il bersaglio (gittata controllata), il server tira per colpire e il Master conferma e tira i danni.
+  // Lo slot e l'azione si consumano solo quando l'attacco parte (Esc o bersaglio troppo lontano: niente di speso)
+  if (sp.kind === 'atk' && s.spell.ab && t && hooks.attacca) {
+    const adv = P.adv || 0, info = Object.assign({ arma: String(sp.n || 'Incantesimo').slice(0, 40), bon: R.spellAtk(s) - 2 * exh(t), adv,
+      dmg: spellFormula(sp, lv, false, s), tipo: tipoIncantesimo(sp) }, gittataIncantesimo(sp));
+    if (hooks.attacca(t.id, info, false, consuma)) { if (adv) { P.adv = 0; } P.menu = null; draw(); return; }
+  }
+  consuma();
+  P.menu = { kind: 'dmg', i, lv }; draw();
   if (sp.kind === 'atk' && s.spell.ab) { const adv = P.adv || 0; P.adv = 0; draw(); await roll(R.d20(R.spellAtk(s), adv, exh(t)), (sp.n || 'Incantesimo') + ': attacco'); }
   else if (sp.kind === 'save' && s.spell.ab) toast((sp.n || 'Incantesimo') + ': TS su ' + (R.ABIL_NAME[sp.sab] || '?') + ', CD ' + R.spellDC(s));
   else toast((sp.n || 'Incantesimo') + ' lanciato');
+}
+const tipoIncantesimo = sp => (String(sp.d || '').match(/danni (?:da )?(\w+)/i) || [])[1] || '';
+// portata o gittata di un incantesimo con tiro per colpire, per il controllo del bersaglio (attacchi.js):
+// «36 m» → a distanza fino a 36 m; «contatto» → mischia (1,5 m); «incantatore» → mischia, o la gittata scritta nella
+// descrizione se lo si scaglia (produrre fiamma). Quelli che attaccano da un'arma o una creatura evocata non si controllano.
+function gittataIncantesimo(sp) {
+  const r = String(sp.r || '').toLowerCase(), d = String(sp.d || '').toLowerCase(), n = String(sp.n || '').toLowerCase();
+  if (/arma spirituale|spada arcana|evoca/.test(n)) return { kind: 'affondo' };
+  const m = r.match(/([\d,]+)\s*m/);
+  if (m) { const g = parseFloat(m[1].replace(',', '.')); return { distanza: true, gitt: [g, g], kind: 'arco' }; }
+  const sc = /scagli/.test(d) && d.match(/(?:entro|a) ([\d,]+) metri/);
+  if (sc) { const g = parseFloat(sc[1].replace(',', '.')); return { mischia: true, portata: 1.5, distanza: true, gitt: [g, g], kind: 'affondo' }; }
+  return { mischia: true, portata: 1.5, kind: 'affondo' };
 }
 function areaIncantesimo(t, sp, fa, lv) {
   const s = P.s, tipo = (String(sp.d || '').match(/danni (?:da )?(\w+)/i) || [])[1] || '', cd = R.spellDC(s), abN = R.ABIL_NAME[sp.sab] || 'Destrezza';
@@ -753,6 +780,7 @@ function drawBar() {
 }
 // dettaglio di un'icona passandoci sopra
 function tipOn(e) {
+  if (P.menu && P.menu.bar) return;                       // col menu degli slot aperto il dettaglio lo coprirebbe
   const b = e.target.closest && e.target.closest('.hbS[data-i]'); if (!b) return;
   const o = (P.barList || [])[Number(b.dataset.i)]; if (!o) return;
   if (!tipEl) { tipEl = document.createElement('div'); tipEl.id = 'hbTip'; document.body.appendChild(tipEl); }
@@ -815,7 +843,7 @@ function onAct(e) {
       return save({ atk, hud: hd }).then(() => toast(it.n + ' ora è tra gli attacchi'));
     }
     if (k === 'eq') { const it = s.inv.items[Number(c)], eq = Object.assign({}, h.eq, { [a]: Number(c) >= 0 && it ? it.n : '' }); P.menu = null; P.ctx = null; return saveHud({ eq }); }
-    if (k === 'cast') { if (root === bar) usaEco('az'); return cast(Number(a), c); }
+    if (k === 'cast') { const sp = s.spell.list[Number(a)] || {}, ek = /bonus/i.test(sp.t || '') ? 'bo' : /reazione/i.test(sp.t || '') ? 're' : 'az'; return cast(Number(a), c, root === bar ? () => usaEco(ek) : null); }
     if (k === 'rest') return rest(a === '1');
     if (k === 'pers') { P.pers = !P.pers; P.menu = null; return draw(); }
     if (k === 'slot') { P.menu = P.menu && P.menu.slot === a ? null : { kind: 'slot', slot: a }; return draw(); }
