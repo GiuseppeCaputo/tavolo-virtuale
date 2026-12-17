@@ -38,7 +38,7 @@ function pendingPopup(formula, label) {
 }
 // all'apertura del tavolo e poi ogni 10 minuti (con la pagina in primo piano) si «sveglia» il server dei dadi,
 // così il primo tiro non aspetta qualche secondo che parta
-function warm() { if (document.visibilityState === 'visible') { chiama('tira', { warm: true }).catch(() => {}); chiama('muovi', { warm: true }).catch(() => {}); } }
+function warm() { if (document.visibilityState === 'visible') { chiama('tira', { warm: true }).catch(() => {}); chiama('muovi', { warm: true }).catch(() => {}); chiama('attacca', { warm: true }).catch(() => {}); } }
 hooks.roll = (...a) => roll(...a);
 hooks.detText = r => detText(r);
 setTimeout(warm, 1500);

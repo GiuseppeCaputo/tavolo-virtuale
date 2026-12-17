@@ -228,14 +228,14 @@ function rollKey(key) {
       toast('Non hai in mano ' + (w.n || 'quest\'arma') + ': mettila in Mischia o Distanza (in combattimento, nel tuo turno, costa l\'Azione)', true); return;
     }
     // in combattimento: si sceglie il bersaglio e l'attacco passa dal Master (attacchi.js); fuori, il tiro di sempre
-    if (t && hooks.attacca && hooks.attacca(t.id, { arma: String(w.n || 'Attacco').slice(0, 40), bon: R.atkBonus(s, w) - 2 * x, adv, dmg: R.dmgFormula(s, w), tipo: w.type || '' })) { usaEco('az'); return; }
+    if (t && hooks.attacca && hooks.attacca(t.id, { arma: String(w.n || 'Attacco').slice(0, 40), bon: R.atkBonus(s, w) - 2 * x, adv, dmg: R.dmgFormula(s, w), tipo: w.type || '' }, false, () => usaEco('az'))) return;   // l'Azione si consuma quando l'attacco parte
     return roll(R.d20(R.atkBonus(s, w), adv, x), (w.n || 'Attacco') + ': colpire');
   }
   if (k === 'dmg') { const w = s.atk[a]; return w && roll(R.dmgFormula(s, w), (w.n || 'Attacco') + ': danni'); }
   if (k === 'off' || k === 'offd') {
     const w = armaSeconda(s, hud()); if (!w) return;
     if (k === 'offd') return roll(R.dmgFormula(s, w), w.n + ' (2ª mano): danni');
-    if (t && hooks.attacca && hooks.attacca(t.id, { arma: String(w.n).slice(0, 40), bon: R.atkBonus(s, w) - 2 * x, adv, dmg: R.dmgFormula(s, w), tipo: w.type || '' })) { usaEco('bo'); return; }
+    if (t && hooks.attacca && hooks.attacca(t.id, { arma: String(w.n).slice(0, 40), bon: R.atkBonus(s, w) - 2 * x, adv, dmg: R.dmgFormula(s, w), tipo: w.type || '' }, false, () => usaEco('bo'))) return;
     return roll(R.d20(R.atkBonus(s, w), adv, x), w.n + ' (2ª mano): colpire');
   }
   if (k === 'sv') return roll(R.d20(R.saveBonus(s, a), adv, x), 'TS ' + R.ABIL_NAME[a]);

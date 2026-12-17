@@ -98,7 +98,8 @@ function onAct(ev) {
   const o = G.list[Number(a)]; if (!o) return;
   if (k === 'att') {
     const adv = G.adv; G.adv = 0;
-    if (hooks.attacca && hooks.attacca(t.id, Object.assign({}, o.a, { adv }), true)) { if (o.eco) eco()[o.eco] = true; }
+    // l'azione si consuma quando l'attacco parte davvero (bersaglio scelto), non al clic
+    if (hooks.attacca) hooks.attacca(t.id, Object.assign({}, o.a, { adv }), true, () => { if (o.eco) { eco()[o.eco] = true; draw(); } });
     return draw();
   }
   if (k === 'usa') { if (o.eco) eco()[o.eco] = true; toast(o.n + (o.d ? ': ' + String(o.d).slice(0, 160) + (String(o.d).length > 160 ? '…' : '') : '')); return draw(); }

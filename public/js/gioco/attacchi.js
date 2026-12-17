@@ -48,13 +48,16 @@ export const tipoDi = (testo, kind) => {
 /* ---------- 1. scelta del bersaglio ---------- */
 // info = { arma, bon, adv, dmg, tipo, kind }. forza: il Master dalla scheda della creatura, anche fuori combattimento.
 // Restituisce true se se ne occupa (altrimenti chi chiama fa il tiro semplice di prima).
-export function avviaAttacco(da, info, forza) {
+// partito: chiamata quando l'attacco è davvero partito (bersaglio scelto e accettato dal server): solo allora si
+// consuma l'Azione (plancia.js, barramaster.js); annullando la mira non si consuma niente
+export function avviaAttacco(da, info, forza, partito) {
   const t = tok(da); if (!t) return false;
   if (!forza && !combatOn()) return false;
   if (!isGm() && !turnoDi(da)) { toast('Puoi attaccare solo nel tuo turno', true); return true; }
   if (inAttesa().length) { toast('C\'è già un attacco in attesa del Master', true); return true; }
   const kind = info.kind || kindDi(info.arma, t);
-  A.mira = { da, info: Object.assign({}, info, { kind, tipo: tipoDi(info.tipo, kind) }) };
+  A.mira = { da, partito, info: Object.assign({}, info, { kind, tipo: tipoDi(info.tipo, kind) }) };
+  chiama('attacca', { warm: true }).catch(() => {});   // sveglia il server mentre si sceglie il bersaglio
   let b = $('attMira');
   if (!b) { b = document.createElement('div'); b.id = 'attMira'; document.body.appendChild(b); }
   b.innerHTML = ic('armi') + ' <b></b>: tocca il bersaglio <span class="small">· Esc per annullare</span> <button class="cbIcon" title="Annulla">✕</button>';
@@ -78,10 +81,14 @@ hooks.mira = id => {
   if (!A.mira) return false;
   if (id === A.mira.da) { toast('Scegli un bersaglio diverso da chi attacca'); return true; }
   const m = A.mira; fineMira();
-  chiama('attacca', Object.assign({ tid, da: m.da, a: id }, m.info)).catch(er => toast(errMsg(er), true));
+  // subito una carta «tiro in corso…» (la vera arriva dal server poco dopo)
+  A.invio = { da: m.da, a: id, arma: m.info.arma, ts: Date.now(), prima: new Set(A.list.map(a => a.id)) }; render();
+  chiama('attacca', Object.assign({ tid, da: m.da, a: id }, m.info))
+    .then(() => { if (m.partito) m.partito(); })
+    .catch(er => { A.invio = null; render(); toast(errMsg(er), true); });
   return true;
 };
-hooks.attacca = (da, info, forza) => avviaAttacco(da, info, forza);
+hooks.attacca = (da, info, forza, partito) => avviaAttacco(da, info, forza, partito);
 document.body.style.setProperty('--curMira', SPADA_CUR);      // puntatore della mira (gioco.css)
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && A.mira) { e.stopPropagation(); fineMira(); } }, true);
 
@@ -123,7 +130,10 @@ function render() {
   if (!box) { box = document.createElement('div'); box.id = 'attCarte'; document.body.appendChild(box); }
   const vecchio = Date.now() - 30 * 60 * 1000;
   const att = A.list.filter(a => a.stato === 'attesa' && a.ts > vecchio && (isGm() || a.by === S.user.uid)).reverse();
-  box.innerHTML = att.map(a => {
+  // la carta provvisoria finché non arriva quella vera (o al massimo 20 s)
+  if (A.invio && (Date.now() - A.invio.ts > 20000 || A.list.some(a => !A.invio.prima.has(a.id) && a.da === A.invio.da && a.a === A.invio.a && a.by === S.user.uid))) A.invio = null;
+  const prov = A.invio ? '<div class="attCarta mia">' + ic('armi') + ' <b>' + esc(A.invio.arma || 'Attacco') + '</b>: ' + esc(nome(A.invio.da)) + ' attacca ' + esc(nome(A.invio.a)) + '<span class="small"> · tiro in corso…</span></div>' : '';
+  box.innerHTML = prov + att.map(a => {
     if (!isGm()) return '<div class="attCarta mia" data-id="' + a.id + '">' + ic('armi') + ' <b>' + esc(a.arma) + '</b> su ' + esc(nome(a.a)) + ': <b>' + esc(a.tot) + '</b>' +
       '<span class="small"> · in attesa del Master…</span> <button class="btn small" data-k="x">Annulla</button></div>';
     const r = tiroDi(a), t = tok(a.a), ca = caDi(t), cri = r && r.crit === 'max', uno = r && r.crit === 'min';

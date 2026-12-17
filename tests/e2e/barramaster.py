@@ -43,6 +43,12 @@ with sync_playwright() as p:
     # attacco: si sceglie il bersaglio (mira); Esc annulla
     A.click('#hudBarGm .hbS[aria-label="Pugnale"]'); A.wait_for_timeout(500)
     assert A.evaluate("document.body.classList.contains('mira')"); A.keyboard.press('Escape'); A.wait_for_timeout(300)
+    assert A.locator('#hudBarGm .hbE.used').count()==0, 'mira annullata: l\'azione non si consuma'
+    # attacco vero: bersaglio Brakkar → carta subito («tiro in corso…» o quella vera) e l'azione consumata
+    A.click('#hudBarGm .hbS[aria-label="Pugnale"]'); A.wait_for_timeout(300); A.evaluate("import('/js/gioco/stato.js').then(s=>s.hooks.mira('pg'))")
+    A.wait_for_timeout(150); print('carta:',A.inner_text('#attCarte')[:80].replace('\n',' ')); assert A.locator('#attCarte .attCarta').count()>=1
+    A.wait_for_timeout(1500); assert A.locator('#hudBarGm .hbE.used[data-act="eco:az"]').count()==1
+    A.click('#attCarte [data-k=x]'); A.wait_for_timeout(800)
     # un'azione da leggere: segna l'azione bonus
     A.click('#hudBarGm .hbS[aria-label="Fuga Agile"]'); A.wait_for_timeout(300)
     assert A.locator('#hudBarGm .hbE.used[data-act="eco:bo"]').count()==1
