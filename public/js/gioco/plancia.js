@@ -52,7 +52,8 @@ function watch() {
 function armaInMano() {
   const t = tok(); if (!t || !P.s) return;
   const s = P.s, h = hud(), at = i => (i >= 0 && s.atk && s.atk[i] ? s.atk[i].n : '');
-  setArmaAuto(t.id, armaDaNomi([at(h.mel), h.eq.mano2, at(h.rng)]));
+  // in mano quella del momento (stile Baldur's Gate 3): l'arma a distanza se l'ultimo attacco è stato a distanza
+  setArmaAuto(t.id, manoAttiva(h) === 'rng' && at(h.rng) ? armaDaNomi([at(h.rng)]) : armaDaNomi([at(h.mel), h.eq.mano2, at(h.rng)]));
   // modello 3D della pagina del personaggio sulla sua pedina (solo per i personaggi dell'account)
   if (t.char) setModelloPg(t.id, s.m3url || '', s.m3h);
 }
@@ -78,6 +79,12 @@ function hud() {
   if (h.rng === null || (h.rng >= 0 && !s.atk[h.rng])) { h.rng = s.atk.findIndex(isRanged); if (h.rng < 0) h.rng = s.atk.findIndex(isThrown); }
   return h;
 }
+// Armi stile Baldur's Gate 3: si attacca solo con le armi equipaggiate (Mischia e Distanza, insieme nella barra);
+// passare dall'una all'altra è gratis (clic sull'attacco: la impugna da sola, campo hud.mano 'mel' | 'rng');
+// le armi dello zaino non compaiono e in combattimento equipaggiarne una costa l'Azione. Gli attacchi che non sono
+// armi del catalogo (artigli, morso, attacchi scritti a mano) restano sempre.
+const manoAttiva = h => (h.mano === 'rng' && h.rng >= 0) || h.mel < 0 ? 'rng' : 'mel';
+const eArma = w => !!(weaponOf({ n: w.n, cat: w.cat }) || (P.s && weaponOf(P.s.inv.items.find(x => low(x.n) === low(w.n)))));   // anche rinominata («Ascia arrugginita»)
 // armi a distanza (munizioni); quelle da lancio valgono per la mischia e, se non c'è altro, anche per la distanza
 const isRanged = w => /munizioni/i.test(String(w.note || '')) || (w.ab === 'des' && !/lancio/i.test(String(w.note || '')));
 const isThrown = w => /lancio/i.test(String(w.note || ''));
@@ -109,13 +116,24 @@ function whereIs(it, h) {
 }
 const slotName = k => (WSLOT[k] || SLOTS.find(x => x[0] === k) || [, k])[1];
 // mette l'oggetto i dello zaino nella casella k (un'arma in Mischia/Distanza diventa l'attacco di quella carta)
+// in combattimento prendere un'arma dallo zaino (Mischia, 2ª mano, Distanza) si fa nel proprio turno e costa l'Azione
+function costoCambio(k, it) {
+  const t = tok();
+  if (!(WSLOT[k] || k === 'mano2') || !t || !combatOn() || !(S.combatToks && S.combatToks.has(t.id))) return true;
+  if (!weaponOf(it) && !/scudo/i.test(it.n)) return true;
+  if (!mioTurno(t.id)) { toast('In combattimento cambi arma solo nel tuo turno', true); return false; }
+  if (eco().az) { toast('Hai già usato l\'Azione: prendere un\'arma dallo zaino la richiede', true); return false; }
+  usaEco('az'); toast('Hai usato l\'Azione per prendere ' + it.n);
+  return true;
+}
 function putIn(k, i) {
   const s = P.s, it = s.inv.items[i], h = hud(); if (!it) return;
+  if (!costoCambio(k, it)) return;
   if (WSLOT[k]) {
     const a = WSLOT[k][0]; let j = s.atk.findIndex(x => low(x.n) === low(it.n));
     const patch = {};
     if (j < 0) { const wp = weaponOf(it); if (!wp) return; s.atk = s.atk.concat([Object.assign(fromWeapon(wp), { n: it.n })]); j = s.atk.length - 1; patch.atk = s.atk; }
-    s.hud = Object.assign({}, h, { [a]: j }); patch.hud = s.hud; draw();
+    s.hud = Object.assign({}, h, { [a]: j, mano: a === 'rng' ? 'rng' : 'mel' }); patch.hud = s.hud; draw();
     return save(patch).then(() => toast(it.n + ' → ' + slotName(k)));
   }
   const eq = Object.assign({}, h.eq);
@@ -599,10 +617,11 @@ const velocita = (s, t) => Math.max(0, (parseFloat(String(s.speed || '9').replac
 function icone(s, t, tab) {
   const out = [], h = hud();
   if (tab === 'tutto' || tab === 'armi') s.atk.forEach((w, i) => {
-    const f = R.dmgFormula(s, w);
+    if (eArma(w) && i !== h.mel && i !== h.rng) return;            // nello zaino: prima si equipaggia
+    const f = R.dmgFormula(s, w), mano = eArma(w) && i === (manoAttiva(h) === 'rng' ? h.rng : h.mel);
     const it = s.inv.items.find(x => String(x.n).toLowerCase() === String(w.n).toLowerCase());
-    out.push({ ic: RANGED(w) ? 'distanza' : 'mischia', pic: itemPic(it || { n: w.n }, 30), n: w.n || 'Attacco', act: 'roll:atk:' + i, alt: 'roll:dmg:' + i, eco: 'az',
-      tip: [['Colpire', R.fmt(R.atkBonus(s, w))], ['Danni', f + (w.type ? ' ' + String(w.type).toLowerCase() : '')]], g: (RANGED(w) ? 'Attacco a distanza' : 'Attacco in mischia') + ' · clic destro: solo danni' });
+    out.push({ ic: RANGED(w) ? 'distanza' : 'mischia', pic: itemPic(it || { n: w.n }, 30), n: w.n || 'Attacco', act: 'roll:atk:' + i, alt: 'roll:dmg:' + i, eco: 'az', mano,
+      tip: [['Colpire', R.fmt(R.atkBonus(s, w))], ['Danni', f + (w.type ? ' ' + String(w.type).toLowerCase() : '')]], g: (RANGED(w) ? 'Attacco a distanza' : 'Attacco in mischia') + (mano ? ' · in mano' : eArma(w) ? ' · la impugna (gratis)' : '') + ' · clic destro: solo danni' });
   });
   if (tab === 'tutto' || tab === 'magie') s.spell.list.forEach((sp, i) => {
     if (num(sp.lv) && !sp.prep) return;
@@ -643,7 +662,7 @@ function drawBar() {
   const risorse = cb ? '<div class="hbRes">' + pip('az', 'az', 'Azione') + pip('bo', 'bo', 'Bonus') + pip('re', 're', 'Reazione') +
     '<span class="hbMv" title="Movimento rimasto in questo turno">' + svg('passi', 15) + '<u><b style="width:' + (vel ? resta / vel * 100 : 0) + '%"></b></u>' + resta.toLocaleString('it-IT') + ' m</span></div>' : '';
   const lista = icone(s, t, P.tab), n = Math.max(24, Math.ceil(lista.length / 12) * 12);
-  const cella = (o, i) => o ? '<button class="hbS' + (o.spent ? ' spent' : '') + (o.rc || '') + '" data-act="' + o.act + '"' + (o.alt ? ' data-alt="' + o.alt + '"' : '') + ' data-i="' + i + '" aria-label="' + esc(o.n) + '">' +
+  const cella = (o, i) => o ? '<button class="hbS' + (o.spent ? ' spent' : '') + (o.mano ? ' inMano' : '') + (o.rc || '') + '" data-act="' + o.act + '"' + (o.alt ? ' data-alt="' + o.alt + '"' : '') + ' data-i="' + i + '" aria-label="' + esc(o.n) + '">' +
     (o.eco ? '<i class="ec ' + o.eco + '"></i>' : '') + (o.pic || svg(o.ic, 28, o.col)) + (o.q !== '' && o.q !== undefined ? '<span class="q">' + esc(o.q) + '</span>' : '') + '</button>' : '<span class="hbS vuota"></span>';
   P.barList = lista;
   const tabs = '<div class="hbTabs">' + TABS.map(([k, l, ic]) => '<button class="' + (P.tab === k ? 'on' : '') + '" data-act="tab:' + k + '" title="' + l + '">' + svg(ic, 14) + l + '</button>').join('') + '</div>';
@@ -697,6 +716,10 @@ function onAct(e) {
     if (k === 'thp') { P.menu = P.menu && P.menu.kind === 'thp' ? null : { kind: 'thp' }; draw(); const n = box.querySelector('.plThpIn'); if (n) n.focus(); return; }
     if (k === 'thpOk') { const n = box.querySelector('.plThpIn'); s.thp = Math.max(0, num(n && n.value)); P.menu = null; save({ thp: s.thp }); return draw(); }
     if (k === 'adv') { P.adv = Number(b.dataset.act.slice(4)) || 0; return draw(); }
+    if (k === 'roll' && (a === 'atk' || a === 'dmg') && s) {         // impugna l'arma dell'attacco (gratis)
+      const i = Number(c), h = hud(), m = i === h.rng && i !== h.mel ? 'rng' : i === h.mel ? 'mel' : '';
+      if (m && manoAttiva(h) !== m) { s.hud = Object.assign({}, s.hud || {}, { mano: m }); save({ hud: s.hud }); armaInMano(); }
+    }
     if (k === 'roll') { const key = b.dataset.act.slice(5); if (P.menu && P.menu.kind !== 'dmg') P.menu = null; draw(); return rollKey(key); }
     if (k === 'res') { if (root === bar) usaEco('bo'); return useRes(Number(a)); }
     if (k === 'use') { P.menu = null; P.ctx = null; if (root === bar) usaEco(/pozione/i.test((s.inv.items[Number(a)] || {}).n || '') ? 'bo' : 'az'); return useItem(Number(a)); }

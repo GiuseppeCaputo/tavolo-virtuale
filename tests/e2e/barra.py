@@ -36,13 +36,16 @@ with sync_playwright() as p:
     SPADA={'arma':'Scimitarra','bon':5,'dmg':'1d6+3','tipo':'Taglienti'}
 
     # scheda del personaggio (pedina senza personaggio dell'account: la scheda sta nel tavolo)
-    A.evaluate("t=>import('/js/firebase.js').then(f=>f.setDoc(f.doc(f.db,'tables',t,'sheets','pg'),{v:1,nome:'Brakkar',speed:'9 m',classes:[{n:'Barbaro',lv:7}],ab:{for:18,des:14,cos:16,int:8,sag:12,car:10},atk:[{n:'Tridente',ab:'for',prof:true,dmg:'1d8',addMod:true,type:'Perforanti'},{n:'Arco corto',ab:'des',prof:true,dmg:'1d6',addMod:true,type:'Perforanti'}],inv:{items:[{n:'Pozione di guarigione',q:2},{n:'Corda di canapa',q:1}]},res:[{n:'Ira',max:'4',u:1}]}))",tid)
+    A.evaluate("t=>import('/js/firebase.js').then(f=>f.setDoc(f.doc(f.db,'tables',t,'sheets','pg'),{v:1,nome:'Brakkar',speed:'9 m',classes:[{n:'Barbaro',lv:7}],ab:{for:18,des:14,cos:16,int:8,sag:12,car:10},atk:[{n:'Tridente',ab:'for',prof:true,dmg:'1d8',addMod:true,type:'Perforanti'},{n:'Arco corto',ab:'des',prof:true,dmg:'1d6',addMod:true,type:'Perforanti'},{n:'Spadone',ab:'for',prof:true,dmg:'2d6',addMod:true,type:'Taglienti'},{n:'Morso',ab:'for',prof:true,dmg:'1d4',addMod:true,type:'Perforanti'}],inv:{items:[{n:'Pozione di guarigione',q:2},{n:'Corda di canapa',q:1}]},res:[{n:'Ira',max:'4',u:1}]}))",tid)
     B.wait_for_timeout(1500); B.evaluate("import('/js/gioco/stato.js').then(s=>s.select('pg'))"); B.wait_for_timeout(1200)
     assert B.is_visible('#hudBar'), 'barra in basso per il giocatore'
     assert A.is_hidden('#hudBar'), 'non per il Master (per ora)'
     nomi=B.evaluate("[...document.querySelectorAll('#hudBar .hbS[data-act]')].map(b=>b.getAttribute('aria-label'))"); print('icone:',nomi)
     assert B.locator('#hudBar .hbS[aria-label="Pozione di guarigione"] .oiPic, #hudBar .hbS[aria-label="Pozione di guarigione"] svg').count()>=1
     assert 'Tridente' in nomi and 'Arco corto' in nomi and 'Ira' in nomi and 'Pozione di guarigione' in nomi and 'Corda di canapa' not in nomi
+    # armi stile BG3: solo quelle equipaggiate (lo spadone resta nello zaino), gli attacchi non-arma sempre; in mano il tridente
+    print('armi nella barra:',[n for n in nomi if n in ('Tridente','Arco corto','Spadone','Morso')]); assert 'Spadone' not in nomi and 'Morso' in nomi
+    assert B.locator('#hudBar .hbS.inMano').count()==1 and B.get_attribute('#hudBar .hbS.inMano','aria-label')=='Tridente'
     assert B.is_disabled('#hudBar [data-act=muovi]') and B.is_disabled('#hudBar [data-act=fine]'), 'fuori dal combattimento: niente Muovi né Fine turno'
     assert B.locator('#plancia [data-act^="roll:atk"]').count()==0, 'il pannello di destra non tira più'
     B.click('#hudBar [data-act="tab:prove"]'); B.wait_for_timeout(200); assert B.locator('#hudBar .hbS[data-act^="roll:sk:"]').count()==18
@@ -85,6 +88,12 @@ with sync_playwright() as p:
     # un attacco dalla barra chiude «Muovi» (si sceglie chi colpire)
     B.click('#hudBar .hbS[aria-label="Tridente"]'); B.wait_for_timeout(300); assert B.is_hidden('#mvBanner') and B.locator('#arrows .muovi').count()==0
     B.keyboard.press('Escape'); B.wait_for_timeout(200)
+    # un attacco con l'arco: lo impugna (gratis), il tridente no più
+    B.click('#hudBar .hbS[aria-label="Arco corto"]'); B.wait_for_timeout(600); B.keyboard.press('Escape'); B.wait_for_timeout(600)
+    assert B.get_attribute('#hudBar .hbS.inMano','aria-label')=='Arco corto'
+    ara=A.evaluate("t=>JSON.parse(localStorage.fakeDb)['tables/'+t+'/tokens/pg'].ara",tid); print('in mano (3D):',ara); assert ara=='arco'
+    B.click('#hudBar .hbS[aria-label="Tridente"]'); B.wait_for_timeout(600); B.keyboard.press('Escape'); B.wait_for_timeout(300)
+    assert B.get_attribute('#hudBar .hbS.inMano','aria-label')=='Tridente'
     # Fine turno
     B.click('#hudBar [data-act=fine]'); B.wait_for_timeout(800)
     req=A.evaluate("()=>Object.keys(JSON.parse(localStorage.fakeDb)).filter(k=>k.includes('/combatReq/')||k.includes('/reqs/')||k.includes('combatReqs'))"); print('richiesta di fine turno:',req)
