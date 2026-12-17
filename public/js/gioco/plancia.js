@@ -197,13 +197,30 @@ function useRes(i) {
   r.u = num(r.u) + 1; save({ res: s.res }); draw();
   toast((r.n || 'Carica') + ': usata (' + R.resLeft(s, r) + ' rimaste)');
 }
+// la finestrella «Usare …?» (Usa / Annulla); risponde true se si conferma
+function confermaUso(it) {
+  return new Promise(res => {
+    const m = $('modal'), body = $('modalBody'), q = Math.max(1, num(it.q));
+    body.innerHTML = '<h3 style="margin-top:0"></h3><p class="small muted">Si consuma: ' + (q > 1 ? 'ne resteranno ' + (q - 1) + '.' : 'era l\'ultimo, sparisce dallo zaino.') + '</p>' +
+      '<div class="row" style="justify-content:flex-end;gap:8px;margin-top:12px"><button class="btn" data-r="no">Annulla</button><button class="btn pri" data-r="si">' + (/pozione|elisir|antitossina/i.test(it.n) ? 'Bevi' : 'Usa') + '</button></div>';
+    body.querySelector('h3').textContent = (/pozione|elisir|antitossina/i.test(it.n) ? 'Bere ' : 'Usare ') + it.n + '?';
+    m.hidden = false;
+    const fine = v => { m.hidden = true; body.innerHTML = ''; $('modalClose').removeEventListener('click', no); res(v); };
+    const no = () => fine(false);
+    $('modalClose').addEventListener('click', no);
+    body.querySelector('[data-r=no]').onclick = no;
+    body.querySelector('[data-r=si]').onclick = () => fine(true);
+    body.querySelector('[data-r=si]').focus();
+  });
+}
 async function useItem(i) {
   const s = P.s, it = s.inv.items[i], t = tok(); if (!it) return;
   if (num(it.q) <= 0) return toast(it.n + ': finito', true);
-  it.q = num(it.q) - 1; save({ 'inv.items': s.inv.items }); draw();
+  const resta = Math.max(1, num(it.q)) - 1;
+  togliOggetto(i, 1);                               // uno in meno; l'ultimo sparisce dallo zaino (e dalle caselle)
   const heal = /pozione di guarigione superiore/i.test(it.n) ? '4d4+4' : /pozione di guarigione/i.test(it.n) ? '2d4+2' : '';
   if (heal && t) { const r = await roll(heal, it.n + ': cura'); if (r && r.total !== undefined) setHp(num((tok() || t).hp) + r.total); }
-  else toast(it.n + ' usato (' + it.q + ' rimasti)');
+  else toast(it.n + ' usato' + (resta ? ' (' + resta + ' rimasti)' : ': era l\'ultimo'));
 }
 // livelli con cui si può lanciare un incantesimo: prima il lancio gratuito, poi slot e slot del patto
 function castOpts(sp) {
@@ -762,7 +779,12 @@ function onAct(e) {
     }
     if (k === 'roll') { const key = b.dataset.act.slice(5); if (P.menu && P.menu.kind !== 'dmg') P.menu = null; draw(); return rollKey(key); }
     if (k === 'res') { if (root === bar) usaEco('bo'); return useRes(Number(a)); }
-    if (k === 'use') { P.menu = null; P.ctx = null; if (root === bar) usaEco(/pozione/i.test((s.inv.items[Number(a)] || {}).n || '') ? 'bo' : 'az'); return useItem(Number(a)); }
+    if (k === 'use') {
+      P.menu = null; P.ctx = null; draw();
+      const it = s.inv.items[Number(a)]; if (!it) return;
+      // prima di bere o usare: conferma (l'oggetto si consuma); l'azione si segna solo se si conferma
+      return confermaUso(it).then(ok => { if (!ok) return; if (root === bar) usaEco(/pozione/i.test(it.n || '') ? 'bo' : 'az'); useItem(s.inv.items.indexOf(it)); });
+    }
     if (k === 'dai') { P.ctx.dai = true; P.ctx.tutti = false; return draw(); }
     if (k === 'daiN') { P.ctx.tutti = !P.ctx.tutti; return draw(); }
     if (k === 'daiA') { const it = s.inv.items[Number(a)], n = P.ctx && P.ctx.tutti && it ? Math.max(1, num(it.q)) : 1; P.ctx = null; draw(); return daiOggetto(Number(a), c, n); }

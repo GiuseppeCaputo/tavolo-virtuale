@@ -43,6 +43,11 @@ with sync_playwright() as p:
     nomi=B.evaluate("[...document.querySelectorAll('#hudBar .hbS[data-act]')].map(b=>b.getAttribute('aria-label'))"); print('icone:',nomi)
     assert B.locator('#hudBar .hbS[aria-label="Pozione di guarigione"] .oiPic, #hudBar .hbS[aria-label="Pozione di guarigione"] svg').count()>=1
     assert 'Tridente' in nomi and 'Arco corto' in nomi and 'Ira' in nomi and 'Pozione di guarigione' in nomi and 'Corda di canapa' not in nomi
+    # pozione dalla barra: conferma, poi la seconda (l'ultima) sparisce dallo zaino
+    for k in range(2):
+        B.click('#hudBar .hbS[aria-label="Pozione di guarigione"]'); B.wait_for_timeout(300); B.click('#modalBody [data-r=si]'); B.wait_for_timeout(1500)
+    its=A.evaluate("t=>JSON.parse(localStorage.fakeDb)['tables/'+t+'/sheets/pg'].inv.items.map(i=>i.n)",tid); print('zaino dopo 2 pozioni:',its); assert 'Pozione di guarigione' not in its
+    nomi=B.evaluate("[...document.querySelectorAll('#hudBar .hbS[data-act]')].map(b=>b.getAttribute('aria-label'))")
     # armi stile BG3: solo quelle equipaggiate (lo spadone resta nello zaino), gli attacchi non-arma sempre; in mano il tridente
     print('armi nella barra:',[n for n in nomi if n in ('Tridente','Arco corto','Spadone','Morso')]); assert 'Spadone' not in nomi and 'Morso' in nomi
     assert B.get_attribute('#hudBar .hbS.inMano','aria-label')=='Tridente'

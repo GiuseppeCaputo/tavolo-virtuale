@@ -9,8 +9,9 @@ import { v3, k3 } from './modelli3d.js';
 import { level, sources, tokHidden, PROP_LUCE } from './luci.js';
 import { exploring } from './nebbia.js';
 
-const POOL = 5, SHADOWS = 2;                       // luci vere al massimo (le più vicine alla telecamera), di cui con ombra
+// luci vere al massimo (le più vicine al punto che si guarda), di cui con ombra. Sul telefono meno (costano a ogni pixel)
 const phone = () => matchMedia('(pointer: coarse)').matches;
+const POOL = phone() ? 4 : 8, SHADOWS = 2;
 // luce di fondo: al buio i giocatori vedono solo ciò che le luci illuminano. Con la nebbia «Esplorazione» o «Memoria»
 // resta un filo di luce (il «ricordo»): le zone già esplorate e ora fuori vista si intravedono in penombra, come in 2D.
 // Quelle mai viste restano nere comunque (pavimento coperto, muri e oggetti non disegnati), le creature fuori vista nascoste.
@@ -43,7 +44,9 @@ let lastCam = null, shKey = '';
 // force: qualcosa è cambiato (luci, muri, oggetti, pedine, illuminazione); senza: controllo periodico della telecamera
 export function applyLights3D(force) {
   if (!v3.on || !v3.amb) return;
-  const cam = v3.camera.position;
+  // il punto che si guarda (centro dello schermo sul pavimento): girando la visuale attorno al personaggio resta lo
+  // stesso, così le luci non si accendono e spengono a seconda di dove sta la telecamera
+  const cam = guardato();
   if (!force && lastCam && Math.hypot(cam.x - lastCam[0], cam.z - lastCam[1]) < 4) return;    // poco spostata: niente da rifare
   lastCam = [cam.x, cam.z];
   const T = v3.T, lv = level(), f = baseOf(lv), dark = lv !== 'luminosa', k = k3(), m = S.board;
@@ -84,7 +87,7 @@ export function applyLights3D(force) {
     else if (s.k[0] === 'p') { const o = props.find(p => 'p' + p.id === s.k); y = (o && ALTEZZA[o.k]) || 1.1; }
     const x = s.x * k, z = s.y * k;
     return { id: s.k, x, y, z, R: (s.b + s.d) * k, b: s.b * k, dd: (x - cam.x) ** 2 + (z - cam.z) ** 2 };
-  }).sort((p, q) => p.dd - q.dd);
+  }).sort((p, q) => (p.dd * (inUso(p.id) ? .55 : 1)) - (q.dd * (inUso(q.id) ? .55 : 1)));   // chi è già accesa resta, se non è molto più lontana
   // ogni luce resta nel suo «posto» finché è tra le più vicine: così le ombre non si rifanno a ogni passo
   const want = all.slice(0, POOL), byId = Object.fromEntries(all.map(s => [s.id, s]));
   const slots = v3.slots || (v3.slots = []);
@@ -96,13 +99,14 @@ export function applyLights3D(force) {
     const sk = s ? [s.id, s.x.toFixed(2), s.z.toFixed(2), s.R.toFixed(2)].join('|') : '';
     if (p.userData.sk === sk && !force) return;
     if (p.castShadow && p.userData.sk !== sk) shadowDirty = true;
+    if (s && String(p.userData.sk || '').split('|')[0] !== s.id) p.userData.t0 = performance.now();   // luce nuova in questo posto: compare piano
     p.userData.sk = sk;
     if (!s) { p.intensity = p.userData.I = 0; if (fl) fl.intensity = fl.userData.I = 0; return; }
     const I = 2.2 + s.b * 0.8 + (s.R - s.b) * 0.25;
     p.position.set(s.x, s.y, s.z); p.distance = s.R * 1.05; p.intensity = p.userData.I = fl ? I * .8 : I;
     p.userData.fire = s.id[0] === 'p' || s.id[0] === 't';             // fiamme (oggetti, torce delle pedine): tremolano
     if (p.castShadow) p.shadow.camera.far = s.R * 1.1;
-    if (fl) { fl.position.set(s.x, s.y, s.z); fl.distance = s.R * .75; fl.intensity = fl.userData.I = I * .3; fl.userData.fire = p.userData.fire; }
+    if (fl) { fl.position.set(s.x, s.y, s.z); fl.distance = s.R * .75; fl.intensity = fl.userData.I = I * .3; fl.userData.fire = p.userData.fire; fl.userData.t0 = p.userData.t0; }
   });
   if (wantSh && shadowDirty) v3.renderer.shadowMap.needsUpdate = true;
   // sagome: come in 2D (mostri e PNG al buio o fuori vista, chiunque dentro o dietro la nebbia)
@@ -110,12 +114,22 @@ export function applyLights3D(force) {
     const t = S.tokens.find(x => x.id === id); if (t) st.grp.visible = !tokHidden(t);
   });
 }
-// luci del fuoco che tremolano appena (solo l'intensità: le ombre non si rifanno); t = null: ferme
+// luci del fuoco che tremolano appena (solo l'intensità: le ombre non si rifanno); t = null: ferme.
+// Una luce appena accesa in un posto compare in mezzo secondo (niente scatti quando cambiano le luci vicine)
 export function flickerLights3D(t) {
   if (!v3.pts) return;
+  const now = performance.now();
   v3.pts.concat(v3.fills || []).forEach((p, i) => {
     if (p.userData.I === undefined) return;
-    p.intensity = t === null || !p.userData.fire ? p.userData.I : p.userData.I * (1 + .06 * Math.sin(t * 7.3 + i * 1.7) + .04 * Math.sin(t * 13.1 + i * 2.9) + .03 * Math.sin(t * 23.7 + i));
+    const f = p.userData.t0 ? Math.min(1, (now - p.userData.t0) / 500) : 1, e = f * f * (3 - 2 * f);
+    p.intensity = e * (t === null || !p.userData.fire ? p.userData.I : p.userData.I * (1 + .06 * Math.sin(t * 7.3 + i * 1.7) + .04 * Math.sin(t * 13.1 + i * 2.9) + .03 * Math.sin(t * 23.7 + i)));
   });
+}
+const inUso = id => (v3.slots || []).includes(id);
+// il punto del pavimento al centro dello schermo (o la telecamera stessa, se guarda in alto)
+function guardato() {
+  const c = v3.camera, T = v3.T, d = new T.Vector3(); c.getWorldDirection(d);
+  if (d.y < -0.05) { const k = -c.position.y / d.y; if (k < 80) return { x: c.position.x + d.x * k, z: c.position.z + d.z * k }; }
+  return { x: c.position.x, z: c.position.z };
 }
 hooks.lights3D = () => { v3.lightTexDirty = true; applyLights3D(true); };

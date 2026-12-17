@@ -73,7 +73,12 @@ with sync_playwright() as p:
     i=[x['n'] for x in sheet()['inv']['items']].index('Pozione di guarigione')
     B.click('#plancia [data-act="item:%d"]'%i); B.wait_for_timeout(200); assert B.locator('#plancia .plCtx').count()==0, 'clic sinistro: niente menu'
     B.click('#plancia [data-act="item:%d"]'%i, button='right'); B.wait_for_timeout(300); assert B.locator('#plancia .plCtx').count()==1
-    B.locator('#plancia').screenshot(path=OUT+'plancia_ctx.png'); B.click('#plancia .plCtx [data-act="use:%d"]'%i); B.wait_for_timeout(1500)
+    B.locator('#plancia').screenshot(path=OUT+'plancia_ctx.png'); B.click('#plancia .plCtx [data-act="use:%d"]'%i); B.wait_for_timeout(400)
+    # conferma prima di bere: Annulla non consuma
+    assert B.is_visible('#modal') and 'Bere Pozione di guarigione?' in B.inner_text('#modalBody'); B.click('#modalBody [data-r=no]'); B.wait_for_timeout(500)
+    assert sheet()['inv']['items'][i]['q']==2
+    B.click('#plancia [data-act="item:%d"]'%i, button='right'); B.wait_for_timeout(300); B.click('#plancia .plCtx [data-act="use:%d"]'%i); B.wait_for_timeout(300)
+    B.click('#modalBody [data-r=si]'); B.wait_for_timeout(1500)
     assert sheet()['inv']['items'][i]['q']==1, sheet()['inv']['items'][i]
     # trascinare: dallo zaino alla casella (si accendono solo i posti giusti), dalla casella allo zaino
     def drag(src, dst, check=None):
