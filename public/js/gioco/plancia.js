@@ -11,7 +11,7 @@ import { formaIncantesimo } from './azionimostri.js';
 import { $, S, tid, isGm, hooks, on, emit, toast, errMsg, esc, phone, confirmInline, memberName } from './stato.js';
 import * as R from './regole.js';
 import { fill, sheetRef, restSheet } from './scheda.js';
-import { spellFormula } from './incantesimi.js';
+import { spellFormula, tipoIncantesimo, gittataIncantesimo } from './incantesimi.js';
 import { stealthDis, weaponOf, isRangedWeapon, fromWeapon, loadEquip } from './equipaggiamento.js';
 import { itemIcon, itemPic, rarCls } from './oggettiimg.js';
 import { armaDaNomi } from './creature3d.js';
@@ -261,19 +261,6 @@ async function cast(i, k, ec) {
   if (sp.kind === 'atk' && s.spell.ab) { const adv = P.adv || 0; P.adv = 0; draw(); await roll(R.d20(R.spellAtk(s), adv, exh(t)), (sp.n || 'Incantesimo') + ': attacco'); }
   else if (sp.kind === 'save' && s.spell.ab) toast((sp.n || 'Incantesimo') + ': TS su ' + (R.ABIL_NAME[sp.sab] || '?') + ', CD ' + R.spellDC(s));
   else toast((sp.n || 'Incantesimo') + ' lanciato');
-}
-const tipoIncantesimo = sp => (String(sp.d || '').match(/danni (?:da )?(\w+)/i) || [])[1] || '';
-// portata o gittata di un incantesimo con tiro per colpire, per il controllo del bersaglio (attacchi.js):
-// «36 m» → a distanza fino a 36 m; «contatto» → mischia (1,5 m); «incantatore» → mischia, o la gittata scritta nella
-// descrizione se lo si scaglia (produrre fiamma). Quelli che attaccano da un'arma o una creatura evocata non si controllano.
-function gittataIncantesimo(sp) {
-  const r = String(sp.r || '').toLowerCase(), d = String(sp.d || '').toLowerCase(), n = String(sp.n || '').toLowerCase();
-  if (/arma spirituale|spada arcana|evoca/.test(n)) return { kind: 'affondo' };
-  const m = r.match(/([\d,]+)\s*m/);
-  if (m) { const g = parseFloat(m[1].replace(',', '.')); return { distanza: true, gitt: [g, g], kind: 'arco' }; }
-  const sc = /scagli/.test(d) && d.match(/(?:entro|a) ([\d,]+) metri/);
-  if (sc) { const g = parseFloat(sc[1].replace(',', '.')); return { mischia: true, portata: 1.5, distanza: true, gitt: [g, g], kind: 'affondo' }; }
-  return { mischia: true, portata: 1.5, kind: 'affondo' };
 }
 function areaIncantesimo(t, sp, fa, lv) {
   const s = P.s, tipo = (String(sp.d || '').match(/danni (?:da )?(\w+)/i) || [])[1] || '', cd = R.spellDC(s), abN = R.ABIL_NAME[sp.sab] || 'Destrezza';

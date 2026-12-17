@@ -2,7 +2,7 @@
 // incantesimi per livello a scomparsa, ricerca, lancio con lo slot scelto, danni ai livelli superiori).
 // Usa lo stato e i pezzi di interfaccia della scheda (scheda.js).
 import { ic } from '../icone.js';
-import { S, isGm, toast, esc } from './stato.js';
+import { S, isGm, toast, esc, hooks } from './stato.js';
 import * as R from './regole.js';
 import { W, num, SLV, inp, field, c, comp, E, panelHead, touch, render, tok, exh, roll } from './scheda.js';
 
@@ -175,21 +175,44 @@ export function wireCatalog(win) {
 // lancio: usa lo slot scelto (o del patto), segna la concentrazione, tira l'attacco o ricorda la CD
 export async function castSpell(i) {
   const s = W.s, sp = s.spell.list[i]; if (!sp) return;
-  const l = num(sp.lv); let lv = l, free = false;
+  const l = num(sp.lv); let lv = l, free = false, o = null;
   if (l) {
-    const opts = castLevels(l, sp); let sel = W.lvSel[i]; if (!opts.some(o => o.k === sel)) sel = (opts.find(o => o.left > 0) || {}).k;
-    const o = opts.find(x => x.k === sel);
+    const opts = castLevels(l, sp); let sel = W.lvSel[i]; if (!opts.some(x => x.k === sel)) sel = (opts.find(x => x.left > 0) || {}).k;
+    o = opts.find(x => x.k === sel);
     if (!o || o.left <= 0) return toast('Nessuno slot libero a quel livello', true);
-    if (o.k === 'f') sp.fu = 1;
-    else if (o.k === 'p') s.spell.pact.u = num(s.spell.pact.u) + 1; else s.spell.slots[o.lv - 1].u = num(s.spell.slots[o.lv - 1].u) + 1;
     lv = o.lv; free = o.k === 'f';
   }
-  if (sp.conc) { if (s.conc && s.conc !== sp.n) toast(s.conc + ' termina: ora sei concentrato su ' + sp.n); s.conc = sp.n; }
-  touch(); render();
+  // slot e concentrazione: si spendono quando l'incantesimo parte davvero
+  const consuma = () => {
+    if (o) { if (o.k === 'f') sp.fu = 1; else if (o.k === 'p') s.spell.pact.u = num(s.spell.pact.u) + 1; else s.spell.slots[o.lv - 1].u = num(s.spell.slots[o.lv - 1].u) + 1; }
+    if (sp.conc) { if (s.conc && s.conc !== sp.n) toast(s.conc + ' termina: ora sei concentrato su ' + sp.n); s.conc = sp.n; }
+    touch(); render();
+  };
+  const t = tok();
+  // con tiro per colpire, in combattimento: come un attacco con l'arma (bersaglio, gittata, Master), vedi attacchi.js
+  if (sp.kind === 'atk' && s.spell.ab && t && hooks.attacca) {
+    const adv = W.adv || 0, info = Object.assign({ arma: String(sp.n || 'Incantesimo').slice(0, 40), bon: R.spellAtk(s) - 2 * exh(), adv,
+      dmg: spellFormula(sp, lv, false, s), tipo: tipoIncantesimo(sp) }, gittataIncantesimo(sp));
+    if (hooks.attacca(t.id, info, false, consuma)) { if (W.adv) { W.adv = 0; render(); } return; }
+  }
+  consuma();
   if (sp.kind === 'atk' && s.spell.ab) {
-    const t = tok(), gm = isGm() && t && t.owner !== S.user.uid;
+    const gm = isGm() && t && t.owner !== S.user.uid;
     const adv = W.adv; if (W.adv) { W.adv = 0; render(); }
     await roll(R.d20(R.spellAtk(s), adv, exh()), ((gm ? (s.nome || '').split(' ')[0] + ': ' : '') + (sp.n || 'Incantesimo') + ': attacco').slice(0, 40));
   } else if (sp.kind === 'save' && s.spell.ab) toast((sp.n || 'Incantesimo') + (lv > l ? ' (' + lv + '°)' : '') + ': TS su ' + (R.ABIL_NAME[sp.sab] || '?') + ', CD ' + R.spellDC(s));
   else toast((sp.n || 'Incantesimo') + ' lanciato' + (free ? ' (gratis)' : l ? ' (slot di ' + lv + '°)' : ''));
+}
+export const tipoIncantesimo = sp => (String(sp.d || '').match(/danni (?:da )?(\w+)/i) || [])[1] || '';
+// portata o gittata di un incantesimo con tiro per colpire, per il controllo del bersaglio (attacchi.js):
+// «36 m» → a distanza fino a 36 m; «contatto» → mischia (1,5 m); «incantatore» → mischia, o la gittata scritta nella
+// descrizione se lo si scaglia (produrre fiamma). Quelli che attaccano da un'arma o una creatura evocata non si controllano.
+export function gittataIncantesimo(sp) {
+  const r = String(sp.r || '').toLowerCase(), d = String(sp.d || '').toLowerCase(), n = String(sp.n || '').toLowerCase();
+  if (/arma spirituale|spada arcana|evoca/.test(n)) return { kind: 'affondo' };
+  const m = r.match(/([\d,]+)\s*m/);
+  if (m) { const g = parseFloat(m[1].replace(',', '.')); return { distanza: true, gitt: [g, g], kind: 'arco' }; }
+  const sc = /scagli/.test(d) && d.match(/(?:entro|a) ([\d,]+) metri/);
+  if (sc) { const g = parseFloat(sc[1].replace(',', '.')); return { mischia: true, portata: 1.5, distanza: true, gitt: [g, g], kind: 'affondo' }; }
+  return { mischia: true, portata: 1.5, kind: 'affondo' };
 }
