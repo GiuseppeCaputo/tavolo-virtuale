@@ -83,6 +83,14 @@ function hud() {
 // passare dall'una all'altra è gratis (clic sull'attacco: la impugna da sola, campo hud.mano 'mel' | 'rng');
 // le armi dello zaino non compaiono e in combattimento equipaggiarne una costa l'Azione. Gli attacchi che non sono
 // armi del catalogo (artigli, morso, attacchi scritti a mano) restano sempre.
+// l'attacco dell'arma nella seconda mano (casella «2ª mano»), se è un'arma: quello della scheda con lo stesso nome o
+// quello del catalogo; ai danni niente modificatore di caratteristica
+function armaSeconda(s, h) {
+  const n = h.eq && h.eq.mano2; if (!n || /scudo/i.test(n)) return null;
+  const it = s.inv.items.find(x => low(x.n) === low(n)), wp = weaponOf(it || { n }); if (!wp) return null;
+  const w = s.atk.find(x => low(x.n) === low(n)) || Object.assign(fromWeapon(wp), { n });
+  return Object.assign({}, w, { addMod: false, dmg2: '' });
+}
 const manoAttiva = h => (h.mano === 'rng' && h.rng >= 0) || h.mel < 0 ? 'rng' : 'mel';
 const eArma = w => !!(weaponOf({ n: w.n, cat: w.cat }) || (P.s && weaponOf(P.s.inv.items.find(x => low(x.n) === low(w.n)))));   // anche rinominata («Ascia arrugginita»)
 // armi a distanza (munizioni); quelle da lancio valgono per la mischia e, se non c'è altro, anche per la distanza
@@ -210,15 +218,26 @@ async function cast(i, k) {
 function rollKey(key) {
   const s = P.s, t = tok(), [k, a] = key.split(':'), x = exh(t), adv = P.adv || 0;
   // il vantaggio scelto vale per un tiro di d20, poi si torna a «Normale»
-  if (adv && ['atk', 'sv', 'sk', 'ini'].includes(k)) { P.adv = 0; draw(); }
+  if (adv && ['atk', 'off', 'sv', 'sk', 'ini'].includes(k)) { P.adv = 0; draw(); }
   const piu = v => Math.max(-1, Math.min(1, v + adv));
   if (k === 'atk') {
     const w = s.atk[a]; if (!w) return;
+    // in combattimento si attacca solo con le armi equipaggiate (Mischia, Distanza): da ovunque parta il tiro
+    const h = hud(), i = Number(a);
+    if (t && combatOn() && S.combatToks && S.combatToks.has(t.id) && eArma(w) && i !== h.mel && i !== h.rng) {
+      toast('Non hai in mano ' + (w.n || 'quest\'arma') + ': mettila in Mischia o Distanza (in combattimento, nel tuo turno, costa l\'Azione)', true); return;
+    }
     // in combattimento: si sceglie il bersaglio e l'attacco passa dal Master (attacchi.js); fuori, il tiro di sempre
     if (t && hooks.attacca && hooks.attacca(t.id, { arma: String(w.n || 'Attacco').slice(0, 40), bon: R.atkBonus(s, w) - 2 * x, adv, dmg: R.dmgFormula(s, w), tipo: w.type || '' })) { usaEco('az'); return; }
     return roll(R.d20(R.atkBonus(s, w), adv, x), (w.n || 'Attacco') + ': colpire');
   }
   if (k === 'dmg') { const w = s.atk[a]; return w && roll(R.dmgFormula(s, w), (w.n || 'Attacco') + ': danni'); }
+  if (k === 'off' || k === 'offd') {
+    const w = armaSeconda(s, hud()); if (!w) return;
+    if (k === 'offd') return roll(R.dmgFormula(s, w), w.n + ' (2ª mano): danni');
+    if (t && hooks.attacca && hooks.attacca(t.id, { arma: String(w.n).slice(0, 40), bon: R.atkBonus(s, w) - 2 * x, adv, dmg: R.dmgFormula(s, w), tipo: w.type || '' })) { usaEco('bo'); return; }
+    return roll(R.d20(R.atkBonus(s, w), adv, x), w.n + ' (2ª mano): colpire');
+  }
   if (k === 'sv') return roll(R.d20(R.saveBonus(s, a), adv, x), 'TS ' + R.ABIL_NAME[a]);
   if (k === 'sk') { const arm = a === 'furtivita' && stealthDis(s); return roll(R.d20(R.skillBonus(s, a), piu(arm ? -1 : 0), x), (R.SKILLS.find(z => z[0] === a) || [])[1] + (arm ? ' (armatura)' : '')); }
   if (k === 'ini') return roll(R.d20(R.initBonus(s), piu(R.initAdv(s) ? 1 : 0), x), 'Iniziativa', t ? { ini: t.id } : undefined);
@@ -619,10 +638,20 @@ function icone(s, t, tab) {
   if (tab === 'tutto' || tab === 'armi') s.atk.forEach((w, i) => {
     if (eArma(w) && i !== h.mel && i !== h.rng) return;            // nello zaino: prima si equipaggia
     const f = R.dmgFormula(s, w), mano = eArma(w) && i === (manoAttiva(h) === 'rng' ? h.rng : h.mel);
+    // un'arma da lancio (tridente, giavellotto, ascia, pugnale) in Mischia è da mischia; a distanza solo nella casella Distanza
+    const dist = i === h.mel ? false : i === h.rng ? true : RANGED(w);
     const it = s.inv.items.find(x => String(x.n).toLowerCase() === String(w.n).toLowerCase());
-    out.push({ ic: RANGED(w) ? 'distanza' : 'mischia', pic: itemPic(it || { n: w.n }, 30), n: w.n || 'Attacco', act: 'roll:atk:' + i, alt: 'roll:dmg:' + i, eco: 'az', mano,
-      tip: [['Colpire', R.fmt(R.atkBonus(s, w))], ['Danni', f + (w.type ? ' ' + String(w.type).toLowerCase() : '')]], g: (RANGED(w) ? 'Attacco a distanza' : 'Attacco in mischia') + (mano ? ' · in mano' : eArma(w) ? ' · la impugna (gratis)' : '') + ' · clic destro: solo danni' });
+    out.push({ ic: dist ? 'distanza' : 'mischia', pic: itemPic(it || { n: w.n }, 30), n: w.n || 'Attacco', act: 'roll:atk:' + i, alt: 'roll:dmg:' + i, eco: 'az', mano,
+      tip: [['Colpire', R.fmt(R.atkBonus(s, w))], ['Danni', f + (w.type ? ' ' + String(w.type).toLowerCase() : '')]], g: (dist ? 'Attacco a distanza' : 'Attacco in mischia') + (mano ? ' · in mano' : eArma(w) ? ' · la impugna (gratis)' : '') + ' · clic destro: solo danni' });
   });
+  // l'arma nella seconda mano: un attacco con l'azione bonus (senza il modificatore ai danni, regole 2024)
+  const off = armaSeconda(s, h);
+  if (off && (tab === 'tutto' || tab === 'armi')) {
+    const it = s.inv.items.find(x => low(x.n) === low(off.n)), mano = manoAttiva(h) === 'mel';
+    out.push({ ic: 'mischia', pic: itemPic(it || { n: off.n }, 30), n: off.n + ' (2ª mano)', act: 'roll:off', alt: 'roll:offd', eco: 'bo', mano,
+      tip: [['Colpire', R.fmt(R.atkBonus(s, off))], ['Danni', R.dmgFormula(s, off) + (off.type ? ' ' + String(off.type).toLowerCase() : '')]],
+      g: 'Seconda mano · azione bonus' + (/leggera/i.test(off.note || '') ? '' : ' (le regole la vogliono «Leggera»)') + ' · clic destro: solo danni' });
+  }
   if (tab === 'tutto' || tab === 'magie') s.spell.list.forEach((sp, i) => {
     if (num(sp.lv) && !sp.prep) return;
     out.push({ ic: 'magia', col: '#9fc6ff', n: sp.n || 'Incantesimo', act: 'bspell:' + i, eco: /bonus/i.test(sp.t || '') ? 'bo' : /reazione/i.test(sp.t || '') ? 're' : 'az',
@@ -716,8 +745,8 @@ function onAct(e) {
     if (k === 'thp') { P.menu = P.menu && P.menu.kind === 'thp' ? null : { kind: 'thp' }; draw(); const n = box.querySelector('.plThpIn'); if (n) n.focus(); return; }
     if (k === 'thpOk') { const n = box.querySelector('.plThpIn'); s.thp = Math.max(0, num(n && n.value)); P.menu = null; save({ thp: s.thp }); return draw(); }
     if (k === 'adv') { P.adv = Number(b.dataset.act.slice(4)) || 0; return draw(); }
-    if (k === 'roll' && (a === 'atk' || a === 'dmg') && s) {         // impugna l'arma dell'attacco (gratis)
-      const i = Number(c), h = hud(), m = i === h.rng && i !== h.mel ? 'rng' : i === h.mel ? 'mel' : '';
+    if (k === 'roll' && (a === 'atk' || a === 'dmg' || a === 'off' || a === 'offd') && s) {   // impugna l'arma dell'attacco (gratis)
+      const i = Number(c), h = hud(), m = a === 'off' || a === 'offd' ? 'mel' : i === h.rng && i !== h.mel ? 'rng' : i === h.mel ? 'mel' : '';
       if (m && manoAttiva(h) !== m) { s.hud = Object.assign({}, s.hud || {}, { mano: m }); save({ hud: s.hud }); armaInMano(); }
     }
     if (k === 'roll') { const key = b.dataset.act.slice(5); if (P.menu && P.menu.kind !== 'dmg') P.menu = null; draw(); return rollKey(key); }

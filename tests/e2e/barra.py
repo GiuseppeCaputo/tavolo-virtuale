@@ -36,7 +36,7 @@ with sync_playwright() as p:
     SPADA={'arma':'Scimitarra','bon':5,'dmg':'1d6+3','tipo':'Taglienti'}
 
     # scheda del personaggio (pedina senza personaggio dell'account: la scheda sta nel tavolo)
-    A.evaluate("t=>import('/js/firebase.js').then(f=>f.setDoc(f.doc(f.db,'tables',t,'sheets','pg'),{v:1,nome:'Brakkar',speed:'9 m',classes:[{n:'Barbaro',lv:7}],ab:{for:18,des:14,cos:16,int:8,sag:12,car:10},atk:[{n:'Tridente',ab:'for',prof:true,dmg:'1d8',addMod:true,type:'Perforanti'},{n:'Arco corto',ab:'des',prof:true,dmg:'1d6',addMod:true,type:'Perforanti'},{n:'Spadone',ab:'for',prof:true,dmg:'2d6',addMod:true,type:'Taglienti'},{n:'Morso',ab:'for',prof:true,dmg:'1d4',addMod:true,type:'Perforanti'}],inv:{items:[{n:'Pozione di guarigione',q:2},{n:'Corda di canapa',q:1}]},res:[{n:'Ira',max:'4',u:1}]}))",tid)
+    A.evaluate("t=>import('/js/firebase.js').then(f=>f.setDoc(f.doc(f.db,'tables',t,'sheets','pg'),{v:1,nome:'Brakkar',speed:'9 m',classes:[{n:'Barbaro',lv:7}],ab:{for:18,des:14,cos:16,int:8,sag:12,car:10},atk:[{n:'Tridente',ab:'for',prof:true,dmg:'1d8',addMod:true,type:'Perforanti'},{n:'Arco corto',ab:'des',prof:true,dmg:'1d6',addMod:true,type:'Perforanti'},{n:'Spadone',ab:'for',prof:true,dmg:'2d6',addMod:true,type:'Taglienti'},{n:'Morso',ab:'for',prof:true,dmg:'1d4',addMod:true,type:'Perforanti'}],inv:{items:[{n:'Pozione di guarigione',q:2},{n:'Corda di canapa',q:1},{n:'Pugnale',q:1}]},hud:{eq:{mano2:'Pugnale'}},res:[{n:'Ira',max:'4',u:1}]}))",tid)
     B.wait_for_timeout(1500); B.evaluate("import('/js/gioco/stato.js').then(s=>s.select('pg'))"); B.wait_for_timeout(1200)
     assert B.is_visible('#hudBar'), 'barra in basso per il giocatore'
     assert A.is_hidden('#hudBar'), 'non per il Master (per ora)'
@@ -45,7 +45,11 @@ with sync_playwright() as p:
     assert 'Tridente' in nomi and 'Arco corto' in nomi and 'Ira' in nomi and 'Pozione di guarigione' in nomi and 'Corda di canapa' not in nomi
     # armi stile BG3: solo quelle equipaggiate (lo spadone resta nello zaino), gli attacchi non-arma sempre; in mano il tridente
     print('armi nella barra:',[n for n in nomi if n in ('Tridente','Arco corto','Spadone','Morso')]); assert 'Spadone' not in nomi and 'Morso' in nomi
-    assert B.locator('#hudBar .hbS.inMano').count()==1 and B.get_attribute('#hudBar .hbS.inMano','aria-label')=='Tridente'
+    assert B.get_attribute('#hudBar .hbS.inMano','aria-label')=='Tridente'
+    # il tridente (da lancio) in Mischia è un attacco in mischia; il pugnale nella 2ª mano c'è, con l'azione bonus
+    B.hover('#hudBar .hbS[aria-label="Tridente"]'); B.wait_for_timeout(200); tip=B.inner_text('#hbTip'); print('tridente:',tip.replace('\n',' | ')); assert 'in mischia' in tip and 'distanza' not in tip
+    assert 'Pugnale (2ª mano)' in nomi
+    B.hover('#hudBar .hbS[aria-label="Pugnale (2ª mano)"]'); B.wait_for_timeout(200); tip=B.inner_text('#hbTip'); print('pugnale:',tip.replace('\n',' | ')); assert 'bonus' in tip and '1d4' in tip and '1d4+' not in tip
     assert B.is_disabled('#hudBar [data-act=muovi]') and B.is_disabled('#hudBar [data-act=fine]'), 'fuori dal combattimento: niente Muovi né Fine turno'
     assert B.locator('#plancia [data-act^="roll:atk"]').count()==0, 'il pannello di destra non tira più'
     B.click('#hudBar [data-act="tab:prove"]'); B.wait_for_timeout(200); assert B.locator('#hudBar .hbS[data-act^="roll:sk:"]').count()==18
