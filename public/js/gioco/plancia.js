@@ -11,8 +11,8 @@ import { formaIncantesimo } from './azionimostri.js';
 import { $, S, tid, isGm, hooks, on, emit, toast, errMsg, esc, phone, confirmInline, memberName } from './stato.js';
 import * as R from './regole.js';
 import { fill, sheetRef, restSheet } from './scheda.js';
-import { spellFormula, tipoIncantesimo, gittataIncantesimo } from './incantesimi.js';
-import { stealthDis, weaponOf, isRangedWeapon, fromWeapon, loadEquip } from './equipaggiamento.js';
+import { spellFormula, tipoIncantesimo, gittataIncantesimo, controllaIncantesimo } from './incantesimi.js';
+import { stealthDis, strengthShort, weaponOf, isRangedWeapon, fromWeapon, loadEquip } from './equipaggiamento.js';
 import { itemIcon, itemPic, rarCls } from './oggettiimg.js';
 import { armaDaNomi } from './creature3d.js';
 import { setArmaAuto, setModelloPg } from './pedine.js';
@@ -236,11 +236,12 @@ function castOpts(sp) {
 async function cast(i, k, ec) {
   const s = P.s, sp = s.spell.list[i], t = tok(); if (!sp) return;
   const o = castOpts(sp).find(x => x.k === k); if (!o || o.left <= 0) return toast('Nessuno slot libero', true);
+  const no = await controllaIncantesimo(s, sp); if (no) { P.menu = null; draw(); return toast(no, true); }
   const lv = o.lv || num(sp.lv);
   // slot (o lancio gratuito), concentrazione e azione: si consumano quando l'incantesimo parte davvero
   const consuma = () => {
     if (k === 'f') sp.fu = 1; else if (k === 'p') s.spell.pact.u = num(s.spell.pact.u) + 1; else if (k[0] === 's') s.spell.slots[o.lv - 1].u = num(s.spell.slots[o.lv - 1].u) + 1;
-    if (sp.conc) s.conc = sp.n;
+    if (sp.conc) { if (s.conc && s.conc !== sp.n) toast(s.conc + ' termina: ora sei concentrato su ' + sp.n); s.conc = sp.n; }
     save({ 'spell.list': s.spell.list, 'spell.slots': s.spell.slots, 'spell.pact': s.spell.pact, conc: s.conc || '' });
     if (ec) ec();
   };
@@ -251,15 +252,15 @@ async function cast(i, k, ec) {
   // un incantesimo con tiro per colpire (dardo di fuoco, raggio rovente, stretta folgorante…): come un attacco con
   // l'arma, si sceglie il bersaglio (gittata controllata), il server tira per colpire e il Master conferma e tira i danni.
   // Lo slot e l'azione si consumano solo quando l'attacco parte (Esc o bersaglio troppo lontano: niente di speso)
-  if (sp.kind === 'atk' && s.spell.ab && t && hooks.attacca) {
+  if (sp.kind === 'atk' && t && hooks.attacca) {
     const adv = P.adv || 0, info = Object.assign({ arma: String(sp.n || 'Incantesimo').slice(0, 40), bon: R.spellAtk(s) - 2 * exh(t), adv,
       dmg: spellFormula(sp, lv, false, s), tipo: tipoIncantesimo(sp) }, gittataIncantesimo(sp));
     if (hooks.attacca(t.id, info, false, consuma)) { if (adv) { P.adv = 0; } P.menu = null; draw(); return; }
   }
   consuma();
   P.menu = { kind: 'dmg', i, lv }; draw();
-  if (sp.kind === 'atk' && s.spell.ab) { const adv = P.adv || 0; P.adv = 0; draw(); await roll(R.d20(R.spellAtk(s), adv, exh(t)), (sp.n || 'Incantesimo') + ': attacco'); }
-  else if (sp.kind === 'save' && s.spell.ab) toast((sp.n || 'Incantesimo') + ': TS su ' + (R.ABIL_NAME[sp.sab] || '?') + ', CD ' + R.spellDC(s));
+  if (sp.kind === 'atk') { const adv = P.adv || 0; P.adv = 0; draw(); await roll(R.d20(R.spellAtk(s), adv, exh(t)), (sp.n || 'Incantesimo') + ': attacco'); }
+  else if (sp.kind === 'save') toast((sp.n || 'Incantesimo') + ': TS su ' + (R.ABIL_NAME[sp.sab] || '?') + ', CD ' + R.spellDC(s));
   else toast((sp.n || 'Incantesimo') + ' lanciato');
 }
 function areaIncantesimo(t, sp, fa, lv) {
@@ -272,6 +273,30 @@ function areaIncantesimo(t, sp, fa, lv) {
       .then(() => toast(sp.n + ': ' + (ids.length ? ids.length + (ids.length > 1 ? ' bersagli' : ' bersaglio') : 'nessuno nell\'area') + ' · decide il Master'))
       .catch(er => toast(errMsg(er), true));
   });
+}
+// munizioni di un'arma (dalle proprietà: «munizioni (gittata 24/96; freccia)»): prima quelle nella casella Munizioni,
+// poi qualsiasi del tipo giusto nello zaino. null se l'arma non ne usa; { nome, it } (it null se non ce ne sono)
+const MUN = { freccia: ['frecce', /^frecc/i], quadrello: ['quadrelli', /^quadrell/i], proiettile: ['proiettili', /^proiettil/i], ago: ['aghi', /^ag(o|hi)\b/i] };
+function munizioniPer(s, w, h) {
+  const nota = String(w.note || '') + ' ' + String((weaponOf({ n: w.n, cat: w.cat }) || {}).prop || '');
+  const m = nota.match(/munizioni \([^)]*;\s*(freccia|quadrello|proiettile|ago)\)/i); if (!m) return null;
+  const [nome, rx] = MUN[m[1].toLowerCase()], ok = it => it && rx.test(String(it.n || '')) && num(it.q) > 0;
+  const inCasella = s.inv.items.find(it => low(it.n) === low(h.eq.munizioni || ''));
+  return { nome, it: ok(inCasella) ? inCasella : s.inv.items.find(ok) || null };
+}
+// spende una munizione: «Frecce (20)» ×1 diventa «Frecce» ×19 (si contano una per una), poi giù di una alla volta
+const munTip = (s, w, h) => { const mu = munizioniPer(s, w, h); if (!mu) return []; const m = mu.it && String(mu.it.n).match(/\((\d+)\)\s*$/);
+  return [['Munizioni', mu.it ? Math.max(1, num(mu.it.q)) * (m ? Number(m[1]) : 1) + ' ' + mu.nome : 'finite']]; };
+function spendiMunizione(it) {
+  const s = P.s, m = String(it.n).match(/^(.*?)\s*\((\d+)\)\s*$/);
+  if (!m) { const i = s.inv.items.indexOf(it); if (i >= 0) togliOggetto(i, 1); return; }
+  const vecchio = it.n, nome = m[1].trim(), resta = Math.max(1, num(it.q)) * Number(m[2]) - 1;
+  const mut = sc => { const x = sc.inv && sc.inv.items && sc.inv.items.find(y => y.n === vecchio && (y.gid || '') === (it.gid || '')); if (x) { x.n = nome; x.q = resta; x.cat = x.cat || vecchio; } };
+  mut(s);
+  const patch = { 'inv.items': s.inv.items }, h = hud();
+  if (h.eq.munizioni === vecchio) { const nh = Object.assign({}, s.hud || {}, { eq: Object.assign({}, h.eq, { munizioni: nome }) }); s.hud = nh; patch.hud = nh; }
+  if (hooks.sheetLocal && P.ref) hooks.sheetLocal(P.ref.path, mut);
+  save(patch); draw();
 }
 function rollKey(key) {
   const s = P.s, t = tok(), [k, a] = key.split(':'), x = exh(t), adv = P.adv || 0;
@@ -287,7 +312,10 @@ function rollKey(key) {
     }
     // in combattimento: si sceglie il bersaglio e l'attacco passa dal Master (attacchi.js); fuori, il tiro di sempre
     const dist = i === h.mel ? false : i === h.rng ? true : RANGED(w);
-    if (t && hooks.attacca && hooks.attacca(t.id, Object.assign({ arma: String(w.n || 'Attacco').slice(0, 40), bon: R.atkBonus(s, w) - 2 * x, adv, dmg: R.dmgFormula(s, w), tipo: w.type || '' }, raggio(w, dist)), false, () => usaEco('az'))) return;   // l'Azione si consuma quando l'attacco parte
+    // un'arma con munizioni (archi, balestre, fionde…), in combattimento: ci vogliono le munizioni giuste, e una si spende
+    const mu = t && combatOn() && S.combatToks && S.combatToks.has(t.id) ? munizioniPer(s, w, h) : null;
+    if (mu && !mu.it) { toast('Niente ' + mu.nome + ' nello zaino: ' + (w.n || 'quest\'arma') + ' non può tirare', true); return; }
+    if (t && hooks.attacca && hooks.attacca(t.id, Object.assign({ arma: String(w.n || 'Attacco').slice(0, 40), bon: R.atkBonus(s, w) - 2 * x, adv, dmg: R.dmgFormula(s, w), tipo: w.type || '' }, raggio(w, dist)), false, () => { usaEco('az'); if (mu) spendiMunizione(mu.it); })) return;   // l'Azione (e la munizione) si consuma quando l'attacco parte
     return roll(R.d20(R.atkBonus(s, w), adv, x), (w.n || 'Attacco') + ': colpire');
   }
   if (k === 'dmg') { const w = s.atk[a]; return w && roll(R.dmgFormula(s, w), (w.n || 'Attacco') + ': danni'); }
@@ -690,7 +718,8 @@ function muovi(s, t) {
   });
 }
 function usaEco(k) { const t = tok(); if (!combatOn() || !t || !mioTurno(t.id)) return; eco()[k] = true; drawBar(); }
-const velocita = (s, t) => Math.max(0, (parseFloat(String(s.speed || '9').replace(',', '.')) || 9) - exh(t) * R.EXH_SPEED);
+// velocità della scheda, meno l'Indebolimento e −3 m con un'armatura pesante senza la Forza richiesta
+const velocita = (s, t) => Math.max(0, (parseFloat(String(s.speed || '9').replace(',', '.')) || 9) - exh(t) * R.EXH_SPEED - (strengthShort(s) ? 3 : 0));
 // le icone della barra: { ic, col, n (nome), sub, act, alt (tasto destro), eco ('az'|'bo'|'re'), q (numero), tip }
 function icone(s, t, tab) {
   const out = [], h = hud();
@@ -701,7 +730,7 @@ function icone(s, t, tab) {
     const dist = i === h.mel ? false : i === h.rng ? true : RANGED(w);
     const it = s.inv.items.find(x => String(x.n).toLowerCase() === String(w.n).toLowerCase());
     out.push({ ic: dist ? 'distanza' : 'mischia', pic: itemPic(it || { n: w.n }, 30), n: w.n || 'Attacco', act: 'roll:atk:' + i, alt: 'roll:dmg:' + i, eco: 'az', mano,
-      tip: [['Colpire', R.fmt(R.atkBonus(s, w))], ['Danni', f + (w.type ? ' ' + String(w.type).toLowerCase() : '')]], g: (dist ? 'Attacco a distanza' : 'Attacco in mischia') + (mano ? ' · in mano' : eArma(w) ? ' · la impugna (gratis)' : '') + ' · clic destro: solo danni' });
+      tip: [['Colpire', R.fmt(R.atkBonus(s, w))], ['Danni', f + (w.type ? ' ' + String(w.type).toLowerCase() : '')]].concat(munTip(s, w, h)), g: (dist ? 'Attacco a distanza' : 'Attacco in mischia') + (mano ? ' · in mano' : eArma(w) ? ' · la impugna (gratis)' : '') + ' · clic destro: solo danni' });
   });
   // l'arma nella seconda mano: un attacco con l'azione bonus (senza il modificatore ai danni, regole 2024)
   const off = armaSeconda(s, h);

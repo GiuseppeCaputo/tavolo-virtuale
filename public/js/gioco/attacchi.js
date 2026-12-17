@@ -150,14 +150,19 @@ export const inAttesa = () => A.list.filter(a => a.stato === 'attesa' && a.ts > 
 // CA del bersaglio: quella della pedina (mostri) o della scheda del personaggio (il Master la può leggere)
 function caDi(t) {
   if (!t) return 0;
-  if (Number(t.ca) > 0) return Number(t.ca);
-  if (!isGm()) return 0;
+  // i personaggi dei giocatori: vale la scheda (armatura, scudo, Destrezza…), se la CA non è quella di partenza (10 a mano)
+  if (!t.owner && Number(t.ca) > 0) return Number(t.ca);
+  if (!isGm()) return Number(t.ca) || 0;
   const c = A.ca[t.id];
   if (c === undefined) {
     A.ca[t.id] = 0;
-    getDoc(sheetRef(t)).then(d => { if (d.exists()) { const s = d.data(); fill(s, t); A.ca[t.id] = acValue(s) || 0; render(); } }).catch(() => {});
+    getDoc(sheetRef(t)).then(d => {
+      if (!d.exists()) return;
+      const s = d.data(); fill(s, t); const a = s.ac || {}, nuova = (a.mode || 'manual') === 'manual' && (Number(a.manual) || 10) === 10 && !Number(a.x) && !a.shield;
+      A.ca[t.id] = nuova ? 0 : acValue(s) || 0; render();
+    }).catch(() => {});
   }
-  return c || 0;
+  return c || Number(t.ca) || 0;
 }
 // tiro per colpire: nell'attacco (giocatori) o nel tiro segreto del Master (gmRolls, già tra i tiri)
 function tiroDi(a) {

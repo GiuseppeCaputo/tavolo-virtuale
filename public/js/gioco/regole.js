@@ -40,7 +40,14 @@ export const CLASSES = {
 };
 // sottoclassi che lanciano incantesimi «a un terzo»
 const THIRD = /cavaliere mistico|mistificatore arcano|eldritch knight|arcane trickster/i;
-export const classInfo = n => CLASSES[Object.keys(CLASSES).find(k => k.toLowerCase() === String(n || '').trim().toLowerCase())] || null;
+// la classe scritta a mano nella scheda: anche al femminile o in inglese («Maga», «Wizard», «chierica»)
+const ALIAS = { barbara: 'Barbaro', barbarian: 'Barbaro', barda: 'Bardo', bard: 'Bardo', chierica: 'Chierico', cleric: 'Chierico', druida: 'Druido', druid: 'Druido',
+  guerriera: 'Guerriero', fighter: 'Guerriero', ladra: 'Ladro', rogue: 'Ladro', maga: 'Mago', wizard: 'Mago', monaca: 'Monaco', monk: 'Monaco',
+  paladina: 'Paladino', paladin: 'Paladino', stregona: 'Stregone', strega: 'Stregone', sorcerer: 'Stregone', warlock: 'Warlock', ranger: 'Ranger' };
+export const classInfo = n => {
+  const k = String(n || '').trim().toLowerCase();
+  return CLASSES[Object.keys(CLASSES).find(c => c.toLowerCase() === k) || ALIAS[k]] || null;
+};
 
 const num = v => { const n = Math.round(Number(v)); return Number.isFinite(n) ? n : 0; };
 export const fmt = n => (n >= 0 ? '+' : '−') + Math.abs(n);           // +3 / −1
@@ -53,7 +60,9 @@ export const level = s => Math.max(1, Math.min(20, classes(s).reduce((t, c) => t
 export const prof = s => 2 + Math.floor((level(s) - 1) / 4);
 
 // tiri salvezza: modificatore + competenza + altri bonus
-export const saveBonus = (s, a) => mod(s, a) + ((s.sv || {})[a] ? prof(s) : 0) + num((s.svx || {})[a]);
+// competenza nei tiri salvezza: quella segnata nella scheda; se non ne è segnata nessuna, quella della prima classe
+export const svProf = (s, a) => Object.values(s.sv || {}).some(Boolean) ? !!(s.sv || {})[a] : !!((classInfo((classes(s)[0] || {}).n) || {}).sv || []).includes(a);
+export const saveBonus = (s, a) => mod(s, a) + (svProf(s, a) ? prof(s) : 0) + num((s.svx || {})[a]);
 // abilità: 1 = competenza, 2 = maestria (doppia); Factotum (bardo) = metà competenza per difetto
 // alle prove di abilità senza competenza
 export function skillBonus(s, k) {
@@ -89,7 +98,7 @@ export function hpMax(s) {
   const c = mod(s, 'cos'), ex = num(h.extra);
   let tot = 0, first = true, n = 0;
   for (const cl of classes(s)) {
-    const hd = num(cl.hd) || 8;
+    const hd = (classInfo(cl.n) || {}).hd || num(cl.hd) || 8;        // il dado vita lo fissa la classe
     for (let i = 0; i < num(cl.lv) && n < 20; i++, n++) {
       tot += Math.max(1, (first ? hd : hd / 2 + 1) + c) + ex;
       first = false;
@@ -99,7 +108,9 @@ export function hpMax(s) {
 }
 
 // attacchi: «acc» = Accurata (la migliore fra Forza e Destrezza)
-export const atkMod = (s, w) => w.ab === 'acc' ? Math.max(mod(s, 'for'), mod(s, 'des')) : (w.ab ? mod(s, w.ab) : 0);
+// caratteristica non indicata (attacco scritto a mano): Accurata → la migliore, a distanza (munizioni) → Des, altrimenti For
+export const atkAb = w => w.ab !== undefined && w.ab !== null ? w.ab : /accurata/i.test(w.note || '') ? 'acc' : /munizioni/i.test(w.note || '') ? 'des' : 'for';
+export const atkMod = (s, w) => { const a = atkAb(w); return a === 'acc' ? Math.max(mod(s, 'for'), mod(s, 'des')) : (a ? mod(s, a) : 0); };
 export const atkBonus = (s, w) => atkMod(s, w) + (w.prof !== false ? prof(s) : 0) + num(w.mag);
 // arma versatile: senza scudo si usano i danni a due mani
 export const twoHanded = (s, w) => !!(w.dmg2 && !(s.ac || {}).shield);
@@ -112,8 +123,16 @@ export function dmgFormula(s, w, crit) {
 export const joinFormula = (f, n) => { f = String(f || ''); if (!n) return f || '0'; if (!f) return String(n); return f + (n > 0 ? '+' + n : '-' + Math.abs(n)); };
 
 // incantesimi
-export const spellDC = s => 8 + mod(s, (s.spell || {}).ab) + prof(s) + num((s.spell || {}).x);
-export const spellAtk = s => mod(s, (s.spell || {}).ab) + prof(s) + num((s.spell || {}).x);
+// caratteristica da incantatore: quella della scheda; se manca, quella della classe (prima classe da incantatore;
+// Cavaliere mistico e Mistificatore arcano: Intelligenza). '' se non si può sapere
+export function spellAb(s) {
+  const a = (s.spell || {}).ab; if (a) return a;
+  for (const c of classes(s)) { const ci = classInfo(c.n); if (ci && ci.ab) return ci.ab; if (THIRD.test(c.sub || '')) return 'int'; }
+  return '';
+}
+export const spellAbAuto = s => !(s.spell || {}).ab && !!spellAb(s);   // presa dalla classe, non scritta
+export const spellDC = s => 8 + mod(s, spellAb(s)) + prof(s) + num((s.spell || {}).x);
+export const spellAtk = s => mod(s, spellAb(s)) + prof(s) + num((s.spell || {}).x);
 // slot (tabella dell'incantatore multiclasse; mezzi incantatori arrotondati per eccesso)
 const SLOTS = [[], [2], [3], [4, 2], [4, 3], [4, 3, 2], [4, 3, 3], [4, 3, 3, 1], [4, 3, 3, 2], [4, 3, 3, 3, 1], [4, 3, 3, 3, 2],
   [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1, 1], [4, 3, 3, 3, 2, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1],

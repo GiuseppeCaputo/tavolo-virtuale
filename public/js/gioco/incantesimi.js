@@ -17,7 +17,7 @@ export function slotsHTML() {
     (pm.n ? '<div class="shCharges"><span class="lbl">Patto ' + pm.lv + '°</span>' + Array.from({ length: pm.n }, (_, j) => '<button class="shPip pact' + (j < pm.n - num(s.spell.pact.u) ? '' : ' used') + '" data-pact="' + j + '"></button>').join('') + '<span class="shChN">' + (pm.n - num(s.spell.pact.u)) + '/' + pm.n + '</span></div>' : '');
   return row;
 }
-export const hasSpells = s => !!(s.spell.ab || s.spell.list.length || R.pactMax(s).n || Array.from({ length: 9 }, (_, i) => R.slotMax(s, i)).some(Boolean));
+export const hasSpells = s => !!(R.spellAb(s) || s.spell.list.length || R.pactMax(s).n || Array.from({ length: 9 }, (_, i) => R.slotMax(s, i)).some(Boolean));
 const TIMES = ['1 azione', '1 azione bonus', '1 reazione', '1 minuto', '10 minuti', '1 ora', '8 ore', '12 ore', '24 ore'];
 // livelli di slot con cui si può lanciare un incantesimo di livello lv (anche quelli del patto); prima il lancio
 // gratuito, se l'incantesimo ne ha uno (talenti e tratti: «una volta per riposo lungo senza slot»)
@@ -33,12 +33,12 @@ function castLevels(lv, sp) {
 export function spellPage() {
   const s = W.s, f = W.spf;
   const head = '<section class="shPanel">' + panelHead('Incantatore') +
-    (E() ? '<div class="shRowF">' + field('Caratteristica da incantatore', inp('spell.ab', { type: 'select', rerender: true, opts: [['', '—'], ['int', 'Intelligenza'], ['sag', 'Saggezza'], ['car', 'Carisma']] })) + field('Altri bonus', inp('spell.x', { type: 'num' }), 'sm') +
+    (E() ? '<div class="shRowF">' + field('Caratteristica da incantatore', inp('spell.ab', { type: 'select', rerender: true, opts: [['', R.spellAbAuto(s) ? 'Dalla classe: ' + R.ABIL_NAME[R.spellAb(s)] : '— (scegli)'], ['int', 'Intelligenza'], ['sag', 'Saggezza'], ['car', 'Carisma']] })) + field('Altri bonus', inp('spell.x', { type: 'num' }), 'sm') +
       field('Slot', inp('spell.slotAuto', { type: 'select', rerender: true, opts: [['true', 'Calcolati dalle classi'], ['false', 'A mano']] })) + '</div>' +
       (s.spell.slotAuto === false ? '<div class="shRowF">' + Array.from({ length: 9 }, (_, i) => field(SLV[i + 1], inp('spell.slots.' + i + '.m', { type: 'num', min: 0, max: 4, rerender: true }), 'sm')).join('') +
         field('Patto', inp('spell.pact.m', { type: 'num', min: 0, max: 4, rerender: true }), 'sm') + field('Livello patto', inp('spell.pact.lv', { type: 'num', min: 0, max: 5, rerender: true }), 'sm') + '</div>' : '') : '') +
     '<div class="shRowF shSpStats"><div class="shStat"><span class="lbl">CD dei TS</span><span class="big">' + c('dc') + '</span></div>' +
-      '<div class="shStat">' + (E() || !s.spell.ab ? '<span class="lbl">Attacco</span><span class="big">' + c('satk') + '</span>' : '<button class="shStatRoll" data-roll="satk"><span class="lbl">Attacco</span><span class="big">' + comp('satk') + '</span></button>') + '</div>' +
+      '<div class="shStat">' + (E() || !R.spellAb(s) ? '<span class="lbl">Attacco</span><span class="big">' + c('satk') + '</span>' : '<button class="shStatRoll" data-roll="satk"><span class="lbl">Attacco</span><span class="big">' + comp('satk') + '</span></button>') + '</div>' +
       concBox() + '</div>' +
     '<div class="shSlotsRow">' + (slotsHTML() || '<span class="small muted">Nessuno slot.</span>') + '</div></section>';
   const q = f.q.trim().toLowerCase();
@@ -77,7 +77,7 @@ export function spellFormula(sp, lv, crit, sh = W.s) {
       f = b && b[2] === m[2] ? ((Number(b[1]) || 1) + add) + 'd' + b[2] + b[3] : f + '+' + add + 'd' + m[2];   // 4d6 + 1d6 → 5d6
     } else if (/^\d+$/.test(up)) f += '+' + extra * Number(up);
   }
-  if (sp.addMod && sh.spell.ab) f = R.joinFormula(f, R.mod(sh, sh.spell.ab));
+  if (sp.addMod && R.spellAb(sh)) f = R.joinFormula(f, R.mod(sh, R.spellAb(sh)));
   if (crit) f = f.replace(/(\d*)d(\d+)/g, (m, n, d) => (2 * (Number(n) || 1)) + 'd' + d);
   return f;
 }
@@ -90,7 +90,7 @@ function spellCard(sp, i) {
   const fml = spellFormula(sp, clv);
   return '<div class="shSp' + (s.conc && s.conc === sp.n ? ' conc' : '') + '"><div class="shWeapH"><h4>' + esc(sp.n || 'Incantesimo') + tags + '</h4><span>' + esc(meta) + '</span></div><div class="shWeapB">' +
     (l ? '<select class="shLvSel" data-i="' + i + '">' + opts.map(o => '<option value="' + o.k + '"' + (o.k === sel ? ' selected' : '') + '>' + o.label + ' (' + o.left + ')</option>').join('') + '</select>' : '') +
-    '<button class="btn pri" data-cast="' + i + '"' + (l && !(cur && cur.left > 0) ? ' disabled' : '') + '>Lancia' + (sp.kind === 'atk' && s.spell.ab ? ' e colpisci <b>' + comp('satk') + '</b>' : sp.kind === 'save' && s.spell.ab ? ' · CD ' + comp('dc') : '') + '</button>' +
+    '<button class="btn pri" data-cast="' + i + '"' + (l && !(cur && cur.left > 0) ? ' disabled' : '') + '>Lancia' + (sp.kind === 'atk' && R.spellAb(s) ? ' e colpisci <b>' + comp('satk') + '</b>' : sp.kind === 'save' && R.spellAb(s) ? ' · CD ' + comp('dc') : '') + '</button>' +
     (fml ? '<button class="btn" data-roll="spell:' + i + ':' + clv + '">' + (sp.heal ? 'Cura' : 'Danni') + ' <b>' + esc(fml) + '</b></button>' : '') +
     (fml && sp.kind === 'atk' ? '<button class="btn ghost" data-roll="scrit:' + i + ':' + clv + '">Critico</button>' : '') + '</div>' +
     (sp.d || sp.comp || sp.dur ? '<details class="shSpD"><summary>Descrizione</summary>' + spellInfo(sp) + (sp.d ? '<p>' + esc(sp.d) + '</p>' : '') + '</details>' : '') + '</div>';
@@ -173,8 +173,21 @@ export function wireCatalog(win) {
 }
 
 // lancio: usa lo slot scelto (o del patto), segna la concentrazione, tira l'attacco o ricorda la CD
+// prima di lanciare: i campi che mancano (incantesimo scritto a mano con il nome del catalogo) si prendono dal catalogo;
+// con tiro per colpire o tiro salvezza serve la caratteristica da incantatore (scheda o classe). → '' o il motivo del no
+export async function controllaIncantesimo(s, sp) {
+  const vuoto = v => v === undefined || v === null || v === '';
+  if (vuoto(sp.kind) || vuoto(sp.r) || vuoto(sp.f) || vuoto(sp.d)) {
+    await loadCatalog();
+    const c = (CAT.list || []).find(x => x.n.toLowerCase() === String(sp.n || '').trim().toLowerCase());
+    if (c) CAT_KEYS.forEach(k => { if (vuoto(sp[k]) && c[k] !== undefined) sp[k] = c[k]; });
+  }
+  if ((sp.kind === 'atk' || sp.kind === 'save') && !R.spellAb(s)) return (sp.n || 'Incantesimo') + ': manca la caratteristica da incantatore. Sceglila nella scheda, linguetta Incantesimi (Intelligenza, Saggezza o Carisma)';
+  return '';
+}
 export async function castSpell(i) {
   const s = W.s, sp = s.spell.list[i]; if (!sp) return;
+  const no = await controllaIncantesimo(s, sp); if (no) return toast(no, true);
   const l = num(sp.lv); let lv = l, free = false, o = null;
   if (l) {
     const opts = castLevels(l, sp); let sel = W.lvSel[i]; if (!opts.some(x => x.k === sel)) sel = (opts.find(x => x.left > 0) || {}).k;
@@ -190,17 +203,17 @@ export async function castSpell(i) {
   };
   const t = tok();
   // con tiro per colpire, in combattimento: come un attacco con l'arma (bersaglio, gittata, Master), vedi attacchi.js
-  if (sp.kind === 'atk' && s.spell.ab && t && hooks.attacca) {
+  if (sp.kind === 'atk' && t && hooks.attacca) {
     const adv = W.adv || 0, info = Object.assign({ arma: String(sp.n || 'Incantesimo').slice(0, 40), bon: R.spellAtk(s) - 2 * exh(), adv,
       dmg: spellFormula(sp, lv, false, s), tipo: tipoIncantesimo(sp) }, gittataIncantesimo(sp));
     if (hooks.attacca(t.id, info, false, consuma)) { if (W.adv) { W.adv = 0; render(); } return; }
   }
   consuma();
-  if (sp.kind === 'atk' && s.spell.ab) {
+  if (sp.kind === 'atk') {
     const gm = isGm() && t && t.owner !== S.user.uid;
     const adv = W.adv; if (W.adv) { W.adv = 0; render(); }
     await roll(R.d20(R.spellAtk(s), adv, exh()), ((gm ? (s.nome || '').split(' ')[0] + ': ' : '') + (sp.n || 'Incantesimo') + ': attacco').slice(0, 40));
-  } else if (sp.kind === 'save' && s.spell.ab) toast((sp.n || 'Incantesimo') + (lv > l ? ' (' + lv + '°)' : '') + ': TS su ' + (R.ABIL_NAME[sp.sab] || '?') + ', CD ' + R.spellDC(s));
+  } else if (sp.kind === 'save') toast((sp.n || 'Incantesimo') + (lv > l ? ' (' + lv + '°)' : '') + ': TS su ' + (R.ABIL_NAME[sp.sab] || '?') + ', CD ' + R.spellDC(s));
   else toast((sp.n || 'Incantesimo') + ' lanciato' + (free ? ' (gratis)' : l ? ' (slot di ' + lv + '°)' : ''));
 }
 export const tipoIncantesimo = sp => (String(sp.d || '').match(/danni (?:da )?(\w+)/i) || [])[1] || '';

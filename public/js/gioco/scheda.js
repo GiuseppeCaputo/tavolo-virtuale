@@ -283,11 +283,11 @@ export function comp(key) {
     case 'pp': return String(R.passive(s));
     case 'atk': return R.fmt(R.atkBonus(s, s.atk[a] || {}));
     case 'dmg': return R.dmgFormula(s, s.atk[a] || {});
-    case 'dc': return s.spell.ab ? String(R.spellDC(s)) : '—';
+    case 'dc': return R.spellAb(s) ? String(R.spellDC(s)) : '—';
     case 'invw': return R.fmtKg(R.invWeight(s)) + ' / ' + R.fmtKg(R.carryMax(s)) + ' kg';
     case 'resmax': return String(s.res[a] ? R.resMax(s, s.res[a]) : 0);
-    case 'satk': return s.spell.ab ? R.fmt(R.spellAtk(s)) : '—';
-    case 'cd': return s.spell.ab ? 'CD incantesimi ' + R.spellDC(s) : '';
+    case 'satk': return R.spellAb(s) ? R.fmt(R.spellAtk(s)) : '—';
+    case 'cd': return R.spellAb(s) ? 'CD incantesimi ' + R.spellDC(s) : '';
     case 'hd': { const cl = s.classes[a] || {}; return Math.max(0, num(cl.lv) - num(cl.used)) + '/' + num(cl.lv) + ' d' + (num(cl.hd) || 8); }
     default: return '';
   }
@@ -467,7 +467,7 @@ function abilities() {
   const s = W.s, DOT = ['', ' on', ' exp'];
   return panelHead('Caratteristiche e abilità', '<span class="small muted">' + (E() ? 'clicca il pallino: ○ niente · ● competenza · ◉ maestria' : 'clicca un nome per tirare') + '</span>') +
     '<div class="shAbils">' + R.ABIL.map(([k, n]) => {
-      const rows = ['<div class="shRow">' + (E() ? '<button class="shDot' + (s.sv[k] ? ' on' : '') + '" data-sv="' + k + '" title="Competenza' + (classSave(k) ? ' (dalla classe ' + esc(classSave(k)) + ')' : '') + '"></button>' : '<span class="shDot' + (s.sv[k] ? ' on' : '') + '"></span>') +
+      const rows = ['<div class="shRow">' + (E() ? '<button class="shDot' + (R.svProf(s, k) ? ' on' : '') + '" data-sv="' + k + '" title="Competenza' + (classSave(k) ? ' (dalla classe ' + esc(classSave(k)) + ')' : '') + '"></button>' : '<span class="shDot' + (R.svProf(s, k) ? ' on' : '') + '"></span>') +
         (E() ? '<span class="shRowN"><b>Tiro salvezza</b>' + (classSave(k) ? ' <span class="shFrom">' + esc(classSave(k)) + '</span>' : '') + '</span>' + inp('svx.' + k, { type: 'num', cls: 'xIn', ph: '±' }) + c('sv:' + k)
           : '<button class="shRollRow" data-roll="sv:' + k + '"><span><b>Tiro salvezza</b></span><b>' + comp('sv:' + k) + '</b></button>') + '</div>']
         .concat(R.SKILLS.filter(z => z[2] === k).map(([sk, sn]) => {
@@ -672,6 +672,7 @@ win.addEventListener('click', async e => {
   if (b.dataset.lvl) { const cl = s.classes[0]; cl.lv = Math.max(1, Math.min(20, num(cl.lv) + Number(b.dataset.lvl))); cl.used = Math.min(num(cl.used), cl.lv); autoPresets(); touch(); return render(); }
   if (b.dataset.sv) {
     const k = b.dataset.sv, from = classSave(k);
+    if (!Object.values(s.sv).some(Boolean)) R.ABIL.forEach(([a]) => { if (R.svProf(s, a)) s.sv[a] = true; });   // quelle della classe diventano scritte
     if (s.sv[k] && from && !(svArm.k === k && Date.now() - svArm.t < 4000)) {   // competenza data dalla classe: il primo clic avvisa
       svArm = { k, t: Date.now() };
       return toast('La competenza nel TS di ' + R.ABIL_NAME[k] + ' viene dalla classe ' + from + ': clicca di nuovo per toglierla', true);

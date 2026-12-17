@@ -31,7 +31,7 @@ with sync_playwright() as p:
     })""", [tid,uidB])
     A.wait_for_timeout(1500)
     for _ in range(4):
-        A.evaluate("t=>import('/js/firebase.js').then(f=>f.setDoc(f.doc(f.db,'tables',t,'sheets','pg'),{v:1,nome:'Brakkar',classes:[{n:'Mago',lv:5}],ab:{for:10,des:14,cos:14,int:18,sag:12,car:10},spell:{ab:'int',list:[{n:'Dardo di fuoco',lv:0,kind:'atk',f:'1d10',scale:true,r:'36 m',t:'1 azione',d:\"L'incantatore scaglia una scintilla di fuoco. Se il colpo va a segno, il bersaglio subisce 1d10 danni da fuoco.\"},{n:'Stretta folgorante',lv:0,kind:'atk',f:'1d8',scale:true,r:'contatto',t:'1 azione',d:\"Un fulmine scaturisce dalla mano. Se il colpo va a segno, il bersaglio subisce 1d8 danni da fulmine.\"}]}}))",tid)
+        A.evaluate("t=>import('/js/firebase.js').then(f=>f.setDoc(f.doc(f.db,'tables',t,'sheets','pg'),{v:1,nome:'Brakkar',classes:[{n:'Mago',lv:5}],ab:{for:10,des:14,cos:14,int:18,sag:12,car:10},atk:[{n:'Arco corto',ab:'des',prof:true,dmg:'1d6',addMod:true,type:'Perforanti'}],hud:{mel:-1,rng:0,eq:{}},inv:{items:[{n:'Frecce (20)',q:1}],coins:{}},spell:{ab:'',list:[{n:'Dardo di fuoco',lv:0,kind:'atk',f:'1d10',scale:true,r:'36 m',t:'1 azione',d:\"L'incantatore scaglia una scintilla di fuoco. Se il colpo va a segno, il bersaglio subisce 1d10 danni da fuoco.\"},{n:'Stretta folgorante',lv:0,kind:'atk',f:'1d8',scale:true,r:'contatto',t:'1 azione',d:\"Un fulmine scaturisce dalla mano. Se il colpo va a segno, il bersaglio subisce 1d8 danni da fulmine.\"}]}}))",tid)
         A.wait_for_timeout(1500)
         if A.evaluate("t=>!!JSON.parse(localStorage.fakeDb)['tables/'+t+'/sheets/pg']",tid): break
     B.reload(); B.wait_for_timeout(3000)
@@ -62,5 +62,12 @@ with sync_playwright() as p:
     print('attacco:',[(a['arma'],a['a'],a['dmg'],a['tipo'],a['kind'],a['adv']) for a in att])
     assert att and att[-1]['arma']=='Dardo di fuoco' and att[-1]['a']=='orco' and att[-1]['dmg']=='2d10' and att[-1]['tipo']=='fuoco' and att[-1]['kind']=='arco' and att[-1]['adv']==-1
     assert usata(), 'Azione spesa quando l\'attacco parte'
+    # Brakkar annulla il dardo; poi l'arco corto: una freccia spesa quando l'attacco parte («Frecce (20)» → «Frecce» ×19)
+    B.click('#attCarte [data-k=x]'); B.wait_for_timeout(1000)
+    inv=lambda: B.evaluate("import('/js/gioco/stato.js').then(()=>Object.entries(JSON.parse(localStorage.fakeDb)).find(([k])=>k.endsWith('/sheets/pg'))[1].inv.items.map(i=>[i.n,i.q]))")
+    B.mouse.move(5,5); B.click('#hudBar .hbS[aria-label="Arco corto"]'); B.wait_for_timeout(500)
+    assert B.is_visible('#attMira'), 'con le frecce si mira'
+    B.evaluate("import('/js/gioco/stato.js').then(s=>s.hooks.mira('orco'))"); B.wait_for_timeout(2500)
+    print('zaino dopo il tiro:',inv()); assert ['Frecce',19] in inv()
     print('errori',errs); assert not errs
     b.close()
