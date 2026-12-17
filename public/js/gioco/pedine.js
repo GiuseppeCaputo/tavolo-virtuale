@@ -152,6 +152,7 @@ const privForm = t => {
   const sc = cleanConds(t.scond);
   if (Object.keys(sc).length) o.scond = sc;           // condizioni segrete del Master
   if (t.char && t.char.u && t.char.c) o.char = { u: t.char.u, c: t.char.c };   // personaggio dell'account collegato
+  if (t.mst && typeof t.mst === 'object') o.mst = t.mst;  // azioni della creatura già usate (barramaster.js): ricariche, usi al giorno
   return o;
 };
 const fullForm = t => Object.assign(pubForm(t), privForm(t), { hidden: true }, t.fogHidden ? { fogHidden: true } : {});

@@ -1,22 +1,39 @@
-// Barra del Master nel turno di una creatura (stile Baldur's Gate 3, come quella dei giocatori in plancia.js):
-// ritratto con PF e CA, Azione / Bonus / Reazione e metri di movimento del turno (a mano, come per i giocatori),
-// le azioni della creatura dal bestiario (gli attacchi partono come «⚔ Attacca» della scheda: si sceglie il bersaglio
-// sulla mappa e il Master vede la carta del tiro), Vantaggio / Svantaggio, Muovi, scheda completa e Fine turno.
-// Compare solo al Master, solo in combattimento (il suo, combatGm) e solo quando il turno è di una creatura (pedina con «mon»). Con un
-// gruppo (più goblin nello stesso turno) vale la pedina selezionata del gruppo, altrimenti la prima ancora in piedi.
-// La finestra dei turni del Master resta com'è.
-import { S, isGm, hooks, on, toast, esc, phone } from './stato.js';
+// Barra del Master nel turno di una creatura (stile Baldur's Gate 3, come quella dei giocatori in plancia.js).
+// Dalla barra la creatura fa tutto quello che c'è nella sua scheda del bestiario, il più possibile da sola
+// (la lettura delle azioni è in azionimostri.js):
+//   - attacchi: portata e gittata controllate (attacchi.js: bersagli fuori portata rifiutati, il Master può forzare con
+//     un secondo clic; svantaggio da solo oltre la gittata normale o con un nemico a 1,5 m); l'azione si consuma
+//     quando l'attacco parte
+//   - Multiattacco: la sequenza dei suoi attacchi (1/3 → 2/3 → 3/3); finito un attacco parte da solo il successivo
+//     (se c'è una sola scelta); l'Azione si consuma una volta; «Salta» e «Fine» per chiudere prima
+//   - azioni con tiro salvezza (soffi, veleni, sguardi): si scelgono i bersagli sulla mappa, il gioco tira il TS di
+//     ognuno (bonus dalla scheda: bestiario per le creature, scheda per i personaggi) e i danni una volta sola; la carta
+//     mostra chi supera e chi no, danni pieni / metà / zero (con resistenze e immunità) e l'effetto da ricordare;
+//     «Applica» toglie i PF
+//   - Ricarica (5–6, 6): usata, si spegne; a inizio turno della creatura il d6 la riaccende; «si ricarica dopo un
+//     riposo» e «N/Giorno» contano gli usi. Clic destro su un'azione spenta: la riaccende (riposo, errore)
+//   - le altre azioni: si leggono e segnano l'azione
+// Stato delle ricariche e degli usi: campo «mst» della pedina (dati riservati, solo Master).
+// Compare solo al Master, nel turno di una creatura (dal combattimento suo, combatGm). Con un gruppo (più goblin nello
+// stesso turno) vale la pedina selezionata del gruppo, altrimenti la prima ancora in piedi.
+import { $, S, isGm, hooks, on, toast, esc, phone } from './stato.js';
 import { ICONE } from '../icone.js';
 import { turnoKey, turnoToks } from './combattimento.js';
-import { loadBest, findMon, attDi } from './bestiario.js';
+import { loadBest, findMon } from './bestiario.js';
 import { avviaMuovi, fineMuovi, MV } from './movimento.js';
 import { isDown } from './pedine.js';
 import { itemPic } from './oggettiimg.js';
+import { azioniDi, tsMostro } from './azionimostri.js';
+import { avviaAttacco, inAttesa, difese, VALORE } from './attacchi.js';
+import { roll } from './dadi.js';
+import { sheetRef, fill } from './scheda.js';
+import { saveBonus } from './regole.js';
+import { getDoc } from '../firebase.js';
 
 const svg = (n, sz = 18, col) => '<svg width="' + sz + '" height="' + sz + '" viewBox="0 0 512 512" aria-hidden="true"' + (col ? ' style="color:' + col + '"' : '') + '>' + (ICONE[n] || ICONE.oggetti) + '</svg>';
-const G = { eco: { key: '', az: false, bo: false, re: false, mv: 0 }, adv: 0, list: [], tok: '' };
+const G = { eco: { key: '', az: false, bo: false, re: false, mv: 0 }, adv: 0, list: [], tok: '', mon: '', az: [], seq: null, ts: null, carta: null, ric: '' };
 let bar = null, tip = null;
-const SEZ = [['az', 'Azione', 'az'], ['bo', 'Azione bonus', 'bo'], ['re', 'Reazione', 're'], ['le', 'Azione leggendaria', '']];
+const LAB = { az: 'Azione', bo: 'Azione bonus', re: 'Reazione', le: 'Azione leggendaria' };
 
 // di chi è la barra adesso (o null): una creatura del Master con il turno
 function chi() {
@@ -33,34 +50,85 @@ function eco() {
 }
 const metriDi = m => { const v = String((m && m.v) || '9').match(/(\d+(?:[.,]\d+)?)\s*m/); return v ? parseFloat(v[1].replace(',', '.')) : 9; };
 
-// le icone: un attacco per ogni azione con «Tiro per Colpire», le altre azioni da leggere (clic = segna l'azione)
-function icone(m, t) {
+/* ---------- ricariche e usi (campo mst della pedina) ---------- */
+const mst = t => Object.assign({ s: {}, g: {}, k: '' }, t.mst || {});
+const salvaMst = (t, m) => { t.mst = m; if (hooks.changeTok) hooks.changeTok(t.id, { mst: m }); };
+function esaurita(t, a) {
+  const m = mst(t);
+  if ((a.ric || a.riposo) && m.s[a.n]) return a.ric ? 'si ricarica con ' + a.ric + (a.ric < 6 ? '–6' : '') + ' a inizio turno' : 'si ricarica dopo un riposo';
+  if (a.giorno && (m.g[a.n] || 0) >= a.giorno) return 'usata ' + a.giorno + ' volte oggi';
+  return '';
+}
+function usata(t, a) {
+  if (!(a.ric || a.riposo || a.giorno)) return;
+  const m = mst(t);
+  if (a.ric || a.riposo) m.s = Object.assign({}, m.s, { [a.n]: 1 });
+  if (a.giorno) m.g = Object.assign({}, m.g, { [a.n]: (m.g[a.n] || 0) + 1 });
+  salvaMst(t, m);
+}
+function ripristina(t, a) {
+  const m = mst(t), s = Object.assign({}, m.s), g = Object.assign({}, m.g); delete s[a.n]; delete g[a.n];
+  salvaMst(t, Object.assign(m, { s, g })); toast(a.n + ': di nuovo disponibile'); draw();
+}
+// a inizio turno: il d6 per le azioni con Ricarica scariche (una volta per turno, anche ricaricando la pagina)
+async function ricariche(t) {
+  const k = turnoKey(); if (!k || G.ric === k + t.id) return;
+  G.ric = k + t.id;
+  const m = mst(t); if (m.k === k) return;
+  const da = G.az.filter(a => a.ric && m.s[a.n]);
+  m.k = k; salvaMst(t, m);
+  for (const a of da) {
+    const r = await roll('1d6', (t.name || 'Creatura') + ': ricarica ' + a.n, true);
+    if (!r || r.total === undefined) continue;
+    if (r.total >= a.ric) { const n = mst(t), s = Object.assign({}, n.s); delete s[a.n]; salvaMst(t, Object.assign(n, { s })); toast(a.n + ': ' + r.total + ' → di nuovo disponibile'); }
+    else toast(a.n + ': ' + r.total + ' → ancora scarica');
+    draw();
+  }
+}
+
+/* ---------- le icone ---------- */
+const ARMI_PIC = /arco|balestr|pugnal|spada|scimitarr|ascia|lancia|mazza|martell|giavellott|tridente|falcion|stocco/i;
+function icone(t) {
   const out = [];
-  SEZ.forEach(([k, lab, ec]) => (m[k] || []).forEach(e => {
-    const a = attDi(e), n = String(e.n || '').replace(/\s*\(.*\)$/, '');
-    if (a) {
-      const dist = /a distanza/i.test(e.d) && !/in mischia/i.test(e.d);
-      out.push({ ic: dist ? 'distanza' : 'mischia', pic: /arco|balestr|pugnal|spada|scimitarr|ascia|lancia|mazza|martell|giavellott/i.test(n) ? itemPic({ n }, 30) : '',
-        n, act: 'att', a, eco: ec, tip: [['Colpire', (a.bon >= 0 ? '+' : '') + a.bon], ['Danni', (a.dmg || '—') + (a.tipo ? ' ' + a.tipo : '')]], g: lab + ' · clic: scegli il bersaglio sulla mappa' });
-    } else if (k !== 'tr') {
-      out.push({ ic: /multiattacc/i.test(n) ? 'combattimento' : k === 'bo' ? 'fuoco' : k === 're' ? 'scudo' : 'libri', col: '#c9bca6', n, act: 'usa', eco: ec, d: e.d, g: lab + ' · clic: la usa (segna l\'azione)' });
+  G.az.forEach((a, i) => {
+    const sp = esaurita(t, a), q = a.giorno ? Math.max(0, a.giorno - (mst(t).g[a.n] || 0)) + '/' + a.giorno : '';
+    const base = { n: a.n, eco: a.eco, i, sp, q, d: a.d };
+    if (a.tipo === 'att') {
+      const x = a.att, dist = x.distanza && !x.mischia;
+      out.push(Object.assign(base, { ic: dist ? 'distanza' : 'mischia', pic: ARMI_PIC.test(a.n) ? itemPic({ n: a.n }, 30) : '', act: 'att',
+        tip: [['Colpire', (x.bon >= 0 ? '+' : '') + x.bon], ['Danni', (x.dmg || '—') + (x.tipo ? ' ' + x.tipo : '')], [x.mischia ? 'Portata' : 'Gittata', x.mischia ? String(x.portata).replace('.', ',') + ' m' + (x.gitt ? ' · lancio ' + x.gitt.join('/') + ' m' : '') : x.gitt ? x.gitt.join('/') + ' m' : '—']],
+        g: LAB[a.sez] + ' · clic: scegli il bersaglio' }));
+    } else if (a.tipo === 'ts') {
+      const x = a.ts;
+      out.push(Object.assign(base, { ic: /soffio|alito/i.test(a.n) ? 'fuoco' : 'magia', col: '#ff9a4a', act: 'ts',
+        tip: [['Tiro salvezza', x.abN + ' CD ' + x.cd]].concat(x.dmg ? [['Danni', x.dmg + ' ' + x.tipo + (x.meta ? ' (metà se lo supera)' : '')]] : []).concat([['Bersagli', x.una ? 'una creatura' : 'più creature']]),
+        g: LAB[a.sez] + ' · clic: scegli ' + (x.una ? 'il bersaglio' : 'i bersagli') + ', poi i tiri salvezza' }));
+    } else if (a.tipo === 'multi') {
+      out.push(Object.assign(base, { ic: 'combattimento', col: '#f0c060', act: 'multi', tip: a.passi ? [['Attacchi', a.passi.length]] : [],
+        g: a.passi ? 'Azione · clic: gli attacchi uno dopo l\'altro' : 'Azione · da fare a mano (clic: segna l\'azione)' }));
+    } else {
+      out.push(Object.assign(base, { ic: a.sez === 'bo' ? 'fuoco' : a.sez === 're' ? 'scudo' : /incantesim/i.test(a.n) ? 'magia' : 'libri', col: '#c9bca6', act: 'usa', g: LAB[a.sez] + ' · clic: la usa (segna l\'azione)' }));
     }
-  }));
+  });
   out.push({ ic: 'dadi', col: '#f0c060', n: 'Scheda: prove e tiri salvezza', act: 'scheda', g: 'Apre la scheda della creatura (tiri cliccabili)' });
   return out;
 }
+
+/* ---------- disegno ---------- */
 function draw() {
   if (!bar) {
     bar = document.createElement('div'); bar.id = 'hudBarGm'; document.body.appendChild(bar);
-    bar.addEventListener('click', onAct); bar.addEventListener('mouseover', tipOn); bar.addEventListener('mouseout', tipOff);
+    bar.addEventListener('click', onAct); bar.addEventListener('contextmenu', onAlt); bar.addEventListener('mouseover', tipOn); bar.addEventListener('mouseout', tipOff);
   }
   const t = chi(), m = t && findMon(t.mon);
   if (!t || !m) {
     if (!bar.hidden) { bar.hidden = true; bar.innerHTML = ''; document.body.classList.remove('hudGmOn'); if (MV.on && MV.t && MV.t.mon) fineMuovi(); }
+    if (G.seq || G.ts) chiudiTutto();
     if (t && !m) loadBest().then(() => { if (findMon(t.mon)) draw(); }).catch(() => {});
     return;
   }
-  if (G.tok !== t.id) { G.tok = t.id; G.adv = 0; }
+  if (G.tok !== t.id || G.mon !== t.mon) { if (G.tok !== t.id) chiudiTutto(); G.tok = t.id; G.mon = t.mon; G.adv = 0; G.az = azioniDi(m); }
+  ricariche(t);
   bar.hidden = false; document.body.classList.add('hudGmOn');
   const e = eco(), vel = metriDi(m), resta = Math.max(0, vel - e.mv);
   const cur = Number(t.hp) || 0, mx = Number(t.maxHp) || Number(m.pf) || 1, img = t.img || '';
@@ -70,16 +138,26 @@ function draw() {
   const pip = (k, lab) => '<button class="hbE' + (e[k] ? ' used' : '') + '" data-act="eco:' + k + '" title="' + lab + (e[k] ? ' (usata: clic per ridarla)' : '') + '"><i class="' + k + '"></i>' + lab + '</button>';
   const risorse = '<div class="hbRes"><b class="hbNome">' + esc(t.name || m.n) + '</b>' + pip('az', 'Azione') + pip('bo', 'Bonus') + pip('re', 'Reazione') +
     '<span class="hbMv" title="Movimento rimasto in questo turno">' + svg('passi', 15) + '<u><b style="width:' + (vel ? resta / vel * 100 : 0) + '%"></b></u>' + resta.toLocaleString('it-IT') + ' m</span></div>';
-  G.list = icone(m, t);
+  G.list = icone(t);
   const n = Math.max(12, Math.ceil(G.list.length / 12) * 12);
-  const cella = (o, i) => o ? '<button class="hbS' + (o.eco && e[o.eco] ? ' spent' : '') + '" data-act="' + o.act + ':' + i + '" data-i="' + i + '" aria-label="' + esc(o.n) + '">' +
-    (o.eco ? '<i class="ec ' + o.eco + '"></i>' : '') + (o.pic || svg(o.ic, 28, o.col)) + '</button>' : '<span class="hbS vuota"></span>';
+  const cella = (o, i) => o ? '<button class="hbS' + ((o.eco && e[o.eco] && !G.seq) || o.sp ? ' spent' : '') + '" data-act="' + o.act + ':' + i + '" data-i="' + i + '" aria-label="' + esc(o.n) + '">' +
+    (o.eco ? '<i class="ec ' + o.eco + '"></i>' : '') + (o.pic || svg(o.ic, 28, o.col)) + (o.q ? '<span class="q">' + esc(o.q) + '</span>' : '') + '</button>' : '<span class="hbS vuota"></span>';
   const griglia = '<div class="hbGrid">' + Array.from({ length: n }, (_, i) => cella(G.list[i], i)).join('') + '</div>';
   const adv = '<div class="hbAdv">' + [[1, 'V', 'Vantaggio'], [0, 'N', 'Normale'], [-1, 'S', 'Svantaggio']].map(([v, l, tt]) => '<button class="' + (G.adv === v ? 'on' : '') + '" data-act="adv:' + v + '" title="' + tt + ' (prossimo attacco)">' + l + '</button>').join('') + '</div>';
   const lato = '<div class="hbSide">' + adv + '<div class="hbRow"><button class="hbR' + (MV.on && MV.t && MV.t.id === t.id ? ' on' : '') + '" data-act="muovi" title="Muovi: le caselle che raggiunge e il percorso (puoi anche trascinarla come sempre)">' + svg('passi', 24) + '</button></div></div>' +
     '<button class="hbEnd" data-act="fine" title="Passa al prossimo nel giro dei turni">' + svg('clessidra', 26) + '<span>Fine turno</span></button>';
-  bar.innerHTML = '<div class="hbPortW">' + ritratto + '</div><div class="hbCore">' + risorse + '<div class="hbBar">' + griglia + '</div></div>' + lato;
+  bar.innerHTML = '<div class="hbPortW">' + ritratto + '</div><div class="hbCore">' + seqHTML() + risorse + '<div class="hbBar">' + griglia + '</div></div>' + lato;
 }
+// la riga del multiattacco in corso, sopra le risorse
+function seqHTML() {
+  const q = G.seq; if (!q || q.i >= q.passi.length) return '';
+  const p = q.passi[q.i];
+  const sc = p.scelte.map(j => '<button class="btn small' + (p.scelte.length === 1 ? ' pri' : '') + '" data-act="passo:' + j + '">' + esc(G.az[j].n) + '</button>').join(' ');
+  return '<div class="hbMenu hbSeq"><b>' + esc(q.n) + '</b> · ' + (q.attesa ? 'attacco ' + q.i + ' di ' + q.passi.length + ' in corso…' : 'attacco ' + (q.i + 1) + ' di ' + q.passi.length + ': ' + sc) +
+    ' <button class="btn small" data-act="salta">Salta</button> <button class="btn small" data-act="finemulti">Fine</button></div>';
+}
+
+/* ---------- azioni ---------- */
 function onAct(ev) {
   const b = ev.target.closest('[data-act]'); if (!b) return;
   const [k, a] = b.dataset.act.split(':'), t = chi(); if (!t) return;
@@ -88,23 +166,150 @@ function onAct(ev) {
   if (k === 'eco') { const e = eco(); e[a] = !e[a]; return draw(); }
   if (k === 'adv') { G.adv = Number(b.dataset.act.slice(4)) || 0; return draw(); }
   if (k === 'scheda') return hooks.openSheet && hooks.openSheet(t);
-  if (k === 'fine') { if (hooks.passaTurno) hooks.passaTurno(); return; }
+  if (k === 'fine') { chiudiTutto(); if (hooks.passaTurno) hooks.passaTurno(); return; }
   if (k === 'muovi') {
     if (MV.on) { fineMuovi(); return draw(); }
-    const m = findMon(t.mon);
-    avviaMuovi(t, metriDi(m) - eco().mv, mt => { eco().mv += mt; draw(); });
+    avviaMuovi(t, metriDi(findMon(t.mon)) - eco().mv, mt => { eco().mv += mt; draw(); });
     return draw();
   }
+  if (k === 'passo') return passo(t, Number(a));
+  if (k === 'salta') { if (G.seq) { G.seq.i++; G.seq.attesa = false; if (G.seq.i >= G.seq.passi.length) G.seq = null; } return draw(); }
+  if (k === 'finemulti') { G.seq = null; return draw(); }
   const o = G.list[Number(a)]; if (!o) return;
-  if (k === 'att') {
-    const adv = G.adv; G.adv = 0;
-    // l'azione si consuma quando l'attacco parte davvero (bersaglio scelto), non al clic
-    if (hooks.attacca) hooks.attacca(t.id, Object.assign({}, o.a, { adv }), true, () => { if (o.eco) { eco()[o.eco] = true; draw(); } });
-    return draw();
+  const az = G.az[o.i];
+  if (az && o.sp) return toast(az.n + ': ' + o.sp + ' (clic destro per renderla disponibile)', true);
+  if (k === 'att') return attacca(t, az, () => { if (az.eco) eco()[az.eco] = true; usata(t, az); draw(); });
+  if (k === 'multi') {
+    if (!az.passi) { eco().az = true; toast(az.n + ': ' + az.d.slice(0, 160)); return draw(); }
+    G.seq = { n: az.n, passi: az.passi, i: 0, attesa: false, eco: false }; draw();
+    const p = az.passi[0]; if (p.scelte.length === 1 && G.az[p.scelte[0]].tipo === 'att') passo(t, p.scelte[0]);
+    return;
   }
-  if (k === 'usa') { if (o.eco) eco()[o.eco] = true; toast(o.n + (o.d ? ': ' + String(o.d).slice(0, 160) + (String(o.d).length > 160 ? '…' : '') : '')); return draw(); }
+  if (k === 'ts') return avviaTs(t, az);
+  if (k === 'usa') { if (az.eco) eco()[az.eco] = true; usata(t, az); toast(az.n + ': ' + String(az.d).slice(0, 180) + (az.d.length > 180 ? '…' : '')); return draw(); }
 }
-// dettaglio passandoci sopra (lo stesso riquadro della barra dei giocatori)
+// clic destro: un'azione scarica (o finita per oggi) torna disponibile
+function onAlt(ev) {
+  const b = ev.target.closest && ev.target.closest('.hbS[data-i]'); if (!b) return;
+  const o = G.list[Number(b.dataset.i)], t = chi(); if (!o || !t || o.i === undefined) return;
+  ev.preventDefault();
+  if (o.sp || mst(t).g[o.n]) ripristina(t, G.az[o.i]);
+}
+// un attacco della creatura: bersaglio sulla mappa (portata e gittata controllate in attacchi.js)
+function attacca(t, az, partito) {
+  if (inAttesa().length) return toast('C\'è già un attacco in attesa: decidi prima quello', true);
+  const x = az.att, adv = G.adv; G.adv = 0;
+  avviaAttacco(t.id, { arma: x.arma, bon: x.bon, dmg: x.dmg, tipo: x.tipo, adv, mischia: x.mischia, portata: x.portata, distanza: x.distanza, gitt: x.gitt }, true, partito);
+  draw();
+}
+// un passo del multiattacco: l'azione scelta (attacco, o tiro salvezza come «usa Stritolare»)
+function passo(t, j) {
+  const q = G.seq, az = G.az[j]; if (!q || !az) return;
+  const avanti = () => {
+    if (!q.eco) { q.eco = true; eco().az = true; }
+    q.i++; q.attesa = q.i < q.passi.length; if (!q.attesa) G.seq = null; draw();
+  };
+  if (az.tipo === 'att') return attacca(t, az, avanti);
+  if (az.tipo === 'ts') return avviaTs(t, az, avanti);
+  usata(t, az); toast(az.n + ': ' + String(az.d).slice(0, 160)); avanti();
+}
+// finito un attacco della sequenza (deciso dal Master): parte da solo il prossimo, se è un attacco senza scelte
+on('attacchi', () => {
+  const q = G.seq; if (!q || !q.attesa || inAttesa().length) return;
+  q.attesa = false; draw();
+  const p = q.passi[q.i], t = chi();
+  if (t && p && p.scelte.length === 1 && G.az[p.scelte[0]].tipo === 'att') setTimeout(() => { if (G.seq === q && !q.attesa && !inAttesa().length) passo(t, p.scelte[0]); }, 400);
+});
+
+/* ---------- tiri salvezza ---------- */
+// si scelgono i bersagli sulla mappa (una creatura: basta un clic; più creature: clic per aggiungere/togliere, poi «Tira»)
+function avviaTs(t, az, fatto) {
+  chiudiTs();
+  G.ts = { da: t.id, az, fatto, sel: new Set(), prima: hooks.mira };
+  hooks.mira = id => { sceltoTs(id); return true; };
+  document.body.classList.add('mira');
+  let b = $('attMira');
+  if (!b) { b = document.createElement('div'); b.id = 'attMira'; document.body.appendChild(b); }
+  b.hidden = false;
+  bannerTs();
+}
+function bannerTs() {
+  const b = $('attMira'), q = G.ts; if (!b || !q) return;
+  const x = q.az.ts;
+  b.innerHTML = '<b></b>: ' + (x.una ? 'tocca il bersaglio' : 'tocca i bersagli (' + q.sel.size + ') <button class="btn small pri" data-ts="tira"' + (q.sel.size ? '' : ' disabled') + '>Tira i TS</button>') +
+    ' <span class="small">· ' + esc(x.area || '') + ' · Esc per annullare</span> <button class="cbIcon" data-ts="x" title="Annulla">✕</button>';
+  b.querySelector('b').textContent = q.az.n + ' (TS ' + x.abN + ' CD ' + x.cd + ')';
+  b.onclick = e => { const k = e.target.closest('[data-ts]'); if (!k) return; if (k.dataset.ts === 'x') chiudiTs(); else tiraTs(); };
+}
+function sceltoTs(id) {
+  const q = G.ts; if (!q) return;
+  if (id === q.da) return toast('Scegli i bersagli, non la creatura stessa');
+  if (q.sel.has(id)) q.sel.delete(id); else q.sel.add(id);
+  document.querySelectorAll('#tokens .token').forEach(el => el.classList.toggle('bersaglio', q.sel.has(el.dataset.id)));
+  if (q.az.ts.una) return tiraTs();
+  bannerTs();
+}
+function chiudiTs() {
+  const q = G.ts; if (!q) return;
+  hooks.mira = q.prima; G.ts = null;
+  document.body.classList.remove('mira');
+  document.querySelectorAll('#tokens .token.bersaglio').forEach(el => el.classList.remove('bersaglio'));
+  const b = $('attMira'); if (b) { b.hidden = true; b.onclick = null; }
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && G.ts) { e.stopPropagation(); chiudiTs(); } }, true);
+// bonus al TS di un bersaglio: creatura → bestiario; personaggio → la sua scheda
+async function bonusTs(b, ab) {
+  if (b.mon) { const m = findMon(b.mon); return m ? tsMostro(m, ab) : 0; }
+  try { const sn = await getDoc(sheetRef(b)); if (sn.exists()) return saveBonus(fill(sn.data()), ab); } catch (e) { /* niente */ }
+  return 0;
+}
+async function tiraTs() {
+  const q = G.ts; if (!q || !q.sel.size) return;
+  const t = S.tokens.find(x => x.id === q.da), az = q.az, x = az.ts, ids = [...q.sel], fatto = q.fatto;
+  chiudiTs();
+  if (!t) return;
+  if (az.eco && !fatto) eco()[az.eco] = true;
+  usata(t, az); if (fatto) fatto();
+  draw();
+  const righe = [];
+  for (const id of ids) {
+    const b = S.tokens.find(o => o.id === id); if (!b) continue;
+    const bon = await bonusTs(b, x.ab);
+    const r = await roll('1d20' + (bon ? (bon > 0 ? '+' : '') + bon : ''), (b.name || 'Creatura') + ': TS ' + x.abN, !!b.mon);
+    if (!r || r.total === undefined) continue;
+    righe.push({ id, nome: b.name || 'Creatura', tot: r.total, ok: r.total >= x.cd });
+  }
+  let danni = 0;
+  if (x.dmg) { const r = await roll(x.dmg, az.n + ': danni', false); danni = r && r.total !== undefined ? r.total : 0; }
+  G.carta = { az, x, righe, danni, da: t.id };
+  cartaTs();
+}
+// la carta del Master: chi supera e chi no (clic sulla riga per cambiarlo), i danni per ognuno, l'effetto da ricordare
+function cartaTs() {
+  let box = $('tsCarta');
+  if (!box) { box = document.createElement('div'); box.id = 'tsCarta'; document.body.appendChild(box); box.addEventListener('click', clicCarta); }
+  const c = G.carta; if (!c) { box.hidden = true; box.innerHTML = ''; return; }
+  box.hidden = false;
+  c.righe.forEach(r => {
+    const base = !c.x.dmg ? 0 : r.ok ? (c.x.meta ? Math.floor(c.danni / 2) : 0) : c.danni;
+    r.val = VALORE[difese(S.tokens.find(o => o.id === r.id), c.x.tipo).sug || 'uno'](base);
+  });
+  box.innerHTML = '<div class="attCarta"><div class="attT">' + svg('fuoco', 16, '#ff9a4a') + ' ' + esc(c.az.n) + ' · TS ' + esc(c.x.abN) + ' CD ' + c.x.cd + '</div>' +
+    (c.x.dmg ? '<div class="small muted">Danni ' + esc(c.x.dmg) + ' = <b>' + c.danni + '</b> ' + esc(c.x.tipo) + (c.x.meta ? ' · metà a chi supera' : ' · niente a chi supera') + '</div>' : '') +
+    '<table class="tsT">' + c.righe.map((r, i) => '<tr data-r="' + i + '" title="Clic per cambiare superato / fallito"><td>' + esc(r.nome) + '</td><td><b>' + r.tot + '</b></td><td class="' + (r.ok ? 'ok' : 'no') + '">' + (r.ok ? 'superato' : 'fallito') + '</td><td>' + (c.x.dmg ? '−' + r.val + ' PF' : '') + '</td></tr>').join('') + '</table>' +
+    (c.x.effetto && c.x.effetto.length > 2 ? '<div class="small muted">Se fallisce: ' + esc(c.x.effetto) + '</div>' : '') +
+    '<div class="attB">' + (c.x.dmg ? '<button class="btn small ok" data-c="applica">Applica i danni</button>' : '<button class="btn small ok" data-c="chiudi">Fatto</button>') + '<button class="cbIcon" data-c="x" title="Chiudi senza applicare">✕</button></div></div>';
+}
+function clicCarta(e) {
+  const c = G.carta; if (!c) return;
+  const r = e.target.closest('tr[data-r]'); if (r) { const x = c.righe[Number(r.dataset.r)]; x.ok = !x.ok; return cartaTs(); }
+  const k = e.target.closest('[data-c]'); if (!k) return;
+  if (k.dataset.c === 'applica') c.righe.forEach(x => { const b = S.tokens.find(o => o.id === x.id); if (b && x.val && typeof b.hp === 'number' && hooks.changeTok) hooks.changeTok(b.id, { hp: Math.max(0, b.hp - x.val) }); });
+  G.carta = null; cartaTs();
+}
+function chiudiTutto() { chiudiTs(); G.seq = null; }
+
+/* ---------- dettaglio passandoci sopra (lo stesso riquadro della barra dei giocatori) ---------- */
 function tipOn(ev) {
   const b = ev.target.closest && ev.target.closest('.hbS[data-i]'); if (!b) return;
   const o = G.list[Number(b.dataset.i)]; if (!o) return;
@@ -113,7 +318,8 @@ function tipOn(ev) {
   const ec = { az: '<i class="ec az"></i> Azione', bo: '<i class="ec bo"></i> Azione bonus', re: '<i class="ec re"></i> Reazione' }[o.eco] || '';
   tip.innerHTML = '<h5>' + esc(o.n) + '</h5>' + (ec ? '<div class="g">' + ec + '</div>' : '') +
     ((o.tip || []).length ? '<hr>' + o.tip.map(([x, v]) => '<div class="l"><span>' + esc(x) + '</span><b>' + esc(v) + '</b></div>').join('') : '') +
-    (o.d ? '<hr><div class="g" style="display:block">' + esc(String(o.d).slice(0, 300)) + '</div>' : '') + (o.g ? '<hr><div class="g">' + esc(o.g) + '</div>' : '');
+    (o.sp ? '<hr><div class="g">Non disponibile: ' + esc(o.sp) + ' · clic destro per ripristinarla</div>' : '') +
+    (o.d && (o.act === 'usa' || o.act === 'multi') ? '<hr><div class="g" style="display:block">' + esc(String(o.d).slice(0, 300)) + '</div>' : '') + (o.g ? '<hr><div class="g">' + esc(o.g) + '</div>' : '');
   const r = b.getBoundingClientRect(); tip.hidden = false;
   tip.style.left = Math.max(8, Math.min(innerWidth - 270, r.left + r.width / 2 - 130)) + 'px'; tip.style.bottom = (innerHeight - r.top + 10) + 'px';
 }

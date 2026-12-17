@@ -91,6 +91,16 @@ function armaSeconda(s, h) {
   const w = s.atk.find(x => low(x.n) === low(n)) || Object.assign(fromWeapon(wp), { n });
   return Object.assign({}, w, { addMod: false, dmg2: '' });
 }
+// portata e gittata di un'arma per il controllo del bersaglio (attacchi.js): solo per le armi che si conoscono (catalogo,
+// o proprietà scritte nella nota); gli attacchi scritti a mano senza proprietà non si controllano.
+// In Mischia: 1,5 m (3 m con «Portata»), e se è da lancio oltre la portata la si lancia con la sua gittata.
+function raggio(w, dist) {
+  const nota = String(w.note || '') + ' ' + String((weaponOf({ n: w.n, cat: w.cat }) || {}).prop || '');
+  const g = nota.match(/gittata ([\d,]+)\/([\d,]+)/i), gitt = g ? [parseFloat(g[1].replace(',', '.')), parseFloat(g[2].replace(',', '.'))] : null;
+  if (!eArma(w) && !/portata|gittata/i.test(nota)) return {};
+  if (dist) return { mischia: false, distanza: true, gitt };
+  return Object.assign({ mischia: true, portata: /\bportata\b/i.test(nota) ? 3 : 1.5 }, /lancio/i.test(nota) && gitt ? { distanza: true, gitt } : {});
+}
 const manoAttiva = h => (h.mano === 'rng' && h.rng >= 0) || h.mel < 0 ? 'rng' : 'mel';
 const eArma = w => !!(weaponOf({ n: w.n, cat: w.cat }) || (P.s && weaponOf(P.s.inv.items.find(x => low(x.n) === low(w.n)))));   // anche rinominata («Ascia arrugginita»)
 // armi a distanza (munizioni); quelle da lancio valgono per la mischia e, se non c'è altro, anche per la distanza
@@ -228,14 +238,15 @@ function rollKey(key) {
       toast('Non hai in mano ' + (w.n || 'quest\'arma') + ': mettila in Mischia o Distanza (in combattimento, nel tuo turno, costa l\'Azione)', true); return;
     }
     // in combattimento: si sceglie il bersaglio e l'attacco passa dal Master (attacchi.js); fuori, il tiro di sempre
-    if (t && hooks.attacca && hooks.attacca(t.id, { arma: String(w.n || 'Attacco').slice(0, 40), bon: R.atkBonus(s, w) - 2 * x, adv, dmg: R.dmgFormula(s, w), tipo: w.type || '' }, false, () => usaEco('az'))) return;   // l'Azione si consuma quando l'attacco parte
+    const dist = i === h.mel ? false : i === h.rng ? true : RANGED(w);
+    if (t && hooks.attacca && hooks.attacca(t.id, Object.assign({ arma: String(w.n || 'Attacco').slice(0, 40), bon: R.atkBonus(s, w) - 2 * x, adv, dmg: R.dmgFormula(s, w), tipo: w.type || '' }, raggio(w, dist)), false, () => usaEco('az'))) return;   // l'Azione si consuma quando l'attacco parte
     return roll(R.d20(R.atkBonus(s, w), adv, x), (w.n || 'Attacco') + ': colpire');
   }
   if (k === 'dmg') { const w = s.atk[a]; return w && roll(R.dmgFormula(s, w), (w.n || 'Attacco') + ': danni'); }
   if (k === 'off' || k === 'offd') {
     const w = armaSeconda(s, hud()); if (!w) return;
     if (k === 'offd') return roll(R.dmgFormula(s, w), w.n + ' (2ª mano): danni');
-    if (t && hooks.attacca && hooks.attacca(t.id, { arma: String(w.n).slice(0, 40), bon: R.atkBonus(s, w) - 2 * x, adv, dmg: R.dmgFormula(s, w), tipo: w.type || '' }, false, () => usaEco('bo'))) return;
+    if (t && hooks.attacca && hooks.attacca(t.id, Object.assign({ arma: String(w.n).slice(0, 40), bon: R.atkBonus(s, w) - 2 * x, adv, dmg: R.dmgFormula(s, w), tipo: w.type || '' }, raggio(w, false)), false, () => usaEco('bo'))) return;
     return roll(R.d20(R.atkBonus(s, w), adv, x), w.n + ' (2ª mano): colpire');
   }
   if (k === 'sv') return roll(R.d20(R.saveBonus(s, a), adv, x), 'TS ' + R.ABIL_NAME[a]);

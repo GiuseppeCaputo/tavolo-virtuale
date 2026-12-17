@@ -57,6 +57,46 @@ with sync_playwright() as p:
     A.keyboard.press('Escape'); A.wait_for_timeout(200)
     # la scheda completa
     A.click('#hudBarGm .hbS[aria-label^="Scheda"]'); A.wait_for_timeout(1000); assert A.is_visible('#mbWin')
+    A.keyboard.press('Escape'); A.wait_for_timeout(300)
+    mon=lambda m: A.evaluate("([t,m])=>import('/js/firebase.js').then(f=>f.updateDoc(f.doc(f.db,'tables',t,'tokenPriv','gob'),{mon:m}))",[tid,m])
+    att=lambda: A.evaluate("Object.entries(JSON.parse(localStorage.fakeDb)).filter(([k])=>k.includes('/attacchi/')).map(([k,v])=>v).sort((a,b)=>a.ts-b.ts)")
+    for _ in range(10):
+        if not att() or att()[-1]['stato']!='attesa': break
+        A.click('#attCarte [data-k=x]'); A.wait_for_timeout(600)
+    # portata: il pugnale del goblin (portata 1,5 m, lancio 6/18 m) sull'orco a 6 m: lo lancia, con svantaggio (Brakkar è accanto)
+    A.click('#hudBarGm .hbS[aria-label="Pugnale"]'); A.wait_for_timeout(300); A.evaluate("import('/js/gioco/stato.js').then(s=>s.hooks.mira('orco'))"); A.wait_for_timeout(1500)
+    a=att()[-1]; print('pugnale lanciato:',a.get('kind'),'adv',a.get('adv')); assert a['a']=='orco' and a.get('adv')==-1 and a.get('kind')=='arco'
+    A.click('#attCarte [data-k=x]'); A.wait_for_timeout(800)
+    # il troll: Squarciare (portata 3 m) e Multiattacco in sequenza (1/3 → 2/3 → 3/3)
+    mon('troll'); A.wait_for_timeout(1800)
+    nomi=A.evaluate("[...document.querySelectorAll('#hudBarGm .hbS[data-act]')].map(b=>b.getAttribute('aria-label'))"); print('azioni del troll:',nomi); assert 'Multiattacco' in nomi and 'Squarciare' in nomi
+    A.click('#hudBarGm .hbS[aria-label="Multiattacco"]'); A.wait_for_timeout(500)
+    assert A.evaluate("document.body.classList.contains('mira')"), 'parte da solo il primo Squarciare'
+    for k in range(3):
+        A.evaluate("import('/js/gioco/stato.js').then(s=>s.hooks.mira('pg'))"); A.wait_for_timeout(1500)
+        print('passo',k+1,':',A.inner_text('#hudBarGm .hbSeq') if A.locator('#hudBarGm .hbSeq').count() else 'finito')
+        A.click('#attCarte [data-k=no]'); A.wait_for_timeout(1600)
+        if k<2: assert A.evaluate("document.body.classList.contains('mira')"), 'il prossimo parte da solo'
+    sq=[x for x in att() if x['arma']=='Squarciare']; print('Squarciare lanciati:',len(sq)); assert len(sq)==3
+    assert A.locator('#hudBarGm .hbSeq').count()==0 and A.locator('#hudBarGm .hbE.used[data-act="eco:az"]').count()==1
+    # il mephit: Soffio di Fuoco (TS Destrezza CD 11, Ricarica 6) su Brakkar; dadi truccati a 1: fallisce
+    mon('magma-mephit'); A.wait_for_timeout(1800)
+    hp0=A.evaluate("import('/js/gioco/stato.js').then(s=>s.S.tokens.find(t=>t.id==='pg').hp)")
+    A.evaluate("window.__dado=1")
+    A.click('#hudBarGm .hbS[aria-label="Soffio di Fuoco"]'); A.wait_for_timeout(300)
+    print('banner:',A.inner_text('#attMira').replace('\n',' ')); A.evaluate("import('/js/gioco/stato.js').then(s=>s.hooks.mira('pg'))"); A.wait_for_timeout(300)
+    A.click('#attMira [data-ts=tira]'); A.wait_for_timeout(3500)
+    carta=A.inner_text('#tsCarta'); print('carta TS:',carta.replace('\n',' | ')); assert 'Brakkar' in carta and 'fallito' in carta
+    A.click('#tsCarta [data-c=applica]'); A.wait_for_timeout(1200); A.evaluate("window.__dado=0")
+    hp1=A.evaluate("import('/js/gioco/stato.js').then(s=>s.S.tokens.find(t=>t.id==='pg').hp)"); print('PF di Brakkar:',hp0,'→',hp1); assert hp1==hp0-2
+    assert 'spent' in A.get_attribute('#hudBarGm .hbS[aria-label="Soffio di Fuoco"]','class'), 'scarica'
+    A.click('#hudBarGm .hbS[aria-label="Soffio di Fuoco"]',button='right'); A.wait_for_timeout(500)
+    ms=A.evaluate("import('/js/gioco/stato.js').then(s=>s.S.tokens.find(t=>t.id==='gob').mst)"); print('stato ricariche:',ms); assert not (ms.get('s') or {}).get('Soffio di Fuoco'), 'clic destro: ricaricata'
+    # ricarica a inizio turno: scarico, il giro passa, torna al mephit con il d6 truccato a 6 → di nuovo disponibile
+    A.evaluate("t=>import('/js/firebase.js').then(f=>f.updateDoc(f.doc(f.db,'tables',t,'tokenPriv','gob'),{mst:{s:{'Soffio di Fuoco':1},g:{},k:''}}))",tid); A.wait_for_timeout(800)
+    gira=lambda turn,rnd: A.evaluate("([t,turn,r])=>Promise.all([import('/js/firebase.js'),import('/js/gioco/stato.js')]).then(([f,s])=>Promise.all(['combat','combatGm'].map(c=>f.updateDoc(f.doc(f.db,'tables',t,'scenes',s.S.scene,c,'main'),{turn,round:r}))))",[tid,turn,rnd])
+    gira('e1',1); A.wait_for_timeout(1000); A.evaluate("window.__dado=6"); gira('e2',2); A.wait_for_timeout(3500); A.evaluate("window.__dado=0")
+    ms=A.evaluate("import('/js/gioco/stato.js').then(s=>s.S.tokens.find(t=>t.id==='gob').mst)"); print('dopo la ricarica:',ms); assert not (ms.get('s') or {}).get('Soffio di Fuoco')
     # turno del giocatore: la barra del Master sparisce
     A.evaluate("t=>Promise.all([import('/js/firebase.js'),import('/js/gioco/stato.js')]).then(([f,s])=>Promise.all(['combat','combatGm'].map(c=>f.updateDoc(f.doc(f.db,'tables',t,'scenes',s.S.scene,c,'main'),{turn:'e1'}))))",tid)
     A.wait_for_timeout(1500); assert A.is_hidden('#hudBarGm')

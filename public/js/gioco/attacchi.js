@@ -9,7 +9,7 @@
 // Dati: tables/{t}/attacchi/{id} (li crea il server; il Master scrive solo stato, danni e cri).
 import { ic } from '../icone.js';
 import { db, doc, collection, onSnapshot, query, orderBy, limit, updateDoc, writeBatch, getDoc, chiama } from '../firebase.js';
-import { $, S, tid, isGm, toast, errMsg, esc, hooks } from './stato.js';
+import { $, S, tid, isGm, toast, errMsg, esc, hooks, emit } from './stato.js';
 import { v3 } from './modelli3d.js';
 import { attacco3D, mira3D, giraContro, SPADA_CUR } from './colpi3d.js';
 import { sheetRef, fill } from './scheda.js';
@@ -17,7 +17,7 @@ import { acValue } from './regole.js';
 import { findMon, loadBest } from './bestiario.js';
 import { combatOn, turnoDi } from './combattimento.js';
 import { armaDi } from './creature3d.js';
-import { nameHidden } from './pedine.js';
+import { nameHidden, isDown } from './pedine.js';
 import { fineMuovi } from './movimento.js';
 
 const A = { list: [], primo: true, giocati: new Set(), occupati: new Set(), mod: '', applica: {}, coda: Promise.resolve(), mira: null, fase: {}, ca: {}, girati: new Set() };
@@ -76,10 +76,50 @@ function fineMira() {
   document.querySelectorAll('#tokens .token.attaccante').forEach(x => x.classList.remove('attaccante'));
   mira3D(null);
 }
+/* ---------- portata e gittata ---------- */
+// distanza in metri tra due pedine, da bordo a bordo (caselle da 1,5 m, le diagonali contano una casella)
+export function distanza(a, b) {
+  const sa = a.size || 1, sb = b.size || 1;
+  const gx = Math.max(0, a.x - (b.x + sb), b.x - (a.x + sa)), gy = Math.max(0, a.y - (b.y + sb), b.y - (a.y + sa));
+  return (Math.max(gx, gy) + 1) * 1.5;
+}
+const giocatore = t => !!t.owner && (S.members || []).some(m => m.id === t.owner && m.role !== 'gm');
+// l'attacco arriva al bersaglio? info: { mischia, portata (m), distanza, gitt: [normale, lunga] } (senza: non si controlla)
+// → { ok, adv (-1 se svantaggio), perche, lancio (arma da mischia lanciata) }
+export function portata(info, da, bt) {
+  if (info.mischia === undefined && info.distanza === undefined && !info.gitt) return { ok: true, adv: 0 };
+  const d = distanza(da, bt), m = n => n.toLocaleString('it-IT') + ' m', por = info.portata || 1.5;
+  if (info.mischia && d <= por) return { ok: true, adv: 0 };
+  if (info.gitt || info.distanza) {
+    const [g1, g2] = info.gitt || [Infinity, Infinity];
+    if (d > g2) return { ok: false, perche: nome(bt.id) + ' è a ' + m(d) + ': fuori gittata (' + m(g2) + ')' };
+    const motivi = [];
+    if (d > g1) motivi.push('oltre ' + m(g1));
+    // un nemico a 1,5 m da chi tira (in piedi, visibile): svantaggio
+    const vicino = S.tokens.some(o => o.id !== da.id && !o.hidden && !isDown(o) && giocatore(o) !== giocatore(da) && distanza(o, da) <= 1.5);
+    if (vicino) motivi.push('un nemico a 1,5 m');
+    return { ok: true, adv: motivi.length ? -1 : 0, perche: motivi.join(', '), lancio: !!info.mischia };
+  }
+  return { ok: false, perche: nome(bt.id) + ' è a ' + m(d) + ': fuori portata (' + m(por) + ')' };
+}
 // clic su una pedina mentre si sceglie il bersaglio (pedine.js in 2D, vista3d.js in 3D)
 hooks.mira = id => {
   if (!A.mira) return false;
   if (id === A.mira.da) { toast('Scegli un bersaglio diverso da chi attacca'); return true; }
+  const da = tok(A.mira.da), bt = tok(id);
+  if (da && bt) {
+    const p = portata(A.mira.info, da, bt);
+    if (!p.ok) {
+      // il giocatore sceglie un altro bersaglio; il Master può forzare con un secondo clic sullo stesso
+      if (!isGm()) { toast(p.perche + ': scegli un altro bersaglio', true); return true; }
+      if (A.mira.forza !== id) { A.mira.forza = id; toast(p.perche + ' · clicca di nuovo per attaccare lo stesso', true); return true; }
+    } else if (p.adv < 0) {
+      const prima = A.mira.info.adv || 0, adv = prima > 0 ? 0 : -1;   // vantaggio e svantaggio si annullano
+      A.mira.info = Object.assign({}, A.mira.info, { adv });
+      toast('Svantaggio' + (prima > 0 ? ' (annulla il vantaggio)' : '') + ': ' + p.perche);
+    }
+    if (p.lancio && distanza(da, bt) > (A.mira.info.portata || 1.5)) A.mira.info = Object.assign({}, A.mira.info, { kind: 'arco' });   // la lancia
+  }
   const m = A.mira; fineMira();
   // subito una carta «tiro in corso…» (la vera arriva dal server poco dopo)
   A.invio = { da: m.da, a: id, arma: m.info.arma, ts: Date.now(), prima: new Set(A.list.map(a => a.id)) }; render();
@@ -99,13 +139,13 @@ export function startAttacchi() {
     // all'apertura del tavolo gli attacchi già decisi non si rivedono
     if (A.primo) { A.list.forEach(a => { if (a.stato !== 'attesa') A.giocati.add(a.id); }); A.primo = false; }
     A.list.forEach(a => { if (a.stato === 'attesa' && !A.girati.has(a.id)) { A.girati.add(a.id); delete A.ca[a.a]; giraContro(a.da, a.a); } });
-    render(); gioca(); pulisci();
+    render(); gioca(); pulisci(); emit('attacchi');
   }, () => {});
 }
 
 /* ---------- 3. carte del Master e attesa di chi ha attaccato ---------- */
 // un attacco alla volta: finché il Master non risponde, nessuno ne fa partire un altro (lo controlla anche il server)
-const inAttesa = () => A.list.filter(a => a.stato === 'attesa' && a.ts > Date.now() - 30 * 60 * 1000);
+export const inAttesa = () => A.list.filter(a => a.stato === 'attesa' && a.ts > Date.now() - 30 * 60 * 1000);
 // CA del bersaglio: quella della pedina (mostri) o della scheda del personaggio (il Master la può leggere)
 function caDi(t) {
   if (!t) return 0;
@@ -175,14 +215,14 @@ document.addEventListener('click', e => {
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.classList && e.target.classList.contains('attDan')) { const b = e.target.closest('.attCarta').querySelector('[data-k="modOk"]'); if (b) b.click(); } });
 
 // resistenze, immunità e vulnerabilità del bersaglio (scheda del bestiario) per quel tipo di danno
-function difese(t, tipo) {
+export function difese(t, tipo) {
   const m = t && t.mon ? findMon(t.mon) : null; if (!m) return { righe: [], sug: '' };
   const r = String(tipo || '').toLowerCase().slice(0, 6), has = v => !!r && String(v || '').toLowerCase().includes(r);
   const righe = [['Immune', m.imm], ['Resistente', m.res], ['Vulnerabile', m.vul]].filter(([, v]) => v).map(([n, v]) => [n, v, has(v)]);
   const sug = has(m.imm) ? 'zero' : has(m.res) ? 'mezzo' : has(m.vul) ? 'doppio' : 'uno';
   return { righe, sug };
 }
-const VALORE = { uno: n => n, mezzo: n => Math.floor(n / 2), doppio: n => n * 2, zero: () => 0 };
+export const VALORE = { uno: n => n, mezzo: n => Math.floor(n / 2), doppio: n => n * 2, zero: () => 0 };
 // seconda carta: i danni tirati, da confermare (resistenze, danni in più scritti a mano…); poi l'attacco va in scena
 function cartaDanni(a, f, mod) {
   const t = tok(a.a), d = difese(t, a.tipo), sug = d.sug || 'uno', n = f.tot;

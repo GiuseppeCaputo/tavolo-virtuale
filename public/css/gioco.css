@@ -1388,3 +1388,12 @@ body.menu3dScompare:has(#viewport.mode3d:not(.tbVis)) #cbStrip{top:22px}
   font:600 11px/1.3 Inter,sans-serif;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 #fpsBox b{font-size:15px;color:#3fb950}#fpsBox.mid b{color:#e3b341}#fpsBox.bad b{color:#e5534b}#fpsBox span{margin-left:4px}
 :is(#hudBar,#hudBarGm) .hbS.inMano{border-color:#d4a24c;box-shadow:inset 0 0 0 1px #d4a24c,0 0 8px #d4a24c55}
+/* barra del Master: multiattacco in corso, carta dei tiri salvezza, bersagli scelti */
+.hbSeq{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 4px 14px;padding:5px 10px;border-radius:8px;background:#1d1915f0;border:1px solid var(--hbG2);font-size:12px}
+#tsCarta{position:fixed;left:16px;bottom:30px;z-index:126;max-width:min(440px,calc(100vw - 32px))}
+#tsCarta[hidden]{display:none}
+.tsT{width:100%;border-collapse:collapse;margin:6px 0;font-size:13px}
+.tsT td{padding:3px 6px;border-top:1px solid var(--line)}.tsT tr{cursor:pointer}.tsT tr:hover{background:#d9ac5a14}
+.tsT td.ok{color:#3fb950}.tsT td.no{color:#e5534b}
+body.mira #tokens .token.bersaglio{filter:drop-shadow(0 0 7px #ff9a4a) drop-shadow(0 0 2px #ff9a4a)}
+body.hudGmOn #rollPops{bottom:150px}

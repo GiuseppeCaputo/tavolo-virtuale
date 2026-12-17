@@ -49,6 +49,9 @@ with sync_playwright() as p:
     # il tridente (da lancio) in Mischia è un attacco in mischia; il pugnale nella 2ª mano c'è, con l'azione bonus
     B.hover('#hudBar .hbS[aria-label="Tridente"]'); B.wait_for_timeout(200); tip=B.inner_text('#hbTip'); print('tridente:',tip.replace('\n',' | ')); assert 'in mischia' in tip and 'distanza' not in tip
     assert 'Pugnale (2ª mano)' in nomi
+    # portata e gittata: tridente (lancio 6/18) sull'orco a 6 m → lo lancia con svantaggio (il goblin è accanto); spadone a 6 m → no
+    pr=B.evaluate("import('/js/gioco/attacchi.js').then(a=>import('/js/gioco/stato.js').then(s=>{const T=id=>s.S.tokens.find(t=>t.id===id);return [a.portata({mischia:true,portata:1.5,distanza:true,gitt:[6,18]},T('pg'),T('orco')),a.portata({mischia:true,portata:1.5},T('pg'),T('orco')),a.portata({mischia:true,portata:1.5},T('pg'),T('gob')),a.portata({},T('pg'),T('orco'))]}))")
+    print('portata:',pr); assert pr[0]['ok'] and pr[0]['adv']==-1 and pr[0]['lancio'] and not pr[1]['ok'] and pr[2]['ok'] and pr[2]['adv']==0 and pr[3]['ok']
     B.hover('#hudBar .hbS[aria-label="Pugnale (2ª mano)"]'); B.wait_for_timeout(200); tip=B.inner_text('#hbTip'); print('pugnale:',tip.replace('\n',' | ')); assert 'bonus' in tip and '1d4' in tip and '1d4+' not in tip
     assert B.is_disabled('#hudBar [data-act=muovi]') and B.is_disabled('#hudBar [data-act=fine]'), 'fuori dal combattimento: niente Muovi né Fine turno'
     assert B.locator('#plancia [data-act^="roll:atk"]').count()==0, 'il pannello di destra non tira più'
