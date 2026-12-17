@@ -7,6 +7,7 @@
 //   multi «Il troll effettua tre attacchi con Squarciare.» / «… un attacco con Morso e due attacchi con Artiglio.» /
 //         «… effettua due attacchi, usando Graffio o Arco Lungo in qualsiasi combinazione.» → i passi, ognuno con
 //         le azioni tra cui scegliere
+//   salto «Il mezzo-drago salta fino a 9 m spendendo 3 m di movimento.» → distanza del salto e metri che costa
 //   altro tutto il resto (si legge e si segna l'azione)
 // Più, dal nome: «(Ricarica 5–6)» → si ricarica col d6 da 5 in su; «(3/Giorno)» → usi al giorno;
 // «(Si ricarica dopo un Riposo Breve o Lungo)» → una volta, poi al riposo.
@@ -49,6 +50,9 @@ export function analizza(e, sez) {
     return o;
   }
   if (/^Multiattacco/i.test(n)) { o.tipo = 'multi'; o.testo = d; return o; }
+  // «Balzo»: «salta fino a 9 m spendendo 3 m di movimento» → si sceglie dove atterra (salta sopra oggetti e creature)
+  const sa = d.match(/salta fino a ([\d,]+) m spendendo ([\d,]+) m di movimento/i);
+  if (sa) { o.tipo = 'salto'; o.salto = { m: metri(sa[1]), costo: metri(sa[2]) }; return o; }
   o.tipo = 'altro';
   return o;
 }

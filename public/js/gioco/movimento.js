@@ -24,11 +24,22 @@ function campo(t, passi) {
   const libera = (x, y) => !altri.some(o => sopra(o, x, y, sz));
   return { dist, prev, libera, ok, sz };
 }
+// il balzo: le caselle entro «passi» in linea retta senza muri in mezzo, dove si può stare (niente oggetti sotto)
+function campoSalto(t, passi) {
+  const sz = t.size || 1, altri = S.tokens.filter(o => o.id !== t.id && !o.hidden && !isDown(o)), dist = new Map();
+  const ok = (x, y) => !onProp(x, y, sz) && areaClear(x, y, sz);
+  for (let dx = -passi; dx <= passi; dx++) for (let dy = -passi; dy <= passi; dy++) {
+    const x = t.x + dx, y = t.y + dy;
+    if ((dx || dy) && ok(x, y) && !stepBlocked(t.x, t.y, x, y, sz)) dist.set(x + ',' + y, Math.max(Math.abs(dx), Math.abs(dy)));
+  }
+  return { dist, prev: new Map(), libera: (x, y) => !altri.some(o => sopra(o, x, y, sz)), ok, sz };
+}
 // percorso fino alla casella (caselle dal primo passo all'arrivo), o null se non ci arriva.
 // Di percorsi lunghi uguali (in passi) ce ne sono tanti: si sceglie quello più vicino alla linea dritta
 // dalla pedina all'arrivo (a pari merito: senza cambiare direzione), così non fa zig-zag strani.
 function percorso(x, y) {
   const f = MV.f, t = MV.t, k = x + ',' + y;
+  if (MV.salto) return f.dist.has(k) && f.libera(x, y) ? [[x, y]] : null;   // balzo: dritto all'arrivo
   if (!f.dist.has(k) || (x === t.x && y === t.y) || !f.libera(x, y)) return null;
   const lx = x - t.x, ly = y - t.y, L = Math.hypot(lx, ly) || 1;
   const scarto = (cx, cy) => Math.abs((cx - t.x) * ly - (cy - t.y) * lx) / L;   // distanza dalla linea dritta
@@ -85,9 +96,23 @@ export function tracciato(cells) {
 /* ---------- avvio e fine ---------- */
 // t: la pedina, metriRimasti: quanto può ancora muoversi, fatto(m): metri usati quando si sposta
 // opz.vola: volando (creature): passa sopra gli oggetti; opz.modo: la scritta del banner («volando»)
+// opz.salto { m, costo }: un balzo (creature): atterra dove vuole entro m metri in linea retta, sopra oggetti e creature
+// (non attraverso i muri); costa «costo» metri di movimento, che devono restare
 export function avviaMuovi(t, metriRimasti, fatto, opz) {
   fineMuovi();
-  MV.vola = !!(opz && opz.vola);
+  MV.vola = !!(opz && opz.vola); MV.salto = (opz && opz.salto) || null;
+  if (MV.salto) {
+    if (metriRimasti < MV.salto.costo) { toast('Per il balzo servono ' + metri(MV.salto.costo) + ' di movimento: ne restano ' + metri(Math.max(0, metriRimasti)), true); return false; }
+    MV.on = true; MV.t = t; MV.fatto = fatto; MV.f = campoSalto(t, Math.floor(MV.salto.m / 1.5 + 1e-6)); MV.cur = null;
+    document.body.classList.add('muovi');
+    let b = $('mvBanner');
+    if (!b) { b = document.createElement('div'); b.id = 'mvBanner'; document.body.appendChild(b); }
+    b.innerHTML = (opz.modo || 'Balzo') + ': scegli dove atterra · fino a <b>' + metri(MV.salto.m) + '</b> (costa ' + metri(MV.salto.costo) + ' di movimento) <span class="small">· Esc per annullare</span> <button class="cbIcon" title="Annulla">✕</button>';
+    b.querySelector('button').onclick = fineMuovi; b.hidden = false;
+    disegna2D();
+    if (hooks.muovi3D) hooks.muovi3D(MV);
+    return true;
+  }
   const passi = Math.floor(metriRimasti / 1.5 + 1e-6);
   if (passi < 1) { toast('Non ti restano metri di movimento in questo turno', true); return false; }
   MV.on = true; MV.t = t; MV.passi = passi; MV.fatto = fatto; MV.f = campo(t, passi); MV.cur = null;
@@ -102,7 +127,7 @@ export function avviaMuovi(t, metriRimasti, fatto, opz) {
 }
 export function fineMuovi() {
   if (!MV.on) return;
-  MV.on = false; MV.cur = null;
+  MV.on = false; MV.cur = null; MV.salto = null;
   document.body.classList.remove('muovi');
   const b = $('mvBanner'); if (b) b.hidden = true;
   const sv = $('arrows'); if (sv) sv.querySelectorAll('.muovi, .live').forEach(x => x.remove());
@@ -115,15 +140,15 @@ export function passaSopra(x, y) {
   if (MV.cur === key) return c;
   MV.cur = key;
   const sv = $('arrows'); if (sv) sv.querySelectorAll('.live').forEach(e => e.remove());
-  if (c && sv && !S.mode3d) pallini2D(sv, tracciato(c), MV.t.size || 1, c.length * 1.5);
+  if (c && sv && !S.mode3d) pallini2D(sv, tracciato(c), MV.t.size || 1, MV.salto ? MV.f.dist.get(x + ',' + y) * 1.5 : c.length * 1.5);
   return c;
 }
 // clic sulla casella: si va (true se ci va)
 export function scegli(x, y) {
   if (!MV.on) return false;
   const c = percorso(x, y);
-  if (!c) { toast(MV.f.dist.has(x + ',' + y) ? 'La casella è occupata' : 'Lì non ci arrivi con il movimento che ti resta', true); return false; }
-  const t = MV.t, via = angoli(c, [t.x, t.y]), m = c.length * 1.5, fatto = MV.fatto;
+  if (!c) { toast(MV.f.dist.has(x + ',' + y) ? 'La casella è occupata' : MV.salto ? 'Il balzo non arriva lì (o c\'è un muro in mezzo)' : 'Lì non ci arrivi con il movimento che ti resta', true); return false; }
+  const t = MV.t, via = MV.salto ? [] : angoli(c, [t.x, t.y]), m = MV.salto ? MV.salto.costo : c.length * 1.5, fatto = MV.fatto;
   fineMuovi();
   moveTo(t, x, y, true, via, true).then(() => { if (fatto) fatto(m); }).catch(er => toast(er.message || 'Spostamento non salvato, riprova', true));
   return true;

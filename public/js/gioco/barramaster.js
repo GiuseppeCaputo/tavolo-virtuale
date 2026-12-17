@@ -12,6 +12,7 @@
 //     «Applica» toglie i PF
 //   - Ricarica (5–6, 6): usata, si spegne; a inizio turno della creatura il d6 la riaccende; «si ricarica dopo un
 //     riposo» e «N/Giorno» contano gli usi. Clic destro su un'azione spenta: la riaccende (riposo, errore)
+//   - Balzo («salta fino a 9 m spendendo 3 m di movimento»): si sceglie dove atterra, sopra oggetti e creature
 //   - le altre azioni: si leggono e segnano l'azione
 // Stato delle ricariche e degli usi: campo «mst» della pedina (dati riservati, solo Master).
 // Compare solo al Master, nel turno di una creatura (dal combattimento suo, combatGm). Con un gruppo (più goblin nello
@@ -109,6 +110,9 @@ function icone(t) {
       out.push(Object.assign(base, { ic: /soffio|alito/i.test(a.n) ? 'fuoco' : 'magia', col: '#ff9a4a', act: 'ts',
         tip: [['Tiro salvezza', x.abN + ' CD ' + x.cd]].concat(x.dmg ? [['Danni', x.dmg + ' ' + x.tipo + (x.meta ? ' (metà se lo supera)' : '')]] : []).concat([['Bersagli', x.una ? 'una creatura' : 'più creature']]),
         g: LAB[a.sez] + ' · clic: scegli ' + (x.una ? 'il bersaglio' : 'i bersagli') + ', poi i tiri salvezza' }));
+    } else if (a.tipo === 'salto') {
+      out.push(Object.assign(base, { ic: 'passi', col: '#e8d48a', act: 'salto', tip: [['Salto', String(a.salto.m).replace('.', ',') + ' m'], ['Costa', String(a.salto.costo).replace('.', ',') + ' m di movimento']],
+        g: LAB[a.sez] + ' · clic: scegli dove atterra (sopra oggetti e creature)' }));
     } else if (a.tipo === 'multi') {
       out.push(Object.assign(base, { ic: 'combattimento', col: '#f0c060', act: 'multi', tip: a.passi ? [['Attacchi', a.passi.length]] : [],
         g: a.passi ? 'Azione · clic: gli attacchi uno dopo l\'altro' : 'Azione · da fare a mano (clic: segna l\'azione)' }));
@@ -195,6 +199,12 @@ function onAct(ev) {
     return;
   }
   if (k === 'ts') return avviaTs(t, az);
+  if (k === 'salto') {
+    if (MV.on) fineMuovi();
+    const md = modoDi(t, findMon(t.mon));
+    avviaMuovi(t, md.m - eco().mv, costo => { eco().mv += costo; if (az.eco) eco()[az.eco] = true; usata(t, az); draw(); }, { salto: az.salto, modo: az.n });
+    return draw();
+  }
   if (k === 'usa') { if (az.eco) eco()[az.eco] = true; usata(t, az); toast(az.n + ': ' + String(az.d).slice(0, 180) + (az.d.length > 180 ? '…' : '')); return draw(); }
 }
 // clic destro: un'azione scarica (o finita per oggi) torna disponibile
