@@ -1275,7 +1275,7 @@ body.pgPage{padding:0 12px 40px}
 .plCtxT{padding:4px 8px 2px;font-size:11px}
 
 /* ---------- attacchi con la conferma del Master (attacchi.js, colpi3d.js) ---------- */
-#attMira{position:fixed;left:50%;top:58px;transform:translateX(-50%);z-index:130;display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:10px;
+#attMira{position:fixed;left:calc(50% - 175px);top:58px;transform:translateX(-50%);z-index:130;display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:10px;
   background:var(--panel);border:1px solid var(--gold);color:var(--text);box-shadow:0 6px 22px #000a;font-size:14px}
 #attMira[hidden]{display:none}
 #attMira svg{width:16px;height:16px;color:var(--gold)}
@@ -1397,3 +1397,7 @@ body.menu3dScompare:has(#viewport.mode3d:not(.tbVis)) #cbStrip{top:22px}
 .tsT td.ok{color:#3fb950}.tsT td.no{color:#e5534b}
 body.mira #tokens .token.bersaglio{filter:drop-shadow(0 0 7px #ff9a4a) drop-shadow(0 0 2px #ff9a4a)}
 body.hudGmOn #rollPops{bottom:150px}
+/* riquadri in alto che non si sovrappongono: la mira sotto la fila dei turni; gli avvisi sotto la mira e Muovi */
+body.stripOn #attMira{top:140px}
+body.mira #toast,body.muovi #toast{top:200px}
+.hbModi{display:flex;gap:2px;margin-left:6px}.hbModi button{font:700 10px Inter,sans-serif;padding:2px 6px;border:1px solid var(--line);border-radius:4px;background:#16120ee6;color:var(--muted);cursor:pointer}.hbModi button.on{border-color:var(--hbG);color:var(--hbG)}

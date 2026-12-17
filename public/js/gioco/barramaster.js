@@ -23,7 +23,7 @@ import { loadBest, findMon } from './bestiario.js';
 import { avviaMuovi, fineMuovi, MV } from './movimento.js';
 import { isDown } from './pedine.js';
 import { itemPic } from './oggettiimg.js';
-import { azioniDi, tsMostro } from './azionimostri.js';
+import { azioniDi, tsMostro, velocita, MODI } from './azionimostri.js';
 import { avviaAttacco, inAttesa, difese, VALORE } from './attacchi.js';
 import { roll } from './dadi.js';
 import { sheetRef, fill } from './scheda.js';
@@ -31,7 +31,7 @@ import { saveBonus } from './regole.js';
 import { getDoc } from '../firebase.js';
 
 const svg = (n, sz = 18, col) => '<svg width="' + sz + '" height="' + sz + '" viewBox="0 0 512 512" aria-hidden="true"' + (col ? ' style="color:' + col + '"' : '') + '>' + (ICONE[n] || ICONE.oggetti) + '</svg>';
-const G = { eco: { key: '', az: false, bo: false, re: false, mv: 0 }, adv: 0, list: [], tok: '', mon: '', az: [], seq: null, ts: null, carta: null, ric: '' };
+const G = { modo: {}, eco: { key: '', az: false, bo: false, re: false, mv: 0 }, adv: 0, list: [], tok: '', mon: '', az: [], seq: null, ts: null, carta: null, ric: '' };
 let bar = null, tip = null;
 const LAB = { az: 'Azione', bo: 'Azione bonus', re: 'Reazione', le: 'Azione leggendaria' };
 
@@ -48,7 +48,13 @@ function eco() {
   if (G.eco.key !== k) G.eco = { key: k, az: false, bo: false, re: false, mv: 0 };
   return G.eco;
 }
-const metriDi = m => { const v = String((m && m.v) || '9').match(/(\d+(?:[.,]\d+)?)\s*m/); return v ? parseFloat(v[1].replace(',', '.')) : 9; };
+// come si muove adesso (creature con più velocità: a piedi, volando, nuotando…): scelto nella barra, di base la più veloce.
+// Cambiando modo i metri già fatti si tolgono dalla nuova velocità (regole)
+const modi = m => velocita(m);
+function modoDi(t, m) {
+  const v = modi(m), k = G.modo && G.modo[t.id];
+  return v.find(x => x.k === k) || v.reduce((a, b) => (b.m > a.m ? b : a), v[0]);
+}
 
 /* ---------- ricariche e usi (campo mst della pedina) ---------- */
 const mst = t => Object.assign({ s: {}, g: {}, k: '' }, t.mst || {});
@@ -130,14 +136,15 @@ function draw() {
   if (G.tok !== t.id || G.mon !== t.mon) { if (G.tok !== t.id) chiudiTutto(); G.tok = t.id; G.mon = t.mon; G.adv = 0; G.az = azioniDi(m); }
   ricariche(t);
   bar.hidden = false; document.body.classList.add('hudGmOn');
-  const e = eco(), vel = metriDi(m), resta = Math.max(0, vel - e.mv);
+  const e = eco(), md = modoDi(t, m), vel = md.m, resta = Math.max(0, vel - e.mv), tutti = modi(m);
   const cur = Number(t.hp) || 0, mx = Number(t.maxHp) || Number(m.pf) || 1, img = t.img || '';
   const ritratto = '<button class="hbPort" data-act="scheda" title="Scheda della creatura">' + (img ? '<img alt="" src="' + esc(img) + '">' : '<span>' + esc(((t.name || '?').match(/\b\w/g) || ['?']).slice(0, 2).join('').toUpperCase()) + '</span>') + '</button>' +
     '<span class="hbCa" title="Classe armatura">' + esc(String(t.ca || m.ca || '?').replace(/\s.*$/, '')) + '</span>' +
     '<div class="hbHp" title="Punti ferita"><b style="width:' + Math.max(0, Math.min(100, cur / mx * 100)) + '%"></b><span>' + cur + ' / ' + mx + '</span></div>';
   const pip = (k, lab) => '<button class="hbE' + (e[k] ? ' used' : '') + '" data-act="eco:' + k + '" title="' + lab + (e[k] ? ' (usata: clic per ridarla)' : '') + '"><i class="' + k + '"></i>' + lab + '</button>';
   const risorse = '<div class="hbRes"><b class="hbNome">' + esc(t.name || m.n) + '</b>' + pip('az', 'Azione') + pip('bo', 'Bonus') + pip('re', 'Reazione') +
-    '<span class="hbMv" title="Movimento rimasto in questo turno">' + svg('passi', 15) + '<u><b style="width:' + (vel ? resta / vel * 100 : 0) + '%"></b></u>' + resta.toLocaleString('it-IT') + ' m</span></div>';
+    '<span class="hbMv" title="Movimento rimasto in questo turno (' + esc(MODI[md.k] || md.k).toLowerCase() + ')">' + svg('passi', 15) + '<u><b style="width:' + (vel ? resta / vel * 100 : 0) + '%"></b></u>' + resta.toLocaleString('it-IT') + ' m</span>' +
+    (tutti.length > 1 ? '<span class="hbModi">' + tutti.map(x => '<button class="' + (x.k === md.k ? 'on' : '') + '" data-act="modo:' + x.k + '" title="' + esc(MODI[x.k] || x.k) + ': ' + String(x.m).replace('.', ',') + ' m' + (x.fl ? ' (fluttua)' : '') + '">' + esc((MODI[x.k] || x.k).replace(/^A piedi$/, 'Piedi').replace(/ndo$/, '')) + ' ' + String(x.m).replace('.', ',') + '</button>').join('') + '</span>' : '') + '</div>';
   G.list = icone(t);
   const n = Math.max(12, Math.ceil(G.list.length / 12) * 12);
   const cella = (o, i) => o ? '<button class="hbS' + ((o.eco && e[o.eco] && !G.seq) || o.sp ? ' spent' : '') + '" data-act="' + o.act + ':' + i + '" data-i="' + i + '" aria-label="' + esc(o.n) + '">' +
@@ -167,9 +174,11 @@ function onAct(ev) {
   if (k === 'adv') { G.adv = Number(b.dataset.act.slice(4)) || 0; return draw(); }
   if (k === 'scheda') return hooks.openSheet && hooks.openSheet(t);
   if (k === 'fine') { chiudiTutto(); if (hooks.passaTurno) hooks.passaTurno(); return; }
+  if (k === 'modo') { G.modo[t.id] = a; if (MV.on) fineMuovi(); return draw(); }
   if (k === 'muovi') {
     if (MV.on) { fineMuovi(); return draw(); }
-    avviaMuovi(t, metriDi(findMon(t.mon)) - eco().mv, mt => { eco().mv += mt; draw(); });
+    const md = modoDi(t, findMon(t.mon));
+    avviaMuovi(t, md.m - eco().mv, mt => { eco().mv += mt; draw(); }, { vola: md.k === 'volare', modo: MODI[md.k] });
     return draw();
   }
   if (k === 'passo') return passo(t, Number(a));

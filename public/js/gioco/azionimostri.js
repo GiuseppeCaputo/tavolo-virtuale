@@ -109,3 +109,17 @@ export function tsMostro(m, ab) {
   const v = (m.ab || [])[['for', 'des', 'cos', 'int', 'sag', 'car'].indexOf(ab)] || 10;
   return Math.floor((v - 10) / 2);
 }
+
+// le velocità di una creatura: «1,5 m, volare 18 m (fluttuare)» → [{ k: 'camminare', m: 1.5 }, { k: 'volare', m: 18, fl: true }]
+// (la prima senza nome è a piedi; poi volare, nuotare, scalare, scavare). Senza niente: 9 m a piedi.
+export const MODI = { camminare: 'A piedi', volare: 'Volando', nuotare: 'Nuotando', scalare: 'Scalando', scavare: 'Scavando' };
+export function velocita(m) {
+  const out = [], v = String((m && m.v) || '');
+  const re = /(?:(volare|nuotare|scalare|scavare)\s+)?(\d+(?:,\d+)?)\s*m(\s*\(fluttuare\))?/gi;
+  let r;
+  while ((r = re.exec(v))) {
+    const k = (r[1] || 'camminare').toLowerCase(), n = parseFloat(r[2].replace(',', '.'));
+    if (!out.some(o => o.k === k)) out.push(Object.assign({ k, m: n }, r[3] ? { fl: true } : {}));
+  }
+  return out.length ? out : [{ k: 'camminare', m: 9 }];
+}

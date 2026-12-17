@@ -70,6 +70,11 @@ with sync_playwright() as p:
     # il troll: Squarciare (portata 3 m) e Multiattacco in sequenza (1/3 → 2/3 → 3/3)
     mon('troll'); A.wait_for_timeout(1800)
     nomi=A.evaluate("[...document.querySelectorAll('#hudBarGm .hbS[data-act]')].map(b=>b.getAttribute('aria-label'))"); print('azioni del troll:',nomi); assert 'Multiattacco' in nomi and 'Squarciare' in nomi
+    # fuori portata (l'orco a 6 m, Squarciare 3 m): avviso sotto il riquadro della mira, senza sovrapporsi
+    A.click('#hudBarGm .hbS[aria-label="Squarciare"]'); A.wait_for_timeout(300); A.evaluate("import('/js/gioco/stato.js').then(s=>s.hooks.mira('orco'))"); A.wait_for_timeout(300)
+    rt=A.evaluate("['attMira','toast'].map(i=>{const r=document.getElementById(i).getBoundingClientRect();return [r.top,r.bottom]})"); print('mira / avviso:',rt, A.inner_text('#toast'))
+    assert 'fuori portata' in A.inner_text('#toast') and rt[1][0] >= rt[0][1]
+    A.keyboard.press('Escape'); A.wait_for_timeout(300)
     A.click('#hudBarGm .hbS[aria-label="Multiattacco"]'); A.wait_for_timeout(500)
     assert A.evaluate("document.body.classList.contains('mira')"), 'parte da solo il primo Squarciare'
     for k in range(3):
@@ -97,6 +102,12 @@ with sync_playwright() as p:
     gira=lambda turn,rnd: A.evaluate("([t,turn,r])=>Promise.all([import('/js/firebase.js'),import('/js/gioco/stato.js')]).then(([f,s])=>Promise.all(['combat','combatGm'].map(c=>f.updateDoc(f.doc(f.db,'tables',t,'scenes',s.S.scene,c,'main'),{turn,round:r}))))",[tid,turn,rnd])
     gira('e1',1); A.wait_for_timeout(1000); A.evaluate("window.__dado=6"); gira('e2',2); A.wait_for_timeout(3500); A.evaluate("window.__dado=0")
     ms=A.evaluate("import('/js/gioco/stato.js').then(s=>s.S.tokens.find(t=>t.id==='gob').mst)"); print('dopo la ricarica:',ms); assert not (ms.get('s') or {}).get('Soffio di Fuoco')
+    # il wraith: a piedi 1,5 m, volando 18 m → di base vola; si può scegliere
+    mon('wraith'); A.wait_for_timeout(1800)
+    modi=A.locator('#hudBarGm .hbModi button').all_inner_texts(); print('modi:',modi, A.inner_text('#hudBarGm .hbMv'))
+    assert len(modi)==2 and 'on' in A.get_attribute('#hudBarGm .hbModi [data-act="modo:volare"]','class') and '18 m' in A.inner_text('#hudBarGm .hbMv')
+    A.click('#hudBarGm [data-act=muovi]'); A.wait_for_timeout(400); print('muovi:',A.inner_text('#mvBanner')); assert 'volando' in A.inner_text('#mvBanner') and '18 m' in A.inner_text('#mvBanner')
+    A.click('#hudBarGm [data-act="modo:camminare"]'); A.wait_for_timeout(300); assert '1,5 m' in A.inner_text('#hudBarGm .hbMv') and A.is_hidden('#mvBanner')
     # turno del giocatore: la barra del Master sparisce
     A.evaluate("t=>Promise.all([import('/js/firebase.js'),import('/js/gioco/stato.js')]).then(([f,s])=>Promise.all(['combat','combatGm'].map(c=>f.updateDoc(f.doc(f.db,'tables',t,'scenes',s.S.scene,c,'main'),{turn:'e1'}))))",tid)
     A.wait_for_timeout(1500); assert A.is_hidden('#hudBarGm')

@@ -18,7 +18,7 @@ const sopra = (o, x, y, sz) => o.x < x + sz && x < o.x + (o.size || 1) && o.y < 
 function campo(t, passi) {
   const sz = t.size || 1, altri = S.tokens.filter(o => o.id !== t.id && !o.hidden && !isDown(o));
   const lato = giocatore(t), nemico = (x, y) => altri.some(o => giocatore(o) !== lato && sopra(o, x, y, sz));   // per una creatura i nemici sono i personaggi
-  const ok = (x, y) => !onProp(x, y, sz) && areaClear(x, y, sz) && !nemico(x, y);
+  const ok = (x, y) => (MV.vola || !onProp(x, y, sz)) && areaClear(x, y, sz) && !nemico(x, y);   // volando passa sopra gli oggetti (non i muri)
   const { dist, prev } = stepField(t.x, t.y, sz, passi, ok);
   // ci si può fermare solo dove non c'è nessuno (vivo)
   const libera = (x, y) => !altri.some(o => sopra(o, x, y, sz));
@@ -84,15 +84,17 @@ export function tracciato(cells) {
 
 /* ---------- avvio e fine ---------- */
 // t: la pedina, metriRimasti: quanto può ancora muoversi, fatto(m): metri usati quando si sposta
-export function avviaMuovi(t, metriRimasti, fatto) {
+// opz.vola: volando (creature): passa sopra gli oggetti; opz.modo: la scritta del banner («volando»)
+export function avviaMuovi(t, metriRimasti, fatto, opz) {
   fineMuovi();
+  MV.vola = !!(opz && opz.vola);
   const passi = Math.floor(metriRimasti / 1.5 + 1e-6);
   if (passi < 1) { toast('Non ti restano metri di movimento in questo turno', true); return false; }
   MV.on = true; MV.t = t; MV.passi = passi; MV.fatto = fatto; MV.f = campo(t, passi); MV.cur = null;
   document.body.classList.add('muovi');
   let b = $('mvBanner');
   if (!b) { b = document.createElement('div'); b.id = 'mvBanner'; document.body.appendChild(b); }
-  b.innerHTML = 'Muovi: scegli la casella · ti restano <b>' + metri(passi * 1.5) + '</b> <span class="small">· Esc per annullare</span> <button class="cbIcon" title="Annulla">✕</button>';
+  b.innerHTML = 'Muovi' + (opz && opz.modo ? ' ' + opz.modo.toLowerCase() : '') + ': scegli la casella · ti restano <b>' + metri(passi * 1.5) + '</b> <span class="small">· Esc per annullare</span> <button class="cbIcon" title="Annulla">✕</button>';
   b.querySelector('button').onclick = fineMuovi; b.hidden = false;
   disegna2D();
   if (hooks.muovi3D) hooks.muovi3D(MV);
