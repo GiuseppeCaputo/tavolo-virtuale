@@ -127,7 +127,7 @@ function linkMods(str, who, what) {
     n + ' <button class="rb" data-f="1d20' + dice(v) + '" data-l="' + esc(who) + ': ' + esc((what ? what + ' ' : '') + n.trim()) + '">' + v + '</button>');
 }
 // attacco di un'azione della scheda («Tiro per Colpire …: +5 … 7 (1d8 + 3) danni taglienti»): bonus, danni e tipo
-function attDi(e) {
+export function attDi(e) {
   const b = String(e.d || '').match(/Tiro per Colpire[^:]*: ([+−-]\d+)/); if (!b) return null;
   const d = String(e.d).match(/\d+ \((\d+d\d+(?: [+−-] \d+)?)\)/), t = String(e.d).match(/danni (\w+)/i);
   return { arma: String(e.n).replace(/\s*\(.*\)$/, '').slice(0, 40), bon: Number(dice(b[1])), dmg: d ? dice(d[1]) : '', tipo: t ? t[1] : '' };

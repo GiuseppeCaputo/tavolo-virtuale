@@ -30,6 +30,7 @@ import './righello.js';
 import './copertura.js';
 import './scheda.js';
 import './plancia.js';
+import './barramaster.js';
 import './annulla.js';
 import './selezione.js';
 import { startChat } from './chat.js';

@@ -341,6 +341,13 @@ function renderStrip(p, mine, show) {
 export const turnoKey = () => { const p = C.pub; return p && p.on ? p.round + '|' + (p.turn || '') : ''; };
 export const mioTurno = id => !!(C.pub && C.pub.started) && turnoDi(id);
 hooks.fineTurno = () => endTurn();
+hooks.passaTurno = () => step(1);                            // il Master passa al prossimo (barra del Master)
+// le pedine di chi ha il turno adesso (una creatura o un gruppo)
+// (per il Master dal combattimento suo, quello completo; per i giocatori da quello pubblicato)
+export const turnoToks = () => {
+  const p = isGm() ? C.gm : C.pub, e = p && (isGm() || p.on) && p.turn && (p.entries || []).find(x => x.id === p.turn);
+  return e ? (e.toks || []) : [];
+};
 hooks.turnoFinito = () => !!(C.pub && C.ended === endKey(C.pub));
 function render() {
   const gm = isGm(), g = C.gm, p = C.pub;

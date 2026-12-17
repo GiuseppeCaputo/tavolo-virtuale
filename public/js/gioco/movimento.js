@@ -17,7 +17,7 @@ const sopra = (o, x, y, sz) => o.x < x + sz && x < o.x + (o.size || 1) && o.y < 
 // il calcolo: dove arriva con quei metri (passando tra gli alleati, non tra i nemici)
 function campo(t, passi) {
   const sz = t.size || 1, altri = S.tokens.filter(o => o.id !== t.id && !o.hidden && !isDown(o));
-  const nemico = (x, y) => altri.some(o => !giocatore(o) && sopra(o, x, y, sz));
+  const lato = giocatore(t), nemico = (x, y) => altri.some(o => giocatore(o) !== lato && sopra(o, x, y, sz));   // per una creatura i nemici sono i personaggi
   const ok = (x, y) => !onProp(x, y, sz) && areaClear(x, y, sz) && !nemico(x, y);
   const { dist, prev } = stepField(t.x, t.y, sz, passi, ok);
   // ci si può fermare solo dove non c'è nessuno (vivo)
