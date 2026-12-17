@@ -146,8 +146,8 @@ export function itemCatalogHTML() {
     '<button class="btn small pri" data-iadd="' + esc(o.n) + '">Aggiungi</button></li>';
   return '<div class="shCat"><div class="shRowF"><input class="shICatQ" placeholder="Cerca un oggetto…" value="' + esc(f.q) + '">' +
     '<select class="shICatF">' + IFILTRI.map(([k, l]) => '<option value="' + k + '"' + (k === f.f ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></div>' +
-    '<p class="small muted">' + hits.length + (hits.length === 1 ? ' oggetto' : ' oggetti') + (hits.length > 60 ? ' · ne mostro 60, restringi la ricerca' : '') + '</p>' +
-    '<ul class="shCatList">' + hits.slice(0, 60).map(o => o.mag ? magRow(o) : row(o)).join('') + '</ul>' + (f.f === 'magici' && !MAG.list ? '<p class="small muted">' + (MAG.err ? 'Oggetti magici non disponibili: ' + esc(MAG.err) : 'Carico gli oggetti magici…') + '</p>' : '') + '<p class="shCatFonte small muted">' + esc(EQ.fonte) + '</p></div>';
+    '<p class="small muted">' + hits.length + (hits.length === 1 ? ' oggetto' : ' oggetti') + '</p>' +
+    '<ul class="shCatList">' + hits.map(o => o.mag ? magRow(o) : row(o)).join('') + '</ul>' + (f.f === 'magici' && !MAG.list ? '<p class="small muted">' + (MAG.err ? 'Oggetti magici non disponibili: ' + esc(MAG.err) : 'Carico gli oggetti magici…') + '</p>' : '') + '<p class="shCatFonte small muted">' + esc(EQ.fonte) + '</p></div>';
 }
 
 export function wireEquip(win) {

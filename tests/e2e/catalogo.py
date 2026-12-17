@@ -73,6 +73,11 @@ with sync_playwright() as p:
     nomi=B.evaluate("[...document.querySelectorAll('#shWin .shCatList b')].map(e=>e.textContent)"); print('palla di (chierico):',nomi); assert nomi==[], nomi
     assert B.evaluate("document.activeElement.classList.contains('shCatQ')"), 'fuoco perso sulla ricerca'
     B.select_option('#shWin .shCatCl',''); B.wait_for_timeout(300)
+    # senza ricerca la lista è intera (prima si fermava ai primi 40, alla «C»)
+    B.fill('#shWin .shCatQ',''); B.wait_for_timeout(300)
+    n=B.locator('#shWin .shCatList li').count(); tot=B.evaluate("fetch('/data/incantesimi_it.json').then(r=>r.json()).then(d=>d.incantesimi.length)"); print('catalogo intero:',n,'/',tot); assert n==tot and n>300, n
+    ult=B.evaluate("[...document.querySelectorAll('#shWin .shCatList b')].pop().textContent"); print('ultimo:',ult); assert ult[0] in 'TUVZ', ult
+    B.fill('#shWin .shCatQ','palla di'); B.wait_for_timeout(300)
     nomi=B.evaluate("[...document.querySelectorAll('#shWin .shCatList b')].map(e=>e.textContent)"); print('palla di (tutte):',nomi); assert 'Palla di fuoco' in nomi, nomi
     B.click('#shWin [data-catadd="Palla di fuoco"]'); B.wait_for_timeout(300)
     B.fill('#shWin .shCatQ','cura ferite'); B.select_option('#shWin .shCatLv','1'); B.wait_for_timeout(300)

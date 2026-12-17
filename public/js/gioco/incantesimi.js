@@ -121,7 +121,6 @@ const spellInfo = sp => [sp.sc ? (num(sp.lv) ? sp.sc + ' di ' + sp.lv + '° live
 const CAT = { list: null, fonte: '', err: '', loading: null };
 const CAT_KEYS = ['n', 'lv', 'sc', 't', 'r', 'comp', 'dur', 'kind', 'sab', 'f', 'up', 'heal', 'addMod', 'scale', 'conc', 'rit', 'd'];
 const CAT_CLASSES = ['bardo', 'chierico', 'druido', 'mago', 'paladino', 'ranger', 'stregone', 'warlock'];
-const CAT_MAX = 40;
 export function loadCatalog() {
   if (CAT.list || CAT.loading) return CAT.loading;
   CAT.loading = fetch('data/incantesimi_it.json').then(r => { if (!r.ok) throw new Error('incantesimi_it.json non trovato'); return r.json(); })
@@ -156,8 +155,8 @@ function catalogHTML() {
   return '<div class="shCat"><div class="shRowF"><input class="shCatQ" placeholder="Cerca nel catalogo…" value="' + esc(f.q) + '">' +
     '<select class="shCatCl"><option value="">Tutte le classi</option>' + CAT_CLASSES.map(k => '<option value="' + k + '"' + (k === f.cl ? ' selected' : '') + '>' + k[0].toUpperCase() + k.slice(1) + '</option>').join('') + '</select>' +
     '<select class="shCatLv"><option value="">Tutti i livelli</option>' + SLV.map((l, j) => '<option value="' + j + '"' + (String(j) === String(f.lv) ? ' selected' : '') + '>' + (j ? 'Livello ' + l : 'Trucchetti') + '</option>').join('') + '</select></div>' +
-    '<p class="small muted">' + hits.length + (hits.length === 1 ? ' incantesimo' : ' incantesimi') + (hits.length > CAT_MAX ? ' · ne mostro ' + CAT_MAX + ', restringi la ricerca' : '') + '</p>' +
-    '<ul class="shCatList">' + hits.slice(0, CAT_MAX).map(row).join('') + '</ul>' +
+    '<p class="small muted">' + hits.length + (hits.length === 1 ? ' incantesimo' : ' incantesimi') + '</p>' +
+    '<ul class="shCatList">' + hits.map(row).join('') + '</ul>' +
     '<p class="shCatFonte small muted">' + esc(CAT.fonte) + '</p></div>';
 }
 export function wireCatalog(win) {
