@@ -150,7 +150,9 @@ function draw() {
     (tutti.length > 1 ? '<span class="hbModi">' + tutti.map(x => '<button class="' + (x.k === md.k ? 'on' : '') + '" data-act="modo:' + x.k + '" title="' + esc(MODI[x.k] || x.k) + ': ' + String(x.m).replace('.', ',') + ' m' + (x.fl ? ' (fluttua)' : '') + '">' + esc((MODI[x.k] || x.k).replace(/^A piedi$/, 'Piedi').replace(/ndo$/, '')) + ' ' + String(x.m).replace('.', ',') + '</button>').join('') + '</span>' : '') + '</div>';
   G.list = icone(t);
   const n = Math.max(12, Math.ceil(G.list.length / 12) * 12);
-  const cella = (o, i) => o ? '<button class="hbS' + ((o.eco && e[o.eco] && !G.seq) || o.sp ? ' spent' : '') + '" data-act="' + o.act + ':' + i + '" data-i="' + i + '" aria-label="' + esc(o.n) + '">' +
+  // il Master non è mai bloccato: Azione / Bonus / Reazione sono solo un promemoria (l'icona resta accesa); un'azione
+  // scarica o finita per oggi ha solo un segno, e si può usare lo stesso
+  const cella = (o, i) => o ? '<button class="hbS' + (o.sp ? ' scarica' : '') + '" data-act="' + o.act + ':' + i + '" data-i="' + i + '" aria-label="' + esc(o.n) + '">' +
     (o.eco ? '<i class="ec ' + o.eco + '"></i>' : '') + (o.pic || svg(o.ic, 28, o.col)) + (o.q ? '<span class="q">' + esc(o.q) + '</span>' : '') + '</button>' : '<span class="hbS vuota"></span>';
   const griglia = '<div class="hbGrid">' + Array.from({ length: n }, (_, i) => cella(G.list[i], i)).join('') + '</div>';
   const adv = '<div class="hbAdv">' + [[1, 'V', 'Vantaggio'], [0, 'N', 'Normale'], [-1, 'S', 'Svantaggio']].map(([v, l, tt]) => '<button class="' + (G.adv === v ? 'on' : '') + '" data-act="adv:' + v + '" title="' + tt + ' (prossimo attacco)">' + l + '</button>').join('') + '</div>';
@@ -181,7 +183,9 @@ function onAct(ev) {
   if (k === 'muovi') {
     if (MV.on) { fineMuovi(); return draw(); }
     const md = modoDi(t, findMon(t.mon));
-    avviaMuovi(t, md.m - eco().mv, mt => { eco().mv += mt; draw(); }, { vola: md.k === 'volare', modo: MODI[md.k] });
+    let resta = md.m - eco().mv;
+    if (resta < 1.5) { resta = md.m; toast('Il movimento del turno è finito: la muovi lo stesso (' + String(md.m).replace('.', ',') + ' m)'); }
+    avviaMuovi(t, resta, mt => { eco().mv += mt; draw(); }, { vola: md.k === 'volare', modo: MODI[md.k] });
     return draw();
   }
   if (k === 'passo') return passo(t, Number(a));
@@ -189,7 +193,7 @@ function onAct(ev) {
   if (k === 'finemulti') { G.seq = null; return draw(); }
   const o = G.list[Number(a)]; if (!o) return;
   const az = G.az[o.i];
-  if (az && o.sp) return toast(az.n + ': ' + o.sp + ' (clic destro per renderla disponibile)', true);
+  if (az && o.sp) toast(az.n + ': ' + o.sp + ' · la usi lo stesso');
   if (k === 'att') return attacca(t, az, () => { if (az.eco) eco()[az.eco] = true; usata(t, az); draw(); });
   if (k === 'multi') {
     if (!az.passi) { eco().az = true; toast(az.n + ': ' + az.d.slice(0, 160)); return draw(); }
@@ -201,7 +205,8 @@ function onAct(ev) {
   if (k === 'salto') {
     if (MV.on) fineMuovi();
     const md = modoDi(t, findMon(t.mon));
-    avviaMuovi(t, md.m - eco().mv, costo => { eco().mv += costo; if (az.eco) eco()[az.eco] = true; usata(t, az); draw(); }, { salto: az.salto, modo: az.n });
+    // il Master non è bloccato: se i metri non bastano il balzo si fa lo stesso
+    avviaMuovi(t, Math.max(md.m - eco().mv, az.salto.costo), costo => { eco().mv += costo; if (az.eco) eco()[az.eco] = true; usata(t, az); draw(); }, { salto: az.salto, modo: az.n });
     return draw();
   }
   if (k === 'usa') { if (az.eco) eco()[az.eco] = true; usata(t, az); toast(az.n + ': ' + String(az.d).slice(0, 180) + (az.d.length > 180 ? '…' : '')); return draw(); }
@@ -261,11 +266,22 @@ function evidenzia() {
 }
 function bannerTs() {
   const b = $('attMira'), q = G.ts; if (!b || !q) return;
-  const x = q.az.ts, nomi = [...q.sel].map(id => (S.tokens.find(o => o.id === id) || {}).name || '?');
-  b.innerHTML = '<b></b>: ' + (x.una ? 'tocca il bersaglio' : 'bersagli (' + q.sel.size + ')' + (nomi.length ? ': <span class="small">' + esc(nomi.join(', ')) + '</span>' : '') + ' · tocca una pedina per aggiungerla o toglierla <button class="btn small pri" data-ts="tira"' + (q.sel.size ? '' : ' disabled') + '>Tira i TS</button>') +
-    ' <span class="small">· ' + esc(x.area || '') + ' · Esc per annullare</span> <button class="cbIcon" data-ts="x" title="Annulla">✕</button>';
-  b.querySelector('b').textContent = q.az.n + ' (TS ' + x.abN + ' CD ' + x.cd + ')';
-  b.onclick = e => { const k = e.target.closest('[data-ts]'); if (!k) return; if (k.dataset.ts === 'x') chiudiTs(); else tiraTs(); };
+  const x = q.az.ts, nomi = [...q.sel].map(id => [id, (S.tokens.find(o => o.id === id) || {}).name || '?']);
+  const fig = x.forma ? ({ cono: 'Cono di ', linea: 'Linea di ', sfera: 'Sfera, raggio ', cilindro: 'Cilindro, raggio ', cubo: 'Cubo di ', emanazione: 'Emanazione di ' }[x.forma.shape] || '') +
+    String(x.forma.size).replace('.', ',') + ' m' + (x.forma.shape === 'linea' ? ' × ' + String(x.forma.w || 1.5).replace('.', ',') + ' m' : '') : (x.una ? 'una creatura' : 'più creature');
+  b.classList.add('tsBox');
+  b.innerHTML = '<div class="tsH"><b class="tsN"></b><span class="tsCd">TS ' + esc(x.abN) + ' · CD ' + x.cd + '</span><span class="small muted">' + esc(fig) + '</span><button class="cbIcon" data-ts="x" title="Annulla (Esc)">✕</button></div>' +
+    (x.una ? '<div class="small">Tocca la creatura da colpire.</div>'
+      : '<div class="tsChips">' + (nomi.length ? nomi.map(([id, n]) => '<button class="tsChip" data-ts="via:' + esc(id) + '" title="Togli">' + esc(n) + ' <span>✕</span></button>').join('') : '<span class="small muted">Nessun bersaglio: tocca le pedine sulla mappa</span>') + '</div>' +
+        '<div class="tsF"><span class="small muted">Tocca una pedina per aggiungerla o toglierla</span><button class="btn small pri" data-ts="tira"' + (q.sel.size ? '' : ' disabled') + '>Tira i TS (' + q.sel.size + ')</button></div>');
+  b.querySelector('.tsN').textContent = q.az.n;
+  b.onclick = e => {
+    const k = e.target.closest('[data-ts]'); if (!k) return;
+    const v = k.dataset.ts;
+    if (v === 'x') return chiudiTs();
+    if (v.startsWith('via:')) { q.sel.delete(v.slice(4)); evidenzia(); return bannerTs(); }
+    tiraTs();
+  };
 }
 function sceltoTs(id) {
   const q = G.ts; if (!q) return;
@@ -281,7 +297,7 @@ function chiudiTs() {
   document.body.classList.remove('mira');
   document.querySelectorAll('#tokens .token.bersaglio').forEach(el => el.classList.remove('bersaglio'));
   if (hooks.areaMarks3d) hooks.areaMarks3d(new Map());
-  const b = $('attMira'); if (b) { b.hidden = true; b.onclick = null; }
+  const b = $('attMira'); if (b) { b.hidden = true; b.onclick = null; b.classList.remove('tsBox'); }
 }
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && G.ts) { e.stopPropagation(); chiudiTs(); } }, true);
 // bonus al TS di una creatura del bestiario (i personaggi tirano da soli)
@@ -346,7 +362,7 @@ function tipOn(ev) {
   const ec = { az: '<i class="ec az"></i> Azione', bo: '<i class="ec bo"></i> Azione bonus', re: '<i class="ec re"></i> Reazione' }[o.eco] || '';
   tip.innerHTML = '<h5>' + esc(o.n) + '</h5>' + (ec ? '<div class="g">' + ec + '</div>' : '') +
     ((o.tip || []).length ? '<hr>' + o.tip.map(([x, v]) => '<div class="l"><span>' + esc(x) + '</span><b>' + esc(v) + '</b></div>').join('') : '') +
-    (o.sp ? '<hr><div class="g">Non disponibile: ' + esc(o.sp) + ' · clic destro per ripristinarla</div>' : '') +
+    (o.sp ? '<hr><div class="g">Scarica: ' + esc(o.sp) + ' · puoi usarla lo stesso · clic destro: di nuovo carica</div>' : '') +
     (o.d && (o.act === 'usa' || o.act === 'multi') ? '<hr><div class="g" style="display:block">' + esc(String(o.d).slice(0, 300)) + '</div>' : '') + (o.g ? '<hr><div class="g">' + esc(o.g) + '</div>' : '');
   const r = b.getBoundingClientRect(); tip.hidden = false;
   tip.style.left = Math.max(8, Math.min(innerWidth - 270, r.left + r.width / 2 - 130)) + 'px'; tip.style.bottom = (innerHeight - r.top + 10) + 'px';

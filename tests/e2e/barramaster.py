@@ -97,13 +97,15 @@ with sync_playwright() as p:
     if os.environ.get('FOTO'): A.screenshot(path='/tmp/cono2d.png')
     A.mouse.click(xy[0],xy[1]); A.wait_for_timeout(600)
     bt=' '.join(A.text_content('#attMira').split()); print('bersagli:',bt); assert 'Brakkar' in bt
+    if os.environ.get('FOTO'): A.screenshot(path='/tmp/tsbox.png')
+    assert A.locator('#attMira .tsChip').count()==1 and 'Tira i TS (1)' in A.inner_text('#attMira')
     assert A.evaluate("!!document.querySelector('#tokens .token[data-id=pg].bersaglio')"), 'Brakkar evidenziato'
     A.click('#attMira [data-ts=tira]'); A.wait_for_timeout(2500)
     carta=A.inner_text('#tsCarta'); print('carta TS:',carta.replace('\n',' | ')); assert 'tira il giocatore' in carta and A.is_disabled('#tsCarta [data-c=applica]')
     A.click('#tsCarta [data-pg="0:0"]'); A.wait_for_timeout(300); assert 'fallito' in A.inner_text('#tsCarta')
     A.click('#tsCarta [data-c=applica]'); A.wait_for_timeout(1200); A.evaluate("window.__dado=0")
     hp1=A.evaluate("import('/js/gioco/stato.js').then(s=>s.S.tokens.find(t=>t.id==='pg').hp)"); print('PF di Brakkar:',hp0,'→',hp1); assert hp1==hp0-2
-    assert 'spent' in A.get_attribute('#hudBarGm .hbS[aria-label="Soffio di Fuoco"]','class'), 'scarica'
+    assert 'scarica' in A.get_attribute('#hudBarGm .hbS[aria-label="Soffio di Fuoco"]','class'), 'scarica (ma cliccabile)'
     A.click('#hudBarGm .hbS[aria-label="Soffio di Fuoco"]',button='right'); A.wait_for_timeout(500)
     ms=A.evaluate("import('/js/gioco/stato.js').then(s=>s.S.tokens.find(t=>t.id==='gob').mst)"); print('stato ricariche:',ms); assert not (ms.get('s') or {}).get('Soffio di Fuoco'), 'clic destro: ricaricata'
     # in 3D: il cono segue il mouse sul pavimento

@@ -25,6 +25,7 @@ export function avviaArea(t, f, tipo, nomeAz, fatto) {
   let b = $('attMira');
   if (!b) { b = document.createElement('div'); b.id = 'attMira'; document.body.appendChild(b); }
   b.hidden = false;
+  b.classList.remove('tsBox');
   b.innerHTML = '<b></b>: ' + (f.shape === 'emanazione' ? 'clic per confermare' : 'punta con il mouse, clic per confermare') + ' <span class="small">· Esc per annullare</span> <button class="cbIcon" title="Annulla">✕</button>';
   b.querySelector('b').textContent = nomeAz;
   b.querySelector('button').onclick = fineArea;

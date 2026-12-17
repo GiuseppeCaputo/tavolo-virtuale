@@ -60,6 +60,7 @@ export function avviaAttacco(da, info, forza, partito) {
   chiama('attacca', { warm: true }).catch(() => {});   // sveglia il server mentre si sceglie il bersaglio
   let b = $('attMira');
   if (!b) { b = document.createElement('div'); b.id = 'attMira'; document.body.appendChild(b); }
+  b.classList.remove('tsBox');
   b.innerHTML = ic('armi') + ' <b></b>: tocca il bersaglio <span class="small">· Esc per annullare</span> <button class="cbIcon" title="Annulla">✕</button>';
   b.querySelector('b').textContent = info.arma || 'Attacco';
   b.querySelector('button').onclick = fineMira;

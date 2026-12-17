@@ -1402,3 +1402,12 @@ body.stripOn #attMira{top:140px}
 body.mira #toast,body.muovi #toast{top:200px}
 .hbModi{display:flex;gap:2px;margin-left:6px}.hbModi button{font:700 10px Inter,sans-serif;padding:2px 6px;border:1px solid var(--line);border-radius:4px;background:#16120ee6;color:var(--muted);cursor:pointer}.hbModi button.on{border-color:var(--hbG);color:var(--hbG)}
 body.miraArea #viewport,body.miraArea #c3d{cursor:crosshair}
+/* riquadro dei bersagli di un'azione con tiro salvezza (barramaster.js): una piccola scheda ordinata */
+#attMira.tsBox{flex-direction:column;align-items:stretch;gap:8px;width:min(460px,calc(100vw - 32px));padding:10px 12px}
+.tsH{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.tsH .tsN{font-size:15px}.tsH .cbIcon{margin-left:auto;align-self:center}
+.tsCd{padding:1px 7px;border-radius:6px;background:#d9ac5a22;color:var(--gold);font-weight:700;font-size:12px}
+.tsChips{display:flex;flex-wrap:wrap;gap:5px;min-height:26px;align-items:center}
+.tsChip{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:14px;border:1px solid #ff9a4a;background:#ff9a4a1f;color:var(--text);font:600 12px Inter,sans-serif;cursor:pointer}
+.tsChip span{opacity:.6;font-size:10px}.tsChip:hover span{opacity:1}
+.tsF{display:flex;align-items:center;gap:10px;justify-content:space-between}
+#hudBarGm .hbS.scarica{opacity:.55}#hudBarGm .hbS.scarica::after{content:'';position:absolute;right:3px;top:3px;width:7px;height:7px;border-radius:50%;background:#e5534b;box-shadow:0 0 0 1px #000}
