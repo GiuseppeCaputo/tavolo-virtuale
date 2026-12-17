@@ -1411,3 +1411,4 @@ body.miraArea #viewport,body.miraArea #c3d{cursor:crosshair}
 .tsChip span{opacity:.6;font-size:10px}.tsChip:hover span{opacity:1}
 .tsF{display:flex;align-items:center;gap:10px;justify-content:space-between}
 #hudBarGm .hbS.scarica{opacity:.55}#hudBarGm .hbS.scarica::after{content:'';position:absolute;right:3px;top:3px;width:7px;height:7px;border-radius:50%;background:#e5534b;box-shadow:0 0 0 1px #000}
+.tsChip.fuori{opacity:.45;text-decoration:line-through;border-style:dashed}

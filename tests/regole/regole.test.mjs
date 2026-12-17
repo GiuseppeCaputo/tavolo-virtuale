@@ -482,6 +482,13 @@ test('Compendio: oggetti del Master e oggetti in consegna ai giocatori', async (
   await assertFails(setDoc(doc(db('p1'), T + '/doni/x3'), Object.assign({}, dalp1, { kind: 'id' })));
   await assertFails(setDoc(doc(db('p1'), T + '/doni/x4'), Object.assign({}, dalp1, { by: 'p2' })));
   await assertFails(setDoc(doc(db('p1'), T + '/doni/x5'), Object.assign({}, dalp1, { extra: 1 })));
+  // incantesimo ad area di un giocatore: lo propone lui, il Master decide
+  const area = { by: 'p1', da: 'elfa', nome: 'Palla di fuoco', ab: 'des', abN: 'Destrezza', cd: 15, dmg: '8d6', tipo: 'fuoco', meta: true, bersagli: ['g1', 'g2'], stato: 'attesa', ts: 1 };
+  await assertSucceeds(setDoc(doc(db('p1'), T + '/aree/a1'), area));
+  await assertFails(setDoc(doc(db('p1'), T + '/aree/a2'), Object.assign({}, area, { by: 'p2' })));
+  await assertFails(setDoc(doc(db('p1'), T + '/aree/a3'), Object.assign({}, area, { stato: 'fatto' })));
+  await assertFails(updateDoc(doc(db('p1'), T + '/aree/a1'), { stato: 'fatto' }));
+  await assertSucceeds(updateDoc(doc(db('gm'), T + '/aree/a1'), { stato: 'fatto' }));
   await assertFails(setDoc(doc(db('gm'), T + '/doni/g1'), Object.assign({}, dono, { by: 'p1' })));   // a nome suo
   await assertSucceeds(setDoc(doc(db('gm'), T + '/doni/g1'), dono));
   await assertSucceeds(getDocs(query(collection(db('p1'), T + '/doni'), where('to', '==', 'p1'))));

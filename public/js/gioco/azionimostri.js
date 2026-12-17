@@ -142,3 +142,21 @@ export function velocita(m) {
   }
   return out.length ? out : [{ k: 'camminare', m: 9 }];
 }
+
+// la figura di un incantesimo del catalogo (data/incantesimi_it.json), dalla descrizione: «sfera del raggio di 6 metri
+// centrata su un punto», «cono di 4,5 metri», «linea larga 1,5 metri e lunga 18 metri», «cubo di 6 metri», «cilindro del
+// raggio di 1,5 metri», «emanazione di 9 metri» → come forma() (gitt: la gittata dell'incantesimo per sfera e cilindro)
+export function formaIncantesimo(sp) {
+  const d = String((sp && sp.d) || '').toLowerCase(), n = re => { const m = d.match(re); return m ? metri(m[1]) : 0; };
+  const g = String((sp && sp.r) || '').match(/([\d,]+)\s*m\b/), gitt = g ? metri(g[1]) : 0;
+  const M = '([\\d,]+) metri';
+  let r;
+  if ((r = n(new RegExp('cono (?:di |lungo )?' + M)))) return { shape: 'cono', size: r };
+  if (/\blinea\b/.test(d) && (r = n(new RegExp('lunga ' + M)))) return { shape: 'linea', size: r, w: n(new RegExp('larga ' + M)) || 1.5 };
+  if ((r = n(new RegExp('sfera\\b[^.]{0,45}?raggio (?:di )?' + M)) || n(new RegExp('sfera di ' + M + ' di raggio')) || n(new RegExp('in un raggio di ' + M + ' centrat')))) return { shape: 'sfera', size: r, gitt };
+  if ((r = n(new RegExp('cilindro\\b[^.]{0,45}?raggio (?:di )?' + M)))) return { shape: 'cilindro', size: r, gitt };
+  // il cubo «originato dall'incantatore» parte da lui (come il cono); gli altri si mettono su un punto entro gittata
+  if ((r = n(new RegExp('cub[oi] (?:con (?:spigolo|lato) |di lato |dal lato |del lato )?(?:di )?' + M)))) return { shape: 'cubo', size: r, gitt: /originato dall'incantatore|dall'incantatore/.test(d) ? 0 : gitt };
+  if ((r = n(new RegExp('emanazione (?:di |del raggio di )?' + M)))) return { shape: 'emanazione', size: r };
+  return null;
+}

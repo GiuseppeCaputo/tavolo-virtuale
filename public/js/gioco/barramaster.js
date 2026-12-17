@@ -18,7 +18,8 @@
 // Stato delle ricariche e degli usi: campo «mst» della pedina (dati riservati, solo Master).
 // Compare solo al Master, nel turno di una creatura (dal combattimento suo, combatGm). Con un gruppo (più goblin nello
 // stesso turno) vale la pedina selezionata del gruppo, altrimenti la prima ancora in piedi.
-import { $, S, isGm, hooks, on, toast, esc, phone } from './stato.js';
+import { $, S, tid, isGm, hooks, on, toast, esc, phone } from './stato.js';
+import { db, collection, query, where, onSnapshot, doc, updateDoc } from '../firebase.js';
 import { ICONE } from '../icone.js';
 import { turnoKey, turnoToks } from './combattimento.js';
 import { loadBest, findMon } from './bestiario.js';
@@ -125,6 +126,7 @@ function icone(t) {
 
 /* ---------- disegno ---------- */
 function draw() {
+  ascoltaAree();
   if (!bar) {
     bar = document.createElement('div'); bar.id = 'hudBarGm'; document.body.appendChild(bar);
     bar.addEventListener('click', onAct); bar.addEventListener('contextmenu', onAlt); bar.addEventListener('mouseover', tipOn); bar.addEventListener('mouseout', tipOff);
@@ -310,6 +312,11 @@ async function tiraTs() {
   if (az.eco && !fatto) eco()[az.eco] = true;
   usata(t, az); if (fatto) fatto();
   draw();
+  G.carta = { az, x, righe: await tiraRighe(ids, x), danni: await tiraDanni(x, az.n), da: t.id };
+  cartaTs();
+}
+// i TS di chi è dentro: le creature li tira il gioco (bonus dal bestiario), i personaggi li tirano i giocatori
+async function tiraRighe(ids, x) {
   const righe = [];
   for (const id of ids) {
     const b = S.tokens.find(o => o.id === id); if (!b) continue;
@@ -320,17 +327,49 @@ async function tiraTs() {
     if (!r || r.total === undefined) continue;
     righe.push({ id, nome: b.name || 'Creatura', tot: r.total, ok: r.total >= x.cd });
   }
-  let danni = 0;
-  if (x.dmg) { const r = await roll(x.dmg, az.n + ': danni', false); danni = r && r.total !== undefined ? r.total : 0; }
-  G.carta = { az, x, righe, danni, da: t.id };
+  return righe;
+}
+async function tiraDanni(x, nome) {
+  if (!x.dmg) return 0;
+  const r = await roll(x.dmg, nome + ': danni', false);
+  return r && r.total !== undefined ? r.total : 0;
+}
+
+/* ---------- incantesimi ad area dei giocatori (plancia.js): il Master ha l'ultima parola ---------- */
+// arrivano in coda («aree», stato attesa); la carta mostra prima la proposta (chi lancia, cosa, chi è dentro: si
+// possono togliere bersagli), poi «Tira i TS e i danni» porta alla carta solita (superato / fallito, Applica)
+let aSub = null;
+function ascoltaAree() {
+  if (aSub || !isGm()) return;
+  aSub = onSnapshot(query(collection(db, 'tables', tid, 'aree'), where('stato', '==', 'attesa')), sn => {
+    G.coda = sn.docs.map(d => Object.assign({ id: d.id }, d.data())).sort((a, b) => (a.ts || 0) - (b.ts || 0));
+    if (G.carta && G.carta.doc && !G.coda.some(g => g.id === G.carta.doc)) { G.carta = null; cartaTs(); }   // annullata dal giocatore
+    prossima();
+  }, () => {});
+}
+function prossima() {
+  if (G.carta || !(G.coda || []).length) return;
+  const g = G.coda[0], chi = (S.tokens.find(o => o.id === g.da) || {}).name || 'Un giocatore';
+  G.carta = { fase: 'proposta', doc: g.id, chi, az: { n: g.nome }, x: { abN: g.abN, ab: g.ab, cd: g.cd, dmg: g.dmg, tipo: g.tipo, meta: g.meta, effetto: g.effetto },
+    righe: (g.bersagli || []).filter(id => S.tokens.some(o => o.id === id)).map(id => ({ id, nome: (S.tokens.find(o => o.id === id) || {}).name || '?', fuori: false })), danni: 0 };
   cartaTs();
 }
+const chiudiDoc = (c, stato) => { if (c && c.doc) updateDoc(doc(db, 'tables', tid, 'aree', c.doc), { stato }).catch(() => {}); };
 // la carta del Master: chi supera e chi no (clic sulla riga per cambiarlo), i danni per ognuno, l'effetto da ricordare
 function cartaTs() {
   let box = $('tsCarta');
   if (!box) { box = document.createElement('div'); box.id = 'tsCarta'; document.body.appendChild(box); box.addEventListener('click', clicCarta); }
   const c = G.carta; if (!c) { box.hidden = true; box.innerHTML = ''; return; }
   box.hidden = false;
+  if (c.fase === 'proposta') {
+    const dentro = c.righe.filter(r => !r.fuori).length;
+    box.innerHTML = '<div class="attCarta"><div class="attT">' + svg('magia', 16, '#ff9a4a') + ' <b></b> lancia ' + esc(c.az.n) + '</div>' +
+      '<div class="small muted">TS ' + esc(c.x.abN) + ' CD ' + c.x.cd + (c.x.dmg ? ' · danni ' + esc(c.x.dmg) + ' ' + esc(c.x.tipo || '') + (c.x.meta ? ' (metà a chi supera)' : '') : '') + '</div>' +
+      '<div class="tsChips" style="margin:6px 0">' + (c.righe.length ? c.righe.map((r, i) => '<button class="tsChip' + (r.fuori ? ' fuori' : '') + '" data-fuori="' + i + '" title="' + (r.fuori ? 'Rimetti' : 'Togli') + '">' + esc(r.nome) + ' <span>' + (r.fuori ? '↺' : '✕') + '</span></button>').join('') : '<span class="small muted">Nessuno nell\'area</span>') + '</div>' +
+      '<div class="attB"><button class="btn small ok" data-c="tira"' + (dentro ? '' : ' disabled') + '>Tira i TS e i danni (' + dentro + ')</button><button class="btn small" data-c="no">Annulla l\'incantesimo</button></div></div>';
+    box.querySelector('.attT b').textContent = c.chi;
+    return;
+  }
   c.righe.forEach(r => {
     const base = !c.x.dmg || r.ok === null ? 0 : r.ok ? (c.x.meta ? Math.floor(c.danni / 2) : 0) : c.danni;
     r.val = VALORE[difese(S.tokens.find(o => o.id === r.id), c.x.tipo).sug || 'uno'](base);
@@ -343,13 +382,25 @@ function cartaTs() {
     (c.x.effetto && c.x.effetto.length > 2 ? '<div class="small muted">Se fallisce: ' + esc(c.x.effetto) + '</div>' : '') +
     '<div class="attB">' + (c.x.dmg ? '<button class="btn small ok" data-c="applica"' + (c.righe.some(r => r.ok === null) ? ' disabled title="Segna prima i tiri dei giocatori"' : '') + '>Applica i danni</button>' : '<button class="btn small ok" data-c="chiudi">Fatto</button>') + '<button class="cbIcon" data-c="x" title="Chiudi senza applicare">✕</button></div></div>';
 }
-function clicCarta(e) {
+async function clicCarta(e) {
   const c = G.carta; if (!c) return;
+  const fu = e.target.closest('[data-fuori]'); if (fu) { const r = c.righe[Number(fu.dataset.fuori)]; r.fuori = !r.fuori; return cartaTs(); }
+  const kk = e.target.closest('[data-c]');
+  if (c.fase === 'proposta' && kk) {
+    if (kk.dataset.c === 'no') { chiudiDoc(c, 'annullato'); G.carta = null; cartaTs(); return prossima(); }
+    if (kk.dataset.c === 'tira') {
+      kk.disabled = true;
+      const ids = c.righe.filter(r => !r.fuori).map(r => r.id);
+      c.righe = await tiraRighe(ids, c.x); c.danni = await tiraDanni(c.x, c.chi + ' · ' + c.az.n); c.fase = 'esito';
+      return cartaTs();
+    }
+  }
   const pg = e.target.closest('[data-pg]'); if (pg) { const [i, v] = pg.dataset.pg.split(':'); c.righe[Number(i)].ok = v === '1'; return cartaTs(); }
   const r = e.target.closest('tr[data-r]'); if (r) { const x = c.righe[Number(r.dataset.r)]; x.ok = !x.ok; return cartaTs(); }
   const k = e.target.closest('[data-c]'); if (!k) return;
   if (k.dataset.c === 'applica') c.righe.forEach(x => { const b = S.tokens.find(o => o.id === x.id); if (b && x.val && typeof b.hp === 'number' && hooks.changeTok) hooks.changeTok(b.id, { hp: Math.max(0, b.hp - x.val) }); });
-  G.carta = null; cartaTs();
+  chiudiDoc(c, k.dataset.c === 'x' ? 'annullato' : 'fatto');
+  G.carta = null; cartaTs(); prossima();
 }
 function chiudiTutto() { chiudiTs(); fineArea(); G.seq = null; }
 

@@ -5,7 +5,9 @@
 // I dati sono quelli della scheda del personaggio (stesso documento: nel tavolo o nell'account): la plancia li legge
 // e cambia solo ciò che si usa giocando (PF, cariche, slot, quantità) e le sue scelte (campo hud della scheda).
 import { ICONE } from '../icone.js';
-import { db, doc, setDoc, onSnapshot, updateDoc, serverTimestamp } from '../firebase.js';
+import { db, doc, setDoc, onSnapshot, updateDoc, serverTimestamp, collection } from '../firebase.js';
+import { avviaArea } from './areamira.js';
+import { formaIncantesimo } from './azionimostri.js';
 import { $, S, tid, isGm, hooks, on, emit, toast, errMsg, esc, phone, confirmInline, memberName } from './stato.js';
 import * as R from './regole.js';
 import { fill, sheetRef, restSheet } from './scheda.js';
@@ -237,10 +239,25 @@ async function cast(i, k) {
   if (k === 'f') sp.fu = 1; else if (k === 'p') s.spell.pact.u = num(s.spell.pact.u) + 1; else if (k[0] === 's') s.spell.slots[o.lv - 1].u = num(s.spell.slots[o.lv - 1].u) + 1;
   if (sp.conc) s.conc = sp.n;
   save({ 'spell.list': s.spell.list, 'spell.slots': s.spell.slots, 'spell.pact': s.spell.pact, conc: s.conc || '' });
+  // un incantesimo ad area con tiro salvezza (palla di fuoco, mani brucianti…): si punta la figura sulla mappa, chi è
+  // dentro va al Master come proposta (barramaster.js), e i danni li tira lui. Esc: niente area (si fa a voce)
+  const fa = t && sp.kind === 'save' && formaIncantesimo(sp);
+  if (fa) { draw(); return areaIncantesimo(t, sp, fa, o.lv || num(sp.lv)); }
   P.menu = { kind: 'dmg', i, lv: o.lv || num(sp.lv) }; draw();
   if (sp.kind === 'atk' && s.spell.ab) { const adv = P.adv || 0; P.adv = 0; draw(); await roll(R.d20(R.spellAtk(s), adv, exh(t)), (sp.n || 'Incantesimo') + ': attacco'); }
   else if (sp.kind === 'save' && s.spell.ab) toast((sp.n || 'Incantesimo') + ': TS su ' + (R.ABIL_NAME[sp.sab] || '?') + ', CD ' + R.spellDC(s));
   else toast((sp.n || 'Incantesimo') + ' lanciato');
+}
+function areaIncantesimo(t, sp, fa, lv) {
+  const s = P.s, tipo = (String(sp.d || '').match(/danni (?:da )?(\w+)/i) || [])[1] || '', cd = R.spellDC(s), abN = R.ABIL_NAME[sp.sab] || 'Destrezza';
+  const dmg = sp.f ? spellFormula(sp, lv, false, s) : '';
+  avviaArea(t, fa, tipo, sp.n + ' · TS ' + abN + ' CD ' + cd, ids => {
+    const effetto = (String(sp.d || '').match(/(?:in caso di fallimento|se lo fallisce)[^.]*\./i) || [''])[0].slice(0, 240);
+    setDoc(doc(collection(db, 'tables', tid, 'aree')), { by: S.user.uid, da: t.id, nome: String(sp.n || 'Incantesimo').slice(0, 60), ab: sp.sab || 'des', abN, cd,
+      dmg: String(dmg).slice(0, 40), tipo: tipo.toLowerCase(), meta: /met[àa] dei danni/i.test(sp.d || ''), bersagli: ids.slice(0, 40), stato: 'attesa', ts: Date.now(), effetto })
+      .then(() => toast(sp.n + ': ' + (ids.length ? ids.length + (ids.length > 1 ? ' bersagli' : ' bersaglio') : 'nessuno nell\'area') + ' · decide il Master'))
+      .catch(er => toast(errMsg(er), true));
+  });
 }
 function rollKey(key) {
   const s = P.s, t = tok(), [k, a] = key.split(':'), x = exh(t), adv = P.adv || 0;

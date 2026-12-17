@@ -433,6 +433,22 @@ service cloud.firestore {
         allow delete: if signedIn() && isGm(tid);
       }
 
+      // Incantesimi ad area dei giocatori (plancia.js → barramaster.js): il giocatore manda la proposta (incantesimo,
+      // TS, CD, danni, bersagli dentro l'area), il Master ha l'ultima parola (toglie bersagli, tira, applica o annulla)
+      match /aree/{a} {
+        allow read: if signedIn() && isMember(tid);
+        allow create: if signedIn() && isMember(tid) && request.resource.data.by == me() && request.resource.data.stato == 'attesa'
+          && request.resource.data.keys().hasOnly(['by', 'da', 'nome', 'ab', 'abN', 'cd', 'dmg', 'tipo', 'meta', 'bersagli', 'stato', 'ts', 'effetto'])
+          && request.resource.data.nome is string && request.resource.data.nome.size() <= 60
+          && request.resource.data.bersagli is list && request.resource.data.bersagli.size() <= 40
+          && request.resource.data.cd is int && request.resource.data.cd >= 0 && request.resource.data.cd <= 40
+          && request.resource.data.dmg is string && request.resource.data.dmg.size() <= 40
+          && (!('effetto' in request.resource.data) || (request.resource.data.effetto is string && request.resource.data.effetto.size() <= 240));
+        allow update: if signedIn() && resource.data.stato == 'attesa' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stato'])
+          && ((isGm(tid) && request.resource.data.stato in ['fatto', 'annullato']) || (resource.data.by == me() && request.resource.data.stato == 'annullato'));
+        allow delete: if signedIn() && isGm(tid);
+      }
+
       match /members/{uid} {
         allow read: if isAdmin() || (signedIn() && isMember(tid));
         allow create: if signedIn() && uid == me()
