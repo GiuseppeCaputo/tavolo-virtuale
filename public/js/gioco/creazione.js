@@ -326,9 +326,8 @@ function pCar() {
     return '<select data-base="' + a + '"><option value="">—</option>' + opz.map(v => '<option' + (v === b[a] ? ' selected' : '') + '>' + v + '</option>').join('') + '</select>';
   };
   return '<p>Metodo ' + [['std', 'Serie standard'], ['punti', 'Acquisto a punti'], ['tiri', 'Tiri 4d6']].map(([k, l]) => chip('metodo', k, G.metodo === k, l)).join('') + '</p>' +
-    '<p class="small muted">' + (G.metodo === 'std' ? 'Assegna 15, 14, 13, 12, 10 e 8, uno per caratteristica.' : G.metodo === 'punti' ? 'Ogni caratteristica parte da 8 e arriva al massimo a 15; hai 27 punti (spesi: ' + puntiSpesi() + ').' : 'Tira 4d6 sei volte e tieni i tre dadi più alti; poi assegna i risultati.') +
-    (c ? ' Per un ' + esc(G.classe) + ' conta di più: ' + esc(c.prim) + '.' : '') + '</p>' +
-    (c && (G.metodo !== 'tiri' || G.tiri.length === 6) ? '<p><button class="btn small" data-assegna>✨ Assegna per me</button> <span class="small muted">i valori più alti a ' + c.cons.ord.slice(0, 2).map(a => R.ABIL_NAME[a]).join(' e ') + '</span></p>' : '') +
+    (G.metodo === 'punti' ? '<p class="small muted">Punti spesi: ' + puntiSpesi() + ' su 27 (ogni caratteristica da 8 a 15)</p>' : '') +
+    (c && (G.metodo !== 'tiri' || G.tiri.length === 6) ? '<p><button class="btn small" data-assegna>✨ Assegna per me</button></p>' : '') +
     (G.metodo === 'tiri' ? '<p><button class="btn small" data-tira>' + (G.tiri.length ? 'Ritira' : 'Tira i sei punteggi') + '</button> ' + (G.tiri.length ? '<b>' + G.tiri.join(', ') + '</b>' : '') + '</p>' : '') +
     '<table class="crTab" data-anc="car"><tr class="muted small"><td>Caratteristica</td><td>Valore</td><td>Background</td><td>Totale</td></tr>' +
     AB.map(a => { const t = b[a] === null ? null : Math.min(20, b[a] + (x[a] || 0)); return '<tr><td>' + R.ABIL_NAME[a] + '</td><td>' + sel(a) + '</td><td class="crPiu">' + (x[a] ? '+' + x[a] : '') + '</td><td><b>' + (t === null ? '—' : t + ' (' + R.fmt(Math.floor((t - 10) / 2)) + ')') + '</b></td></tr>'; }).join('') + '</table>';
