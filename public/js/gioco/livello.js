@@ -32,7 +32,7 @@ export async function apriLivello() {
   try { await carica(); } catch (e) { return toast('Dati dei livelli non disponibili: ' + e.message, true); }
   const i = W.s.classes.findIndex(c => nomeClasse(c.n));
   G = { passo: 0, cls: String(i), pfMode: 'media', pfVal: 0, sub: '', subMano: '', terra: '', stile: '', maestria: [], padr: [], mcSk: [],
-    asi: { modo: 'asi2', a: '', b: '', tal: '', talAb: '', manoN: '', manoD: '' }, tr: [], prep: [], libro: [], arc: '' };
+    asi: { modo: 'asi2', a: '', b: '', tal: '', talAb: '', manoN: '', manoD: '' }, tr: [], prep: [], libro: [], arc: '', extra: [] };
   box = document.getElementById('lvWin');
   if (!box) { box = document.createElement('div'); box.id = 'lvWin'; box.setAttribute('role', 'dialog'); document.body.appendChild(box); }
   box.onclick = clic; box.onchange = cambia; box.oninput = scrive;      // a ogni apertura: la finestra può essere già esistita
@@ -55,6 +55,10 @@ const privNuovi = () => {
   const base = d.priv.filter(p => p.lv === b.a);
   const ss = subSrd(); return base.concat(ss ? ss.priv.filter(p => p.lv === b.a).map(p => Object.assign({ sub: true }, p)) : []);
 };
+// sottoclasse non dell'SRD (scritta a mano): i suoi privilegi si scrivono qui, ai livelli in cui la classe ne dà
+const subMano = () => !!subNome() && !subSrd();
+const livelliSub = () => [...new Set(dati().sub.priv.map(p => p.lv))];
+const subOraMano = () => subMano() && livelliSub().includes(bersaglio().a);
 const asiOra = () => { const b = bersaglio(), d = dati(); return d.asi.includes(b.a) || b.a === 19; };
 const stileOra = () => dati().stile.includes(bersaglio().a);
 const maestriaOra = () => num(dati().maestria[bersaglio().a]);
@@ -105,6 +109,7 @@ function problemi(id) {
     if (stileOra() && !G.stile) out.push('Scegli lo stile di combattimento');
     if (maestriaOra() && G.maestria.length !== maestriaOra()) out.push('Scegli ' + maestriaOra() + ' abilità per la Maestria');
     if (padrOra() > 0 && G.padr.length !== padrOra()) out.push('Scegli ' + padrOra() + ' arma/e in più per la Padronanza d\'armi');
+    if ((subOraMano() || (subOra() && G.subMano.trim() && !G.sub)) && !G.extra.some(x => String(x.n).trim())) out.push('Scrivi i privilegi di «' + subNome() + '» al ' + b.a + '° livello (nel riquadro in fondo)');
     if (b.a === 3 && b.n === 'Bardo' && subNome() === 'Collegio della Sapienza' && G.mcSk.length !== 3) out.push('Collegio della Sapienza: scegli 3 abilità');
   }
   if (id === 'asi') {
@@ -152,7 +157,6 @@ function applica(s) {
   if (sO) {
     cl.sub = G.sub || G.subMano.trim();
     const ss0 = D.liv.classi[b.n].sub; if (ss0 && cl.sub === ss0.n) ss0.priv.filter(p => p.lv < b.a).forEach(p => s.featList.push({ n: p.n, src: ss0.n + ' ' + p.lv, d: p.d }));
-    else s.featList.push({ n: cl.sub, src: lab, d: 'Sottoclasse scritta a mano: aggiungi qui sotto i suoi privilegi.' });
     if (b.n === 'Bardo' && cl.sub === 'Collegio della Sapienza') G.mcSk.forEach(k => { if (!num(s.sk[k])) s.sk[k] = 1; });
   }
   if (tO) { cl.terra = G.terra; s.featList.push({ n: 'Circolo della Terra: ' + G.terra, src: lab, d: 'Incantesimi del Circolo della ' + G.terra.toLowerCase() + ', sempre preparati.' }); }
@@ -163,6 +167,7 @@ function applica(s) {
     Object.entries(tab || {}).filter(([l]) => Number(l) <= b.a).forEach(([, l]) => l.forEach(n => mettiInc(s, n, true, '(' + ss.n + ', sempre preparato)')));
   }
   if (stO) { const t = D.liv.talenti.find(x => x.n === G.stile); s.featList.push({ n: 'Stile di combattimento: ' + G.stile, src: lab, d: t ? t.d : '' }); if (G.stile === 'Difesa') s.ac.x = num(s.ac.x) + 1; }
+  G.extra.filter(x => String(x.n).trim()).forEach(x => s.featList.push({ n: String(x.n).trim().slice(0, 60), src: (x.sub ? subN + ' ' : '') + lab, d: String(x.d || '').trim() }));
   G.maestria.forEach(k => { s.sk[k] = 2; });
   if (G.padr.length) { const f = s.featList.find(x => x.n === 'Armi padroneggiate'); if (f) f.d = f.d.replace(/\.$/, '') + ', ' + G.padr.join(', ') + '.'; else s.featList.push({ n: 'Armi padroneggiate', src: lab, d: G.padr.join(', ') + '.' }); }
   if (aO) {
@@ -245,6 +250,11 @@ function pPriv() {
   if (stileOra()) out.push('<div class="crBox"><p><b>Stile di combattimento</b></p><div class="crGrid">' + D.liv.talenti.filter(t => t.cat === 'Stile di combattimento').map(t => radio('stile', t.n, G.stile, t.n, esc(t.d.slice(0, 160)))).join('') + '</div></div>');
   if (maestriaOra()) out.push('<div class="crBox"><p><b>Maestria</b>: competenza raddoppiata in ' + maestriaOra() + ' abilità</p><p>' + R.SKILLS.filter(x => num(W.s.sk[x[0]]) === 1).map(x => chip('maestria', x[0], G.maestria.includes(x[0]), x[1])).join('') + '</p></div>');
   if (padrOra() > 0) out.push('<div class="crBox"><p><b>Padronanza d\'armi</b>: ' + padrOra() + ' arma/e in più</p><p>' + D.armi.filter(a => b.n !== 'Barbaro' || a.tipo === 'mischia').map(a => chip('padr', a.n, G.padr.includes(a.n), a.n + ' (' + a.mast + ')')).join('') + '</p></div>');
+  const mano = subOraMano() || (subOra() && G.subMano.trim() && !G.sub);
+  out.push('<div class="crBox lvExtra"><p><b>' + (mano ? 'Privilegi di «' + esc(subNome()) + '» al ' + b.a + '° livello' : 'Altri privilegi') + '</b></p>' +
+    '<p class="small muted">' + (mano ? 'La sottoclasse non è nell\'SRD: scrivi qui i privilegi che il Manuale le dà a questo livello (nome e cosa fa, con parole tue). Finiscono nella scheda insieme agli altri.' : 'Se a questo livello ottieni qualcosa che non è nell\'elenco (per esempio una supplica occulta o un privilegio del Manuale), aggiungilo qui.') + '</p>' +
+    G.extra.map((x, i) => '<div class="crTr"><input data-f="extra.' + i + '.n" value="' + esc(x.n) + '" maxlength="60" placeholder="Nome (es. Rami dell\'albero)"><textarea data-f="extra.' + i + '.d" rows="3" maxlength="1800" placeholder="Cosa fa">' + esc(x.d) + '</textarea><button class="cbIcon" data-exdel="' + i + '" title="Togli">✕</button></div>').join('') +
+    '<p><button class="btn small" data-exadd="' + (mano ? 'sub' : '') + '">+ Aggiungi ' + (mano ? 'un privilegio della sottoclasse' : 'un privilegio') + '</button></p></div>');
   if (b.n === 'Warlock' && d.suppliche) { const n = d.suppliche[b.a - 1] - (b.da ? d.suppliche[b.da - 1] : 0); if (n > 0) out.push('<p class="crBox small">Suppliche occulte: ne ottieni <b>' + n + '</b> in più. Aggiungile nella scheda, tra i privilegi.</p>'); }
   return out.join('');
 }
@@ -289,6 +299,8 @@ async function clic(e) {
   if (d.prec !== undefined) { G.passo = Math.max(0, G.passo - 1); return disegna(); }
   if (d.succ !== undefined) { const pb = problemi(passi()[G.passo]); if (pb.length) return toast(pb[0], true); G.passo++; return disegna(); }
   if (d.sali !== undefined) return sali();
+  if (d.exadd !== undefined) { G.extra.push({ n: '', d: '', sub: d.exadd === 'sub' }); disegna(); const n = box.querySelectorAll('.lvExtra input'); if (n.length) n[n.length - 1].focus(); return; }
+  if (d.exdel !== undefined) { G.extra.splice(Number(d.exdel), 1); return disegna(); }
   if (d.tirapf !== undefined) {
     if (G.pfVal) return;
     const hd = bersaglio().cl.hd, r = await roll('1d' + hd, 'Punti ferita: dado vita (livello ' + (R.level(W.s) + 1) + ')');
@@ -314,7 +326,7 @@ async function clic(e) {
 function cambia(e) {
   const t = e.target; if (t.type !== 'radio') return;
   const n = t.name, v = t.value;
-  if (n === 'cls') { if (G.cls !== v) { const pm = G.pfMode; G = Object.assign({}, G, { cls: v, pfVal: 0, pfMode: pm, sub: '', subMano: '', terra: '', stile: '', maestria: [], padr: [], mcSk: [], tr: [], prep: [], libro: [], arc: '', asi: { modo: 'asi2', a: '', b: '', tal: '', talAb: '', manoN: '', manoD: '' } }); } }
+  if (n === 'cls') { if (G.cls !== v) { const pm = G.pfMode; G = Object.assign({}, G, { cls: v, pfVal: 0, pfMode: pm, sub: '', subMano: '', terra: '', stile: '', maestria: [], padr: [], mcSk: [], tr: [], prep: [], libro: [], arc: '', extra: [], asi: { modo: 'asi2', a: '', b: '', tal: '', talAb: '', manoN: '', manoD: '' } }); } }
   else if (n === 'pfMode') G.pfMode = v;
   else if (n === 'sub') { G.sub = v; G.subMano = ''; }
   else if (n === 'stile') G.stile = v;
@@ -326,6 +338,7 @@ function scrive(e) {
   const t = e.target, f = t.dataset.f; if (!f) return;
   if (f === 'subMano') { G.subMano = t.value; if (t.value) G.sub = ''; }
   else if (f.startsWith('asi.')) G.asi[f.slice(4)] = t.value;
+  else if (f.startsWith('extra.')) { const [, i, k] = f.split('.'); if (G.extra[i]) G.extra[i][k] = t.value; }
   // gli avvisi si aggiornano mentre scrivi, senza ridisegnare i campi (il cursore resta dov'è)
   const pr = problemi(passi()[G.passo]), main = box.querySelector('.crMain'); let ul = main && main.querySelector(':scope > .crPb');
   if (!main) return;

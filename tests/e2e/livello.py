@@ -86,5 +86,14 @@ with sync_playwright() as p:
     B.click('#shWin [data-verifica]'); w(1000); B.click('#vfWin [data-vx]'); w(300)
     B.click('#shWin [data-livello]'); w(1200); B.click('#lvWin [data-succ]'); w(500)
     assert 'Punti ferita' in B.inner_text('#lvWin .crMain h3'), 'Avanti funziona dopo la Verifica'
+    B.click('#lvWin [data-x]'); w()
+    # sottoclasse non dell'SRD: al 6° i privilegi si scrivono nella finestra
+    B.evaluate("import('/js/gioco/scheda.js').then(m=>{m.W.s.classes=[{n:'Barbaro',sub:'Cammino dell\\'Albero del Mondo',lv:5,hd:12,used:0}]; m.touch(); m.render();})"); w(500)
+    B.click('#shWin [data-livello]'); w(1200); avanti(); avanti()
+    assert 'Albero del Mondo' in B.inner_text('#lvWin .lvExtra'), B.inner_text('#lvWin .crMain')
+    avanti(); assert 'Scrivi i privilegi' in B.inner_text('#toast')
+    B.click('#lvWin [data-exadd]'); w(); B.fill('#lvWin [data-f="extra.0.n"]','Rami dell\'albero'); B.fill('#lvWin [data-f="extra.0.d"]','In Ira, reazione: TS su Forza o teletrasporto entro 1,5 m')
+    avanti(); B.click('#lvWin [data-sali]'); w(1000)
+    f=[x for x in db()['featList'] if x['n']=="Rami dell'albero"]; print('scritto a mano:',f); assert f and 'Albero del Mondo' in f[0]['src'] and 'Barbaro 6' in f[0]['src']
     print('errori',errs); assert not errs
     b.close()
