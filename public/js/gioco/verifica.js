@@ -89,8 +89,8 @@ export async function apriVerifica() {
     if (!D.liv) D.liv = await fetch('data/livelli_it.json').then(r => r.json());
     D.inc = await catalogoIncantesimi();
   } catch (e) { D.liv = null; }
-  box = document.getElementById('lvWin');
-  if (!box) { box = document.createElement('div'); box.id = 'lvWin'; document.body.appendChild(box); }
+  box = document.getElementById('vfWin');                 // finestra sua: non quella di «Sali di livello»
+  if (!box) { box = document.createElement('div'); box.id = 'vfWin'; box.setAttribute('role', 'dialog'); document.body.appendChild(box); }
   box.hidden = false; disegna();
 }
 function disegna() {

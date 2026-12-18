@@ -34,7 +34,8 @@ export async function apriLivello() {
   G = { passo: 0, cls: String(i), pfMode: 'media', pfVal: 0, sub: '', subMano: '', terra: '', stile: '', maestria: [], padr: [], mcSk: [],
     asi: { modo: 'asi2', a: '', b: '', tal: '', talAb: '', manoN: '', manoD: '' }, tr: [], prep: [], libro: [], arc: '' };
   box = document.getElementById('lvWin');
-  if (!box) { box = document.createElement('div'); box.id = 'lvWin'; box.setAttribute('role', 'dialog'); document.body.appendChild(box); box.addEventListener('click', clic); box.addEventListener('change', cambia); box.addEventListener('input', scrive); }
+  if (!box) { box = document.createElement('div'); box.id = 'lvWin'; box.setAttribute('role', 'dialog'); document.body.appendChild(box); }
+  box.onclick = clic; box.onchange = cambia; box.oninput = scrive;      // a ogni apertura: la finestra può essere già esistita
   box.hidden = false; disegna();
 }
 

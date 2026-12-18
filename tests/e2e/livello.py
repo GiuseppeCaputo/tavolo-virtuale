@@ -71,13 +71,17 @@ with sync_playwright() as p:
     assert [(c['n'],c['lv']) for c in ch['classes']]==[('Guerriero',4),('Mago',1)] and len(ch['spell']['list'])==7 and ch['spell']['ab']=='int'
     # Verifica scheda
     B.evaluate("import('/js/gioco/scheda.js').then(m=>{m.W.s.featList=[]; m.W.s.ac.mode='manual'; m.W.s.ac.manual=10; m.touch(); m.render();})"); w(500)
-    B.click('#shWin [data-verifica]'); w(1200); assert B.is_visible('#lvWin')
-    l=B.inner_text('#lvWin .vfL'); print('verifica:',l.replace('\n',' | ')[:400])
+    B.click('#shWin [data-verifica]'); w(1200); assert B.is_visible('#vfWin')
+    l=B.inner_text('#vfWin .vfL'); print('verifica:',l.replace('\n',' | ')[:400])
     assert 'CA è 10' in l and 'mancano' in l
     B.screenshot(path=OUT+'verifica.png')
-    B.locator('#lvWin [data-vfix]').first.click(); w(800)
+    B.locator('#vfWin [data-vfix]').first.click(); w(800)
     assert len(db()['featList'])>=5
-    B.locator('#lvWin .vfavv [data-vvai]').first.click(); w(800)
-    assert B.is_hidden('#lvWin') and B.evaluate("import('/js/gioco/scheda.js').then(m=>m.W.mode)")=='edit'
+    B.locator('#vfWin .vfavv [data-vvai]').first.click(); w(800)
+    assert B.is_hidden('#vfWin') and B.evaluate("import('/js/gioco/scheda.js').then(m=>m.W.mode)")=='edit'
+    # dopo la Verifica, Sali di livello risponde ancora ai clic (prima condividevano la finestra)
+    B.click('#shWin [data-verifica]'); w(1000); B.click('#vfWin [data-vx]'); w(300)
+    B.click('#shWin [data-livello]'); w(1200); B.click('#lvWin [data-succ]'); w(500)
+    assert 'Punti ferita' in B.inner_text('#lvWin .crMain h3'), 'Avanti funziona dopo la Verifica'
     print('errori',errs); assert not errs
     b.close()
