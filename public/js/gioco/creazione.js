@@ -172,6 +172,7 @@ async function costruisci(nome) {
     s.speed = String(dsc.vel || e.vel || 9).replace('.', ',') + ' m';
     s.hp.extra = num(e.pfLv);
   }
+  s.hp.extra = num(s.hp.extra) + talentiPg().reduce((t, x) => t + num(x.pf), 0);
   s.bg = b ? b.n : ''; s.all = G.all;
   if (talentiPg().some(t => t.alert)) s.ini.alert = true;
   // privilegi e tratti
@@ -350,11 +351,23 @@ function formMio(tipo) {
     ? '<p><label>Taglia <select data-m="taglia"><option>Media</option><option>Piccola</option><option value="Media,Piccola">Media o Piccola</option></select></label> <label>Velocità (m) <input data-m="vel" type="number" step="1.5" value="9" style="width:70px"></label> <label>Scurovisione (m) <select data-m="scuro"><option value="0">no</option><option>18</option><option>36</option></select></label></p>' +
       '<p><label>Tratti (uno per riga, «Nome: cosa fa»)<textarea data-m="tratti" rows="4" maxlength="1800"></textarea></label></p>'
     : tipo === 'bg'
-      ? '<p>Le tre caratteristiche</p>' + ab + '<p><label>Talento Origini <select data-m="talento">' + talenti().map(t => '<option>' + esc(t.n) + '</option>').join('') + '</select></label></p>' +
+      ? '<p>Le tre caratteristiche</p>' + ab + '<p><label>Talento Origini <select data-m="talento">' + talenti().map(t => '<option>' + esc(t.n) + '</option>').join('') + '<option value="__nuovo">Altro (scrivo io)…</option></select></label></p>' +
+        '<div class="crNuovoTal" hidden><p class="small muted">Il talento nuovo si salva insieme al background e resta nel tuo account.</p>' + campiTalento('t') + '</div>' +
         '<p>Abilità ' + sk('sk1') + sk('sk2') + '</p><p><label>Strumento <input data-m="str" maxlength="60"></label></p><p><label>Equipaggiamento (A) <input data-m="eq" maxlength="300" placeholder="Pugnale, abiti da viaggiatore…"></label> <label>più mo <input data-m="mo" type="number" value="10" style="width:70px"></label></p>'
-      : '<p><label>Cosa fa<textarea data-m="d" rows="3" maxlength="1800"></textarea></label></p><p><label>Abilità a scelta che dà <select data-m="nsk"><option>0</option><option>1</option><option>2</option><option>3</option></select></label></p>';
+      : campiTalento('');
   return '<div class="crBox crForm"><p><b>' + (tipo === 'bg' ? 'Background' : tipo === 'specie' ? 'Specie' : 'Talento') + ' scritto a mano</b></p><p><label>Nome <input data-m="n" maxlength="60"></label></p>' + corpo +
     '<p><button class="btn small pri" data-salvamio="' + tipo + '">Salva</button> <button class="btn small" data-nuovo="">Annulla</button></p></div>';
+}
+// campi di un talento scritto a mano (pre: '' nel modulo del talento, 't' dentro quello del background)
+const campiTalento = pre => (pre ? '<p><label>Nome del talento <input data-m="' + pre + 'n" maxlength="60"></label></p>' : '') +
+  '<p><label>Cosa fa<textarea data-m="' + pre + 'd" rows="3" maxlength="1800"></textarea></label></p>' +
+  '<p><label>Abilità a scelta che dà <select data-m="' + pre + 'nsk"><option>0</option><option>1</option><option>2</option><option>3</option></select></label> ' +
+  '<label>PF massimi in più per livello <select data-m="' + pre + 'pf"><option>0</option><option>1</option><option>2</option></select></label></p>';
+const talentoDa = (v, pre, n) => ({ tipo: 'talento', n, d: v(pre + 'd'), sk: num(v(pre + 'nsk')), pf: num(v(pre + 'pf')), rip: false, ts: Date.now() });
+async function salvaDoc(o) {
+  const r = doc(collection(db, 'users', S.user.uid, 'origini'));
+  await setDoc(r, Object.assign({}, o, o.tipo === 'background' ? { eq: o.eq.map(x => x[0]) } : {}));
+  D.miei.push(Object.assign({ id: r.id, mio: true }, o));
 }
 async function salvaMio(tipo) {
   const v = k => { const el = box.querySelector('[data-m="' + k + '"]'); return el ? el.value.trim() : ''; };
@@ -369,13 +382,17 @@ async function salvaMio(tipo) {
     o.car = [...box.querySelectorAll('[data-mcar]:checked')].map(x => x.dataset.mcar);
     if (o.car.length !== 3) return toast('Scegli esattamente tre caratteristiche', true);
     o.talento = v('talento'); o.sk = [v('sk1'), v('sk2')].filter(Boolean);
+    if (o.talento === '__nuovo') {
+      const tn = v('tn'); if (!tn) return toast('Dai un nome al talento nuovo', true);
+      if (talenti().some(x => x.n.toLowerCase() === tn.toLowerCase())) return toast('C\'è già un talento con questo nome: sceglilo dall\'elenco', true);
+      o.talento = tn; o.nuovoTal = talentoDa(v, 't', tn);
+    }
     if (o.sk.length !== 2 || o.sk[0] === o.sk[1]) return toast('Scegli due abilità diverse', true);
     o.str = v('str'); o.eq = v('eq').split(',').map(x => x.trim()).filter(Boolean).slice(0, 20).map(x => [x.slice(0, 60), 1]); o.mo = Math.max(0, num(v('mo'))); o.oro = 50;
-  } else { o.d = v('d'); o.sk = num(v('nsk')); o.rip = false; }
+  } else Object.assign(o, talentoDa(v, '', n));
   try {
-    const r = doc(collection(db, 'users', S.user.uid, 'origini'));
-    await setDoc(r, Object.assign({}, o, t === 'background' ? { eq: o.eq.map(x => x[0]) } : {}));
-    D.miei.push(Object.assign({ id: r.id, mio: true }, o));
+    if (o.nuovoTal) { await salvaDoc(o.nuovoTal); delete o.nuovoTal; }
+    await salvaDoc(o);
     G.form = '';
     if (t === 'specie') G.specie = n; else if (t === 'background') G.bg = n; else G.talSp = n;
     toast(n + ' salvato nel tuo account'); disegna();
@@ -435,6 +452,7 @@ function cambia(e) {
     else G[n] = v;                                    // bgMode, spSc, eqB
     return dopo();
   }
+  if (t.dataset.m === 'talento') { const n = box.querySelector('.crNuovoTal'); if (n) n.hidden = t.value !== '__nuovo'; return; }
   if (t.dataset.base) { G.base[t.dataset.base] = t.value === '' ? '' : Number(t.value); return dopo(); }
 }
 function scrive(e) {

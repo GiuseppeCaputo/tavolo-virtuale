@@ -512,6 +512,7 @@ test('creazione guidata: specie, background e talenti scritti a mano restano del
   await assertFails(setDoc(doc(db('p1'), 'users/p1/origini/d'), Object.assign({}, sp, { altro: 1 })));
   await assertFails(setDoc(doc(db('p1'), 'users/p1/origini/e'), Object.assign({}, sp, { n: '' })));
   await assertSucceeds(setDoc(doc(db('p1'), 'users/p1/origini/f'), { tipo: 'background', n: 'Marinaio', car: ['for', 'des', 'sag'], talento: 'Allerta', sk: ['atletica', 'percezione'], str: 'Strumenti da navigatore', eq: ['Corda'], mo: 10, oro: 50, ts: 1 }));
+  await assertSucceeds(setDoc(doc(db('p1'), 'users/p1/origini/g'), { tipo: 'talento', n: 'Robusto', d: '+2 PF per livello', sk: 0, pf: 2, rip: false, ts: 1 }));
   await assertSucceeds(deleteDoc(doc(db('p1'), 'users/p1/origini/f')));
   await assertFails(deleteDoc(doc(db('p2'), 'users/p1/origini/a')));
 });

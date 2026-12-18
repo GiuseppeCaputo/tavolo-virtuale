@@ -33,13 +33,25 @@ with sync_playwright() as p:
     avanti(); assert 'Passo 1' in passo() and 'classe' in toast().lower(), toast()
     B.click('#crWin input[name=classe][value=Mago]'); w(); B.screenshot(path=OUT+'creazione1.png'); avanti(); assert 'Passo 2' in passo()
     # 2) Sapiente: +2 e +1 solo tra Costituzione, Intelligenza, Saggezza
+    # background scritto a mano con un talento nuovo (Contadino con Robusto)
+    B.click('#crWin [data-nuovo=bg]'); w()
+    B.fill('#crWin [data-m=n]','Contadino')
+    for a in ['for','cos','sag']: B.check('#crWin [data-mcar=%s]'%a)
+    B.select_option('#crWin [data-m=talento]','__nuovo'); w(200); assert B.is_visible('#crWin [data-m=tn]')
+    B.fill('#crWin [data-m=tn]','Robusto'); B.fill('#crWin [data-m=td]','+2 PF massimi per livello'); B.select_option('#crWin [data-m=tpf]','2')
+    B.select_option('#crWin [data-m=sk1]','addestrare'); B.select_option('#crWin [data-m=sk2]','natura')
+    B.fill('#crWin [data-m=str]','Strumenti da falegname'); B.fill('#crWin [data-m=eq]','Falcetto, Strumenti da falegname, Borsa del guaritore, Pala, Abiti da viaggiatore'); B.fill('#crWin [data-m=mo]','30')
+    B.click('#crWin [data-salvamio=bg]'); w(900)
+    mie=B.evaluate("Object.entries(JSON.parse(localStorage.fakeDb)).filter(([k])=>k.includes('/origini/')).map(([k,v])=>[v.tipo,v.n,v.talento||'',v.pf||0])"); print('contadino:',mie)
+    assert ['talento','Robusto','',2] in mie and ['background','Contadino','Robusto',0] in mie
+    assert B.locator('#crWin input[name=bg][value=Contadino]').is_checked()
     B.click('#crWin input[name=bg][value=Sapiente]'); w()
     assert B.locator('#crWin [data-chip=piu2][data-v=for]').count()==0
     B.click('#crWin [data-chip=piu2][data-v=int]'); w(); B.click('#crWin [data-chip=piu1][data-v=cos]'); w(); avanti(); assert 'Passo 3' in passo()
     # 3) specie scritta a mano (resta nell'account), poi Elfo alto
     B.click('#crWin [data-nuovo=specie]'); w()
     B.fill('#crWin [data-m=n]','Aasimar'); B.fill('#crWin [data-m=tratti]','Luce celestiale: trucchetto luce\nResistenza celestiale: radiosi e necrotici'); B.click('#crWin [data-salvamio=specie]'); w(900)
-    mie=B.evaluate("Object.entries(JSON.parse(localStorage.fakeDb)).filter(([k])=>k.includes('/origini/')).map(([k,v])=>[v.tipo,v.n,v.tratti.length])"); print('aggiunte a mano:',mie); assert mie==[['specie','Aasimar',2]]
+    mie=B.evaluate("Object.entries(JSON.parse(localStorage.fakeDb)).filter(([k])=>k.includes('/origini/')).filter(([k,v])=>v.tipo=='specie').map(([k,v])=>[v.tipo,v.n,v.tratti.length])"); print('aggiunte a mano:',mie); assert ['specie','Aasimar',2] in mie
     assert B.locator('#crWin input[name=specie][value=Aasimar]').is_checked()
     B.click('#crWin input[name=specie][value=Elfo]'); w(); avanti(); assert 'Passo 3' in passo() and 'Lignaggio' in toast(), toast()
     B.click('#crWin input[name=spSc][value="Elfo alto"]'); w(); B.click('#crWin [data-chip=spAb][data-v=int]'); w(); avanti(); assert 'Passo 4' in passo()
