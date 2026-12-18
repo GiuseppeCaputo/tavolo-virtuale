@@ -315,7 +315,7 @@ export function render() {
     '<button class="cbIcon" id="shTheme" title="Tema della scheda: ' + THEME_LABEL[shTheme()] + '">' + THEME_ICON[shTheme()] + '</button>' +
     '<button class="cbIcon" id="shX" title="Chiudi">✕</button></div>' +
     '<div class="shBody' + (E() ? ' editing' : '') + '">' + (W.tab === 'spells' && spellsTab ? spellPage() :
-      hero(t) + (E() ? setup() : '') + vitals(t) + band() +
+      guidaBanner(t) + hero(t) + (E() ? setup() : '') + vitals(t) + band() +
       '<div class="shCols"><section class="shPanel">' + abilities() + '</section><div class="shStack">' + attacks() + (E() ? '' : logHTML()) + '</div></div>' +
       '<div class="shCols"><section class="shPanel">' + feats() + '</section><section class="shPanel">' + restInv() + '</section></div>') +
     '</div>' + (spellsTab ? pager(W.tab === 'spells') : '') +
@@ -340,6 +340,7 @@ export function render() {
   const pr = win.querySelector('.shSpPrep'); if (pr) pr.onchange = () => { W.spf.prep = pr.checked; render(); };
   win.querySelectorAll('.shLvSel').forEach(sl => sl.onchange = () => { W.lvSel[sl.dataset.i] = sl.value; render(); });
   wireCatalog(win); wireEquip(win);
+  win.querySelectorAll('[data-guida]').forEach(b => b.onclick = () => import('./creazione.js').then(m => m.apriCreazione()));
 }
 // tema solo della scheda: come il sito, chiaro o scuro
 const THEMES = ['site', 'light', 'dark'], THEME_LABEL = { site: 'come il sito', light: 'chiaro', dark: 'scuro' }, THEME_ICON = { site: ic('auto'), light: ic('chiaro'), dark: ic('scuro') };
@@ -355,6 +356,11 @@ const pager = on2 => '<nav class="shPager">' + (on2 ? '<button data-tab="main" c
 export const panelHead = (title, right = '') => '<div class="shPHead"><h3>' + title + '</h3>' + right + '</div>';
 
 // intestazione: nome, specie · classi · background, livello
+// creazione guidata (creazione.js): sulla scheda senza classe c'è l'invito; in Modifica il pulsante c'è sempre
+const puoGuidare = t => W.solo || t.owner === S.user.uid || isGm();
+const guidaBanner = t => !puoGuidare(t) ? '' : !(W.s.classes || []).some(c => String(c.n || '').trim())
+  ? '<div class="shGuida"><span>Scheda vuota: ti guido passo per passo, senza errori.</span><button class="btn pri" data-guida>Crea con la procedura guidata</button></div>'
+  : E() ? '<div class="shGuida small"><span class="muted">Vuoi rifare il personaggio da capo?</span><button class="btn small" data-guida>Procedura guidata</button></div>' : '';
 function hero() {
   const s = W.s, one = s.classes.length === 1;
   const sub = [s.specie, s.classes.map(cl => (cl.n || 'Classe') + (cl.sub ? ', ' + cl.sub : '') + (s.classes.length > 1 ? ' ' + num(cl.lv) : '')).join(' / '), s.bg].filter(Boolean).join(' · ');
@@ -592,7 +598,7 @@ function readInput(el) {
   return el.value;
 }
 // cariche della classe e della specie: si aggiungono da sole (tranne quelle che il giocatore ha tolto)
-function autoPresets() {
+export function autoPresets() {
   const s = W.s;
   R.presetsFor(s).forEach(p => {
     if (!s.res.some(r => r.auto === p.k) && !s.resOff.includes(p.k)) s.res.push({ n: p.n, auto: p.k, u: 0 });

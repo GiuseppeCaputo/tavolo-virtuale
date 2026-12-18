@@ -210,7 +210,7 @@ $('newCharForm').onsubmit = async e => {
   try {
     const r = doc(collection(db, 'users', user.uid, 'chars'));
     await setDoc(r, Object.assign(blankSheet(name, user.uid), { table: '', img: '', imgPath: '', tokImg: '', tokImgPath: '', ts: Date.now() }));
-    location.href = 'personaggio.html?c=' + encodeURIComponent(r.id);
+    location.href = 'personaggio.html?c=' + encodeURIComponent(r.id) + '&guida=1';   // la scheda nuova parte dalla creazione guidata
   } catch (er) { toast(errMsg(er), true); }
 };
 $('newTableForm').onsubmit = async e => {

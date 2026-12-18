@@ -1416,3 +1416,34 @@ body.miraArea #viewport,body.miraArea #c3d{cursor:crosshair}
 .tsChip.fuori{opacity:.45;text-decoration:line-through;border-style:dashed}
 /* liste che scorrono: col dito devono scorrere fino in fondo (la mappa sotto blocca i gesti del browser) */
 .blist,.grpList,.shLogL,.dyNotePop,.dySessList,.plPopL,.shCatMag .shCatD p,.shItemD,.plMenuD,.plCtxSub,.ogList,.ogD,.ogWho,.hbGrid,.shBody,#bList,.modal-body,#modalBody{touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+/* creazione guidata del personaggio (creazione.js) */
+.shGuida{display:flex;align-items:center;gap:10px;justify-content:space-between;margin:0 0 10px;padding:10px 12px;border:1px dashed var(--gold);border-radius:10px;background:var(--panel)}
+#crWin{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;color:var(--text)}
+#crWin[hidden]{display:none}
+#crWin .crIn{width:min(1100px,calc(100vw - 16px));height:min(760px,calc(100vh - 16px));background:var(--bg);border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column;overflow:hidden;font-size:13.5px}
+.crHead{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line)}.crHead b{flex:1;font-size:15px}
+.crBar{display:flex;gap:4px;padding:8px 14px 0}.crBar i{flex:1;height:4px;border-radius:2px;background:var(--line)}.crBar i.ok{background:var(--ok)}.crBar i.on{background:var(--gold)}
+.crCols{flex:1;min-height:0;display:grid;grid-template-columns:190px minmax(0,1fr) 220px;gap:14px;padding:12px 14px}
+.crPassi{display:flex;flex-direction:column;gap:2px}.crPassi button{background:none;border:0;color:var(--muted);text-align:left;padding:6px 8px;border-radius:6px;cursor:pointer;font:inherit}
+.crPassi button.ok{color:var(--ok)}.crPassi button.on{color:var(--gold);background:var(--panel);font-weight:600}
+.crMain{overflow:auto;overscroll-behavior:contain;padding-right:4px}.crMain h3{margin:0 0 6px;font-family:Cinzel,serif}.crMain p{margin:6px 0}
+.crRiep{overflow:auto;background:var(--panel);border-radius:10px;padding:10px 12px;line-height:1.5}.crRiep p{margin:4px 0}
+.crAb{display:grid;grid-template-columns:1fr 1fr;gap:2px 8px;margin:6px 0;font-size:12.5px}
+.crGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px;margin:6px 0}
+.crOpt{display:flex;gap:8px;align-items:flex-start;padding:8px 10px;border:1px solid var(--line);border-radius:8px;cursor:pointer;background:var(--panel);text-align:left;color:var(--text);font:inherit}
+.crOpt.on{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold) inset}.crOpt input{margin-top:3px}.crOpt span{display:flex;flex-direction:column;gap:2px}.crOpt small{color:var(--muted);line-height:1.35}
+.crAdd{border-style:dashed}
+.crChip{display:inline-block;margin:2px 4px 2px 0;padding:4px 9px;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--text);cursor:pointer;font:inherit;font-size:12.5px}
+.crChip.on{background:var(--gold);border-color:var(--gold);color:#1b160d}.crChip.off{opacity:.45}
+.crBox{margin:10px 0;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel2)}
+.crPb{margin:10px 0 0;padding:8px 12px 8px 26px;border-radius:8px;background:rgba(212,162,76,.14);color:var(--gold)}
+.crTab{border-collapse:collapse;margin-top:6px}.crTab td{padding:4px 12px 4px 0}.crPiu{color:var(--ok)}
+.crPt{display:inline-flex;align-items:center;gap:8px}.crPt b{min-width:22px;text-align:center}
+#crWin input:not([type=radio]):not([type=checkbox]),#crWin select,#crWin textarea{font:inherit;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:4px 8px}
+.crMain textarea{width:100%;box-sizing:border-box}.crChk{margin-right:10px;white-space:nowrap}
+.crFoot{display:flex;gap:10px;padding:10px 14px;border-top:1px solid var(--line)}
+@media (max-width:760px){
+  .crCols{grid-template-columns:1fr;overflow:auto;display:block}
+  .crPassi{flex-direction:row;overflow-x:auto;margin-bottom:8px}.crPassi button{white-space:nowrap}.crPassi button:not(.on) span{display:none}
+  .crMain{overflow:visible}.crRiep{margin-top:10px}
+}

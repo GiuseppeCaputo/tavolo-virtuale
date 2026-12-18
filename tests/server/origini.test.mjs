@@ -1,0 +1,42 @@
+// Dati della creazione guidata (public/data/origini_it.json) coerenti con il resto: classi, abilità, talenti,
+// oggetti del catalogo dell'equipaggiamento e incantesimi del catalogo
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import * as R from '../../public/js/gioco/regole.js';
+
+const J = f => JSON.parse(fs.readFileSync(new URL('../../public/data/' + f, import.meta.url)));
+const O = J('origini_it.json'), EQ = J('equipaggiamento_it.json'), INC = J('incantesimi_it.json').incantesimi;
+const SK = new Set(R.SKILLS.map(s => s[0]));
+const oggetti = new Set([].concat(EQ.oggetti.map(o => o.n), EQ.armi.map(o => o.n), EQ.armature.map(o => o.n), EQ.dotazioni.map(o => o.n)));
+const LIBERI = /^(Libro|Veste|Libro degli incantesimi|Strumento)/;   // senza un oggetto preciso nel catalogo
+const inc = n => INC.find(x => x.n.toLowerCase() === n.toLowerCase());
+
+test('classi: tutte e 12, abilità valide, equipaggiamento nel catalogo', () => {
+  assert.deepEqual(Object.keys(O.classi).sort(), Object.keys(R.CLASSES).sort());
+  for (const [n, c] of Object.entries(O.classi)) {
+    assert.ok(c.sk.length >= c.skN && c.sk.every(k => SK.has(k)), n + ': abilità');
+    for (const op of c.eq) for (const [o] of op.items || []) assert.ok(oggetti.has(o) || LIBERI.test(o), n + ': ' + o);
+    if (c.lista) {
+      assert.ok(INC.filter(x => x.cl.includes(c.lista) && x.lv === 0).length >= (c.trucchetti[0] + 1) || !c.trucchetti[0], n + ': trucchetti');
+      assert.ok(INC.filter(x => x.cl.includes(c.lista) && x.lv === 1).length >= c.prep[0], n + ': incantesimi');
+      assert.equal(c.prep.length, 20); assert.equal(c.trucchetti.length, 20);
+    }
+  }
+});
+
+test('background: abilità, talenti ed equipaggiamento esistono', () => {
+  const tal = new Set(O.talenti.map(t => t.n));
+  for (const b of O.background) {
+    assert.equal(b.car.length, 3); assert.ok(b.sk.every(k => SK.has(k)), b.n); assert.ok(tal.has(b.talento), b.n + ': ' + b.talento);
+    for (const [o] of b.eq) assert.ok(oggetti.has(o) || LIBERI.test(o), b.n + ': ' + o);
+  }
+});
+
+test('specie: gli incantesimi dei lignaggi sono nel catalogo', () => {
+  assert.equal(O.specie.length, 9);
+  for (const s of O.specie) for (const o of (s.scelta || {}).opz || []) {
+    const x = o[2] || {};
+    for (const n of [].concat(x.inc || [], x.inc3 || [], x.inc5 || [])) assert.ok(inc(n), s.n + ' ' + o[0] + ': ' + n);
+  }
+});

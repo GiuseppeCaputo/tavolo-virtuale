@@ -32,6 +32,8 @@ with sync_playwright() as p:
     print('lista vuota:',B.inner_text('#charList')[:60])
     B.fill('#newCharName','KumBa'); B.click('#newCharForm button'); B.wait_for_timeout(1500)
     print('pagina:',B.url.split('/')[-1][:24]); assert 'personaggio.html?c=' in B.url
+    B.wait_for_timeout(800); assert B.is_visible('#crWin'), 'il personaggio nuovo parte dalla creazione guidata'
+    B.click('#crWin [data-x]'); B.wait_for_timeout(300)
     assert B.locator('#shWin.solo').count()==1 and B.locator('#shWin [data-mode]').count()==0
     fillk(B,'classes.0.n','Chierico'); fillk(B,'classes.0.lv','7'); fillk(B,'ab.cos',16); fillk(B,'specie','Goliath'); B.wait_for_timeout(1200)
     ch=col(B,'chars'); print('personaggio:',[(c['nome'],c['classes'][0]['n'],c['owner'],c['table']) for c in ch]); assert len(ch)==1 and ch[0]['classes'][0]['n']=='Chierico'

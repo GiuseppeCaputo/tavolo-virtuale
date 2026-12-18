@@ -500,3 +500,18 @@ test('Compendio: oggetti del Master e oggetti in consegna ai giocatori', async (
   await assertSucceeds(setDoc(doc(db('gm'), T + '/doni/i1'), Object.assign({}, dono, { kind: 'img', item: { ik: 'teschio' } })));   // nuova immagine
   await assertFails(setDoc(doc(db('gm'), T + '/doni/x1'), Object.assign({}, dono, { kind: 'altro' })));
 });
+
+test('creazione guidata: specie, background e talenti scritti a mano restano del proprietario', async () => {
+  const db = u => env.authenticatedContext(u).firestore();
+  const sp = { tipo: 'specie', n: 'Aasimar', taglia: ['Media'], vel: 9, scuro: 18, tratti: [{ n: 'Luce', d: 'Trucchetto luce' }], ts: 1 };
+  await assertSucceeds(setDoc(doc(db('p1'), 'users/p1/origini/a'), sp));
+  await assertSucceeds(getDoc(doc(db('p1'), 'users/p1/origini/a')));
+  await assertFails(getDoc(doc(db('p2'), 'users/p1/origini/a')));
+  await assertFails(setDoc(doc(db('p2'), 'users/p1/origini/b'), sp));
+  await assertFails(setDoc(doc(db('p1'), 'users/p1/origini/c'), Object.assign({}, sp, { tipo: 'classe' })));
+  await assertFails(setDoc(doc(db('p1'), 'users/p1/origini/d'), Object.assign({}, sp, { altro: 1 })));
+  await assertFails(setDoc(doc(db('p1'), 'users/p1/origini/e'), Object.assign({}, sp, { n: '' })));
+  await assertSucceeds(setDoc(doc(db('p1'), 'users/p1/origini/f'), { tipo: 'background', n: 'Marinaio', car: ['for', 'des', 'sag'], talento: 'Allerta', sk: ['atletica', 'percezione'], str: 'Strumenti da navigatore', eq: ['Corda'], mo: 10, oro: 50, ts: 1 }));
+  await assertSucceeds(deleteDoc(doc(db('p1'), 'users/p1/origini/f')));
+  await assertFails(deleteDoc(doc(db('p2'), 'users/p1/origini/a')));
+});

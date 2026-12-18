@@ -21,6 +21,11 @@ onAuthStateChanged(auth, u => {
   getDoc(doc(db, 'users', uid)).then(sn => segnala(u, { name: (sn.data() || {}).name || u.displayName, where: 'personaggio' }), () => {});   // pagina Amministrazione
   if (!cid) { $('pgImg').hidden = true; toast('Personaggio non indicato', true); return; }
   openAccountSheet(uid, cid);
+  // personaggio appena creato: si apre la creazione guidata appena la scheda è caricata (creazione.js)
+  if (new URLSearchParams(location.search).get('guida') === '1') {
+    const t0 = Date.now(), aspetta = () => { if (W.s) { history.replaceState(null, '', 'personaggio.html?c=' + encodeURIComponent(cid)); import('./gioco/creazione.js').then(m => m.apriCreazione()); } else if (Date.now() - t0 < 15000) setTimeout(aspetta, 200); };
+    aspetta();
+  }
   onSnapshot(doc(db, 'users', uid, 'chars', cid), sn => { ch = sn.exists() ? sn.data() : null; drawImg(); }, er => toast(errMsg(er), true));
 });
 

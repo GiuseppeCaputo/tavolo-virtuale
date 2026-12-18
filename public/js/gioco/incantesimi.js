@@ -121,6 +121,8 @@ const spellInfo = sp => [sp.sc ? (num(sp.lv) ? sp.sc + ' di ' + sp.lv + '° live
 const CAT = { list: null, fonte: '', err: '', loading: null };
 const CAT_KEYS = ['n', 'lv', 'sc', 't', 'r', 'comp', 'dur', 'kind', 'sab', 'f', 'up', 'heal', 'addMod', 'scale', 'conc', 'rit', 'd'];
 const CAT_CLASSES = ['bardo', 'chierico', 'druido', 'mago', 'paladino', 'ranger', 'stregone', 'warlock'];
+// il catalogo intero (per la creazione guidata)
+export const catalogoIncantesimi = () => Promise.resolve(loadCatalog()).then(() => CAT.list || []);
 export function loadCatalog() {
   if (CAT.list || CAT.loading) return CAT.loading;
   CAT.loading = fetch('data/incantesimi_it.json').then(r => { if (!r.ok) throw new Error('incantesimi_it.json non trovato'); return r.json(); })

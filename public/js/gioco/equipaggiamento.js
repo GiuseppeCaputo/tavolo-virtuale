@@ -40,6 +40,25 @@ export function loadEquip() {
   return EQ.loading;
 }
 
+// per la creazione guidata: [[nome, quantità]] → oggetti dello zaino (le dotazioni si aprono, con il peso del
+// catalogo), più le armi e le armature del catalogo che ci sono dentro
+export async function oggettiDa(lista) {
+  await loadEquip();
+  const items = [], armi = [], armature = [];
+  const peso = n => { const o = EQ.oggetti.find(x => x.n === n) || EQ.oggetti.find(x => x.n === n.split(' (')[0]); if (o) return o.peso || 0;
+    const a = EQ.armi.find(x => x.n === n) || EQ.armature.find(x => x.n === n); return a ? kg(a.peso) : 0; };
+  const metti = (n, q, g) => { const it = items.find(x => x.n === n && x.g === g); if (it) it.q += q; else items.push({ n, q, w: peso(n), att: false, note: '', g, cat: n.split(' (')[0] }); };
+  for (const [n, q] of lista) {
+    const d = EQ.dotazioni.find(x => x.n === n);
+    if (d) { d.items.forEach(([m, k]) => metti(m, k, d.n)); continue; }
+    metti(n, q, '');
+    const a = EQ.armi.find(x => x.n === n); if (a && !armi.includes(a)) armi.push(a);
+    const r = EQ.armature.find(x => x.n === n); if (r && !armature.includes(r)) armature.push(r);
+  }
+  return { items, armi, armature };
+}
+export const ARM_MODE = { leggera: 'light', media: 'medium', pesante: 'heavy' };
+
 /* ---------- zaino ---------- */
 const kg = t => { const m = /^([\d,.]+) kg$/.exec(String(t || '').trim()); return m ? Number(m[1].replace(',', '.')) : 0; };
 const toBag = () => { try { return localStorage.getItem('tv_zaino') !== '0'; } catch (e) { return true; } };
