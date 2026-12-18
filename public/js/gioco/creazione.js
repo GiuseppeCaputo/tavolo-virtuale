@@ -490,6 +490,9 @@ function assegnaPerMe() {
   G.base = {}; c.cons.ord.forEach((a, i) => { G.base[a] = val[i]; });
   const b = bg();                       // e i bonus del background sulla caratteristica principale, se può
   if (b && G.bgMode === '21') { const o = c.cons.ord.filter(a => b.car.includes(a)); if (o.length >= 2) { G.piu2 = o[0]; G.piu1 = o[1]; } }
+  // dice cosa ha fatto: i punteggi si possono sempre cambiare a mano
+  const x = bonusBg(), pt = punteggi();
+  toast('Assegnati: ' + c.cons.ord.slice(0, 3).map(a => R.ABIL_NAME[a] + ' ' + G.base[a] + (x[a] ? ' +' + x[a] + ' = ' + pt[a] : '')).join(', ') + '. Puoi cambiarli');
   dopo();
 }
 // «Scegli per me»: prima i consigliati, poi i primi liberi fino al numero giusto

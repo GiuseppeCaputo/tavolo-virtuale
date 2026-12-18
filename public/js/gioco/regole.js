@@ -84,8 +84,9 @@ export function acValue(s) {
   const a = s.ac || {}, m = a.mode || 'manual', d = mod(s, 'des');
   if (m === 'manual') return num(a.manual) || 10;
   let v = m === 'none' ? 10 + d : m === 'light' ? num(a.base) + d : m === 'medium' ? num(a.base) + Math.min(d, a.maxDex === undefined || a.maxDex === '' ? 2 : num(a.maxDex))
-    : m === 'heavy' ? num(a.base) : m === 'barb' ? 10 + d + mod(s, 'cos') : 10 + d + mod(s, 'sag');
-  if (a.shield && m !== 'monk') v += 2;          // il monaco perde la Difesa senza armatura con lo scudo
+    : m === 'heavy' ? num(a.base) : m === 'barb' ? 10 + d + mod(s, 'cos')
+      : a.shield ? 10 + d : 10 + d + mod(s, 'sag');   // il monaco con lo scudo perde la Difesa senza armatura
+  if (a.shield) v += 2;
   return v + num(a.x);
 }
 
