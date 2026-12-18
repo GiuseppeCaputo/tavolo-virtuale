@@ -40,3 +40,13 @@ test('specie: gli incantesimi dei lignaggi sono nel catalogo', () => {
     for (const n of [].concat(x.inc || [], x.inc3 || [], x.inc5 || [])) assert.ok(inc(n), s.n + ' ' + o[0] + ': ' + n);
   }
 });
+
+test('consigli per chi inizia: caratteristiche, abilità e incantesimi validi', () => {
+  for (const [n, c] of Object.entries(O.classi)) {
+    assert.deepEqual([...c.cons.ord].sort(), ['car', 'cos', 'des', 'for', 'int', 'sag'], n);
+    assert.ok(c.cons.sk.every(k => c.sk.includes(k)), n + ': abilità consigliate tra quelle della classe');
+    for (const x of c.cons.tr) assert.ok(inc(x) && inc(x).lv === 0 && inc(x).cl.includes(c.lista), n + ': ' + x);
+    for (const x of c.cons.inc) assert.ok(inc(x) && inc(x).lv === 1 && inc(x).cl.includes(c.lista), n + ': ' + x);
+    if (c.trucchetti) assert.ok(c.cons.tr.length <= c.trucchetti[0] + 1 && c.cons.inc.length <= c.prep[0], n);
+  }
+});

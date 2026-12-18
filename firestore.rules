@@ -81,7 +81,7 @@ service cloud.firestore {
         allow read, delete: if signedIn() && me() == uid;
         allow create, update: if signedIn() && me() == uid && okName(request.resource.data.n, 60)
           && request.resource.data.tipo in ['specie', 'background', 'talento']
-          && request.resource.data.keys().hasOnly(['tipo', 'n', 'd', 'taglia', 'vel', 'scuro', 'tratti', 'car', 'talento', 'sk', 'str', 'eq', 'mo', 'oro', 'rip', 'pf', 'ts'])
+          && request.resource.data.keys().hasOnly(['tipo', 'n', 'd', 'taglia', 'vel', 'scuro', 'tratti', 'car', 'talento', 'sk', 'str', 'eq', 'mo', 'oro', 'rip', 'pf', 'alert', 'ts'])
           && (!('d' in request.resource.data) || (request.resource.data.d is string && request.resource.data.d.size() <= 2000))
           && (!('tratti' in request.resource.data) || (request.resource.data.tratti is list && request.resource.data.tratti.size() <= 12))
           && (!('eq' in request.resource.data) || (request.resource.data.eq is list && request.resource.data.eq.size() <= 20));

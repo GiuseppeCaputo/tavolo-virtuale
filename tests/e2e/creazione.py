@@ -33,31 +33,45 @@ with sync_playwright() as p:
     avanti(); assert 'Passo 1' in passo() and 'classe' in toast().lower(), toast()
     B.click('#crWin input[name=classe][value=Mago]'); w(); B.screenshot(path=OUT+'creazione1.png'); avanti(); assert 'Passo 2' in passo()
     # 2) Sapiente: +2 e +1 solo tra Costituzione, Intelligenza, Saggezza
-    # background scritto a mano con un talento nuovo (Contadino con Robusto)
-    B.click('#crWin [data-nuovo=bg]'); w()
-    B.fill('#crWin [data-m=n]','Contadino')
-    for a in ['for','cos','sag']: B.check('#crWin [data-mcar=%s]'%a)
-    B.select_option('#crWin [data-m=talento]','__nuovo'); w(200); assert B.is_visible('#crWin [data-m=tn]')
-    B.fill('#crWin [data-m=tn]','Robusto'); B.fill('#crWin [data-m=td]','+2 PF massimi per livello'); B.select_option('#crWin [data-m=tpf]','2')
-    B.select_option('#crWin [data-m=sk1]','addestrare'); B.select_option('#crWin [data-m=sk2]','natura')
-    B.fill('#crWin [data-m=str]','Strumenti da falegname'); B.fill('#crWin [data-m=eq]','Falcetto, Strumenti da falegname, Borsa del guaritore, Pala, Abiti da viaggiatore'); B.fill('#crWin [data-m=mo]','30')
+    # background scritto a mano, voce per voce, con un talento nuovo (Contadino con Robusto)
+    assert B.is_visible('#crWin .crAiuto'), 'per chi inizia: spiegazione del passo'
+    B.click('#crWin [data-nuovo=bg]'); w(500)
+    assert '0 di 6' in B.inner_text('#crWin [data-fatti]')
+    B.fill('#crWin [data-f=n]','Contadino'); w(200)
+    assert '1 di 6' in B.inner_text('#crWin [data-fatti]'), 'la spunta arriva mentre scrivi'
+    for a in ['for','cos','sag']: B.click('#crWin [data-fa="car:%s"]'%a); w(250)
+    B.select_option('#crWin [data-f=tal]','__nuovo'); w(500); assert B.is_visible('#crWin [data-f="t.n"]')
+    B.fill('#crWin [data-f="t.n"]','Robusto'); B.check('#crWin [data-f="t.pfOn"]'); w(500)
+    B.select_option('#crWin [data-f="t.pf"]','2'); B.fill('#crWin [data-f="t.d"]','+2 PF massimi per livello')
+    B.select_option('#crWin [data-f=sk1]','addestrare'); B.select_option('#crWin [data-f=sk2]','addestrare'); w(200)
+    assert 'diverse' in B.inner_text('#crWin [data-fmsg]'), B.inner_text('#crWin [data-fmsg]')
+    B.select_option('#crWin [data-f=sk2]','natura')
+    B.fill('#crWin [data-f=str]','Strumenti da falegname')
+    for it in ['Falcetto','Pala','Zappa magica']: B.fill('#crWin [data-f=eqN]',it); B.press('#crWin [data-f=eqN]','Enter'); w(400)
+    B.fill('#crWin [data-f=mo]','30'); w(200)
+    msg=B.inner_text('#crWin [data-fmsg]'); print('modulo:',msg); assert 'Zappa magica' in msg and 'non nel catalogo' in B.inner_text('#crWin .crEqL')
+    ant=B.inner_text('#crWin [data-anteprima]'); print('anteprima:',ant.replace('\n',' | ')); assert 'Robusto' in ant and 'Falcetto' in ant and '30 mo' in ant
+    B.screenshot(path=OUT+'creazione_bg.png')
     B.click('#crWin [data-salvamio=bg]'); w(900)
-    mie=B.evaluate("Object.entries(JSON.parse(localStorage.fakeDb)).filter(([k])=>k.includes('/origini/')).map(([k,v])=>[v.tipo,v.n,v.talento||'',v.pf||0])"); print('contadino:',mie)
-    assert ['talento','Robusto','',2] in mie and ['background','Contadino','Robusto',0] in mie
+    mie=B.evaluate("Object.entries(JSON.parse(localStorage.fakeDb)).filter(([k])=>k.includes('/origini/')).map(([k,v])=>[v.tipo,v.n,v.talento||'',v.pf||0,(v.eq||[]).join(',')])"); print('contadino:',mie)
+    assert ['talento','Robusto','',2,''] in mie and ['background','Contadino','Robusto',0,'Falcetto,Pala,Zappa magica'] in mie
     assert B.locator('#crWin input[name=bg][value=Contadino]').is_checked()
     B.click('#crWin input[name=bg][value=Sapiente]'); w()
     assert B.locator('#crWin [data-chip=piu2][data-v=for]').count()==0
     B.click('#crWin [data-chip=piu2][data-v=int]'); w(); B.click('#crWin [data-chip=piu1][data-v=cos]'); w(); avanti(); assert 'Passo 3' in passo()
     # 3) specie scritta a mano (resta nell'account), poi Elfo alto
-    B.click('#crWin [data-nuovo=specie]'); w()
-    B.fill('#crWin [data-m=n]','Aasimar'); B.fill('#crWin [data-m=tratti]','Luce celestiale: trucchetto luce\nResistenza celestiale: radiosi e necrotici'); B.click('#crWin [data-salvamio=specie]'); w(900)
-    mie=B.evaluate("Object.entries(JSON.parse(localStorage.fakeDb)).filter(([k])=>k.includes('/origini/')).filter(([k,v])=>v.tipo=='specie').map(([k,v])=>[v.tipo,v.n,v.tratti.length])"); print('aggiunte a mano:',mie); assert ['specie','Aasimar',2] in mie
+    B.click('#crWin [data-nuovo=specie]'); w(500)
+    B.fill('#crWin [data-f=n]','Aasimar'); B.fill('#crWin [data-f="tratti.0.n"]','Luce celestiale'); B.fill('#crWin [data-f="tratti.0.d"]','Trucchetto luce')
+    B.click('#crWin [data-fa=trAdd]'); w(400); B.fill('#crWin [data-f="tratti.1.n"]','Resistenza celestiale'); B.fill('#crWin [data-f="tratti.1.d"]','Radiosi e necrotici')
+    B.select_option('#crWin [data-f=scuro]','18'); B.click('#crWin [data-salvamio=specie]'); w(900)
+    mie=B.evaluate("Object.entries(JSON.parse(localStorage.fakeDb)).filter(([k])=>k.includes('/origini/')).filter(([k,v])=>v.tipo=='specie').map(([k,v])=>[v.tipo,v.n,v.tratti.length,v.scuro])"); print('aggiunte a mano:',mie); assert ['specie','Aasimar',2,18] in mie
     assert B.locator('#crWin input[name=specie][value=Aasimar]').is_checked()
     B.click('#crWin input[name=specie][value=Elfo]'); w(); avanti(); assert 'Passo 3' in passo() and 'Lignaggio' in toast(), toast()
     B.click('#crWin input[name=spSc][value="Elfo alto"]'); w(); B.click('#crWin [data-chip=spAb][data-v=int]'); w(); avanti(); assert 'Passo 4' in passo()
     # 4) serie standard: un valore una volta sola
-    for a,v in [('int','15'),('des','14'),('cos','13'),('sag','12'),('car','10'),('for','8')]: B.select_option('#crWin select[data-base=%s]'%a, v); w(250)
-    riep=B.inner_text('#crWin .crRiep'); print('riepilogo:',riep.replace('\n',' | ')[:160]); assert 'Int 17' in riep and 'Cos 14' in riep
+    B.click('#crWin [data-assegna]'); w(500)
+    vals={a:B.eval_on_selector('#crWin select[data-base=%s]'%a,'e=>e.value') for a in ['int','cos','des','sag','car','for']}; print('assegna per me:',vals); assert vals['int']=='15' and vals['cos']=='14'
+    riep=B.inner_text('#crWin .crRiep'); print('riepilogo:',riep.replace('\n',' | ')[:160]); assert 'Int 17' in riep and 'Cos 15' in riep
     B.screenshot(path=OUT+'creazione4.png'); avanti(); assert 'Passo 5' in passo()
     # 5) le abilità del background non si ripetono
     assert 'off' in B.get_attribute('#crWin [data-chip=sk][data-v=arcano]','class')
@@ -65,8 +79,9 @@ with sync_playwright() as p:
     B.click('#crWin [data-chip=skSp][data-v=percezione]'); w(); avanti(); assert 'Passo 6' in passo()
     avanti(); assert 'Passo 7' in passo()
     # 7) incantesimi: 3 trucchetti, 4 preparati, 2 nel libro; Iniziato alla magia (lista del mago dal Sapiente)
-    for g,n in [('trucchetti',3),('prep',4)]:
-        for i in range(n): B.locator('#crWin [data-chip=%s]:not(.on)'%g).nth(0).click(); w(200)
+    B.click('#crWin [data-perme=trucchetti]'); w(400); B.click('#crWin [data-perme=prep]'); w(400)
+    tr=B.locator('#crWin [data-chip=trucchetti].on').all_inner_texts(); pr=B.locator('#crWin [data-chip=prep].on').all_inner_texts(); print('scelti per me:',tr,pr)
+    assert len(tr)==3 and len(pr)==4 and any('Dardo incantato' in x for x in pr) and all('★' in x for x in pr)
     for i in range(2): B.locator('#crWin [data-chip=libro]:not(.on)').nth(0).click(); w(200)
     B.click('#crWin [data-chip=iniAb][data-v=int]'); w()
     for i in range(2): B.locator('#crWin [data-chip=iniTr]:not(.on)').nth(5).click(); w(200)
@@ -74,6 +89,10 @@ with sync_playwright() as p:
     pb=B.locator('#crWin .crMain .crPb').count(); assert pb==0, B.inner_text('#crWin .crMain .crPb')
     avanti(); assert 'Passo 8' in passo()
     B.click('#crWin [data-crea]'); w(); assert B.is_visible('#crWin') and 'lingue' in toast().lower(), toast()
+    vai=B.locator('#crWin .crMain [data-vai]'); assert vai.count()>=1, 'verifica con Vai a sistemarlo'
+    # Per chi inizia si spegne (e resta spento)
+    B.click('#crWin [data-princ]'); w(400); assert not B.is_visible('#crWin .crAiuto'); assert B.evaluate("localStorage.tv_principiante")=='0'
+    B.click('#crWin [data-princ]'); w(400); assert B.is_visible('#crWin .crAiuto')
     B.click('#crWin [data-chip=lingue][data-v=Elfico]'); B.click('#crWin [data-chip=lingue][data-v=Draconico]'); w()
     B.click('#crWin [data-chip=all][data-v="Neutrale buono"]'); w()
     B.screenshot(path=OUT+'creazione.png')
@@ -82,13 +101,13 @@ with sync_playwright() as p:
     sk=sorted(k for k,v in ch['sk'].items() if v)
     print('scheda:',ch['classes'][0]['n'],ch['specie'],ch['bg'],ch['ab'],sk,ch['ac']['mode'],ch['inv']['coins']['mo'],len(ch['spell']['list']),ch['spell']['ab'],ch['prof']['lin'])
     assert ch['classes'][0]['n']=='Mago' and ch['classes'][0]['hd']==6 and ch['sv'].get('int') and ch['sv'].get('sag')
-    assert ch['ab']=={'for':8,'des':14,'cos':14,'int':17,'sag':12,'car':10}
+    assert ch['ab']=={'for':8,'des':13,'cos':15,'int':17,'sag':12,'car':10}
     assert sk==['arcano','indagare','medicina','percezione','storia'] and ch['specie']=='Elfo' and ch['bg']=='Sapiente'
     assert ch['spell']['ab']=='int' and ch['inv']['coins']['mo']==13 and ch['ac']['mode']=='none' and ch['all']=='Neutrale buono'
     nomi=[s['n'] for s in ch['spell']['list']]; assert 'Prestidigitazione' in nomi and len(ch['spell']['list'])>=11, nomi
     assert any(i['n']=='Pugnale' and i['q']==2 for i in ch['inv']['items']) and any(a['n']=='Pugnale' for a in ch['atk'])
     assert any(f['n'].startswith('Lignaggio elfico: Elfo alto') for f in ch['featList'])
-    hp=B.evaluate("import('/js/gioco/regole.js').then(R=>import('/js/gioco/scheda.js').then(s=>[R.hpMax(s.W.s),R.acValue(s.W.s),R.spellDC(s.W.s)]))"); print('PF, CA, CD:',hp); assert hp==[8,12,13]
+    hp=B.evaluate("import('/js/gioco/regole.js').then(R=>import('/js/gioco/scheda.js').then(s=>[R.hpMax(s.W.s),R.acValue(s.W.s),R.spellDC(s.W.s)]))"); print('PF, CA, CD:',hp); assert hp==[8,11,13]
     B.screenshot(path=OUT+'creazione_scheda.png')
     # sul telefono: una colonna, i passi in alto
     T=b.new_context(viewport={'width':390,'height':780},is_mobile=True,has_touch=True).new_page(); T.on('pageerror',lambda e:errs.append('T '+str(e))); routes(T)

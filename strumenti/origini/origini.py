@@ -172,6 +172,23 @@ CLASSI = {
               'priv': [T('Suppliche occulte', 'Una supplica occulta a scelta (per esempio Patto della lama, del tomo o della catena).'),
                        T('Magia del patto', 'Slot del patto che tornano con il riposo breve, caratteristica Carisma.')]},
 }
+# consigli per chi inizia (nostri, non dell'SRD): ordine delle caratteristiche, abilità e incantesimi utili
+CONS = {
+  'Barbaro': (['for', 'cos', 'des', 'sag', 'car', 'int'], ['atletica', 'percezione'], [], []),
+  'Bardo': (['car', 'des', 'cos', 'sag', 'int', 'for'], ['persuasione', 'percezione', 'inganno'], ['Beffa crudele', 'Luce'], ['Parola guaritrice', 'Sussurri dissonanti', 'Sonno', 'Charme su persone']),
+  'Chierico': (['sag', 'cos', 'for', 'des', 'car', 'int'], ['intuizione', 'medicina'], ['Fiamma sacra', 'Guida', 'Taumaturgia'], ['Cura ferite', 'Parola guaritrice', 'Benedizione', 'Scudo della fede']),
+  'Druido': (['sag', 'cos', 'des', 'int', 'car', 'for'], ['percezione', 'natura'], ['Produrre fiamma', 'Guida'], ['Cura ferite', 'Intralciare', 'Parola guaritrice', 'Bacche benefiche']),
+  'Guerriero': (['for', 'cos', 'des', 'sag', 'car', 'int'], ['atletica', 'percezione'], [], []),
+  'Ladro': (['des', 'cos', 'sag', 'int', 'car', 'for'], ['furtivita', 'percezione', 'acrobazia', 'indagare'], [], []),
+  'Mago': (['int', 'cos', 'des', 'sag', 'car', 'for'], ['arcano', 'indagare'], ['Dardo di fuoco', 'Mano magica', 'Luce'], ['Dardo incantato', 'Scudo', 'Armatura magica', 'Sonno']),
+  'Monaco': (['des', 'sag', 'cos', 'for', 'int', 'car'], ['acrobazia', 'furtivita'], [], []),
+  'Paladino': (['for', 'car', 'cos', 'sag', 'des', 'int'], ['atletica', 'persuasione'], [], ['Benedizione', 'Cura ferite']),
+  'Ranger': (['des', 'sag', 'cos', 'for', 'int', 'car'], ['percezione', 'furtivita', 'sopravvivenza'], [], ['Marchio del cacciatore', 'Cura ferite']),
+  'Stregone': (['car', 'cos', 'des', 'sag', 'int', 'for'], ['persuasione', 'intuizione'], ['Dardo di fuoco', 'Raggio di gelo', 'Mano magica', 'Luce'], ['Dardo incantato', 'Scudo']),
+  'Warlock': (['car', 'cos', 'des', 'sag', 'int', 'for'], ['inganno', 'arcano'], ['Deflagrazione occulta', 'Mano magica'], ['Sortilegio', 'Ritirata rapida']),
+}
+for n, (o, sk, tr, inc) in CONS.items(): CLASSI[n]['cons'] = {'ord': o, 'sk': sk, 'tr': tr, 'inc': inc}
+
 out = {'fonte': "SRD 5.2.1 (Wizards of the Coast, licenza CC BY 4.0): https://creativecommons.org/licenses/by/4.0/legalcode",
        'specie': SPECIE, 'background': BACKGROUND, 'talenti': TALENTI, 'classi': CLASSI}
 json.dump(out, open(OUT, 'w'), ensure_ascii=False, separators=(',', ':'))

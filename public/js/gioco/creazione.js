@@ -9,6 +9,7 @@ import * as R from './regole.js';
 import { W, touch, render, autoPresets } from './scheda.js';
 import { catalogoIncantesimi, fromCatalog } from './incantesimi.js';
 import { oggettiDa, fromWeapon, loadEquip, ARM_MODE } from './equipaggiamento.js';
+import * as M from './creazionemano.js';
 
 const D = { srd: null, miei: [], inc: [] };            // dati: origini SRD, aggiunte a mano, catalogo incantesimi
 let G = null, box = null;                                  // bozza e finestra
@@ -19,17 +20,48 @@ const LINGUE = ['Comune dei segni', 'Draconico', 'Elfico', 'Gigante', 'Gnomesco'
 const SKN = Object.fromEntries(R.SKILLS.map(([k, n]) => [k, n]));
 const AB = R.ABIL.map(a => a[0]);
 const num = v => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+// modalità «Per chi inizia» (facoltativa, ricordata in questo browser): spiegazioni, consigli ★, termini spiegati
+let princ = (() => { try { return localStorage.getItem('tv_principiante') !== '0'; } catch (e) { return true; } })();
+const GLOS = {
+  'modificatore': 'Il numero che si somma ai tiri: (punteggio − 10) ÷ 2, arrotondato per difetto. 15 → +2.',
+  'bonus di competenza': '+2 al 1° livello: si somma a tutto ciò in cui hai competenza (abilità, armi, tiri salvezza).',
+  'competenza': 'Sei addestrato: al tiro aggiungi il bonus di competenza (+2 al 1° livello).',
+  'tiri salvezza': 'Il tiro per resistere a un pericolo (un veleno, un incantesimo): d20 + modificatore, + competenza se è della tua classe.',
+  'dado vita': 'Il dado dei punti ferita della classe: al 1° livello prendi il massimo + il modificatore di Costituzione.',
+  'trucchetti': 'Incantesimi di livello 0: si lanciano quante volte vuoi, senza consumare niente.',
+  'preparati': 'Gli incantesimi che puoi lanciare oggi, usando gli slot. Dopo un riposo lungo puoi cambiarli.',
+  'slot': 'Le «cariche» per lanciare gli incantesimi di 1° livello o più; tornano con il riposo lungo.',
+  'classe armatura': 'CA: quanto è difficile colpirti. Un attacco colpisce se il tiro è almeno uguale alla tua CA.',
+  'talento': 'Una capacità speciale: quello d\'origine arriva dal background.',
+  'riposo lungo': '8 ore di sonno: tornano i punti ferita, gli slot e quasi tutte le capacità.',
+  'scurovisione': 'Nel buio vedi come in penombra (in bianco e nero) fino a quella distanza.',
+  'abilità': 'Cose che sai fare (Furtività, Persuasione…): d20 + modificatore della caratteristica, + competenza se ce l\'hai.',
+};
+const gl = t => { const fatti = new Set(); return t.replace(new RegExp('(?<![\\wàèéìòù])(' + Object.keys(GLOS).sort((a, b) => b.length - a.length).join('|') + ')(?![\\wàèéìòù])', 'gi'), m => { const k = m.toLowerCase(); if (fatti.has(k)) return m; fatti.add(k); return '<abbr class="crGl" title="' + esc(GLOS[k]) + '">' + m + '</abbr>'; }); };
+const AIUTO = [
+  'La classe è il «mestiere» del personaggio: decide quanto è resistente (dado vita), in quali tiri salvezza è bravo, che armi e armature usa e se lancia incantesimi. Per iniziare: Guerriero e Barbaro sono i più semplici, Chierico e Mago i più ricchi di scelte.',
+  'Il background è cosa faceva il personaggio prima dell\'avventura. Dà un talento, la competenza in due abilità e in uno strumento, e alza tre caratteristiche. Scegline uno che aumenti la caratteristica principale della tua classe.',
+  'La specie dà taglia, velocità e tratti speciali (per esempio la scurovisione). Non cambia le caratteristiche: quelle arrivano dal background. Per iniziare va bene qualunque specie: scegli quella che ti piace.',
+  'Le sei caratteristiche dicono quanto il personaggio è forte, agile, robusto, intelligente, saggio e carismatico. Il numero che conta nei tiri è il modificatore. Metti il valore più alto nella caratteristica principale della classe; «Assegna per me» lo fa al posto tuo.',
+  'Le abilità con competenza sono quelle in cui il personaggio è addestrato: ai tiri aggiunge il bonus di competenza. Le ★ sono le più utili per la tua classe.',
+  'Ogni classe e ogni background offrono un equipaggiamento pronto (opzione A) oppure monete d\'oro per comprarlo da te (B). Per iniziare scegli sempre A: armi e armatura finiscono già nella scheda e la classe armatura si calcola da sola.',
+  'I trucchetti si lanciano senza limiti; gli incantesimi preparati usano gli slot, che tornano con il riposo lungo. Le ★ sono una buona scelta per iniziare: «Scegli per me» le prende al posto tuo.',
+  'Dai un nome al personaggio e scegli le lingue. Nella verifica vedi se manca qualcosa: «Vai a sistemarlo» ti porta nel punto giusto.',
+];
 const kBozza = () => 'tv_crea_' + (W.char ? W.char.c : W.id || 'x');
 
 /* ---------- dati ---------- */
 async function carica() {
   if (!D.srd) D.srd = await fetch('data/origini_it.json').then(r => { if (!r.ok) throw new Error('origini_it.json non trovato'); return r.json(); });
   D.inc = await catalogoIncantesimi();
-  if (!D.eqArmi) D.eqArmi = await fetch('data/equipaggiamento_it.json').then(r => r.json()).then(j => j.armi).catch(() => []);
+  if (!D.eqArmi) {
+    const j = await fetch('data/equipaggiamento_it.json').then(r => r.json()).catch(() => ({ armi: [], armature: [], oggetti: [], dotazioni: [] }));
+    D.eqArmi = j.armi; D.eqNomi = [...new Set([].concat(j.oggetti, j.armi, j.armature, j.dotazioni).map(o => o.n))].sort((a, b) => a.localeCompare(b, 'it'));
+  }
   loadEquip();
   try {
     D.miei = (await getDocs(collection(db, 'users', S.user.uid, 'origini'))).docs.map(d => Object.assign({ id: d.id, mio: true }, d.data()))
-      .map(x => (x.tipo === 'background' ? Object.assign(x, { eq: (x.eq || []).map(n => [n, 1]) }) : x));
+      .map(x => (x.tipo === 'background' ? Object.assign(x, { eq: eqGiu(x.eq) }) : x));
   } catch (e) { D.miei = []; }
 }
 const specie = () => D.srd.specie.concat(D.miei.filter(x => x.tipo === 'specie'));
@@ -50,7 +82,8 @@ export async function apriCreazione() {
   try { G = JSON.parse(localStorage.getItem(kBozza()) || 'null'); } catch (e) { G = null; }
   if (!G || G.v !== 1) G = nuovaBozza();
   box = document.getElementById('crWin');
-  if (!box) { box = document.createElement('div'); box.id = 'crWin'; box.setAttribute('role', 'dialog'); document.body.appendChild(box); box.addEventListener('click', clic); box.addEventListener('change', cambia); box.addEventListener('input', scrive); }
+  if (!box) { box = document.createElement('div'); box.id = 'crWin'; box.setAttribute('role', 'dialog'); document.body.appendChild(box); box.addEventListener('click', clic); box.addEventListener('change', cambia); box.addEventListener('input', scrive);
+    box.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset && e.target.dataset.f === 'eqN') { e.preventDefault(); M.input(e.target); if (M.azione('eqAdd')) disegna().then(() => { const n = box.querySelector('[data-f="eqN"]'); if (n) n.focus(); }); } }); }
   box.hidden = false; disegna();
 }
 function nuovaBozza() {
@@ -94,58 +127,60 @@ const incantesimo = n => D.inc.find(c => c.n.toLowerCase() === String(n || '').t
 const daLista = (lista, lv) => D.inc.filter(c => c.cl.includes(lista) && c.lv === lv).sort((a, b) => a.n.localeCompare(b.n, 'it'));
 
 // problemi di un passo (vuoto = va bene)
+const ANC = {};                                            // messaggio → dove sistemarlo (data-anc)
 function problemi(i) {
   const c = cl(), b = bg(), s = sp(), out = [];
+  const add = (m, anc) => { out.push(m); ANC[m] = anc; };
   if (i === 0) {
-    if (!c) out.push('Scegli una classe');
-    else (c.scelte || []).forEach(x => { if (!G.sc[x.n]) out.push('Scegli: ' + x.n); });
+    if (!c) add('Scegli una classe', 'classe');
+    else (c.scelte || []).forEach(x => { if (!G.sc[x.n]) add('Scegli: ' + x.n, 'scelte'); });
   } else if (i === 1) {
-    if (!b) out.push('Scegli un background');
+    if (!b) add('Scegli un background', 'bg');
     else if (G.bgMode === '21') {
-      if (!G.piu2 || !G.piu1) out.push('Scegli a quale caratteristica dare +2 e a quale +1');
-      else if (G.piu2 === G.piu1) out.push('+2 e +1 vanno a due caratteristiche diverse');
-      else if (![G.piu2, G.piu1].every(a => b.car.includes(a))) out.push('Il ' + b.n + ' dà bonus solo a ' + b.car.map(a => R.ABIL_NAME[a]).join(', '));
+      if (!G.piu2 || !G.piu1) add('Scegli a quale caratteristica dare +2 e a quale +1', 'aumenti');
+      else if (G.piu2 === G.piu1) add('+2 e +1 vanno a due caratteristiche diverse', 'aumenti');
+      else if (![G.piu2, G.piu1].every(a => b.car.includes(a))) add('Il ' + b.n + ' dà bonus solo a ' + b.car.map(a => R.ABIL_NAME[a]).join(', '), 'aumenti');
     }
-    if (b && /gioco a scelta/i.test(b.str || '') && !G.gioco.trim()) out.push('Scrivi il gioco in cui hai competenza');
+    if (b && /gioco a scelta/i.test(b.str || '') && !G.gioco.trim()) add('Scrivi il gioco in cui hai competenza', 'gioco');
   } else if (i === 2) {
-    if (!s) out.push('Scegli una specie');
+    if (!s) add('Scegli una specie', 'specie');
     else {
-      if (s.scelta && !G.spSc) out.push('Scegli: ' + s.scelta.n);
-      if ((s.taglia || []).length > 1 && !G.taglia) out.push('Scegli la taglia');
-      if (s.talento && !G.talSp) out.push('Scegli il talento Origini');
+      if (s.scelta && !G.spSc) add('Scegli: ' + s.scelta.n, 'spsc');
+      if ((s.taglia || []).length > 1 && !G.taglia) add('Scegli la taglia', 'taglia');
+      if (s.talento && !G.talSp) add('Scegli il talento Origini', 'talsp');
     }
   } else if (i === 3) {
     const bs = base();
-    if (AB.some(a => bs[a] === null)) out.push('Assegna un valore a tutte e sei le caratteristiche');
-    if (G.metodo === 'punti' && puntiSpesi() > 27) out.push('Hai speso ' + puntiSpesi() + ' punti su 27');
+    if (AB.some(a => bs[a] === null)) add('Assegna un valore a tutte e sei le caratteristiche', 'car');
+    if (G.metodo === 'punti' && puntiSpesi() > 27) add('Hai speso ' + puntiSpesi() + ' punti su 27', 'car');
     if (G.metodo !== 'punti') {
       const usati = AB.map(a => bs[a]).filter(v => v !== null), disp = valoriDisponibili();
       const ok = usati.every(v => { const j = disp.indexOf(v); if (j < 0) return false; disp.splice(j, 1); return true; });
-      if (!ok) out.push('Ogni valore si usa una volta sola');
-      if (G.metodo === 'tiri' && G.tiri.length < 6) out.push('Tira i sei punteggi');
+      if (!ok) add('Ogni valore si usa una volta sola', 'car');
+      if (G.metodo === 'tiri' && G.tiri.length < 6) add('Tira i sei punteggi', 'car');
     }
   } else if (i === 4) {
-    if (c && G.sk.length !== c.skN) out.push('Scegli ' + c.skN + ' abilità della classe (' + G.sk.length + ' scelte)');
-    if (G.sk.some(k => skFisse().includes(k))) out.push('Un\'abilità della classe è già data dal background: scegline un\'altra');
-    if (s && s.sk && G.skSp.length !== s.sk.n) out.push('Scegli l\'abilità di ' + s.sk.da);
-    if (nAbile() && G.skTal.length !== nAbile()) out.push('Scegli ' + nAbile() + ' abilità del talento Abile');
-    if (c && c.maestria && G.maestria.length !== c.maestria) out.push('Scegli ' + c.maestria + ' abilità per la Maestria');
-    if (G.maestria.some(k => !skTutte().includes(k))) out.push('La Maestria va su abilità in cui hai competenza');
-    if (c && c.master && G.padr.length !== c.master) out.push('Scegli ' + c.master + ' armi per la Padronanza d\'armi');
+    if (c && G.sk.length !== c.skN) add('Scegli ' + c.skN + ' abilità della classe (' + G.sk.length + ' scelte)', 'sk');
+    if (G.sk.some(k => skFisse().includes(k))) add('Un\'abilità della classe è già data dal background: scegline un\'altra', 'sk');
+    if (s && s.sk && G.skSp.length !== s.sk.n) add('Scegli l\'abilità di ' + s.sk.da, 'sksp');
+    if (nAbile() && G.skTal.length !== nAbile()) add('Scegli ' + nAbile() + ' abilità del talento Abile', 'sktal');
+    if (c && c.maestria && G.maestria.length !== c.maestria) add('Scegli ' + c.maestria + ' abilità per la Maestria', 'maestria');
+    if (G.maestria.some(k => !skTutte().includes(k))) add('La Maestria va su abilità in cui hai competenza', 'maestria');
+    if (c && c.master && G.padr.length !== c.master) add('Scegli ' + c.master + ' armi per la Padronanza d\'armi', 'padr');
   } else if (i === 5) {
-    if (!c || !b) out.push('Scegli prima classe e background');
+    if (!c || !b) add('Scegli prima classe e background', 'eq');
   } else if (i === 6) {
-    if (nTrucchetti() && G.trucchetti.length !== nTrucchetti()) out.push('Scegli ' + nTrucchetti() + ' trucchetti (' + G.trucchetti.length + ' scelti)');
-    if (nPrep() && G.prep.length !== nPrep()) out.push('Scegli ' + nPrep() + ' incantesimi di 1° livello da preparare (' + G.prep.length + ' scelti)');
-    if (nLibro() && G.libro.length !== nLibro()) out.push('Scegli altri ' + nLibro() + ' incantesimi per il libro');
+    if (nTrucchetti() && G.trucchetti.length !== nTrucchetti()) add('Scegli ' + nTrucchetti() + ' trucchetti (' + G.trucchetti.length + ' scelti)', 'trucchetti');
+    if (nPrep() && G.prep.length !== nPrep()) add('Scegli ' + nPrep() + ' incantesimi di 1° livello da preparare (' + G.prep.length + ' scelti)', 'prep');
+    if (nLibro() && G.libro.length !== nLibro()) add('Scegli altri ' + nLibro() + ' incantesimi per il libro', 'libro');
     if (iniziato()) {
-      if (!listaIniziato()) out.push('Iniziato alla magia: scegli la lista (chierico, druido o mago)');
-      if (G.ini.tr.length !== 2) out.push('Iniziato alla magia: scegli 2 trucchetti');
-      if (!G.ini.inc) out.push('Iniziato alla magia: scegli l\'incantesimo di 1° livello');
+      if (!listaIniziato()) add('Iniziato alla magia: scegli la lista (chierico, druido o mago)', 'ini');
+      if (G.ini.tr.length !== 2) add('Iniziato alla magia: scegli 2 trucchetti', 'ini');
+      if (!G.ini.inc) add('Iniziato alla magia: scegli l\'incantesimo di 1° livello', 'ini');
     }
   } else if (i === 7) {
-    if (!G.nome.trim()) out.push('Dai un nome al personaggio');
-    if (G.lingue.length !== 2) out.push('Scegli 2 lingue oltre al Comune');
+    if (!G.nome.trim()) add('Dai un nome al personaggio', 'nome');
+    if (G.lingue.length !== 2) add('Scegli 2 lingue oltre al Comune', 'lingue');
   }
   return out;
 }
@@ -219,11 +254,11 @@ async function disegna() {
   const p = G.passo; G.max = Math.max(G.max || 0, p);
   let prev = null; try { prev = await costruisci(); } catch (e) { prev = null; }
   const pr = problemi(p);
-  box.innerHTML = '<div class="crIn"><div class="crHead"><b>Nuovo personaggio' + (G.nome ? ' · ' + esc(G.nome) : '') + '</b><span class="muted small">Passo ' + (p + 1) + ' di 8</span><button class="cbIcon" data-x title="Chiudi (la bozza resta)">✕</button></div>' +
+  box.innerHTML = '<div class="crIn"><div class="crHead"><b>Nuovo personaggio' + (G.nome ? ' · ' + esc(G.nome) : '') + '</b><span class="muted small">Passo ' + (p + 1) + ' di 8</span><button class="crPrinc' + (princ ? ' on' : '') + '" data-princ title="Spiegazioni, consigli e parole spiegate per chi è alle prime armi">Per chi inizia: ' + (princ ? 'sì' : 'no') + '</button><button class="cbIcon" data-x title="Chiudi (la bozza resta)">✕</button></div>' +
     '<div class="crBar">' + PASSI.map((_, i) => '<i class="' + (i === p ? 'on' : passoFatto(i) ? 'ok' : '') + '"></i>').join('') + '</div>' +
     '<div class="crCols"><nav class="crPassi">' + PASSI.map((n, i) => '<button data-passo="' + i + '" class="' + (i === p ? 'on' : passoFatto(i) ? 'ok' : '') + '">' + (passoFatto(i) && i !== p ? '✓ ' : i === p ? '→ ' : '') + esc(n) + etichetta(i) + '</button>').join('') + '</nav>' +
-    '<section class="crMain"><h3>' + esc(PASSI[p]) + '</h3>' + [pClasse, pBackground, pSpecie, pCar, pComp, pEquip, pInc, pDett][p]() +
-    (pr.length ? '<ul class="crPb">' + pr.map(x => '<li>⚠ ' + esc(x) + '</li>').join('') + '</ul>' : '') + '</section>' +
+    '<section class="crMain"><h3>' + esc(PASSI[p]) + '</h3>' + (princ ? '<div class="crAiuto"><b>Per chi inizia</b> ' + gl(AIUTO[p]) + '</div>' : '') + [pClasse, pBackground, pSpecie, pCar, pComp, pEquip, pInc, pDett][p]() +
+    (pr.length ? '<ul class="crPb">' + pr.map(x => '<li>⚠ ' + esc(x) + (ANC[x] ? ' <a href="#" data-vai="' + p + '|' + ANC[x] + '">mostra</a>' : '') + '</li>').join('') + '</ul>' : '') + '</section>' +
     '<aside class="crRiep">' + riepilogo(prev) + '</aside></div>' +
     '<div class="crFoot"><button class="btn" data-prec' + (p ? '' : ' hidden') + '>Indietro</button><span class="shGrow"></span>' +
     (p < 7 ? '<button class="btn pri" data-succ>Avanti</button>' : '<button class="btn pri" data-crea>Crea il personaggio</button>') + '</div></div>';
@@ -235,38 +270,39 @@ function riepilogo(s) {
   const sv = AB.filter(a => s.sv[a]).map(a => R.ABIL_NAME[a]).join(', ');
   const sc = s.specie ? (sp().scuro || 0) : 0, scuro = Math.max(sc, num(spSceltaDati().scuro));
   return '<b>Riepilogo</b><div class="crAb">' + mods + '</div>' +
-    '<p>PF: <b>' + (c ? R.hpMax(s) : '—') + '</b></p><p>CA: <b>' + R.acValue(s) + '</b>' + (s.ac.arm ? ' <span class="muted">(' + esc(s.ac.arm) + (s.ac.shield ? ', scudo' : '') + ')</span>' : '') + '</p>' +
+    '<p><abbr class="crGl" title="Punti ferita: a 0 cadi a terra privo di sensi.">PF</abbr>: <b>' + (c ? R.hpMax(s) : '—') + '</b></p><p><abbr class="crGl" title="' + esc(GLOS['classe armatura']) + '">CA</abbr>: <b>' + R.acValue(s) + '</b>' + (s.ac.arm ? ' <span class="muted">(' + esc(s.ac.arm) + (s.ac.shield ? ', scudo' : '') + ')</span>' : '') + '</p>' +
     '<p>Iniziativa: ' + R.fmt(R.mod(s, 'des') + (s.ini.alert ? R.prof(s) : 0)) + ' · Competenza ' + R.fmt(R.prof(s)) + '</p>' +
     '<p>Velocità: ' + esc(s.speed) + (scuro ? ' · Scurovisione ' + scuro + ' m' : '') + '</p>' +
-    (sv ? '<p>TS: ' + esc(sv) + '</p>' : '') +
+    (sv ? '<p><abbr class="crGl" title="' + esc(GLOS['tiri salvezza']) + '">TS</abbr>: ' + esc(sv) + '</p>' : '') +
     (skTutte().length ? '<p>Abilità: ' + skTutte().map(k => esc(SKN[k]) + (G.maestria.includes(k) ? ' ★' : '')).join(', ') + '</p>' : '') +
     (R.spellAb(s) && s.spell.list.length ? '<p>Incantesimi: CD ' + R.spellDC(s) + ', attacco ' + R.fmt(R.spellAtk(s)) + '</p>' : '') +
     (s.inv.coins.mo ? '<p>Monete: ' + s.inv.coins.mo + ' mo</p>' : '') +
     '<p class="muted small">Si aggiorna a ogni scelta</p>';
 }
 const radio = (nome, val, cur, testo, sub) => '<label class="crOpt' + (val === cur ? ' on' : '') + '"><input type="radio" name="' + nome + '" value="' + esc(val) + '"' + (val === cur ? ' checked' : '') + '><span><b>' + esc(testo) + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span></label>';
-const chip = (gruppo, val, on, testo, off) => '<button class="crChip' + (on ? ' on' : '') + (off ? ' off' : '') + '" data-chip="' + gruppo + '" data-v="' + esc(val) + '"' + (off ? ' title="' + esc(off) + '"' : '') + '>' + esc(testo) + '</button>';
+const chip = (gruppo, val, on, testo, off, inc) => '<button class="crChip' + (on ? ' on' : '') + (off ? ' off' : '') + '" data-chip="' + gruppo + '" data-v="' + esc(val) + '"' +
+  (off ? ' title="' + esc(off) + '"' : inc ? ' title="' + esc((inc.t ? inc.t + ' · ' : '') + (inc.r ? inc.r + ' · ' : '') + String(inc.d || '').slice(0, 220)) + '"' : '') + '>' + esc(testo) + '</button>';
 
 function pClasse() {
   const c = cl();
-  return '<p class="small muted">La classe decide dado vita, tiri salvezza, competenze ed equipaggiamento.</p><div class="crGrid">' +
+  return '<p class="small muted">La classe decide dado vita, tiri salvezza, competenze ed equipaggiamento.</p><div class="crGrid" data-anc="classe">' +
     Object.keys(D.srd.classi).map(n => { const x = D.srd.classi[n], ci = R.CLASSES[n];
       return radio('classe', n, G.classe, n, esc(x.prim) + ' · d' + ci.hd + ' · TS ' + ci.sv.map(a => R.ABIL_NAME[a]).join(', ') + (ci.ab ? ' · incantesimi' : '')); }).join('') + '</div>' +
     (c ? '<div class="crBox"><p><b>Competenze</b>: ' + esc([c.armi, c.arm || 'nessuna armatura', c.str].filter(Boolean).join(' · ')) + '</p>' +
       '<p><b>Privilegi di 1° livello</b>: ' + c.priv.map(p => esc(p.n)).join(', ') + '</p>' +
-      (c.scelte || []).map(x => '<p><b>' + esc(x.n) + '</b></p><div class="crGrid">' + x.opz.map(o => radio('sc:' + x.n, o[0], G.sc[x.n], o[0], esc(o[1]))).join('') + '</div>').join('') + '</div>' : '');
+      (c.scelte || []).map(x => '<p data-anc="scelte"><b>' + esc(x.n) + '</b></p><div class="crGrid">' + x.opz.map(o => radio('sc:' + x.n, o[0], G.sc[x.n], o[0], esc(o[1]))).join('') + '</div>').join('') + '</div>' : '');
 }
 function lista(tipo, elenco, cur, sub) {
-  return '<div class="crGrid">' + elenco.map(x => radio(tipo, x.n, cur, x.n + (x.mio ? ' (tuo)' : ''), sub(x) + (x.mio ? ' <a href="#" data-delmio="' + esc(x.id) + '">togli</a>' : ''))).join('') +
+  return '<div class="crGrid" data-anc="' + tipo + '">' + elenco.map(x => radio(tipo, x.n, cur, x.n + (x.mio ? ' (tuo)' : ''), sub(x) + (x.mio ? ' <a href="#" data-delmio="' + esc(x.id) + '">togli</a>' : ''))).join('') +
     '<button class="crOpt crAdd" data-nuovo="' + tipo + '"><span><b>+ Altro (scrivo io)</b><small>Non è nell\'SRD: aggiungilo a mano, resta nel tuo account</small></span></button></div>' + (G.form === tipo ? formMio(tipo) : '');
 }
 function pBackground() {
   const b = bg();
   return '<p class="small muted">Il background dà +2/+1 (o +1/+1/+1) a tre caratteristiche, un talento Origini, due abilità e uno strumento.</p>' +
     lista('bg', backgrounds(), G.bg, x => esc((x.car || []).map(a => R.ABIL_NAME[a]).join(', ') + ' · ' + (x.talento || '—') + ' · ' + (x.sk || []).map(k => SKN[k]).join(', '))) +
-    (b ? '<div class="crBox"><p><b>Aumenti</b>: ' + radio('bgMode', '21', G.bgMode, '+2 e +1') + radio('bgMode', '111', G.bgMode, '+1 a tutte e tre') + '</p>' +
+    (b ? '<div class="crBox" data-anc="aumenti"><p><b>Aumenti</b>: ' + radio('bgMode', '21', G.bgMode, '+2 e +1') + radio('bgMode', '111', G.bgMode, '+1 a tutte e tre') + '</p>' +
       (G.bgMode === '21' ? '<p>+2 a ' + b.car.map(a => chip('piu2', a, G.piu2 === a, R.ABIL_NAME[a])).join('') + '</p><p>+1 a ' + b.car.map(a => chip('piu1', a, G.piu1 === a, R.ABIL_NAME[a], G.piu2 === a ? 'Ha già il +2' : '')).join('') + '</p>' : '') +
-      (/gioco a scelta/i.test(b.str || '') ? '<p><label>Gioco: <input data-campo="gioco" value="' + esc(G.gioco) + '" placeholder="Dadi, carte, scacchi dei draghi…" maxlength="40"></label></p>' : '') +
+      (/gioco a scelta/i.test(b.str || '') ? '<p data-anc="gioco"><label>Gioco: <input data-campo="gioco" value="' + esc(G.gioco) + '" placeholder="Dadi, carte, scacchi dei draghi…" maxlength="40"></label></p>' : '') +
       '<p class="small">Talento: <b>' + esc(b.talento || '—') + '</b> · Strumento: ' + esc(b.str || '—') + '</p></div>' : '');
 }
 function pSpecie() {
@@ -274,10 +310,10 @@ function pSpecie() {
   return '<p class="small muted">La specie decide taglia, velocità, sensi e tratti speciali.</p>' +
     lista('specie', specie(), G.specie, x => esc((x.taglia || ['Media']).join('/') + ' · ' + String(x.vel || 9).replace('.', ',') + ' m' + (x.scuro ? ' · scurovisione ' + x.scuro + ' m' : ''))) +
     (s ? '<div class="crBox">' + (s.tratti || []).map(t => '<p class="small"><b>' + esc(t.n) + '</b>. ' + esc(t.d) + '</p>').join('') +
-      ((s.taglia || []).length > 1 ? '<p><b>Taglia</b> ' + s.taglia.map(t => chip('taglia', t, G.taglia === t, t)).join('') + '</p>' : '') +
-      (s.scelta ? '<p><b>' + esc(s.scelta.n) + '</b></p><div class="crGrid">' + s.scelta.opz.map(o => radio('spSc', o[0], G.spSc, o[0], esc(o[1]))).join('') + '</div>' +
+      ((s.taglia || []).length > 1 ? '<p data-anc="taglia"><b>Taglia</b> ' + s.taglia.map(t => chip('taglia', t, G.taglia === t, t)).join('') + '</p>' : '') +
+      (s.scelta ? '<p data-anc="spsc"><b>' + esc(s.scelta.n) + '</b></p><div class="crGrid">' + s.scelta.opz.map(o => radio('spSc', o[0], G.spSc, o[0], esc(o[1]))).join('') + '</div>' +
         (s.scelta.ab ? '<p>Caratteristica per questi incantesimi ' + ['int', 'sag', 'car'].map(a => chip('spAb', a, G.spAb === a, R.ABIL_NAME[a])).join('') + '</p>' : '') : '') +
-      (s.talento ? '<p><b>Talento Origini</b> ' + talenti().map(t => chip('talSp', t.n, G.talSp === t.n, t.n + (t.mio ? ' (tuo)' : ''))).join('') + '</p>' +
+      (s.talento ? '<p data-anc="talsp"><b>Talento Origini</b> ' + talenti().map(t => chip('talSp', t.n, G.talSp === t.n, t.n + (t.mio ? ' (tuo)' : ''))).join('') + '</p>' +
         '<p class="small muted">Un talento che non c\'è? <a href="#" data-nuovo="talento">Aggiungilo a mano</a></p>' + (G.form === 'talento' ? formMio('talento') : '') : '') + '</div>' : '');
 }
 function pCar() {
@@ -292,20 +328,21 @@ function pCar() {
   return '<p>Metodo ' + [['std', 'Serie standard'], ['punti', 'Acquisto a punti'], ['tiri', 'Tiri 4d6']].map(([k, l]) => chip('metodo', k, G.metodo === k, l)).join('') + '</p>' +
     '<p class="small muted">' + (G.metodo === 'std' ? 'Assegna 15, 14, 13, 12, 10 e 8, uno per caratteristica.' : G.metodo === 'punti' ? 'Ogni caratteristica parte da 8 e arriva al massimo a 15; hai 27 punti (spesi: ' + puntiSpesi() + ').' : 'Tira 4d6 sei volte e tieni i tre dadi più alti; poi assegna i risultati.') +
     (c ? ' Per un ' + esc(G.classe) + ' conta di più: ' + esc(c.prim) + '.' : '') + '</p>' +
+    (c && (G.metodo !== 'tiri' || G.tiri.length === 6) ? '<p><button class="btn small" data-assegna>✨ Assegna per me</button> <span class="small muted">i valori più alti a ' + c.cons.ord.slice(0, 2).map(a => R.ABIL_NAME[a]).join(' e ') + '</span></p>' : '') +
     (G.metodo === 'tiri' ? '<p><button class="btn small" data-tira>' + (G.tiri.length ? 'Ritira' : 'Tira i sei punteggi') + '</button> ' + (G.tiri.length ? '<b>' + G.tiri.join(', ') + '</b>' : '') + '</p>' : '') +
-    '<table class="crTab"><tr class="muted small"><td>Caratteristica</td><td>Valore</td><td>Background</td><td>Totale</td></tr>' +
+    '<table class="crTab" data-anc="car"><tr class="muted small"><td>Caratteristica</td><td>Valore</td><td>Background</td><td>Totale</td></tr>' +
     AB.map(a => { const t = b[a] === null ? null : Math.min(20, b[a] + (x[a] || 0)); return '<tr><td>' + R.ABIL_NAME[a] + '</td><td>' + sel(a) + '</td><td class="crPiu">' + (x[a] ? '+' + x[a] : '') + '</td><td><b>' + (t === null ? '—' : t + ' (' + R.fmt(Math.floor((t - 10) / 2)) + ')') + '</b></td></tr>'; }).join('') + '</table>';
 }
 function pComp() {
   const c = cl(), s = sp(), fisse = skFisse(), tutte = skTutte(), out = [];
   if (fisse.length) out.push('<p>Dal background: <b>' + fisse.map(k => esc(SKN[k])).join(', ') + '</b></p>');
-  if (c) out.push('<p><b>Classe</b>: scegli ' + c.skN + ' (' + G.sk.length + ')</p><p>' + c.sk.map(k => chip('sk', k, G.sk.includes(k), SKN[k], fisse.includes(k) ? 'Già dal background' : '')).join('') + '</p>');
-  if (s && s.sk) out.push('<p><b>' + esc(s.sk.da) + '</b> (' + esc(s.n) + '): scegli ' + s.sk.n + '</p><p>' + (s.sk.tra || R.SKILLS.map(x => x[0])).map(k => chip('skSp', k, G.skSp.includes(k), SKN[k], tutte.includes(k) && !G.skSp.includes(k) ? 'Ce l\'hai già' : '')).join('') + '</p>');
-  if (nAbile()) out.push('<p><b>Abile</b>: scegli ' + nAbile() + '</p><p>' + R.SKILLS.map(x => chip('skTal', x[0], G.skTal.includes(x[0]), x[1], tutte.includes(x[0]) && !G.skTal.includes(x[0]) ? 'Ce l\'hai già' : '')).join('') + '</p>');
-  if (c && c.maestria) out.push('<p><b>Maestria</b> (competenza raddoppiata): scegli ' + c.maestria + ' tra le tue abilità</p><p>' + tutte.map(k => chip('maestria', k, G.maestria.includes(k), SKN[k])).join('') + '</p>');
+  if (c) out.push('<p data-anc="sk"><b>Classe</b>: scegli ' + c.skN + ' (' + G.sk.length + ')' + (princ ? ' <button class="btn small" data-perme="sk">✨ Scegli per me</button>' : '') + '</p><p>' + c.sk.map(k => chip('sk', k, G.sk.includes(k), SKN[k] + (princ && c.cons.sk.includes(k) ? ' ★' : ''), fisse.includes(k) ? 'Già dal background' : '')).join('') + '</p>');
+  if (s && s.sk) out.push('<p data-anc="sksp"><b>' + esc(s.sk.da) + '</b> (' + esc(s.n) + '): scegli ' + s.sk.n + '</p><p>' + (s.sk.tra || R.SKILLS.map(x => x[0])).map(k => chip('skSp', k, G.skSp.includes(k), SKN[k], tutte.includes(k) && !G.skSp.includes(k) ? 'Ce l\'hai già' : '')).join('') + '</p>');
+  if (nAbile()) out.push('<p data-anc="sktal"><b>Abile</b>: scegli ' + nAbile() + '</p><p>' + R.SKILLS.map(x => chip('skTal', x[0], G.skTal.includes(x[0]), x[1], tutte.includes(x[0]) && !G.skTal.includes(x[0]) ? 'Ce l\'hai già' : '')).join('') + '</p>');
+  if (c && c.maestria) out.push('<p data-anc="maestria"><b>Maestria</b> (competenza raddoppiata): scegli ' + c.maestria + ' tra le tue abilità</p><p>' + tutte.map(k => chip('maestria', k, G.maestria.includes(k), SKN[k])).join('') + '</p>');
   if (c && c.master) {
     const armi = (D.eqArmi || []).filter(a => G.classe !== 'Barbaro' || a.tipo === 'mischia');
-    out.push('<p><b>Padronanza d\'armi</b>: scegli ' + c.master + ' armi</p><p>' + armi.map(a => chip('padr', a.n, G.padr.includes(a.n), a.n + ' (' + a.mast + ')')).join('') + '</p>');
+    out.push('<p data-anc="padr"><b>Padronanza d\'armi</b>: scegli ' + c.master + ' armi</p><p>' + armi.map(a => chip('padr', a.n, G.padr.includes(a.n), a.n + ' (' + a.mast + ')')).join('') + '</p>');
   }
   return out.join('') || '<p class="muted">Niente da scegliere.</p>';
 }
@@ -317,17 +354,19 @@ function pEquip() {
 }
 function pInc() {
   const c = cl(), out = [], dsc = spSceltaDati();
-  const scegli = (g, lv, lista, n, sel, extra) => '<p><b>' + (lv ? 'Incantesimi di 1° livello' : 'Trucchetti') + '</b>' + extra + ': scegli ' + n + ' (' + sel.length + ')</p><p>' +
-    daLista(lista, lv).map(x => chip(g, x.n, sel.includes(x.n), x.n, '')).join('') + '</p>';
+  const cons = c ? (c.cons || {}) : {};
+  const scegli = (g, lv, lista, n, sel, extra) => '<p data-anc="' + g + '"><b>' + (lv ? 'Incantesimi di 1° livello' : 'Trucchetti') + '</b>' + extra + ': scegli ' + n + ' (' + sel.length + ')' +
+    (princ ? ' <button class="btn small" data-perme="' + g + '">✨ Scegli per me</button>' : '') + '</p><p>' +
+    daLista(lista, lv).map(x => chip(g, x.n, sel.includes(x.n), x.n + (princ && (lv ? cons.inc : cons.tr || []).includes(x.n) ? ' ★' : ''), '', x)).join('') + '</p>';
   if (c && c.lista) {
     if (nTrucchetti()) out.push(scegli('trucchetti', 0, c.lista, nTrucchetti(), G.trucchetti, ''));
     if (nPrep()) out.push(scegli('prep', 1, c.lista, nPrep(), G.prep, ' preparati'));
-    if (nLibro()) out.push('<p><b>Libro degli incantesimi</b>: altri ' + nLibro() + ' di 1° livello (non preparati)</p><p>' + daLista('mago', 1).filter(x => !G.prep.includes(x.n)).map(x => chip('libro', x.n, G.libro.includes(x.n), x.n)).join('') + '</p>');
+    if (nLibro()) out.push('<p data-anc="libro"><b>Libro degli incantesimi</b>: altri ' + nLibro() + ' di 1° livello (non preparati)</p><p>' + daLista('mago', 1).filter(x => !G.prep.includes(x.n)).map(x => chip('libro', x.n, G.libro.includes(x.n), x.n)).join('') + '</p>');
   }
   if ((dsc.inc || []).length) out.push('<p class="crBox small">Dalla specie, sempre preparati: <b>' + dsc.inc.join(', ') + '</b>' + (dsc.inc3 ? ' (al 3° livello: ' + esc(dsc.inc3) + ', al 5°: ' + esc(dsc.inc5) + ')' : '') + '</p>');
   if (iniziato()) {
     const l = listaIniziato();
-    out.push('<div class="crBox"><p><b>Iniziato alla magia</b></p>' + (bg() && bg().lista && tal(bg().talento) && tal(bg().talento).magia ? '<p class="small">Lista: ' + esc(l) + ' (dal background)</p>' : '<p>Lista ' + ['chierico', 'druido', 'mago'].map(k => chip('iniLista', k, G.ini.lista === k, k)).join('') + '</p>') +
+    out.push('<div class="crBox" data-anc="ini"><p><b>Iniziato alla magia</b></p>' + (bg() && bg().lista && tal(bg().talento) && tal(bg().talento).magia ? '<p class="small">Lista: ' + esc(l) + ' (dal background)</p>' : '<p>Lista ' + ['chierico', 'druido', 'mago'].map(k => chip('iniLista', k, G.ini.lista === k, k)).join('') + '</p>') +
       '<p>Caratteristica ' + ['int', 'sag', 'car'].map(a => chip('iniAb', a, G.ini.ab === a, R.ABIL_NAME[a])).join('') + '</p>' +
       (l ? '<p>Trucchetti (2): ' + daLista(l, 0).map(x => chip('iniTr', x.n, G.ini.tr.includes(x.n), x.n)).join('') + '</p><p>1° livello (1): ' + daLista(l, 1).map(x => chip('iniInc', x.n, G.ini.inc === x.n, x.n)).join('') + '</p>' : '') + '</div>');
   }
@@ -336,66 +375,32 @@ function pInc() {
 function pDett() {
   const tutti = PASSI.slice(0, 7).map((n, i) => [n, problemi(i)]).filter(x => x[1].length);
   G.max = 7;
-  return '<p><label>Nome <input data-campo="nome" value="' + esc(G.nome) + '" maxlength="40"></label></p>' +
+  return '<p data-anc="nome"><label>Nome <input data-campo="nome" value="' + esc(G.nome) + '" maxlength="40"></label></p>' +
     '<p>Allineamento ' + ALL.map(a => chip('all', a, G.all === a, a)).join('') + '</p>' +
-    '<p>Lingue (Comune più 2 a scelta) ' + LINGUE.map(l => chip('lingue', l, G.lingue.includes(l), l)).join('') + '</p>' +
+    '<p data-anc="lingue">Lingue (Comune più 2 a scelta) ' + LINGUE.map(l => chip('lingue', l, G.lingue.includes(l), l)).join('') + '</p>' +
     '<p><label>Aspetto e storia (facoltativo)<textarea data-campo="aspetto" rows="3" maxlength="1500">' + esc(G.aspetto) + '</textarea></label></p>' +
-    '<div class="crBox"><b>Verifica</b>' + (tutti.length ? '<ul class="crPb">' + tutti.map(([n, pb]) => '<li><a href="#" data-passo="' + PASSI.indexOf(n) + '">' + esc(n) + '</a>: ' + pb.map(esc).join('; ') + '</li>').join('') + '</ul>' : '<p>✓ Tutti i passi sono a posto.</p>') + '</div>';
+    '<div class="crBox" data-anc="verifica"><b>Verifica</b>' + (tutti.length ? '<ul class="crPb">' + tutti.map(([n, pb]) => pb.map(x => '<li><b>' + esc(n) + '</b>: ' + esc(x) + ' <button class="btn small" data-vai="' + PASSI.indexOf(n) + '|' + (ANC[x] || '') + '">Vai a sistemarlo</button></li>').join('')).join('') + '</ul>' : '<p>✓ Tutti i passi sono a posto.</p>') + '</div>';
 }
 
-/* ---------- aggiunte a mano ---------- */
-function formMio(tipo) {
-  const ab = '<p>' + AB.map(a => '<label class="crChk"><input type="checkbox" data-mcar="' + a + '"> ' + R.ABIL_NAME[a] + '</label>').join('') + '</p>';
-  const sk = k => '<select data-m="' + k + '"><option value="">—</option>' + R.SKILLS.map(x => '<option value="' + x[0] + '">' + x[1] + '</option>').join('') + '</select>';
-  const corpo = tipo === 'specie'
-    ? '<p><label>Taglia <select data-m="taglia"><option>Media</option><option>Piccola</option><option value="Media,Piccola">Media o Piccola</option></select></label> <label>Velocità (m) <input data-m="vel" type="number" step="1.5" value="9" style="width:70px"></label> <label>Scurovisione (m) <select data-m="scuro"><option value="0">no</option><option>18</option><option>36</option></select></label></p>' +
-      '<p><label>Tratti (uno per riga, «Nome: cosa fa»)<textarea data-m="tratti" rows="4" maxlength="1800"></textarea></label></p>'
-    : tipo === 'bg'
-      ? '<p>Le tre caratteristiche</p>' + ab + '<p><label>Talento Origini <select data-m="talento">' + talenti().map(t => '<option>' + esc(t.n) + '</option>').join('') + '<option value="__nuovo">Altro (scrivo io)…</option></select></label></p>' +
-        '<div class="crNuovoTal" hidden><p class="small muted">Il talento nuovo si salva insieme al background e resta nel tuo account.</p>' + campiTalento('t') + '</div>' +
-        '<p>Abilità ' + sk('sk1') + sk('sk2') + '</p><p><label>Strumento <input data-m="str" maxlength="60"></label></p><p><label>Equipaggiamento (A) <input data-m="eq" maxlength="300" placeholder="Pugnale, abiti da viaggiatore…"></label> <label>più mo <input data-m="mo" type="number" value="10" style="width:70px"></label></p>'
-      : campiTalento('');
-  return '<div class="crBox crForm"><p><b>' + (tipo === 'bg' ? 'Background' : tipo === 'specie' ? 'Specie' : 'Talento') + ' scritto a mano</b></p><p><label>Nome <input data-m="n" maxlength="60"></label></p>' + corpo +
-    '<p><button class="btn small pri" data-salvamio="' + tipo + '">Salva</button> <button class="btn small" data-nuovo="">Annulla</button></p></div>';
-}
-// campi di un talento scritto a mano (pre: '' nel modulo del talento, 't' dentro quello del background)
-const campiTalento = pre => (pre ? '<p><label>Nome del talento <input data-m="' + pre + 'n" maxlength="60"></label></p>' : '') +
-  '<p><label>Cosa fa<textarea data-m="' + pre + 'd" rows="3" maxlength="1800"></textarea></label></p>' +
-  '<p><label>Abilità a scelta che dà <select data-m="' + pre + 'nsk"><option>0</option><option>1</option><option>2</option><option>3</option></select></label> ' +
-  '<label>PF massimi in più per livello <select data-m="' + pre + 'pf"><option>0</option><option>1</option><option>2</option></select></label></p>';
-const talentoDa = (v, pre, n) => ({ tipo: 'talento', n, d: v(pre + 'd'), sk: num(v(pre + 'nsk')), pf: num(v(pre + 'pf')), rip: false, ts: Date.now() });
-async function salvaDoc(o) {
-  const r = doc(collection(db, 'users', S.user.uid, 'origini'));
-  await setDoc(r, Object.assign({}, o, o.tipo === 'background' ? { eq: o.eq.map(x => x[0]) } : {}));
-  D.miei.push(Object.assign({ id: r.id, mio: true }, o));
-}
-async function salvaMio(tipo) {
-  const v = k => { const el = box.querySelector('[data-m="' + k + '"]'); return el ? el.value.trim() : ''; };
-  const n = v('n'); if (!n) return toast('Dai un nome', true);
-  const t = tipo === 'bg' ? 'background' : tipo;
-  if (specie().concat(backgrounds(), talenti()).some(x => x.n.toLowerCase() === n.toLowerCase())) return toast('C\'è già qualcosa con questo nome', true);
-  const o = { tipo: t, n, ts: Date.now() };
-  if (t === 'specie') {
-    o.taglia = v('taglia').split(','); o.vel = Math.max(0, num(v('vel'))) || 9; o.scuro = num(v('scuro'));
-    o.tratti = v('tratti').split('\n').map(r => r.trim()).filter(Boolean).slice(0, 12).map(r => { const j = r.indexOf(':'); return j > 0 ? { n: r.slice(0, j).trim().slice(0, 60), d: r.slice(j + 1).trim().slice(0, 300) } : { n: r.slice(0, 60), d: '' }; });
-  } else if (t === 'background') {
-    o.car = [...box.querySelectorAll('[data-mcar]:checked')].map(x => x.dataset.mcar);
-    if (o.car.length !== 3) return toast('Scegli esattamente tre caratteristiche', true);
-    o.talento = v('talento'); o.sk = [v('sk1'), v('sk2')].filter(Boolean);
-    if (o.talento === '__nuovo') {
-      const tn = v('tn'); if (!tn) return toast('Dai un nome al talento nuovo', true);
-      if (talenti().some(x => x.n.toLowerCase() === tn.toLowerCase())) return toast('C\'è già un talento con questo nome: sceglilo dall\'elenco', true);
-      o.talento = tn; o.nuovoTal = talentoDa(v, 't', tn);
-    }
-    if (o.sk.length !== 2 || o.sk[0] === o.sk[1]) return toast('Scegli due abilità diverse', true);
-    o.str = v('str'); o.eq = v('eq').split(',').map(x => x.trim()).filter(Boolean).slice(0, 20).map(x => [x.slice(0, 60), 1]); o.mo = Math.max(0, num(v('mo'))); o.oro = 50;
-  } else Object.assign(o, talentoDa(v, '', n));
+/* ---------- aggiunte a mano (creazionemano.js) ---------- */
+const ctxMano = () => ({ talenti: talenti(), nomiCatalogo: D.eqNomi || [], catalogo: new Set(D.eqNomi || []),
+  esiste: n => specie().concat(backgrounds(), talenti()).some(x => x.n.toLowerCase() === n.toLowerCase()) });
+const formMio = tipo => (M.F.tipo === tipo ? M.formHtml(ctxMano()) : '');
+// in Firestore non ci sono liste di liste: l'equipaggiamento si salva come «Pugnale ×2»
+const eqSu = eq => eq.map(([n, q]) => (q > 1 ? n + ' ×' + q : n));
+const eqGiu = eq => (eq || []).map(x => { if (Array.isArray(x)) return x; const m = String(x).match(/^(.*?) ×(\d+)$/); return m ? [m[1], Number(m[2])] : [String(x), 1]; });
+async function salvaMio() {
+  const r = M.documenti(ctxMano()); if (r.errore) return toast(r.errore, true);
   try {
-    if (o.nuovoTal) { await salvaDoc(o.nuovoTal); delete o.nuovoTal; }
-    await salvaDoc(o);
-    G.form = '';
-    if (t === 'specie') G.specie = n; else if (t === 'background') G.bg = n; else G.talSp = n;
-    toast(n + ' salvato nel tuo account'); disegna();
+    for (const o of r.docs) {
+      const ref = doc(collection(db, 'users', S.user.uid, 'origini'));
+      await setDoc(ref, Object.assign({}, o, o.tipo === 'background' ? { eq: eqSu(o.eq) } : {}));
+      D.miei.push(Object.assign({ id: ref.id, mio: true }, o));
+    }
+    const o = r.docs[r.docs.length - 1];
+    if (o.tipo === 'specie') G.specie = o.n; else if (o.tipo === 'background') { G.bg = o.n; G.piu2 = G.piu1 = ''; } else G.talSp = o.n;
+    M.chiudiForm(); G.form = '';
+    toast(o.n + ' salvato nel tuo account'); disegna();
   } catch (e) { toast(errMsg(e), true); }
 }
 
@@ -406,6 +411,10 @@ function clic(e) {
   if (t.tagName === 'A') e.preventDefault();
   const d = t.dataset;
   if (d.x !== undefined) return chiudi();
+  if (d.princ !== undefined) { princ = !princ; try { localStorage.setItem('tv_principiante', princ ? '1' : '0'); } catch (er) { /* niente */ } return disegna(); }
+  if (d.vai) { const [ps, an] = d.vai.split('|'); G.passo = Number(ps); salvaBozza(); disegna().then(() => vaiA(an)); return; }
+  if (d.assegna !== undefined) return assegnaPerMe();
+  if (d.perme) return sceltePerMe(d.perme);
   if (d.passo !== undefined) { G.passo = Number(d.passo); return dopo(); }
   if (d.prec !== undefined) { G.passo = Math.max(0, G.passo - 1); return dopo(); }
   if (d.succ !== undefined) {
@@ -413,8 +422,10 @@ function clic(e) {
     G.passo = Math.min(7, G.passo + 1); return dopo();
   }
   if (d.crea !== undefined) return crea(t);
-  if (d.nuovo !== undefined) { G.form = d.nuovo; return disegna(); }
-  if (d.salvamio) return salvaMio(d.salvamio);
+  if (d.nuovo !== undefined) { G.form = d.nuovo; M.apriForm(d.nuovo); disegna().then(() => vaiA('form')); return; }
+  if (d.annullaform !== undefined) { M.chiudiForm(); G.form = ''; return disegna(); }
+  if (d.fa) { if (M.azione(d.fa)) disegna().then(() => { const n = box.querySelector('[data-f="eqN"]'); if (d.fa === 'eqAdd' && n) n.focus(); }); return; }
+  if (d.salvamio) return salvaMio();
   if (d.delmio) return togliMio(d.delmio, t);
   if (d.tira !== undefined) { G.tiri = Array.from({ length: 6 }, () => { const r = Array.from({ length: 4 }, () => 1 + Math.floor(Math.random() * 6)).sort((a, b) => b - a); return r[0] + r[1] + r[2]; }).sort((a, b) => b - a); G.base = {}; return dopo(); }
   if (d.pt) { const [a, k] = d.pt.split(':'); const v = Math.max(8, Math.min(15, (num(G.base[a]) || 8) + Number(k))); const old = G.base[a]; G.base[a] = v; if (puntiSpesi() > 27) { G.base[a] = old; toast('Punti finiti', true); } return dopo(); }
@@ -452,11 +463,13 @@ function cambia(e) {
     else G[n] = v;                                    // bgMode, spSc, eqB
     return dopo();
   }
-  if (t.dataset.m === 'talento') { const n = box.querySelector('.crNuovoTal'); if (n) n.hidden = t.value !== '__nuovo'; return; }
+  if (t.dataset.f) { M.input(t); if (t.dataset.ridisegna !== undefined) disegna(); else M.aggiorna(box, ctxMano()); return; }
   if (t.dataset.base) { G.base[t.dataset.base] = t.value === '' ? '' : Number(t.value); return dopo(); }
 }
 function scrive(e) {
-  const t = e.target; if (!t.dataset.campo) return;
+  const t = e.target;
+  if (t.dataset.f) { M.input(t); if (t.dataset.ridisegna === undefined) M.aggiorna(box, ctxMano()); return; }
+  if (!t.dataset.campo) return;
   G[t.dataset.campo] = t.value; salvaBozza();
   // il riepilogo e la verifica si ridisegnano quando si esce dal campo (non a ogni lettera: si perderebbe il cursore)
   clearTimeout(scrive.t); scrive.t = setTimeout(() => { const a = document.activeElement, k = a && a.dataset && a.dataset.campo, pos = a && a.selectionStart; disegna().then(() => { if (!k) return; const n = box.querySelector('[data-campo="' + k + '"]'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (er) { /* textarea */ } } }); }, 600);
@@ -466,6 +479,29 @@ async function togliMio(id, b) {
   try { await deleteDoc(doc(db, 'users', S.user.uid, 'origini', id)); D.miei = D.miei.filter(x => x.id !== id); disegna(); } catch (e) { toast(errMsg(e), true); }
 }
 function dopo() { salvaBozza(); disegna(); }
+// porta al punto da sistemare e lo fa lampeggiare
+function vaiA(anc) {
+  const el = anc && box.querySelector('[data-anc="' + anc + '"]'); if (!el) return;
+  el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.classList.add('crFlash'); setTimeout(() => el.classList.remove('crFlash'), 1600);
+}
+// «Assegna per me»: i valori più alti nelle caratteristiche più utili alla classe
+function assegnaPerMe() {
+  const c = cl(); if (!c) return;
+  const val = G.metodo === 'tiri' ? G.tiri.slice().sort((a, b) => b - a) : STD.slice();
+  G.base = {}; c.cons.ord.forEach((a, i) => { G.base[a] = val[i]; });
+  const b = bg();                       // e i bonus del background sulla caratteristica principale, se può
+  if (b && G.bgMode === '21') { const o = c.cons.ord.filter(a => b.car.includes(a)); if (o.length >= 2) { G.piu2 = o[0]; G.piu1 = o[1]; } }
+  dopo();
+}
+// «Scegli per me»: prima i consigliati, poi i primi liberi fino al numero giusto
+function sceltePerMe(g) {
+  const c = cl(); if (!c) return;
+  const riempi = (arr, cons, tutti, n) => { arr.length = 0; cons.concat(tutti).forEach(x => { if (arr.length < n && !arr.includes(x)) arr.push(x); }); };
+  if (g === 'sk') riempi(G.sk, c.cons.sk.filter(k => !skFisse().includes(k)), c.sk.filter(k => !skFisse().includes(k)), c.skN);
+  else if (g === 'trucchetti') riempi(G.trucchetti, c.cons.tr, daLista(c.lista, 0).map(x => x.n), nTrucchetti());
+  else if (g === 'prep') { riempi(G.prep, c.cons.inc, daLista(c.lista, 1).map(x => x.n), nPrep()); G.libro = G.libro.filter(x => !G.prep.includes(x)); }
+  dopo();
+}
 async function crea(b) {
   const tutti = PASSI.map((_, i) => problemi(i)).flat();
   if (tutti.length) { toast(tutti[0], true); return; }
