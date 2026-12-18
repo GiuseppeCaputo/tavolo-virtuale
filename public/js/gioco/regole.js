@@ -99,8 +99,10 @@ export function hpMax(s) {
   let tot = 0, first = true, n = 0;
   for (const cl of classes(s)) {
     const hd = (classInfo(cl.n) || {}).hd || num(cl.hd) || 8;        // il dado vita lo fissa la classe
+    const pf = Array.isArray(cl.pf) ? cl.pf : [];      // dadi vita tirati salendo di livello (Sali di livello); se no la media
     for (let i = 0; i < num(cl.lv) && n < 20; i++, n++) {
-      tot += Math.max(1, (first ? hd : hd / 2 + 1) + c) + ex;
+      const t = num(pf[i]) > 0 && num(pf[i]) <= hd ? num(pf[i]) : hd / 2 + 1;
+      tot += Math.max(1, (first ? hd : t) + c) + ex;
       first = false;
     }
   }

@@ -50,3 +50,18 @@ test('consigli per chi inizia: caratteristiche, abilità e incantesimi validi', 
     if (c.trucchetti) assert.ok(c.cons.tr.length <= c.trucchetti[0] + 1 && c.cons.inc.length <= c.prep[0], n);
   }
 });
+
+const LIV = J('livelli_it.json');
+test('livelli: privilegi dall\'SRD per ogni classe, sottoclassi, incantesimi delle sottoclassi nel catalogo', () => {
+  assert.deepEqual(Object.keys(LIV.classi).sort(), Object.keys(R.CLASSES).sort());
+  for (const [n, c] of Object.entries(LIV.classi)) {
+    assert.ok(c.priv.length >= 9 && c.priv.every(p => p.lv >= 1 && p.lv <= 20 && p.n && p.d.length > 30), n + ': privilegi');
+    assert.ok(c.priv.some(p => p.lv === 3 && /^Sottoclasse/.test(p.n)), n + ': sottoclasse al 3°');
+    assert.ok(c.sub && c.sub.n && c.sub.priv.length >= 4 && c.sub.priv.every(p => p.d.length > 30), n + ': ' + (c.sub || {}).n);
+    for (const l of Object.values(c.sub.inc || {})) for (const x of l) assert.ok(inc(x), n + ' ' + c.sub.n + ': ' + x);
+    for (const t of Object.values(c.sub.terre || {})) for (const l of Object.values(t)) for (const x of l) assert.ok(inc(x), n + ' terra: ' + x);
+    assert.ok(c.asi.includes(4) && c.req.length >= 1);
+  }
+  const t = LIV.talenti.map(x => x.n);
+  for (const x of ['Aumento dei punteggi di caratteristica', 'Lottatore', 'Difesa', 'Tiro', 'Dono del fato']) assert.ok(t.includes(x), x);
+});

@@ -13,7 +13,7 @@ import { slotsHTML, hasSpells, spellPage, spellFormula, castSpell, wireCatalog }
 import { itemPic, pickItemImage, applyPick, rarCls, RARITA_LISTA } from './oggettiimg.js';
 import { RARITA, weaponCatalogHTML, armorSelectHTML, itemCatalogHTML, wireEquip, armorWorn, stealthDis, strengthShort } from './equipaggiamento.js';
 
-const win = $('shWin');
+export const win = $('shWin');
 export const W = { id: null, s: null, unsub: null, mode: 'play', tab: 'main', adv: 0, saveT: 0, dirty: false, remote: null, lvSel: {}, spOpen: {}, spf: { q: '', prep: false }, cat: { open: false, q: '', cl: null, lv: '' }, wcat: { open: false, q: '', f: '' }, icat: { open: false, q: '', f: '' }, invOpen: {}, invInfo: {} };
 // dove sta la scheda: nell'account del giocatore se la pedina è collegata a un suo personaggio (t.char = { u, c }),
 // altrimenti nel tavolo (tables/{tid}/sheets/{pedina})
@@ -341,6 +341,8 @@ export function render() {
   win.querySelectorAll('.shLvSel').forEach(sl => sl.onchange = () => { W.lvSel[sl.dataset.i] = sl.value; render(); });
   wireCatalog(win); wireEquip(win);
   win.querySelectorAll('[data-guida]').forEach(b => b.onclick = () => import('./creazione.js').then(m => m.apriCreazione()));
+  win.querySelectorAll('[data-livello]').forEach(b => b.onclick = () => import('./livello.js').then(m => m.apriLivello()));
+  win.querySelectorAll('[data-verifica]').forEach(b => b.onclick = () => import('./verifica.js').then(m => m.apriVerifica()));
 }
 // tema solo della scheda: come il sito, chiaro o scuro
 const THEMES = ['site', 'light', 'dark'], THEME_LABEL = { site: 'come il sito', light: 'chiaro', dark: 'scuro' }, THEME_ICON = { site: ic('auto'), light: ic('chiaro'), dark: ic('scuro') };
@@ -360,7 +362,9 @@ export const panelHead = (title, right = '') => '<div class="shPHead"><h3>' + ti
 const puoGuidare = t => W.solo || t.owner === S.user.uid || isGm();
 const guidaBanner = t => !puoGuidare(t) ? '' : !(W.s.classes || []).some(c => String(c.n || '').trim())
   ? '<div class="shGuida"><span>Scheda vuota: ti guido passo per passo, senza errori.</span><button class="btn pri" data-guida>Crea con la procedura guidata</button></div>'
-  : E() ? '<div class="shGuida small"><span class="muted">Vuoi rifare il personaggio da capo?</span><button class="btn small" data-guida>Procedura guidata</button></div>' : '';
+  : '<div class="shGuida small"><span class="muted">Livello ' + R.level(W.s) + '</span><span class="shGrow"></span>' +
+    (R.level(W.s) < 20 ? '<button class="btn small pri" data-livello>⬆ Sali al livello ' + (R.level(W.s) + 1) + '</button>' : '') +
+    '<button class="btn small" data-verifica>✓ Verifica scheda</button>' + (E() ? '<button class="btn small" data-guida>Rifai da capo</button>' : '') + '</div>';
 function hero() {
   const s = W.s, one = s.classes.length === 1;
   const sub = [s.specie, s.classes.map(cl => (cl.n || 'Classe') + (cl.sub ? ', ' + cl.sub : '') + (s.classes.length > 1 ? ' ' + num(cl.lv) : '')).join(' / '), s.bg].filter(Boolean).join(' · ');

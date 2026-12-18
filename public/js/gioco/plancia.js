@@ -386,7 +386,7 @@ function strip(t, s, open) {
   return '<div class="plStrip">' + face +
     '<div class="plMid"><div class="plRow1"><b class="plName">' + esc((s && s.nome) || t.name || 'Personaggio') + '</b><span class="plHp"><b>' + cur + '</b><span class="muted"> / ' + mx + '</span>' + (tmp ? ' <span class="plTmp">+' + tmp + ' temp</span>' : '') + '</span></div>' +
     '<div class="plBar"><i style="width:' + pct + '%"></i><i class="t" style="width:' + tp + '%"></i></div>' +
-    '<div class="plChips">' + (s ? '<span class="plCh">CA <b>' + R.acValue(s) + '</b></span>' + pips + '<span class="plCh">liv. ' + R.level(s) + '</span>' : '<span class="plCh">scheda da compilare</span>') + '</div></div>' +
+    '<div class="plChips">' + (s ? '<span class="plCh">CA <b>' + R.acValue(s) + '</b></span>' + pips + '<span class="plCh">liv. ' + R.level(s) + '</span>' + (R.level(s) < 20 && !combatOn() && (t.owner === S.user.uid || isGm()) ? '<button class="plCh plLvUp" data-act="lvup" title="Sali di livello">⬆</button>' : '') : '<span class="plCh">scheda da compilare</span>') + '</div></div>' +
     (open ? '<button class="plTog" data-act="sheet" title="Scheda completa" aria-label="Scheda completa">' + svg('scheda', 16) + '</button>' : '') +
     '<button class="plTog" data-act="toggle" title="' + (open ? 'Chiudi la plancia' : 'Apri la plancia') + '" aria-label="' + (open ? 'Chiudi la plancia' : 'Apri la plancia') + '"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="' + (open ? 'm6 15 6-6 6 6' : 'm6 9 6 6 6-6') + '"/></svg></button></div>';
 }
@@ -828,6 +828,13 @@ function onAct(e) {
     if (k === 'bspell') { const key = 'spell:' + a; P.menu = P.menu && P.menu.key === key ? null : { kind: 'fav', key, bar: true }; return draw(); }
     if (k === 'toggle') { setOpen(!isOpen()); P.menu = null; P.pers = false; return draw(); }
     if (k === 'sheet') { if (t && hooks.openCharSheet) hooks.openCharSheet(t.id); return; }
+    // sali di livello: si apre la scheda e, appena caricata, la procedura (livello.js)
+    if (k === 'lvup') {
+      if (!t || !hooks.openCharSheet) return;
+      hooks.openCharSheet(t.id);
+      const t0 = Date.now(), via = () => import('./scheda.js').then(m => { if (m.W.s && m.W.id === t.id) import('./livello.js').then(l => l.apriLivello()); else if (Date.now() - t0 < 8000) setTimeout(via, 200); });
+      return via();
+    }
     if (!s) return;
     if (k === 'close') { P.menu = null; return draw(); }
     if (k === 'hp') return setHp(num((t || {}).hp) + Number(a));

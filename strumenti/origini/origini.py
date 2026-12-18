@@ -193,3 +193,45 @@ out = {'fonte': "SRD 5.2.1 (Wizards of the Coast, licenza CC BY 4.0): https://cr
        'specie': SPECIE, 'background': BACKGROUND, 'talenti': TALENTI, 'classi': CLASSI}
 json.dump(out, open(OUT, 'w'), ensure_ascii=False, separators=(',', ':'))
 print('scritto', OUT, os.path.getsize(OUT), 'byte')
+
+# ---------- livelli (public/data/livelli_it.json): privilegi 1-20 e sottoclassi dall'SRD (privilegi.json, generato da
+# privilegi.py dal PDF), più quello che serve alla procedura «Sali di livello» ----------
+PRIV = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'privilegi.json'), encoding='utf8'))
+ASI = {'Guerriero': [4, 6, 8, 12, 14, 16], 'Ladro': [4, 8, 10, 12, 16]}
+REQ = {'Barbaro': [['for']], 'Bardo': [['car']], 'Chierico': [['sag']], 'Druido': [['sag']], 'Guerriero': [['for', 'des']], 'Ladro': [['des']],
+       'Mago': [['int']], 'Monaco': [['des'], ['sag']], 'Paladino': [['for'], ['car']], 'Ranger': [['des'], ['sag']], 'Stregone': [['car']], 'Warlock': [['car']]}
+# multiclasse: cosa si ottiene entrando nella classe dopo il 1° livello (SRD, «Come personaggio multiclasse»)
+MC = {'Barbaro': {'armi': 'Armi da guerra', 'arm': 'Scudi'}, 'Bardo': {'arm': 'Armature leggere', 'skN': 1, 'str': 'Uno strumento musicale a scelta'},
+      'Chierico': {'arm': 'Armature leggere e medie; scudi'}, 'Druido': {'arm': 'Armature leggere; scudi'},
+      'Guerriero': {'armi': 'Armi da guerra', 'arm': 'Armature leggere e medie; scudi'}, 'Ladro': {'arm': 'Armature leggere', 'skN': 1, 'str': 'Arnesi da scasso'},
+      'Mago': {}, 'Monaco': {}, 'Paladino': {'armi': 'Armi da guerra', 'arm': 'Armature leggere e medie; scudi'},
+      'Ranger': {'armi': 'Armi da guerra', 'arm': 'Armature leggere e medie; scudi', 'skN': 1}, 'Stregone': {}, 'Warlock': {'arm': 'Armature leggere'}}
+STILE = {'Guerriero': [1], 'Paladino': [2], 'Ranger': [2]}
+MAESTRIA = {'Ladro': {1: 2, 6: 2}, 'Bardo': {2: 2, 9: 2}, 'Ranger': {9: 2}}
+PADR = {'Barbaro': {1: 2, 4: 3, 10: 4}, 'Guerriero': {1: 3, 4: 4, 10: 5, 16: 6}, 'Ladro': {1: 2}, 'Paladino': {1: 2}, 'Ranger': {1: 2}}
+SUPPLICHE = [1, 3, 3, 3, 5, 5, 6, 6, 7, 7, 7, 8, 8, 8, 9, 9, 9, 10, 10, 10]
+# incantesimi sempre preparati delle sottoclassi (tabelle dell'SRD)
+SUB_INC = {
+  'chierico': {3: ['Aiuto', 'Benedizione', 'Cura ferite', 'Ristorare inferiore'], 5: ['Parola guaritrice di massa', 'Rinascita'], 7: ['Aura di vita', 'Interdizione alla morte'], 9: ['Ristorare superiore', 'Cura ferite di massa']},
+  'paladino': {3: ['Protezione dal bene e dal male', 'Scudo della fede'], 5: ['Aiuto', 'Zona di verità'], 9: ['Faro di speranza', 'Dissolvi magie'], 13: ['Libertà di movimento', 'Guardiano della fede'], 17: ['Comunione', 'Colpo infuocato']},
+  'stregone': {3: ['Alterare se stesso', 'Globo cromatico', 'Comando', 'Soffio del drago'], 5: ['Paura', 'Volare'], 7: ['Occhio arcano', 'Charme sui mostri'], 9: ['Conoscenza delle leggende', 'Richiama drago']},
+  'warlock': {3: ['Comando', 'Mani brucianti', 'Raggio rovente', 'Suggestione'], 5: ['Nube maleodorante', 'Palla di fuoco'], 7: ['Muro di fuoco', 'Scudo di fuoco'], 9: ['Costrizione', 'Piaga degli insetti']},
+}
+TERRA = {'Terra arida': {3: ['Dardo di fuoco', 'Mani brucianti', 'Sfocatura'], 5: ['Palla di fuoco'], 7: ['Inaridire'], 9: ['Muro di pietra']},
+         'Terra polare': {3: ['Blocca persone', 'Nube di nebbia', 'Raggio di gelo'], 5: ['Tempesta di nevischio'], 7: ['Tempesta di ghiaccio'], 9: ['Cono di freddo']},
+         'Terra temperata': {3: ['Passo velato', 'Sonno', 'Stretta folgorante'], 5: ['Fulmine'], 7: ['Libertà di movimento'], 9: ['Traslazione arborea']},
+         'Terra tropicale': {3: ['Fiotto acido', 'Raggio di infermità', 'Ragnatela'], 5: ['Nube maleodorante'], 7: ['Metamorfosi'], 9: ['Piaga degli insetti']}}
+LIV = {'fonte': out['fonte'], 'classi': {}, 'talenti': PRIV['_talenti']}
+for n, c in CLASSI.items():
+    p = PRIV[n.lower()]
+    sub = dict(p['sub']); k = n.lower()
+    if k in SUB_INC: sub['inc'] = SUB_INC[k]
+    if k == 'druido': sub['terre'] = TERRA
+    if k == 'bardo': sub['skN'] = 3                                # Collegio della Sapienza: Competenze bonus
+    LIV['classi'][n] = {'priv': p['priv'], 'sub': sub, 'asi': ASI.get(n, [4, 8, 12, 16]), 'req': REQ[n], 'mc': MC[n],
+                        'stile': STILE.get(n, []), 'maestria': MAESTRIA.get(n, {}), 'padr': PADR.get(n, {}),
+                        'suppliche': SUPPLICHE if n == 'Warlock' else None,
+                        'trucchetti': c.get('trucchetti'), 'prep': c.get('prep'), 'lista': c.get('lista'), 'cons': c.get('cons')}
+OUT2 = os.path.join(ROOT, 'public', 'data', 'livelli_it.json')
+json.dump(LIV, open(OUT2, 'w'), ensure_ascii=False, separators=(',', ':'))
+print('scritto', OUT2, os.path.getsize(OUT2), 'byte')
