@@ -54,6 +54,9 @@ with sync_playwright() as p:
     assert 'Padronanza' in B.inner_text('#lvWin .crMain'), 'al 4° il guerriero padroneggia un\'arma in più'
     B.locator('#lvWin [data-chip=padr]').first.click(); w(); avanti()
     assert 'Aumento' in B.inner_text('#lvWin .crMain h3')
+    B.click('#lvWin input[name=asiModo][value=mano]'); w(); assert 'nome del talento' in B.inner_text('#lvWin .crPb')
+    B.fill('#lvWin [data-f="asi.manoN"]','Prova'); w(200); assert B.locator('#lvWin .crMain > .crPb').count()==0, 'l\'avviso sparisce mentre scrivi'
+    B.click('#lvWin input[name=asiModo][value=asi2]'); w()
     B.click('#lvWin [data-chip=asiA][data-v=for]'); w(); avanti(); B.click('#lvWin [data-sali]'); w(1000)
     ch=db(); assert ch['ab']['for']==18 and ch['classes'][0]['lv']==4, ch['ab']
     # multiclasse: Mago richiede Intelligenza 13

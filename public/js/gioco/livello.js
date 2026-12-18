@@ -326,6 +326,12 @@ function scrive(e) {
   const t = e.target, f = t.dataset.f; if (!f) return;
   if (f === 'subMano') { G.subMano = t.value; if (t.value) G.sub = ''; }
   else if (f.startsWith('asi.')) G.asi[f.slice(4)] = t.value;
+  // gli avvisi si aggiornano mentre scrivi, senza ridisegnare i campi (il cursore resta dov'è)
+  const pr = problemi(passi()[G.passo]), main = box.querySelector('.crMain'); let ul = main && main.querySelector(':scope > .crPb');
+  if (!main) return;
+  if (!pr.length) { if (ul) ul.remove(); return; }
+  if (!ul) { ul = document.createElement('ul'); ul.className = 'crPb'; main.appendChild(ul); }
+  ul.innerHTML = pr.map(x => '<li>⚠ ' + esc(x) + '</li>').join('');
 }
 function sali() {
   const tp = tuttiProblemi(); if (tp.length) { toast(tp[0][1][0], true); G.passo = passi().indexOf(tp[0][0]); return disegna(); }
