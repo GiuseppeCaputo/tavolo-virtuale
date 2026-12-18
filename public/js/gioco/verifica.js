@@ -71,9 +71,11 @@ export function controlli(s) {
   const caster = cls.map(c => [nomeClasse(c.n), num(c.lv)]).filter(([n]) => D.liv && D.liv.classi[n] && D.liv.classi[n].lista);
   if (caster.length === 1 && cls.length === 1) {
     const [n, lv] = caster[0], d = D.liv.classi[n];
-    const tr = lista.filter(x => !num(x.lv) && !/\(Iniziato|\(.*(Elfo|Gnomo|Tiefling|Drow)/.test(x.d || '')).length, maxTr = num((d.trucchetti || [])[lv - 1]);
-    const prep = lista.filter(x => num(x.lv) && x.prep && !/sempre preparato|\(Iniziato|Arcanum/.test(x.d || '')).length, maxPrep = num((d.prep || [])[lv - 1]);
-    if (maxTr && tr > maxTr + 1) add('avv', 'Trucchetti: ' + tr + ', un ' + n + ' di livello ' + lv + ' ne conosce ' + maxTr, { tab: 'spells', k: 'spell' });
+    // quelli che l'app aggiunge da specie, talenti, sottoclasse o Arcanum hanno la nota tra parentesi in testa e non contano
+    const extra = (s.featList || []).some(f => /^Ordine (divino: Taumaturgo|primordiale: Mago)/.test(f.n)) ? 1 : 0;
+    const tr = lista.filter(x => !num(x.lv) && !/^\(/.test(x.d || '')).length, maxTr = num((d.trucchetti || [])[lv - 1]) + extra;
+    const prep = lista.filter(x => num(x.lv) && x.prep && !/^\(/.test(x.d || '')).length, maxPrep = num((d.prep || [])[lv - 1]);
+    if (maxTr && tr > maxTr) add('avv', 'Trucchetti: ' + tr + ', un ' + n + ' di livello ' + lv + ' ne conosce ' + maxTr, { tab: 'spells', k: 'spell' });
     if (maxPrep && prep > maxPrep) add('avv', 'Incantesimi preparati: ' + prep + ', un ' + n + ' di livello ' + lv + ' ne prepara ' + maxPrep, { tab: 'spells', k: 'spell' });
     const alti = lista.filter(x => num(x.lv) > maxLvInc(n, lv) && !/Arcanum/.test(x.d || ''));
     if (alti.length) add('avv', 'Incantesimi di livello troppo alto per un ' + n + ' ' + lv + ': ' + alti.map(x => x.n + ' (' + x.lv + '°)').join(', '), { tab: 'spells', k: 'spell' });

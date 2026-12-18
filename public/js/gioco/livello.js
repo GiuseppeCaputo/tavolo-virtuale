@@ -274,7 +274,7 @@ function pAsi() {
 function pInc() {
   const d = dati(), x = nuoviInc(), cons = d.cons || {}, out = [];
   const lista = (g, sel, lvMin, lvMax, n) => '<p><b>' + (lvMax === 0 ? 'Trucchetti' : g === 'libro' ? 'Libro degli incantesimi' : g === 'arc' ? 'Arcanum mistico' : 'Incantesimi da preparare') + '</b>: scegli ' + n + (lvMax ? ' (fino al ' + lvMax + '° livello)' : '') + ' — ' + (Array.isArray(sel) ? sel.length : sel ? 1 : 0) + ' scelti</p><p>' +
-    daLista(d.lista, lvMin, lvMax).map(c => chip(g, c.n, Array.isArray(sel) ? sel.includes(c.n) : sel === c.n, c.n + (c.lv ? ' ' + c.lv + '°' : '') + ((cons.inc || []).concat(cons.tr || []).includes(c.n) ? ' ★' : ''), (c.t ? c.t + ' · ' : '') + String(c.d || '').slice(0, 200))).join('') + '</p>';
+    daLista(d.lista, lvMin, lvMax).filter(c => (g !== 'libro' || !G.prep.includes(c.n)) && (g !== 'prep' || !G.libro.includes(c.n))).map(c => chip(g, c.n, Array.isArray(sel) ? sel.includes(c.n) : sel === c.n, c.n + (c.lv ? ' ' + c.lv + '°' : '') + ((cons.inc || []).concat(cons.tr || []).includes(c.n) ? ' ★' : ''), (c.t ? c.t + ' · ' : '') + String(c.d || '').slice(0, 200))).join('') + '</p>';
   if (x.tr) out.push(lista('tr', G.tr, 0, 0, x.tr));
   if (x.prep) out.push(lista('prep', G.prep, 1, x.max, x.prep));
   if (x.libro) out.push(lista('libro', G.libro, 1, x.max, x.libro));
