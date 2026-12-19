@@ -206,6 +206,7 @@ function statoAttiva(k) {
   const s = P.s; if (!s) return;
   const st = R.statiDisponibili(s).find(x => x.k === k); if (!st) return;
   const on_ = !R.attivo(s, k);
+  if (on_ && st.eco && !libera(st.eco)) return;
   if (on_ && st.res) {
     const i = s.res.findIndex(r => st.res.test(String(r.n || '')));
     if (i >= 0 && R.resMax(s, s.res[i]) > 0 && R.resLeft(s, s.res[i]) <= 0) return toast(st.n + ': nessun utilizzo rimasto (si recupera col riposo)', true);
@@ -334,7 +335,7 @@ function rollKey(key) {
   if (adv && ['atk', 'off', 'sv', 'sk', 'ini'].includes(k)) { P.adv = 0; draw(); }
   const piu = v => Math.max(-1, Math.min(1, v + adv));
   if (k === 'atk') {
-    const w = s.atk[a]; if (!w) return;
+    const w = s.atk[a]; if (!w || !libera('az')) return;
     // in combattimento si attacca solo con le armi equipaggiate (Mischia, Distanza): da ovunque parta il tiro
     const h = hud(), i = Number(a);
     if (t && combatOn() && S.combatToks && S.combatToks.has(t.id) && eArma(w) && i !== h.mel && i !== h.rng) {
@@ -353,6 +354,7 @@ function rollKey(key) {
   if (k === 'dmg') { const w = s.atk[a]; return w && roll(R.dmgFormula(s, w), (w.n || 'Attacco') + ': danni'); }
   if (k === 'off' || k === 'offd') {
     const w = armaSeconda(s, hud()); if (!w) return;
+    if (k === 'off' && !libera('bo')) return;
     if (k === 'offd') return roll(R.dmgFormula(s, w), w.n + ' (2ª mano): danni');
     const av = unisci(adv, R.atkAdvAuto(s, w));
     if (t && hooks.attacca && hooks.attacca(t.id, Object.assign({ arma: String(w.n).slice(0, 40), bon: R.atkBonus(s, w) - 2 * x, adv: av, dmg: R.dmgFormula(s, w), tipo: w.type || '', cr: R.critMin(s) }, raggio(w, false)), false, () => { usaEco('bo'); dopoAttacco(s, w); })) return;
@@ -758,6 +760,14 @@ function usaAttacco(s) {
   if (e.att >= n) e.az = true; else toast('Attacco ' + e.att + ' di ' + n + ': puoi attaccare ancora con la stessa Azione');
   drawBar();
 }
+// economia delle azioni rispettata in automatico (in combattimento, nel proprio turno): con l'Azione o il Bonus già
+// spesi non si fa ciò che li richiede. Una regola che ne dà un'altra (Azione impetuosa, Velocità) o il Master: clic sulla spia
+const ECO_N = { az: 'l\'Azione', bo: 'l\'azione bonus', re: 'la Reazione' };
+function libera(k) {
+  const t = tok(); if (!combatOn() || !t || !mioTurno(t.id) || !eco()[k]) return true;
+  toast('Hai già usato ' + ECO_N[k] + ' in questo turno' + (k === 'az' && R.numAttacchi(P.s) > 1 ? ' (' + R.numAttacchi(P.s) + ' attacchi su ' + R.numAttacchi(P.s) + ')' : '') + '. Se una regola te ne dà un\'altra, clicca sulla spia per liberarla', true);
+  return false;
+}
 function usaEco(k) { const t = tok(); if (!combatOn() || !t || !mioTurno(t.id)) return; eco()[k] = true; drawBar(); }
 // velocità della scheda, meno l'Indebolimento e −3 m con un'armatura pesante senza la Forza richiesta
 const velocita = (s, t) => Math.max(0, (parseFloat(String(s.speed || '9').replace(',', '.')) || 9) + R.velExtra(s) - exh(t) * R.EXH_SPEED - (strengthShort(s) ? 3 : 0));   // + Movimento veloce, Girovago, Movimento senza armatura
@@ -876,7 +886,7 @@ function onAct(e) {
     // un'altra azione (attacco, incantesimo, oggetto, prova, fine turno…) chiude «Muovi»; cambiare scheda della barra no
     if (MV.on && k !== 'muovi' && k !== 'tab' && k !== 'eco') { fineMuovi(); drawBar(); }
     if (k === 'muovi') { if (MV.on) { fineMuovi(); return drawBar(); } if (s && t) muovi(s, t); return drawBar(); }
-    if (k === 'difendi') { usaEco('az'); return toast('Difendi (Schivata): fino al tuo prossimo turno chi ti attacca ha svantaggio'); }
+    if (k === 'difendi') { if (!libera('az')) return; usaEco('az'); return toast('Difendi (Schivata): fino al tuo prossimo turno chi ti attacca ha svantaggio'); }
     if (k === 'fine') { if (hooks.fineTurno) hooks.fineTurno(); return; }
     if (k === 'bspell') { const key = 'spell:' + a; P.menu = P.menu && P.menu.key === key ? null : { kind: 'fav', key, bar: true }; return draw(); }
     if (k === 'toggle') { setOpen(!isOpen()); P.menu = null; P.pers = false; return draw(); }
@@ -905,7 +915,8 @@ function onAct(e) {
       P.menu = null; P.ctx = null; draw();
       const it = s.inv.items[Number(a)]; if (!it) return;
       // prima di bere o usare: conferma (l'oggetto si consuma); l'azione si segna solo se si conferma
-      return confermaUso(it).then(ok => { if (!ok) return; if (root === bar) usaEco(/pozione/i.test(it.n || '') ? 'bo' : 'az'); useItem(s.inv.items.indexOf(it)); });
+      if (!libera(/pozione/i.test(it.n || '') ? 'bo' : 'az')) return;
+      return confermaUso(it).then(ok => { if (!ok) return; usaEco(/pozione/i.test(it.n || '') ? 'bo' : 'az'); useItem(s.inv.items.indexOf(it)); });
     }
     if (k === 'dai') { P.ctx.dai = true; P.ctx.tutti = false; return draw(); }
     if (k === 'daiN') { P.ctx.tutti = !P.ctx.tutti; return draw(); }
@@ -920,7 +931,7 @@ function onAct(e) {
       return save({ atk, hud: hd }).then(() => toast(it.n + ' ora è tra gli attacchi'));
     }
     if (k === 'eq') { const it = s.inv.items[Number(c)], eq = Object.assign({}, h.eq, { [a]: Number(c) >= 0 && it ? it.n : '' }); P.menu = null; P.ctx = null; return saveHud({ eq }); }
-    if (k === 'cast') { const sp = s.spell.list[Number(a)] || {}, ek = /bonus/i.test(sp.t || '') ? 'bo' : /reazione/i.test(sp.t || '') ? 're' : 'az'; return cast(Number(a), c, root === bar ? () => usaEco(ek) : null); }
+    if (k === 'cast') { const sp = s.spell.list[Number(a)] || {}, ek = /bonus/i.test(sp.t || '') ? 'bo' : /reazione/i.test(sp.t || '') ? 're' : 'az'; if (!libera(ek)) return; return cast(Number(a), c, () => usaEco(ek)); }
     if (k === 'rest') return rest(a === '1');
     if (k === 'pers') { P.pers = !P.pers; P.menu = null; return draw(); }
     if (k === 'slot') { P.menu = P.menu && P.menu.slot === a ? null : { kind: 'slot', slot: a }; return draw(); }

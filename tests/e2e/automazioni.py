@@ -72,5 +72,14 @@ with sync_playwright() as p:
     if info:
         assert info[0].get('mischia') and not info[0].get('distanza') and info[0].get('portata')==1.5
         assert info[1].get('distanza') and info[1].get('gitt')==[6,18]
+    # combattimento, turno di Brakkar: con l'Azione spesa niente attacchi; clic sulla spia e torna libera
+    A.evaluate("t=>Promise.all([import('/js/firebase.js'),import('/js/gioco/stato.js')]).then(([f,s])=>f.setDoc(f.doc(f.db,'tables',t,'scenes',s.S.scene,'combat','main'),{on:true,round:1,started:true,turn:'e1',next:'',entries:[{id:'e1',toks:['pg'],name:'Brakkar',pc:true,ini:15,set:true},{id:'e2',toks:['gob'],name:'Goblin',pc:false,ini:12,set:true}]}))",tid); B.wait_for_timeout(1800)
+    clic=lambda a: (B.evaluate("a=>document.querySelector('#hudBar [data-act=\"'+a+'\"]').click()",a), B.wait_for_timeout(400))
+    n0=len(B.evaluate("window.__i||[]")); clic('roll:atk:0:m'); assert len(B.evaluate("window.__i"))==n0+1, 'Azione libera: attacca'
+    clic('eco:az'); clic('roll:atk:0:m'); assert len(B.evaluate("window.__i"))==n0+1, 'Azione spesa: niente attacco'
+    clic('eco:az'); clic('roll:atk:0:m'); assert len(B.evaluate("window.__i"))==n0+2, 'spia cliccata: di nuovo libera'
+    # Bonus speso: niente Ira e niente seconda mano
+    clic('eco:bo'); clic('stato:ira'); assert not (sh().get('attivi') or {}).get('ira'), 'Ira bloccata col Bonus speso'
+    clic('roll:off'); assert len(B.evaluate("window.__i"))==n0+2
     print('errori', errs)
     b.close()

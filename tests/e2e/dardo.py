@@ -65,6 +65,10 @@ with sync_playwright() as p:
     # Brakkar annulla il dardo; poi l'arco corto: una freccia spesa quando l'attacco parte («Frecce (20)» → «Frecce» ×19)
     B.click('#attCarte [data-k=x]'); B.wait_for_timeout(1000)
     inv=lambda: B.evaluate("import('/js/gioco/stato.js').then(()=>Object.entries(JSON.parse(localStorage.fakeDb)).find(([k])=>k.endsWith('/sheets/pg'))[1].inv.items.map(i=>[i.n,i.q]))")
+    # l'Azione è spesa (dardo): l'arco non parte finché non si libera la spia
+    B.mouse.move(5,5); B.click('#hudBar .hbS[aria-label="Arco corto"]'); B.wait_for_timeout(500)
+    assert B.is_hidden('#attMira'), 'Azione già usata: niente attacco'
+    B.click('#hudBar [data-act="eco:az"]'); B.wait_for_timeout(300)
     B.mouse.move(5,5); B.click('#hudBar .hbS[aria-label="Arco corto"]'); B.wait_for_timeout(500)
     assert B.is_visible('#attMira'), 'con le frecce si mira'
     B.evaluate("import('/js/gioco/stato.js').then(s=>s.hooks.mira('orco'))"); B.wait_for_timeout(2500)
