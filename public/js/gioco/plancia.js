@@ -101,7 +101,7 @@ function raggio(w, dist) {
   const nota = String(w.note || '') + ' ' + String((weaponOf({ n: w.n, cat: w.cat }) || {}).prop || '');
   const g = nota.match(/gittata ([\d,]+)\/([\d,]+)/i), gitt = g ? [parseFloat(g[1].replace(',', '.')), parseFloat(g[2].replace(',', '.'))] : null;
   if (!eArma(w) && !/portata|gittata/i.test(nota)) return {};
-  if (dist) return { mischia: false, distanza: true, gitt };
+  if (dist) return { mischia: false, distanza: true, gitt, kind: 'arco' };   // a distanza (anche un'arma lanciata): animazione del tiro
   // in mischia si colpisce solo entro la portata: per lanciarla si usa la casella Distanza
   return { mischia: true, portata: /\bportata\b/i.test(nota) ? 3 : 1.5 };
 }

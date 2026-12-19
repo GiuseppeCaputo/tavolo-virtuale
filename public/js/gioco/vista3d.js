@@ -591,7 +591,10 @@ function loop3D(now) {
       const cammina = !!(s.queue && s.queue.length) && !s.drag;
       let dx = tg[0] - s.pos[0], dz = tg[1] - s.pos[1];
       if (cammina && dx * dx + dz * dz < .0016 && s.queue.length > 1) { dx = s.queue[1][0] - s.pos[0]; dz = s.queue[1][1] - s.pos[1]; }
-      const muove = cammina || dx * dx + dz * dz > .0016;
+      // ultimi ~0,2 s dell'ultima tappa: la camminata comincia già a sfumare nella posa da ferma, così arrivando non
+      // «scatta» (le gambe a metà passo che si fermano di colpo)
+      const resto = cammina && s.queue.length === 1 ? Math.hypot(s.queue[0][0] - s.pos[0], s.queue[0][1] - s.pos[1]) : Infinity;
+      const muove = (cammina && !(s.vel && resto < s.vel * .2)) || (!cammina && dx * dx + dz * dz > .0016);
       // gambe al passo: se lo spostamento è lunghissimo (più svelto del solito) anche la camminata accelera
       if (s.cr.act.Walk) s.cr.act.Walk.timeScale = s.vel ? Math.max(1, Math.min(2.5, s.vel / (3 * grid().size * k3()))) : 1;
       tickCreatura(s.cr, dt, muove, dx * dx + dz * dz > 1e-6 ? [dx, dz] : null, s.down && !(tieni[s.id] > performance.now()), Math.atan2(cam.position.x - s.pos[0], cam.position.z - s.pos[1]),
