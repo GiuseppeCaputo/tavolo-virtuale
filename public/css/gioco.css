@@ -1534,3 +1534,22 @@ body.miraArea #viewport,body.miraArea #c3d{cursor:crosshair}
 #hudBar .hbAggL{display:flex;flex-wrap:wrap;gap:4px}
 #hudBar .hbAggL button{display:flex;align-items:center;gap:4px;font-size:.8rem;padding:3px 8px;border-radius:7px;background:#2a221a;border:1px solid #3a3024;color:#e9dcc0;cursor:pointer}
 #hudBar .hbTools button{white-space:nowrap;line-height:1.3}
+/* creazione: scelta degli incantesimi a scomparsa, con la spiegazione accanto */
+#crWin .crScel{border:1px solid var(--line);border-radius:10px;margin:8px 0;background:rgba(255,255,255,.02)}
+#crWin .crScel.ok{border-color:rgba(130,210,120,.45)}
+#crWin .crScel>summary{cursor:pointer;padding:8px 10px;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;list-style:none}
+#crWin .crScel>summary::-webkit-details-marker{display:none}
+#crWin .crScel>summary::before{content:'▸';color:var(--muted,#a8987e)}#crWin .crScel[open]>summary::before{content:'▾'}
+#crWin .crScelN{font-size:.8rem;padding:0 7px;border-radius:8px;background:#3a3024}#crWin .crScel.ok .crScelN{background:#2e5a2a;color:#d9ffd2}
+#crWin .crScelS{flex-basis:100%;font-size:.8rem;padding-left:14px}
+#crWin .crScelPer{margin:0 10px 6px}
+#crWin .crScelB{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;padding:0 10px 10px}
+#crWin .crScelL{list-style:none;margin:0;padding:0;max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+#crWin .crScelL li{display:flex;align-items:center;border-bottom:1px solid rgba(255,255,255,.05)}
+#crWin .crScelL li.on{background:rgba(240,192,96,.12)}#crWin .crScelL li.vista{box-shadow:inset 3px 0 #f0c060}
+#crWin .crTick{background:none;border:0;color:inherit;font-size:1.05rem;padding:4px 8px;cursor:pointer}
+#crWin .crNome{flex:1;text-align:left;background:none;border:0;color:inherit;padding:5px 6px 5px 0;cursor:pointer;font-size:.88rem}
+#crWin .crNome small{display:block;color:var(--muted,#a8987e);font-size:.72rem}
+#crWin .crScelD{border:1px solid var(--line);border-radius:8px;padding:8px 10px;max-height:260px;overflow:auto;font-size:.85rem}
+#crWin .crScelD p{margin:6px 0}
+@media (max-width:700px){#crWin .crScelB{grid-template-columns:1fr}#crWin .crScelL,#crWin .crScelD{max-height:200px}}

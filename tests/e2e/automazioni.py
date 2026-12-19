@@ -100,7 +100,7 @@ with sync_playwright() as p:
     condi('pg',{'stordito':1,'afferrato':1}); B.wait_for_timeout(500)
     g=B.evaluate("Object.fromEntries([...document.querySelectorAll('#hudBar .hbS[data-act]')].map(b=>[b.dataset.act,b.classList.contains('spent')]))"); print('stordito, grigi:',g)
     assert g['roll:atk:0:m'] and g['roll:atk:0:r']
-    n0=len(att()); clic('eco:az'); clic('eco:az'); clic('roll:atk:0:m'); assert len(att())==n0 and B.is_hidden('#attMira'), 'stordito: niente attacco'
+    n0=len(att()); clic('eco:az'); clic('eco:az'); clic('roll:atk:0:m'); assert len(att())==n0 and (not B.evaluate("document.body.classList.contains('mira')")), 'stordito: niente attacco'
     mv=B.inner_text('#hudBar .hbMv'); print('movimento afferrato:',mv); assert mv.strip().startswith('0')
     B.evaluate("import('/js/gioco/stato.js').then(s=>{s.hooks.__r=s.hooks.roll;s.hooks.roll=(f,l)=>{window.__r=[f,l];return null}})")
     clic('tab:prove'); clic('roll:sv:des'); r=B.evaluate("window.__r"); print('TS Destrezza stordito:',r); assert r[0]=='0' and 'fallito' in r[1]

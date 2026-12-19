@@ -259,7 +259,9 @@ async function endCombat() {
 }
 
 /* ---------- giocatori: avvisi e partecipazione ---------- */
-const myEntry = p => p && (p.entries || []).find(e => e.toks.some(id => { const t = tok(id); return t && t.owner === S.user.uid; }));
+// la mia voce nell'ordine di iniziativa: con più personaggi sullo stesso account, quella di turno (se è una delle mie)
+const mieVoci = p => p ? (p.entries || []).filter(e => e.toks.some(id => { const t = tok(id); return t && t.owner === S.user.uid; })) : [];
+const myEntry = p => { const v = mieVoci(p); return v.find(e => p.turn === e.id) || v[0]; };
 function nextAfter(list, id) {
   const i = list.findIndex(e => e.id === id);
   for (let n = 1; n <= list.length; n++) { const e = list[(i + n) % list.length]; if (!e.dead) return e; }

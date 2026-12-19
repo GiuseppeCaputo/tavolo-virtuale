@@ -44,19 +44,19 @@ with sync_playwright() as p:
         assert B.evaluate("!document.getElementById('hbTip')||document.getElementById('hbTip').hidden"), 'il dettaglio non copre il menu'
         B.click('#hudBar .hbMenu [data-act^="cast:"]'); B.wait_for_timeout(500)
     # Stretta folgorante (contatto): l'orco a 6 m è fuori portata → si resta a scegliere, niente speso
-    lancia('Stretta folgorante'); assert B.is_visible('#attMira'), 'si sceglie il bersaglio'
+    lancia('Stretta folgorante'); assert B.evaluate("document.body.classList.contains('mira')"), 'si sceglie il bersaglio'
     B.evaluate("import('/js/gioco/stato.js').then(s=>s.hooks.mira('orco'))"); B.wait_for_timeout(500)
-    assert B.is_visible('#attMira') and not usata(), 'fuori portata: rifiutato, Azione non spesa'
-    B.keyboard.press('Escape'); B.wait_for_timeout(300); assert B.is_hidden('#attMira') and not usata(), 'Esc: niente speso'
+    assert B.evaluate("document.body.classList.contains('mira')") and not usata(), 'fuori portata: rifiutato, Azione non spesa'
+    B.keyboard.press('Escape'); B.wait_for_timeout(300); assert (not B.evaluate("document.body.classList.contains('mira')")) and not usata(), 'Esc: niente speso'
     # dalla scheda («Lancia e colpisci»): stessa scelta del bersaglio
     B.evaluate("import('/js/gioco/stato.js').then(s=>s.hooks.openCharSheet('pg'))"); B.wait_for_timeout(1200)
     B.click('#shWin [data-tab=spells] >> nth=0'); B.wait_for_timeout(400)
     B.click('#shWin [data-cast="1"]'); B.wait_for_timeout(500)
-    assert B.is_visible('#attMira'), 'dalla scheda si sceglie il bersaglio'
-    B.keyboard.press('Escape'); B.wait_for_timeout(300); assert B.is_hidden('#attMira')
+    assert B.evaluate("document.body.classList.contains('mira')"), 'dalla scheda si sceglie il bersaglio'
+    B.keyboard.press('Escape'); B.wait_for_timeout(300); assert (not B.evaluate("document.body.classList.contains('mira')"))
     B.click('#shX'); B.wait_for_timeout(400)
     # Dardo di fuoco (36 m) sull'orco: parte l'attacco (svantaggio: goblin a 1,5 m), Azione spesa
-    lancia('Dardo di fuoco'); assert B.is_visible('#attMira')
+    lancia('Dardo di fuoco'); assert B.evaluate("document.body.classList.contains('mira')")
     B.evaluate("import('/js/gioco/stato.js').then(s=>s.hooks.mira('orco'))"); B.wait_for_timeout(2500)
     att=A.evaluate("Object.entries(JSON.parse(localStorage.fakeDb)).filter(([k])=>k.includes('/attacchi/')).map(([k,v])=>v)")
     print('attacco:',[(a['arma'],a['a'],a['dmg'],a['tipo'],a['kind'],a['adv']) for a in att])
@@ -67,10 +67,10 @@ with sync_playwright() as p:
     inv=lambda: B.evaluate("import('/js/gioco/stato.js').then(()=>Object.entries(JSON.parse(localStorage.fakeDb)).find(([k])=>k.endsWith('/sheets/pg'))[1].inv.items.map(i=>[i.n,i.q]))")
     # l'Azione è spesa (dardo): l'arco non parte finché non si libera la spia
     B.mouse.move(5,5); B.click('#hudBar .hbS[aria-label="Arco corto"]'); B.wait_for_timeout(500)
-    assert B.is_hidden('#attMira'), 'Azione già usata: niente attacco'
+    assert (not B.evaluate("document.body.classList.contains('mira')")), 'Azione già usata: niente attacco'
     B.click('#hudBar [data-act="eco:az"]'); B.wait_for_timeout(300)
     B.mouse.move(5,5); B.click('#hudBar .hbS[aria-label="Arco corto"]'); B.wait_for_timeout(500)
-    assert B.is_visible('#attMira'), 'con le frecce si mira'
+    assert B.evaluate("document.body.classList.contains('mira')"), 'con le frecce si mira'
     B.evaluate("import('/js/gioco/stato.js').then(s=>s.hooks.mira('orco'))"); B.wait_for_timeout(2500)
     print('zaino dopo il tiro:',inv()); assert ['Frecce',19] in inv()
     print('errori',errs); assert not errs

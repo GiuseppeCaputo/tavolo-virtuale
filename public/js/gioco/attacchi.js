@@ -65,7 +65,7 @@ export function avviaAttacco(da, info, forza, partito) {
   b.innerHTML = ic('armi') + ' <b></b>: tocca il bersaglio <span class="small">· Esc per annullare</span> <button class="cbIcon" title="Annulla">✕</button>';
   b.querySelector('b').textContent = info.arma || 'Attacco';
   b.querySelector('button').onclick = fineMira;
-  b.hidden = false;
+  b.hidden = isGm() ? false : true;              // il giocatore lo sa già (ha appena premuto l'attacco): basta il mirino; Esc annulla
   fineMuovi();                                   // scegliendo chi colpire, «Muovi» si chiude
   document.body.classList.add('mira');
   document.querySelectorAll('#tokens .token.attaccante').forEach(x => x.classList.remove('attaccante'));

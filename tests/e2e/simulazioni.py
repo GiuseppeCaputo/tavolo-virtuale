@@ -96,8 +96,7 @@ with sync_playwright() as p:
         av(); av()
         for g in ['trucchetti','prep']:
             if B.locator('#crWin [data-perme=%s]'%g).count(): B.click('#crWin [data-perme=%s]'%g); w()
-        for i in range(2):
-            if B.locator('#crWin [data-chip=libro]:not(.on)').count() and 'libro' in (B.inner_text('#crWin .crMain .crPb') if B.locator('#crWin .crMain .crPb').count() else ''): B.locator('#crWin [data-chip=libro]:not(.on)').first.click(); w(150)
+        if B.locator('#crWin [data-perme=libro]').count(): B.click('#crWin [data-perme=libro]'); w()
         av()
         B.click('#crWin [data-chip=lingue][data-v=Elfico]'); B.click('#crWin [data-chip=lingue][data-v=Nanico]'); w()
         B.click('#crWin [data-crea]'); w(1500)

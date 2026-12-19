@@ -39,15 +39,15 @@ with sync_playwright() as p:
     # combattimento: il turno è dell'orco → non tocca a lui
     A.evaluate("t=>Promise.all([import('/js/firebase.js'),import('/js/gioco/stato.js')]).then(([f,s])=>f.setDoc(f.doc(f.db,'tables',t,'scenes',s.S.scene,'combat','main'),{on:true,round:1,turn:'e2',entries:[{id:'e1',toks:['pg'],pc:true},{id:'e2',toks:['orco']}]}))",tid)
     B.wait_for_timeout(800)
-    assert mira(B,'pg',SPADA) is True and B.is_hidden('#attMira'), 'non è il suo turno: nessuna mira'
+    assert mira(B,'pg',SPADA) is True and (not B.evaluate("document.body.classList.contains('mira')")), 'non è il suo turno: nessuna mira'
     A.evaluate("t=>Promise.all([import('/js/firebase.js'),import('/js/gioco/stato.js')]).then(([f,s])=>f.updateDoc(f.doc(f.db,'tables',t,'scenes',s.S.scene,'combat','main'),{turn:'e1'}))",tid)
     B.wait_for_timeout(800)
     sel=B.evaluate("import('/js/gioco/stato.js').then(s=>s.S.selected)"); print('tocca a lui, selezionata:',sel); assert sel=='pg'
 
     # 1) il giocatore attacca il goblin: tiro 12+5 = 17 contro CA 15
     B.evaluate("window.__dado=12")
-    assert mira(B,'pg',SPADA) is True and B.is_visible('#attMira')
-    B.keyboard.press('Escape'); B.wait_for_timeout(200); assert B.is_hidden('#attMira'), 'Esc annulla la mira'
+    assert mira(B,'pg',SPADA) is True and B.evaluate("document.body.classList.contains('mira')")
+    B.keyboard.press('Escape'); B.wait_for_timeout(200); assert (not B.evaluate("document.body.classList.contains('mira')")), 'Esc annulla la mira'
     mira(B,'pg',SPADA); clicca(B,'gob')
     a=att(); print('attacco:',{k:a[-1][k] for k in ('da','a','d20','tot','stato','kind','tipo','dmg')})
     assert a[-1]['a']=='gob' and a[-1]['tot']==17 and a[-1]['stato']=='attesa' and a[-1]['kind']=='fendente' and a[-1]['tipo']=='taglienti'

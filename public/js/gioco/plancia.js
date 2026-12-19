@@ -8,7 +8,7 @@ import { ICONE } from '../icone.js';
 import { db, doc, setDoc, onSnapshot, updateDoc, serverTimestamp, collection } from '../firebase.js';
 import { avviaArea } from './areamira.js';
 import { formaIncantesimo } from './azionimostri.js';
-import { $, S, tid, isGm, hooks, on, emit, toast, errMsg, esc, phone, confirmInline, memberName } from './stato.js';
+import { $, S, tid, isGm, hooks, on, emit, toast, errMsg, esc, phone, confirmInline, memberName, select } from './stato.js';
 import * as R from './regole.js';
 import { fill, sheetRef, restSheet } from './scheda.js';
 import { spellFormula, tipoIncantesimo, gittataIncantesimo, controllaIncantesimo } from './incantesimi.js';
@@ -1263,7 +1263,13 @@ on('membri', watch);
 on('tavolo', watch);
 // a fine turno (o fuori dal combattimento) «Muovi» si chiude
 const chiudiMuovi = () => { if (MV.on && !(combatOn() && MV.t && mioTurno(MV.t.id))) fineMuovi(); };
-on('turnoBarra', () => { chiudiMuovi(); drawBar(); });
+on('turnoBarra', () => {
+  chiudiMuovi();
+  // più personaggi sullo stesso account: tocca a uno dei miei → la barra passa a lui (poi si può cambiare a mano)
+  const m = !isGm() && combatOn() && myToks().find(t => mioTurno(t.id));
+  if (m && P.id !== m.id && P.turnoSel !== turnoKey()) { P.turnoSel = turnoKey(); select(m.id); }
+  drawBar();
+});
 on('regole', () => { if (box) draw(); });          // il Master ha acceso o spento una regola automatica
 on('turno', () => { chiudiMuovi(); drawBar(); });
 window.addEventListener('resize', () => drawBar());

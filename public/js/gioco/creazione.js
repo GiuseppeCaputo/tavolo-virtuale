@@ -254,6 +254,9 @@ async function disegna() {
   const p = G.passo; G.max = Math.max(G.max || 0, p);
   let prev = null; try { prev = await costruisci(); } catch (e) { prev = null; }
   const pr = problemi(p);
+  // ridisegnando lo stesso passo (una scelta, un talento, una caratteristica) le colonne restano dove erano
+  const sc = G.ultimoPasso === p ? ['.crMain', '.crRiep', '.crPassi', '.crCols'].map(c => { const el = box.querySelector(c); return el ? el.scrollTop : 0; }) : null;
+  G.ultimoPasso = p;
   box.innerHTML = '<div class="crIn"><div class="crHead"><b>Nuovo personaggio' + (G.nome ? ' · ' + esc(G.nome) : '') + '</b><span class="muted small">Passo ' + (p + 1) + ' di 8</span><button class="crPrinc' + (princ ? ' on' : '') + '" data-princ title="Spiegazioni, consigli e parole spiegate per chi è alle prime armi">Per chi inizia: ' + (princ ? 'sì' : 'no') + '</button><button class="cbIcon" data-x title="Chiudi (la bozza resta)">✕</button></div>' +
     '<div class="crBar">' + PASSI.map((_, i) => '<i class="' + (i === p ? 'on' : passoFatto(i) ? 'ok' : '') + '"></i>').join('') + '</div>' +
     '<div class="crCols"><nav class="crPassi">' + PASSI.map((n, i) => '<button data-passo="' + i + '" class="' + (i === p ? 'on' : passoFatto(i) ? 'ok' : '') + '">' + (passoFatto(i) && i !== p ? '✓ ' : i === p ? '→ ' : '') + esc(n) + etichetta(i) + '</button>').join('') + '</nav>' +
@@ -262,6 +265,7 @@ async function disegna() {
     '<aside class="crRiep">' + riepilogo(prev) + '</aside></div>' +
     '<div class="crFoot"><button class="btn" data-prec' + (p ? '' : ' hidden') + '>Indietro</button><span class="shGrow"></span>' +
     (p < 7 ? '<button class="btn pri" data-succ>Avanti</button>' : '<button class="btn pri" data-crea>Crea il personaggio</button>') + '</div></div>';
+  if (sc) ['.crMain', '.crRiep', '.crPassi', '.crCols'].forEach((c, i) => { const el = box.querySelector(c); if (el) el.scrollTop = sc[i]; });
 }
 const etichetta = i => { const v = [G.classe, G.bg, G.specie][i]; return v ? '<span class="muted">: ' + esc(v) + '</span>' : ''; };
 function riepilogo(s) {
@@ -351,23 +355,40 @@ function pEquip() {
     (b ? '<p><b>' + esc(b.n) + '</b></p><div class="crGrid">' + radio('eqB', 'A', G.eqB, 'Opzione A', esc(vis({ items: b.eq || [], mo: b.mo }))) + radio('eqB', 'B', G.eqB, 'Opzione B', (b.oro || 50) + ' mo') + '</div>' : '') +
     '<p class="small muted">Armi e armatura vanno nello zaino e negli attacchi; la CA si calcola da sola (vedi il riepilogo).</p>';
 }
+// scelta di incantesimi a scomparsa: titolo con quanti ne hai scelti (e quali), dentro l'elenco con le caselle e,
+// toccando un nome, la sua spiegazione accanto. Resta aperta la sezione che stai usando.
+const apri = (g, pieno) => { const a = G.aperte || {}; return g in a ? a[g] : !pieno; };   // aperta finché non hai scelto, o come l'hai lasciata
+function sceltaInc(g, titolo, n, sel, lista, stella, perme, singolo) {
+  const vista = (G.info || {})[g], x = vista && lista.find(o => o.n === vista);
+  const meta = c => [c.lv ? c.lv + '° livello' : 'trucchetto', c.sc, c.t, c.r, c.dur, c.conc ? 'concentrazione' : '', c.rit ? 'rituale' : ''].filter(Boolean).join(' · ');
+  const pieno = sel.length >= n;
+  return '<details class="crScel' + (pieno ? ' ok' : '') + '" data-anc="' + g + '" data-gr="' + g + '"' + (apri(g, pieno) ? ' open' : '') + '><summary><b>' + titolo + '</b> <span class="crScelN">' + sel.length + ' / ' + n + '</span>' +
+    (sel.length ? '<span class="crScelS">' + sel.map(esc).join(', ') + '</span>' : '<span class="crScelS muted">nessuno scelto</span>') + '</summary>' +
+    (perme ? '<p class="crScelPer"><button class="btn small" data-perme="' + perme + '">✨ Scegli per me</button></p>' : '') +
+    '<div class="crScelB"><ul class="crScelL">' + lista.map(c => {
+      const on = sel.includes(c.n);
+      return '<li class="' + (on ? 'on' : '') + (vista === c.n ? ' vista' : '') + '"><button class="crTick" data-chip="' + g + '" data-v="' + esc(c.n) + '" title="' + (on ? 'Togli' : 'Scegli') + '">' + (on ? (singolo ? '●' : '☑') : (singolo ? '○' : '☐')) + '</button>' +
+        '<button class="crNome" data-info="' + g + '|' + esc(c.n) + '">' + esc(c.n) + (stella && stella.includes(c.n) ? ' ★' : '') + '<small>' + esc(meta(c)) + '</small></button></li>';
+    }).join('') + '</ul>' +
+    '<div class="crScelD">' + (x ? '<b>' + esc(x.n) + '</b><div class="small muted">' + esc(meta(x)) + (x.comp ? ' · ' + esc(x.comp) : '') + '</div><p>' + esc(x.d || '') + '</p>' +
+      '<button class="btn small' + (sel.includes(x.n) ? '' : ' pri') + '" data-chip="' + g + '" data-v="' + esc(x.n) + '">' + (sel.includes(x.n) ? 'Togli' : 'Scegli') + '</button>'
+      : '<p class="muted small">Tocca il nome di un incantesimo per leggere cosa fa.</p>') + '</div></div></details>';
+}
 function pInc() {
   const c = cl(), out = [], dsc = spSceltaDati();
   const cons = c ? (c.cons || {}) : {};
-  const scegli = (g, lv, lista, n, sel, extra) => '<p data-anc="' + g + '"><b>' + (lv ? 'Incantesimi di 1° livello' : 'Trucchetti') + '</b>' + extra + ': scegli ' + n + ' (' + sel.length + ')' +
-    (princ ? ' <button class="btn small" data-perme="' + g + '">✨ Scegli per me</button>' : '') + '</p><p>' +
-    daLista(lista, lv).map(x => chip(g, x.n, sel.includes(x.n), x.n + (princ && (lv ? cons.inc : cons.tr || []).includes(x.n) ? ' ★' : ''), '', x)).join('') + '</p>';
+  const scegli = (g, lv, lista, n, sel, extra) => sceltaInc(g, (lv ? 'Incantesimi di 1° livello' : 'Trucchetti') + extra, n, sel, daLista(lista, lv), princ ? (lv ? cons.inc : cons.tr) || [] : null, princ ? g : '');
   if (c && c.lista) {
     if (nTrucchetti()) out.push(scegli('trucchetti', 0, c.lista, nTrucchetti(), G.trucchetti, ''));
     if (nPrep()) out.push(scegli('prep', 1, c.lista, nPrep(), G.prep, ' preparati'));
-    if (nLibro()) out.push('<p data-anc="libro"><b>Libro degli incantesimi</b>: altri ' + nLibro() + ' di 1° livello (non preparati)</p><p>' + daLista('mago', 1).filter(x => !G.prep.includes(x.n)).map(x => chip('libro', x.n, G.libro.includes(x.n), x.n)).join('') + '</p>');
+    if (nLibro()) out.push(sceltaInc('libro', 'Libro degli incantesimi (altri di 1° livello, non preparati)', nLibro(), G.libro, daLista('mago', 1).filter(x => !G.prep.includes(x.n)), null, princ ? 'libro' : ''));
   }
   if ((dsc.inc || []).length) out.push('<p class="crBox small">Dalla specie, sempre preparati: <b>' + dsc.inc.join(', ') + '</b>' + (dsc.inc3 ? ' (al 3° livello: ' + esc(dsc.inc3) + ', al 5°: ' + esc(dsc.inc5) + ')' : '') + '</p>');
   if (iniziato()) {
     const l = listaIniziato();
     out.push('<div class="crBox" data-anc="ini"><p><b>Iniziato alla magia</b></p>' + (bg() && bg().lista && tal(bg().talento) && tal(bg().talento).magia ? '<p class="small">Lista: ' + esc(l) + ' (dal background)</p>' : '<p>Lista ' + ['chierico', 'druido', 'mago'].map(k => chip('iniLista', k, G.ini.lista === k, k)).join('') + '</p>') +
       '<p>Caratteristica ' + ['int', 'sag', 'car'].map(a => chip('iniAb', a, G.ini.ab === a, R.ABIL_NAME[a])).join('') + '</p>' +
-      (l ? '<p>Trucchetti (2): ' + daLista(l, 0).map(x => chip('iniTr', x.n, G.ini.tr.includes(x.n), x.n)).join('') + '</p><p>1° livello (1): ' + daLista(l, 1).map(x => chip('iniInc', x.n, G.ini.inc === x.n, x.n)).join('') + '</p>' : '') + '</div>');
+      (l ? sceltaInc('iniTr', 'Trucchetti', 2, G.ini.tr, daLista(l, 0), null, '') + sceltaInc('iniInc', 'Incantesimo di 1° livello', 1, G.ini.inc ? [G.ini.inc] : [], daLista(l, 1), null, '', true) : '') + '</div>');
   }
   return out.join('') || '<p class="muted">Questo personaggio non ha incantesimi da scegliere. Vai avanti.</p>';
 }
@@ -406,6 +427,8 @@ async function salvaMio() {
 /* ---------- eventi ---------- */
 const toggle = (arr, v, max) => { const i = arr.indexOf(v); if (i >= 0) arr.splice(i, 1); else if (!max || arr.length < max) arr.push(v); else { arr.shift(); arr.push(v); } };
 function clic(e) {
+  const sm = e.target.closest('summary'), dt = sm && sm.parentElement;
+  if (dt && dt.dataset.gr) { G.aperte = Object.assign({}, G.aperte || {}, { [dt.dataset.gr]: !dt.open }); salvaBozza(); return; }
   const t = e.target.closest('button, a'); if (!t) return;
   if (t.tagName === 'A') e.preventDefault();
   const d = t.dataset;
@@ -414,6 +437,7 @@ function clic(e) {
   if (d.vai) { const [ps, an] = d.vai.split('|'); G.passo = Number(ps); salvaBozza(); disegna().then(() => vaiA(an)); return; }
   if (d.assegna !== undefined) return assegnaPerMe();
   if (d.perme) return sceltePerMe(d.perme);
+  if (d.info) { const [g, n] = d.info.split('|'); G.info = Object.assign({}, G.info || {}, { [g]: n }); return disegna(); }
   if (d.passo !== undefined) { G.passo = Number(d.passo); return dopo(); }
   if (d.prec !== undefined) { G.passo = Math.max(0, G.passo - 1); return dopo(); }
   if (d.succ !== undefined) {
@@ -502,6 +526,7 @@ function sceltePerMe(g) {
   if (g === 'sk') riempi(G.sk, c.cons.sk.filter(k => !skFisse().includes(k)), c.sk.filter(k => !skFisse().includes(k)), c.skN);
   else if (g === 'trucchetti') riempi(G.trucchetti, c.cons.tr, daLista(c.lista, 0).map(x => x.n), nTrucchetti());
   else if (g === 'prep') { riempi(G.prep, c.cons.inc, daLista(c.lista, 1).map(x => x.n), nPrep()); G.libro = G.libro.filter(x => !G.prep.includes(x)); }
+  else if (g === 'libro') riempi(G.libro, [], daLista('mago', 1).map(x => x.n).filter(n => !G.prep.includes(n)), nLibro());
   dopo();
 }
 async function crea(b) {

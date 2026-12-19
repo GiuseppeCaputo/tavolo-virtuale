@@ -102,7 +102,7 @@ with sync_playwright() as p:
     B.keyboard.press('Escape'); B.wait_for_timeout(200)
     # un attacco con l'arco: lo impugna (gratis), il tridente no più
     B.click('#hudBar .hbS[aria-label="Arco corto"]'); B.wait_for_timeout(600)
-    assert B.is_hidden('#attMira') and 'Niente frecce' in B.inner_text('#toast'), 'senza frecce l\'arco non tira'
+    assert (not B.evaluate("document.body.classList.contains('mira')")) and 'Niente frecce' in B.inner_text('#toast'), 'senza frecce l\'arco non tira'
     B.keyboard.press('Escape'); B.wait_for_timeout(600)
     assert B.get_attribute('#hudBar .hbS.inMano','aria-label')=='Arco corto'
     ara=A.evaluate("t=>JSON.parse(localStorage.fakeDb)['tables/'+t+'/tokens/pg'].ara",tid); print('in mano (3D):',ara); assert ara=='arco'
