@@ -19,6 +19,7 @@ import { combatOn, turnoDi } from './combattimento.js';
 import { armaDi } from './creature3d.js';
 import { nameHidden, isDown } from './pedine.js';
 import { fineMuovi } from './movimento.js';
+import { condAttacco, somma, resisteTutto } from './condizioni.js';
 
 const A = { list: [], primo: true, giocati: new Set(), occupati: new Set(), mod: '', applica: {}, coda: Promise.resolve(), mira: null, fase: {}, ca: {}, girati: new Set() };
 const ref = id => doc(db, 'tables', tid, 'attacchi', id);
@@ -114,15 +115,15 @@ hooks.mira = id => {
       // il giocatore sceglie un altro bersaglio; il Master può forzare con un secondo clic sullo stesso
       if (!isGm()) { toast(p.perche + ': scegli un altro bersaglio', true); return true; }
       if (A.mira.forza !== id) { A.mira.forza = id; toast(p.perche + ' · clicca di nuovo per attaccare lo stesso', true); return true; }
-    } else if (bt.st && bt.st.irruento && !(p.adv < 0)) {
-      // Attacco irruento del bersaglio: chi lo attacca ha vantaggio (con uno svantaggio si annullano)
-      const prima = A.mira.info.adv || 0;
-      A.mira.info = Object.assign({}, A.mira.info, { adv: prima < 0 ? 0 : 1 });
-      if (prima <= 0) toast((prima < 0 ? 'Vantaggio (annulla lo svantaggio)' : 'Vantaggio') + ': ' + nome(id) + ' ha usato Attacco irruento');
-    } else if (p.adv < 0) {
-      const prima = A.mira.info.adv || 0, adv = prima > 0 || (bt.st && bt.st.irruento) ? 0 : -1;   // vantaggio (anche da Attacco irruento del bersaglio) e svantaggio si annullano
+    }
+    // vantaggio e svantaggio: gittata, Attacco irruento del bersaglio, condizioni di chi attacca e del bersaglio
+    const c = condAttacco(da, bt, distanza(da, bt)), pro = c.adv.slice(), contro = c.dis.slice();
+    if (bt.st && bt.st.irruento) pro.push(nome(id) + ' ha usato Attacco irruento');
+    if (p.ok && p.adv < 0) contro.push(p.perche);
+    if (pro.length || contro.length) {
+      const adv = somma(A.mira.info.adv || 0, pro.length ? 1 : 0, contro.length ? -1 : 0);
       A.mira.info = Object.assign({}, A.mira.info, { adv });
-      toast('Svantaggio' + (prima > 0 ? ' (annulla il vantaggio)' : '') + ': ' + p.perche);
+      toast((adv > 0 ? 'Vantaggio' : adv < 0 ? 'Svantaggio' : 'Vantaggio e svantaggio si annullano') + ': ' + pro.concat(contro).join(', '), adv < 0);
     }
     if (p.lancio && distanza(da, bt) > (A.mira.info.portata || 1.5)) A.mira.info = Object.assign({}, A.mira.info, { kind: 'arco' });   // la lancia
   }
@@ -228,6 +229,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.cl
 // resistenze, immunità e vulnerabilità del bersaglio (scheda del bestiario) per quel tipo di danno
 export function difese(t, tipo) {
   const r = String(tipo || '').toLowerCase().slice(0, 6), has = v => !!r && String(v || '').toLowerCase().includes(r);
+  if (resisteTutto(t)) return { righe: [['Resistente', 'tutti i danni (Pietrificato)', true]], sug: 'mezzo' };
   // personaggio: le resistenze le scrive la sua scheda sulla pedina (Ira, specie, campo Resistenze)
   if (t && Array.isArray(t.rx) && !t.mon) {
     const v = t.rx.join(', '), si = has(v), ira = t.st && t.st.ira && /^(conton|perfor|taglie)/.test(r);
@@ -267,7 +269,10 @@ async function decidi(a, colpito, fissi, criFisso) {
 // Colpito: si tirano i danni (dadi raddoppiati sul critico) e si passa alla carta dei danni
 async function tiraDanni(a) {
   if (A.occupati.has(a.id)) return;
-  const r = tiroDi(a), cri = !!(r && r.crit === 'max');
+  // critico: 20 naturale (o 19–18 del Campione, deciso dal server), oppure bersaglio paralizzato o privo di sensi a 1,5 m
+  const ta = tok(a.da), tb = tok(a.a), auto = ta && tb ? condAttacco(ta, tb, distanza(ta, tb)).crit : '';
+  const r = tiroDi(a), cri = !!(r && r.crit === 'max') || !!auto;
+  if (auto && !(r && r.crit === 'max')) toast('Critico automatico: ' + nome(a.a) + ' è ' + auto.toLowerCase() + ' e a 1,5 m');
   if (!a.dmg) { A.fase[a.id] = { tot: 0, formula: '—', cri }; A.mod = a.id; render(); toast('Scrivi i danni e premi Applica'); return; }
   A.occupati.add(a.id);
   try {

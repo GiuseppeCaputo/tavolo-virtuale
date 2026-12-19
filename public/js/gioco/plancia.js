@@ -17,6 +17,7 @@ import { itemIcon, itemPic, rarCls } from './oggettiimg.js';
 import { armaDaNomi } from './creature3d.js';
 import { setArmaAuto, setModelloPg } from './pedine.js';
 import { turnoKey, mioTurno, combatOn } from './combattimento.js';
+import * as K from './condizioni.js';
 import { avviaMuovi, fineMuovi, MV } from './movimento.js';
 
 const box = $('plancia');
@@ -333,7 +334,6 @@ function rollKey(key) {
   const s = P.s, t = tok(), [k, a, qual] = key.split(':'), x = exh(t), adv = P.adv || 0;
   // il vantaggio scelto vale per un tiro di d20, poi si torna a «Normale»
   if (adv && ['atk', 'off', 'sv', 'sk', 'ini'].includes(k)) { P.adv = 0; draw(); }
-  const piu = v => Math.max(-1, Math.min(1, v + adv));
   if (k === 'atk') {
     const w = s.atk[a]; if (!w || !libera('az')) return;
     // in combattimento si attacca solo con le armi equipaggiate (Mischia, Distanza): da ovunque parta il tiro
@@ -346,7 +346,7 @@ function rollKey(key) {
     // un'arma con munizioni (archi, balestre, fionde…), in combattimento: ci vogliono le munizioni giuste, e una si spende
     const mu = t && combatOn() && S.combatToks && S.combatToks.has(t.id) ? munizioniPer(s, w, h) : null;
     if (mu && !mu.it) { toast('Niente ' + mu.nome + ' nello zaino: ' + (w.n || 'quest\'arma') + ' non può tirare', true); return; }
-    const av = unisci(adv, R.atkAdvAuto(s, w)), dmg = R.dmgFormula(s, w);
+    const ca = K.condAttacco(t, null, 99), av = unisci(adv, R.atkAdvAuto(s, w), ca.adv.length ? 1 : 0, ca.dis.length ? -1 : 0), dmg = R.dmgFormula(s, w);
     if (t && hooks.attacca && hooks.attacca(t.id, Object.assign({ arma: String(w.n || 'Attacco').slice(0, 40), bon: R.atkBonus(s, w) - 2 * x, adv: av, dmg, tipo: w.type || '', cr: R.critMin(s) }, raggio(w, dist)), false, () => { usaAttacco(s); if (mu) spendiMunizione(mu.it); dopoAttacco(s, w); })) return;   // l'Azione (e la munizione) si consuma quando l'attacco parte
     dopoAttacco(s, w);
     return roll(R.d20(R.atkBonus(s, w), av, x), (w.n || 'Attacco') + ': colpire');
@@ -356,14 +356,19 @@ function rollKey(key) {
     const w = armaSeconda(s, hud()); if (!w) return;
     if (k === 'off' && !libera('bo')) return;
     if (k === 'offd') return roll(R.dmgFormula(s, w), w.n + ' (2ª mano): danni');
-    const av = unisci(adv, R.atkAdvAuto(s, w));
+    const ca = K.condAttacco(t, null, 99), av = unisci(adv, R.atkAdvAuto(s, w), ca.adv.length ? 1 : 0, ca.dis.length ? -1 : 0);
     if (t && hooks.attacca && hooks.attacca(t.id, Object.assign({ arma: String(w.n).slice(0, 40), bon: R.atkBonus(s, w) - 2 * x, adv: av, dmg: R.dmgFormula(s, w), tipo: w.type || '', cr: R.critMin(s) }, raggio(w, false)), false, () => { usaEco('bo'); dopoAttacco(s, w); })) return;
     dopoAttacco(s, w);
     return roll(R.d20(R.atkBonus(s, w), av, x), w.n + ' (2ª mano): colpire');
   }
-  if (k === 'sv') return roll(R.d20(R.saveBonus(s, a), piu(R.saveAdv(s, a) ? 1 : 0), x), 'TS ' + R.ABIL_NAME[a] + (R.saveAdv(s, a) ? ' (vantaggio)' : ''));
-  if (k === 'sk') { const arm = a === 'furtivita' && stealthDis(s), sa = (R.SKILLS.find(z => z[0] === a) || [])[2]; return roll(R.d20(R.skillBonus(s, a), unisci(adv, arm ? -1 : 0, R.checkAdv(s, sa, a) ? 1 : 0), x), (R.SKILLS.find(z => z[0] === a) || [])[1] + (arm ? ' (armatura)' : '')); }
-  if (k === 'ini') return roll(R.d20(R.initBonus(s), piu(R.initAdv(s) ? 1 : 0), x), 'Iniziativa', t ? { ini: t.id } : undefined);
+  if (k === 'sv') {
+    const c = K.condTs(t, a);
+    if (c.fail) { toast('TS ' + R.ABIL_NAME[a] + ': fallito automaticamente (' + c.fail + ')', true); return roll('0', 'TS ' + R.ABIL_NAME[a] + ': fallito (' + c.fail + ')'); }
+    const v = unisci(adv, R.saveAdv(s, a) ? 1 : 0, c.dis ? -1 : 0);
+    return roll(R.d20(R.saveBonus(s, a), v, x), 'TS ' + R.ABIL_NAME[a] + (v > 0 ? ' (vantaggio)' : v < 0 ? ' (svantaggio)' : ''));
+  }
+  if (k === 'sk') { const arm = a === 'furtivita' && stealthDis(s), sa = (R.SKILLS.find(z => z[0] === a) || [])[2]; return roll(R.d20(R.skillBonus(s, a), unisci(adv, arm ? -1 : 0, R.checkAdv(s, sa, a) ? 1 : 0, K.condProva(t) ? -1 : 0), x), (R.SKILLS.find(z => z[0] === a) || [])[1] + (arm ? ' (armatura)' : '')); }
+  if (k === 'ini') { const ci = K.condIni(t); return roll(R.d20(R.initBonus(s), unisci(adv, R.initAdv(s) || ci.adv ? 1 : 0, ci.dis ? -1 : 0), x), 'Iniziativa', t ? { ini: t.id } : undefined); }
   if (k === 'sdmg') { const sp = s.spell.list[a], lv = Number(key.split(':')[2]) || num(sp.lv); return roll(spellFormula(sp, lv, false, s), (sp.n || 'Incantesimo') + (sp.heal ? ': cura' : ': danni')); }
 }
 function rest(long) {
@@ -764,13 +769,15 @@ function usaAttacco(s) {
 // spesi non si fa ciò che li richiede. Una regola che ne dà un'altra (Azione impetuosa, Velocità) o il Master: clic sulla spia
 const ECO_N = { az: 'l\'Azione', bo: 'l\'azione bonus', re: 'la Reazione' };
 function libera(k) {
-  const t = tok(); if (!combatOn() || !t || !mioTurno(t.id) || !eco()[k]) return true;
+  const t = tok(), inc = K.incapacitato(t);
+  if (inc && combatOn()) { toast(inc + ': non puoi fare azioni, azioni bonus né reazioni', true); return false; }
+  if (!combatOn() || !t || !mioTurno(t.id) || !eco()[k]) return true;
   toast('Hai già usato ' + ECO_N[k] + ' in questo turno' + (k === 'az' && R.numAttacchi(P.s) > 1 ? ' (' + R.numAttacchi(P.s) + ' attacchi su ' + R.numAttacchi(P.s) + ')' : '') + '. Se una regola te ne dà un\'altra, clicca sulla spia per liberarla', true);
   return false;
 }
 function usaEco(k) { const t = tok(); if (!combatOn() || !t || !mioTurno(t.id)) return; eco()[k] = true; drawBar(); }
 // velocità della scheda, meno l'Indebolimento e −3 m con un'armatura pesante senza la Forza richiesta
-const velocita = (s, t) => Math.max(0, (parseFloat(String(s.speed || '9').replace(',', '.')) || 9) + R.velExtra(s) - exh(t) * R.EXH_SPEED - (strengthShort(s) ? 3 : 0));   // + Movimento veloce, Girovago, Movimento senza armatura
+const velocita = (s, t) => K.fermo(t) ? 0 : Math.max(0, (parseFloat(String(s.speed || '9').replace(',', '.')) || 9) + R.velExtra(s) - exh(t) * R.EXH_SPEED - (strengthShort(s) ? 3 : 0));   // + Movimento veloce, Girovago, Movimento senza armatura
 // le icone della barra: { ic, col, n (nome), sub, act, alt (tasto destro), eco ('az'|'bo'|'re'), q (numero), tip }
 function icone(s, t, tab) {
   const out = [], h = hud();
@@ -835,6 +842,7 @@ function grigie(s, lista, cb, mio, e) {
     if (/^rest:/.test(o.act) && cb) no = 'Non durante il combattimento';
     else if (/^stato:/.test(o.act) && !R.attivo(s, o.act.slice(6)) && /^0\//.test(String(o.q || ''))) no = 'Nessun utilizzo rimasto: si recupera col riposo';
     else if (/^bspell:/.test(o.act)) { const sp = s.spell.list[Number(o.act.slice(7))]; if (sp && !castOpts(sp).some(x => x.left > 0)) no = 'Nessuno slot rimasto per questo incantesimo'; }
+    if (!no && cb && o.eco && K.incapacitato(tok())) no = K.incapacitato(tok()) + ': niente azioni, azioni bonus né reazioni';
     if (!no && cb && o.eco && !(/^stato:/.test(o.act) && R.attivo(s, o.act.slice(6)))) {
       if (!mio && o.eco !== 're') no = 'Non è il tuo turno';
       else if (mio && e[o.eco]) no = 'Hai già usato ' + ECO_N[o.eco] + ' (clic sulla spia per liberarla)';

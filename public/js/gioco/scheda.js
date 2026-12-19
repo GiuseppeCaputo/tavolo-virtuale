@@ -8,6 +8,7 @@ import { ic } from '../icone.js';
 import { db, doc, setDoc, updateDoc, deleteDoc, onSnapshot, collection, getDoc } from '../firebase.js';
 import { $, S, tid, isGm, hooks, on, toast, errMsg, esc, confirmInline, phone } from './stato.js';
 import * as R from './regole.js';
+import * as K from './condizioni.js';
 import { cleanDs } from './tirimorte.js';
 import { slotsHTML, hasSpells, spellPage, spellFormula, castSpell, wireCatalog } from './incantesimi.js';
 import { itemPic, pickItemImage, applyPick, rarCls, RARITA_LISTA } from './oggettiimg.js';
@@ -742,15 +743,19 @@ async function doRoll(key, btn) {
   let adv = W.adv, f, label;
   const lab = l => { const gm = isGm() && t && t.owner !== S.user.uid; return ((gm ? (s.nome || t.name || '').split(' ')[0] + ': ' : '') + l).slice(0, 40); };
   switch (k) {
-    case 'ab': if (R.checkAdv(s, a)) adv = adv < 0 ? 0 : 1; f = R.d20(R.mod(s, a), adv, x); label = 'Prova di ' + R.ABIL_NAME[a]; break;
-    case 'sv': if (R.saveAdv(s, a)) adv = Math.min(1, adv + 1); f = R.d20(R.saveBonus(s, a), adv, x); label = 'TS ' + R.ABIL_NAME[a]; break;
+    case 'ab': adv = R.unisci(adv, R.checkAdv(s, a) ? 1 : 0, K.condProva(t) ? -1 : 0); f = R.d20(R.mod(s, a), adv, x); label = 'Prova di ' + R.ABIL_NAME[a]; break;
+    case 'sv': {
+      const cs = K.condTs(t, a);
+      if (cs.fail) { toast('TS ' + R.ABIL_NAME[a] + ': fallito automaticamente (' + cs.fail + ')', true); f = '0'; label = 'TS ' + R.ABIL_NAME[a] + ': fallito (' + cs.fail + ')'; break; }
+      adv = R.unisci(adv, R.saveAdv(s, a) ? 1 : 0, cs.dis ? -1 : 0); f = R.d20(R.saveBonus(s, a), adv, x); label = 'TS ' + R.ABIL_NAME[a]; break;
+    }
     case 'sk': {
       const arm = a === 'furtivita' && stealthDis(s), pro = R.checkAdv(s, (R.SKILLS.find(z => z[0] === a) || [])[2], a);
-      adv = R.unisci(adv, arm ? -1 : 0, pro ? 1 : 0);   // armatura: svantaggio; Ira (Forza), Atleta straordinario: vantaggio; si annullano
+      adv = R.unisci(adv, arm ? -1 : 0, pro ? 1 : 0, K.condProva(t) ? -1 : 0);   // armatura: svantaggio; Ira (Forza), Atleta straordinario: vantaggio; si annullano
       f = R.d20(R.skillBonus(s, a), adv, x); label = (R.SKILLS.find(z => z[0] === a) || [])[1] + (arm ? ' (armatura)' : ''); break;
     }
-    case 'ini': if (R.initAdv(s)) adv = Math.min(1, adv + 1); f = R.d20(R.initBonus(s), adv, x); label = 'Iniziativa'; break;
-    case 'atk': adv = R.unisci(adv, R.atkAdvAuto(s, s.atk[a])); f = R.d20(R.atkBonus(s, s.atk[a]), adv, x); label = (s.atk[a].n || 'Attacco') + ': colpire'; break;
+    case 'ini': adv = R.unisci(adv, R.initAdv(s) || K.condIni(t).adv ? 1 : 0, K.condIni(t).dis ? -1 : 0); f = R.d20(R.initBonus(s), adv, x); label = 'Iniziativa'; break;
+    case 'atk': adv = R.unisci(adv, R.atkAdvAuto(s, s.atk[a]), K.condAttacco(t, null, 99).adv.length ? 1 : 0, K.condAttacco(t, null, 99).dis.length ? -1 : 0); f = R.d20(R.atkBonus(s, s.atk[a]), adv, x); label = (s.atk[a].n || 'Attacco') + ': colpire'; break;
     case 'dmg': f = R.dmgFormula(s, s.atk[a]); label = (s.atk[a].n || 'Attacco') + ': danni'; break;
     case 'crit': f = R.dmgFormula(s, s.atk[a], true); label = (s.atk[a].n || 'Attacco') + ': critico'; break;
     case 'satk': adv = R.unisci(adv, R.attivo(s, 'stregInn') ? 1 : 0); f = R.d20(R.spellAtk(s), adv, x); label = 'Attacco con incantesimo'; break;

@@ -25,6 +25,7 @@ import { turnoKey, turnoToks } from './combattimento.js';
 import { loadBest, findMon } from './bestiario.js';
 import { avviaMuovi, fineMuovi, MV } from './movimento.js';
 import { isDown } from './pedine.js';
+import { condTs } from './condizioni.js';
 import { itemPic } from './oggettiimg.js';
 import { azioniDi, tsMostro, velocita, MODI } from './azionimostri.js';
 import { avviaAttacco, inAttesa, difese, VALORE } from './attacchi.js';
@@ -321,9 +322,13 @@ async function tiraRighe(ids, x) {
   for (const id of ids) {
     const b = S.tokens.find(o => o.id === id); if (!b) continue;
     // i personaggi dei giocatori il TS lo tirano loro: nella carta il Master segna superato o fallito
-    if (!b.mon) { righe.push({ id, nome: b.name || 'Personaggio', tot: '', ok: null, pg: true }); continue; }
+    // condizioni: paralizzato, pietrificato, stordito, privo di sensi falliscono da soli i TS di Forza e Destrezza;
+    // trattenuto ha svantaggio ai TS di Destrezza
+    const cs = condTs(b, x.ab);
+    if (cs.fail) { righe.push({ id, nome: b.name || (b.mon ? 'Creatura' : 'Personaggio'), tot: 'fallito (' + cs.fail + ')', ok: false, pg: !b.mon }); continue; }
+    if (!b.mon) { righe.push({ id, nome: b.name || 'Personaggio', tot: cs.dis ? 'svantaggio (' + cs.dis + ')' : '', ok: null, pg: true }); continue; }
     const bon = bonusTs(b, x.ab);
-    const r = await roll('1d20' + (bon ? (bon > 0 ? '+' : '') + bon : ''), (b.name || 'Creatura') + ': TS ' + x.abN, !!b.mon);
+    const r = await roll((cs.dis ? '2d20kl1' : '1d20') + (bon ? (bon > 0 ? '+' : '') + bon : ''), (b.name || 'Creatura') + ': TS ' + x.abN, !!b.mon);
     if (!r || r.total === undefined) continue;
     righe.push({ id, nome: b.name || 'Creatura', tot: r.total, ok: r.total >= x.cd });
   }
@@ -377,8 +382,8 @@ function cartaTs() {
   box.innerHTML = '<div class="attCarta"><div class="attT">' + svg('fuoco', 16, '#ff9a4a') + ' ' + esc(c.az.n) + ' · TS ' + esc(c.x.abN) + ' CD ' + c.x.cd + '</div>' +
     (c.x.dmg ? '<div class="small muted">Danni ' + esc(c.x.dmg) + ' = <b>' + c.danni + '</b> ' + esc(c.x.tipo) + (c.x.meta ? ' · metà a chi supera' : ' · niente a chi supera') + '</div>' : '') +
     '<table class="tsT">' + c.righe.map((r, i) => r.pg && r.ok === null
-      ? '<tr class="pg"><td>' + esc(r.nome) + '</td><td colspan="2" class="small muted">tira il giocatore (CD ' + c.x.cd + ')</td><td><button class="btn small ok" data-pg="' + i + ':1">Superato</button> <button class="btn small no" data-pg="' + i + ':0">Fallito</button></td></tr>'
-      : '<tr data-r="' + i + '" title="Clic per cambiare superato / fallito"><td>' + esc(r.nome) + '</td><td><b>' + (r.pg ? '🎲' : r.tot) + '</b></td><td class="' + (r.ok ? 'ok' : 'no') + '">' + (r.ok ? 'superato' : 'fallito') + '</td><td>' + (c.x.dmg ? '−' + r.val + ' PF' : '') + '</td></tr>').join('') + '</table>' +
+      ? '<tr class="pg"><td>' + esc(r.nome) + '</td><td colspan="2" class="small muted">tira il giocatore (CD ' + c.x.cd + ')' + (r.tot ? ', con ' + esc(r.tot) : '') + '</td><td><button class="btn small ok" data-pg="' + i + ':1">Superato</button> <button class="btn small no" data-pg="' + i + ':0">Fallito</button></td></tr>'
+      : '<tr data-r="' + i + '" title="Clic per cambiare superato / fallito"><td>' + esc(r.nome) + '</td><td><b>' + (r.pg && !r.tot ? '🎲' : esc(String(r.tot))) + '</b></td><td class="' + (r.ok ? 'ok' : 'no') + '">' + (r.ok ? 'superato' : 'fallito') + '</td><td>' + (c.x.dmg ? '−' + r.val + ' PF' : '') + '</td></tr>').join('') + '</table>' +
     (c.x.effetto && c.x.effetto.length > 2 ? '<div class="small muted">Se fallisce: ' + esc(c.x.effetto) + '</div>' : '') +
     '<div class="attB">' + (c.x.dmg ? '<button class="btn small ok" data-c="applica"' + (c.righe.some(r => r.ok === null) ? ' disabled title="Segna prima i tiri dei giocatori"' : '') + '>Applica i danni</button>' : '<button class="btn small ok" data-c="chiudi">Fatto</button>') + '<button class="cbIcon" data-c="x" title="Chiudi senza applicare">✕</button></div></div>';
 }

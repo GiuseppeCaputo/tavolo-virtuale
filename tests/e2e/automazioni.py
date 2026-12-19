@@ -87,5 +87,24 @@ with sync_playwright() as p:
     B.hover('#hudBar .hbS[data-act="rest:1"]'); B.wait_for_timeout(200); assert 'combattimento' in B.inner_text('#hbTip')
     clic('rest:1'); assert sh()['res'][0]['u']>0, 'niente riposo in combattimento'
     B.locator('#hudBar').screenshot(path='/tmp/barra_grigi.png')
+    # condizioni: il goblin privo di sensi accanto → vantaggio (attacco vero, col server); Brakkar avvelenato → svantaggio,
+    # insieme si annullano
+    B.evaluate("import('/js/gioco/stato.js').then(s=>{s.hooks.attacca=s.hooks.__a})")
+    def condi(id,c): A.evaluate("([t,id,c])=>import('/js/gioco/pedine.js').then(p=>p.change(id,{conds:c}))",[tid,id,c]); A.wait_for_timeout(1500)
+    condi('gob',{'privo':1})
+    clic('roll:atk:0:m'); B.evaluate("import('/js/gioco/stato.js').then(s=>s.hooks.mira('gob'))"); B.wait_for_timeout(2500)
+    ultimo=lambda: A.evaluate("Object.values(JSON.parse(localStorage.fakeDb)).filter(v=>v&&v.arma&&v.stato).sort((a,b)=>a.ts-b.ts).pop()")
+    u=ultimo(); print('attacco sul goblin privo di sensi:',u['adv'],u['stato']); assert u['adv']==1
+    A.evaluate("t=>import('/js/firebase.js').then(f=>Object.entries(JSON.parse(localStorage.fakeDb)).filter(([k,v])=>k.includes('/attacchi/')&&v.stato==='attesa').forEach(([k])=>f.updateDoc(f.doc(f.db,...k.split('/')),{stato:'annullato'})))",tid); B.wait_for_timeout(1200)
+    # Brakkar stordito: tutto grigio, niente azioni, TS Destrezza fallito da solo; afferrato: velocità 0
+    condi('pg',{'stordito':1,'afferrato':1}); B.wait_for_timeout(500)
+    g=B.evaluate("Object.fromEntries([...document.querySelectorAll('#hudBar .hbS[data-act]')].map(b=>[b.dataset.act,b.classList.contains('spent')]))"); print('stordito, grigi:',g)
+    assert g['roll:atk:0:m'] and g['roll:atk:0:r']
+    n0=len(att()); clic('eco:az'); clic('eco:az'); clic('roll:atk:0:m'); assert len(att())==n0 and B.is_hidden('#attMira'), 'stordito: niente attacco'
+    mv=B.inner_text('#hudBar .hbMv'); print('movimento afferrato:',mv); assert mv.strip().startswith('0')
+    B.evaluate("import('/js/gioco/stato.js').then(s=>{s.hooks.__r=s.hooks.roll;s.hooks.roll=(f,l)=>{window.__r=[f,l];return null}})")
+    clic('tab:prove'); clic('roll:sv:des'); r=B.evaluate("window.__r"); print('TS Destrezza stordito:',r); assert r[0]=='0' and 'fallito' in r[1]
+    clic('roll:sv:sag'); r=B.evaluate("window.__r"); assert r[0]!='0'
+    condi('pg',{'avvelenato':1}); clic('roll:sk:atletica'); r=B.evaluate("window.__r"); print('Atletica avvelenato:',r); assert 'kl1' in r[0]
     print('errori', errs)
     b.close()

@@ -7,13 +7,8 @@
 import { ic } from '../icone.js';
 import { isGm, esc } from './stato.js';
 
-export const CONDS = [
-  ['accecato', 'Accecato', 'accecato'], ['affascinato', 'Affascinato', 'affascinato'], ['afferrato', 'Afferrato', 'afferrato'],
-  ['assordato', 'Assordato', 'assordato'], ['avvelenato', 'Avvelenato', 'avvelenato'], ['incapacitato', 'Incapacitato', 'incapacitato'],
-  ['indebolimento', 'Indebolimento', 'esausto'], ['invisibile', 'Invisibile', 'invisibile'], ['paralizzato', 'Paralizzato', 'paralizzato'],
-  ['pietrificato', 'Pietrificato', 'pietrificato'], ['privo', 'Privo di sensi', 'svenuto'], ['prono', 'Prono', 'prono'],
-  ['spaventato', 'Spaventato', 'spaventato'], ['stordito', 'Stordito', 'stordito'], ['trattenuto', 'Trattenuto', 'trattenuto'],   // icona (icone.js)
-];
+import { CONDS } from './condregole.js';
+export { CONDS };
 const INFO = Object.fromEntries(CONDS.map(([c, n, i]) => [c, { n, i }]));
 export const EXH_MAX = 6;
 
@@ -75,3 +70,5 @@ export function renderCondEd(box, t, change) {
   };
   draw();
 }
+// effetti sui tiri: condregole.js (senza dipendenze, si prova anche fuori dal browser)
+export * from './condregole.js';
