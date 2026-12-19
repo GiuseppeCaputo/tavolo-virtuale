@@ -776,6 +776,8 @@ async function spendHd(i, btn) {
   hooks.changeTok(t.id, { hp: Math.min(mx, num(t.hp) + Math.max(0, r.total)) });
 }
 function rest(long) {
+  const t0 = tok();
+  if (!isGm() && t0 && S.combatToks && S.combatToks.has(t0.id)) return toast('Non puoi riposare durante il combattimento', true);
   const f = restSheet(W.s, tok(), long);
   if (f) hooks.changeTok(tok().id, f);
   touch(); render();

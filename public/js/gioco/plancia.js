@@ -828,6 +828,21 @@ function icone(s, t, tab) {
   }
   return out;
 }
+// ciò che ora non si può usare diventa grigio, e il dettaglio dice perché (resta cliccabile: il clic spiega con un avviso)
+function grigie(s, lista, cb, mio, e) {
+  lista.forEach(o => {
+    let no = '';
+    if (/^rest:/.test(o.act) && cb) no = 'Non durante il combattimento';
+    else if (/^stato:/.test(o.act) && !R.attivo(s, o.act.slice(6)) && /^0\//.test(String(o.q || ''))) no = 'Nessun utilizzo rimasto: si recupera col riposo';
+    else if (/^bspell:/.test(o.act)) { const sp = s.spell.list[Number(o.act.slice(7))]; if (sp && !castOpts(sp).some(x => x.left > 0)) no = 'Nessuno slot rimasto per questo incantesimo'; }
+    if (!no && cb && o.eco && !(/^stato:/.test(o.act) && R.attivo(s, o.act.slice(6)))) {
+      if (!mio && o.eco !== 're') no = 'Non è il tuo turno';
+      else if (mio && e[o.eco]) no = 'Hai già usato ' + ECO_N[o.eco] + ' (clic sulla spia per liberarla)';
+    }
+    if (no) { o.spent = true; o.no = no; }
+  });
+  return lista;
+}
 function drawBar() {
   if (!bar) { bar = document.createElement('div'); bar.id = 'hudBar'; document.body.appendChild(bar); bar.addEventListener('click', onAct); bar.addEventListener('contextmenu', onAlt); bar.addEventListener('mouseover', tipOn); bar.addEventListener('mouseout', tipOff); }
   const on_ = barOn(); bar.hidden = !on_;
@@ -841,7 +856,7 @@ function drawBar() {
   const pip = (k, cls, lab) => '<button class="hbE' + (e[k] ? ' used' : '') + '" data-act="eco:' + k + '" title="' + lab + (e[k] ? ' (usata: clic per ridarla)' : '') + '"><i class="' + cls + '"></i>' + lab + '</button>';
   const risorse = cb ? '<div class="hbRes">' + pip('az', 'az', 'Azione' + (R.numAttacchi(s) > 1 && e.att && !e.az ? ' ' + e.att + '/' + R.numAttacchi(s) : '')) + pip('bo', 'bo', 'Bonus') + pip('re', 're', 'Reazione') +
     '<span class="hbMv" title="Movimento rimasto in questo turno">' + svg('passi', 15) + '<u><b style="width:' + (vel ? resta / vel * 100 : 0) + '%"></b></u>' + resta.toLocaleString('it-IT') + ' m</span></div>' : '';
-  const lista = icone(s, t, P.tab), n = Math.max(24, Math.ceil(lista.length / 12) * 12);
+  const lista = grigie(s, icone(s, t, P.tab), cb, mio, e), n = Math.max(24, Math.ceil(lista.length / 12) * 12);
   const cella = (o, i) => o ? '<button class="hbS' + (o.spent ? ' spent' : '') + (o.mano ? ' inMano' : '') + (o.rc || '') + '" data-act="' + o.act + '"' + (o.alt ? ' data-alt="' + o.alt + '"' : '') + ' data-i="' + i + '" aria-label="' + esc(o.n) + '">' +
     (o.eco ? '<i class="ec ' + o.eco + '"></i>' : '') + (o.pic || svg(o.ic, 28, o.col)) + (o.q !== '' && o.q !== undefined ? '<span class="q">' + esc(o.q) + '</span>' : '') + '</button>' : '<span class="hbS vuota"></span>';
   P.barList = lista;
@@ -864,7 +879,7 @@ function tipOn(e) {
   const o = (P.barList || [])[Number(b.dataset.i)]; if (!o) return;
   if (!tipEl) { tipEl = document.createElement('div'); tipEl.id = 'hbTip'; document.body.appendChild(tipEl); }
   const ec = { az: '<i class="ec az"></i> Azione', bo: '<i class="ec bo"></i> Azione bonus', re: '<i class="ec re"></i> Reazione' }[o.eco] || '';
-  tipEl.innerHTML = '<h5>' + esc(o.n) + '</h5>' + (ec ? '<div class="g">' + ec + '</div>' : '') + ((o.tip || []).length ? '<hr>' + o.tip.map(([a, v]) => '<div class="l"><span>' + esc(a) + '</span><b>' + esc(v) + '</b></div>').join('') : '') + (o.g ? '<hr><div class="g">' + esc(o.g) + '</div>' : '');
+  tipEl.innerHTML = '<h5>' + esc(o.n) + '</h5>' + (ec ? '<div class="g">' + ec + '</div>' : '') + ((o.tip || []).length ? '<hr>' + o.tip.map(([a, v]) => '<div class="l"><span>' + esc(a) + '</span><b>' + esc(v) + '</b></div>').join('') : '') + (o.g ? '<hr><div class="g">' + esc(o.g) + '</div>' : '') + (o.no ? '<hr><div class="g no">' + esc(o.no) + '</div>' : '');
   const r = b.getBoundingClientRect(); tipEl.hidden = false;
   tipEl.style.left = Math.max(8, Math.min(innerWidth - 270, r.left + r.width / 2 - 130)) + 'px'; tipEl.style.bottom = (innerHeight - r.top + 10) + 'px';
 }
@@ -932,7 +947,7 @@ function onAct(e) {
     }
     if (k === 'eq') { const it = s.inv.items[Number(c)], eq = Object.assign({}, h.eq, { [a]: Number(c) >= 0 && it ? it.n : '' }); P.menu = null; P.ctx = null; return saveHud({ eq }); }
     if (k === 'cast') { const sp = s.spell.list[Number(a)] || {}, ek = /bonus/i.test(sp.t || '') ? 'bo' : /reazione/i.test(sp.t || '') ? 're' : 'az'; if (!libera(ek)) return; return cast(Number(a), c, () => usaEco(ek)); }
-    if (k === 'rest') return rest(a === '1');
+    if (k === 'rest') { if (combatOn()) return toast('Non puoi riposare durante il combattimento', true); return rest(a === '1'); }
     if (k === 'pers') { P.pers = !P.pers; P.menu = null; return draw(); }
     if (k === 'slot') { P.menu = P.menu && P.menu.slot === a ? null : { kind: 'slot', slot: a }; return draw(); }
     if (k === 'item') { if (P.ctx) closeCtx(); return; }                  // il menu si apre col tasto destro

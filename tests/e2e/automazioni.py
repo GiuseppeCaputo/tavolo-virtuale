@@ -81,5 +81,11 @@ with sync_playwright() as p:
     # Bonus speso: niente Ira e niente seconda mano
     clic('eco:bo'); clic('stato:ira'); assert not (sh().get('attivi') or {}).get('ira'), 'Ira bloccata col Bonus speso'
     clic('roll:off'); assert len(B.evaluate("window.__i"))==n0+2
+    # grigi: Bonus speso → seconda mano e Ira grigie; riposi grigi in combattimento; attacchi ancora colorati
+    g=B.evaluate("Object.fromEntries([...document.querySelectorAll('#hudBar .hbS[data-act]')].map(b=>[b.dataset.act,b.classList.contains('spent')]))"); print('grigi:',g)
+    assert g['roll:off'] and g['stato:ira'] and g['rest:0'] and g['rest:1'] and not g['roll:atk:0:m']
+    B.hover('#hudBar .hbS[data-act="rest:1"]'); B.wait_for_timeout(200); assert 'combattimento' in B.inner_text('#hbTip')
+    clic('rest:1'); assert sh()['res'][0]['u']>0, 'niente riposo in combattimento'
+    B.locator('#hudBar').screenshot(path='/tmp/barra_grigi.png')
     print('errori', errs)
     b.close()
