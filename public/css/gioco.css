@@ -1492,3 +1492,7 @@ body.miraArea #viewport,body.miraArea #c3d{cursor:crosshair}
 #shWin .shStatiE{flex-basis:100%;font-size:.8rem;color:#ffb08a}
 #shWin .shStatiA{flex-basis:100%}
 #shWin .shPlus{font-size:.6em;color:#9fd39a}
+/* Verifica e Sali di livello accanto al riquadro del livello */
+#shWin .shHeroId{flex:1 1 220px}
+#shWin .shHeroBtn{display:flex;gap:6px;align-items:center;align-self:center;flex-wrap:wrap}
+#shWin .shHero .shHeroBtn + .shLvl{margin-left:0}

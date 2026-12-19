@@ -57,7 +57,7 @@ with sync_playwright() as p:
     B.click('#shICatBtn'); B.wait_for_timeout(500); B.fill('#shWin .shICatQ','pozione di guar'); B.wait_for_timeout(300); B.click('#shWin [data-iadd="Pozione di guarigione"]'); B.click('#shWin [data-iadd="Pozione di guarigione"]'); B.wait_for_timeout(300)
     B.fill('#shWin .shICatQ',''); B.select_option('#shWin .shICatF','dotazioni'); B.wait_for_timeout(300); B.click('#shWin [data-iadd="Dotazione da esploratore"]'); B.wait_for_timeout(1500)
     B.click('#shWin #shX'); B.wait_for_timeout(500)
-    st=B.inner_text('#plancia .plStrip').replace('\n',' '); print('striscia:',st); assert 'Brakkar' in st and 'CA' in st and 'liv. 7' in st and 'Ira' in st
+    st=B.inner_text('#plancia .plStrip').replace('\n',' '); print('striscia:',st); assert 'Brakkar' in st and 'CA' in st and 'liv. 7' in st and 'Ira' not in st, 'sotto i PF solo CA e livello'
     B.click('#plancia [data-act=toggle]'); B.wait_for_timeout(400)
     assert B.locator('#plancia .plFig').count()==1 and B.locator('#plancia .plSlot').count()==13
     w=B.inner_text('#plancia .plWs').replace('\n',' '); print('mischia/distanza:',w); assert w.count('Tridente')==2 and 'Colpire +7' in w

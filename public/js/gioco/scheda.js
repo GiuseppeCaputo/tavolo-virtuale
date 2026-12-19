@@ -363,15 +363,16 @@ export const panelHead = (title, right = '') => '<div class="shPHead"><h3>' + ti
 // intestazione: nome, specie · classi · background, livello
 // creazione guidata (creazione.js): sulla scheda senza classe c'è l'invito; in Modifica il pulsante c'è sempre
 const puoGuidare = t => W.solo || t.owner === S.user.uid || isGm();
-const guidaBanner = t => !puoGuidare(t) ? '' : !(W.s.classes || []).some(c => String(c.n || '').trim())
-  ? '<div class="shGuida"><span>Scheda vuota: ti guido passo per passo, senza errori.</span><button class="btn pri" data-guida>Crea con la procedura guidata</button></div>'
-  : '<div class="shGuida small"><span class="muted">Livello ' + R.level(W.s) + '</span><span class="shGrow"></span>' +
-    (R.level(W.s) < 20 ? '<button class="btn small pri" data-livello>⬆ Sali al livello ' + (R.level(W.s) + 1) + '</button>' : '') +
-    '<button class="btn small" data-verifica>✓ Verifica scheda</button>' + (E() ? '<button class="btn small" data-guida>Rifai da capo</button>' : '') + '</div>';
-function hero() {
+// scheda vuota: in alto l'invito alla procedura guidata; compilata: Verifica e Sali di livello stanno accanto al livello
+const guidaBanner = t => !puoGuidare(t) || (W.s.classes || []).some(c => String(c.n || '').trim()) ? ''
+  : '<div class="shGuida"><span>Scheda vuota: ti guido passo per passo, senza errori.</span><button class="btn pri" data-guida>Crea con la procedura guidata</button></div>';
+const guidaBottoni = t => !puoGuidare(t) || !(W.s.classes || []).some(c => String(c.n || '').trim()) ? '' : '<div class="shHeroBtn">' +
+  (E() ? '<button class="btn small" data-guida>Rifai da capo</button>' : '') + '<button class="btn small" data-verifica>✓ Verifica</button>' +
+  (R.level(W.s) < 20 ? '<button class="btn small pri" data-livello>⬆ Sali di livello</button>' : '') + '</div>';
+function hero(t) {
   const s = W.s, one = s.classes.length === 1;
   const sub = [s.specie, s.classes.map(cl => (cl.n || 'Classe') + (cl.sub ? ', ' + cl.sub : '') + (s.classes.length > 1 ? ' ' + num(cl.lv) : '')).join(' / '), s.bg].filter(Boolean).join(' · ');
-  return '<header class="shHero"><div class="shHeroId"><span class="lbl">Personaggio</span><div class="shName">' + txt('nome', 'Senza nome') + '</div><div class="shHeroSub">' + esc(sub) + '</div></div>' +
+  return '<header class="shHero"><div class="shHeroId"><span class="lbl">Personaggio</span><div class="shName">' + txt('nome', 'Senza nome') + '</div><div class="shHeroSub">' + esc(sub) + '</div></div>' + guidaBottoni(t) +
     '<div class="shLvl"><span class="lbl">Livello</span>' + (E() && one ? '<button class="shStep" data-lvl="-1">−</button>' : '') + '<b>' + c('lvl') + '</b>' + (E() && one ? '<button class="shStep" data-lvl="1">+</button>' : '') + '</div></header>';
 }
 // solo in Modifica: dati del personaggio, classi, calcolo di CA e PF, bonus vari

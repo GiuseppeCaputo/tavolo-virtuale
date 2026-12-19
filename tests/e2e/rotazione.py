@@ -36,7 +36,11 @@ with sync_playwright() as p:
     gira(200,0); v=fy('sch'); print('verso destra: fy',v); assert abs(v+1.5708)<.01   # il pallino indica dove guarda
     gira(round(200*math.sin(math.radians(22))),round(-200*math.cos(math.radians(22)))); v=fy('sch'); print('22°: fy',v,'(scatto a 20°)'); assert abs(v+.3491)<.01
     gira(141,-141); v=fy('sch'); print('45°: fy',v); assert abs(v+.7854)<.01
-    tr=A.evaluate("document.querySelector('#tokens .token[data-id=sch] .face').style.transform+'|'+document.querySelector('#tokens .token[data-id=sch] .rot').style.transform"); print('2D:',tr); assert tr=='|', tr   # a 45° (dove sta il pallino a riposo) l'immagine è dritta
+    tr=A.evaluate("document.querySelector('#tokens .token[data-id=sch] .face').style.transform+'|'+document.querySelector('#tokens .token[data-id=sch] .rot').style.transform"); print('2D:',tr); assert tr=='|', tr
+    # girata: il pallino gira, l'immagine resta dritta
+    A.evaluate("import('/js/gioco/pedine.js').then(p=>p.setFacing('sch',-Math.PI/2))"); A.wait_for_timeout(800)
+    tr=A.evaluate("document.querySelector('#tokens .token[data-id=sch] .face').style.transform+'|'+document.querySelector('#tokens .token[data-id=sch] .rot').style.transform"); print('girata:',tr); assert tr.startswith('|rotate'), tr
+    A.evaluate("import('/js/gioco/pedine.js').then(p=>p.setFacing('sch',-Math.PI/4))"); A.wait_for_timeout(800)   # a 45° (dove sta il pallino a riposo) l'immagine è dritta
     p0=A.evaluate("([t])=>{const d=JSON.parse(localStorage.fakeDb)['tables/'+t+'/tokens/sch']; return [d.x,d.y]}",[tid])
     assert A.evaluate("document.querySelector('#tokens .token[data-id=sch]').classList.contains('sel')")
     # mentre si sposta la pedina la maniglia sparisce (come in Roll20)

@@ -58,5 +58,17 @@ with sync_playwright() as p:
     assert '+3 m' in B.inner_text('#shWin .shVitals')
     B.click('#shWin .shStato[data-stato="ira"]'); B.wait_for_timeout(1800)
     assert not sh().get('attivi',{}).get('ira'); p=pt(); print('dopo:',p); assert p['st']=={}
+    # due tridenti: uno in Mischia e uno in Distanza → due icone; in mischia niente lancio (portata 1,5 m)
+    A.evaluate("t=>import('/js/firebase.js').then(f=>f.updateDoc(f.doc(f.db,'tables',t,'sheets','pg'),{hud:{mel:0,rng:0,eq:{mano2:'Pugnale'}}}))",tid); B.wait_for_timeout(1500)
+    nomi=B.evaluate("[...document.querySelectorAll('#hudBar .hbS[data-act]')].map(b=>b.getAttribute('aria-label')+'='+b.dataset.act)"); print('due tridenti:',nomi)
+    assert 'Tridente (mischia)=roll:atk:0:m' in nomi and 'Tridente (lancio)=roll:atk:0:r' in nomi
+    info=[]
+    B.evaluate("import('/js/gioco/stato.js').then(s=>{s.hooks.__a=s.hooks.attacca;s.hooks.attacca=(d,i)=>{window.__i=(window.__i||[]).concat([i]);return true}})")
+    B.evaluate("document.querySelector('#hudBar .hbS[data-act=\\'roll:atk:0:m\\']').click()"); B.wait_for_timeout(400); B.evaluate("document.querySelector('#hudBar .hbS[data-act=\\'roll:atk:0:r\\']').click()"); B.wait_for_timeout(400)
+    info=B.evaluate("window.__i"); print('info:',info)
+    assert info and len(info)==2
+    if info:
+        assert info[0].get('mischia') and not info[0].get('distanza') and info[0].get('portata')==1.5
+        assert info[1].get('distanza') and info[1].get('gitt')==[6,18]
     print('errori', errs)
     b.close()

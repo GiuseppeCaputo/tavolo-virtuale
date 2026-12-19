@@ -101,7 +101,8 @@ function raggio(w, dist) {
   const g = nota.match(/gittata ([\d,]+)\/([\d,]+)/i), gitt = g ? [parseFloat(g[1].replace(',', '.')), parseFloat(g[2].replace(',', '.'))] : null;
   if (!eArma(w) && !/portata|gittata/i.test(nota)) return {};
   if (dist) return { mischia: false, distanza: true, gitt };
-  return Object.assign({ mischia: true, portata: /\bportata\b/i.test(nota) ? 3 : 1.5 }, /lancio/i.test(nota) && gitt ? { distanza: true, gitt } : {});
+  // in mischia si colpisce solo entro la portata: per lanciarla si usa la casella Distanza
+  return { mischia: true, portata: /\bportata\b/i.test(nota) ? 3 : 1.5 };
 }
 const manoAttiva = h => (h.mano === 'rng' && h.rng >= 0) || h.mel < 0 ? 'rng' : 'mel';
 const eArma = w => !!(weaponOf({ n: w.n, cat: w.cat }) || (P.s && weaponOf(P.s.inv.items.find(x => low(x.n) === low(w.n)))));   // anche rinominata («Ascia arrugginita»)
@@ -328,7 +329,7 @@ function dopoAttacco(s, w) {
   if (R.attivo(s, 'furtivo') && R.furtivoOk(w)) { delete s.attivi.furtivo; save({ attivi: s.attivi }); sincPedina(s); draw(); }
 }
 function rollKey(key) {
-  const s = P.s, t = tok(), [k, a] = key.split(':'), x = exh(t), adv = P.adv || 0;
+  const s = P.s, t = tok(), [k, a, qual] = key.split(':'), x = exh(t), adv = P.adv || 0;
   // il vantaggio scelto vale per un tiro di d20, poi si torna a «Normale»
   if (adv && ['atk', 'off', 'sv', 'sk', 'ini'].includes(k)) { P.adv = 0; draw(); }
   const piu = v => Math.max(-1, Math.min(1, v + adv));
@@ -340,7 +341,7 @@ function rollKey(key) {
       toast('Non hai in mano ' + (w.n || 'quest\'arma') + ': mettila in Mischia o Distanza (in combattimento, nel tuo turno, costa l\'Azione)', true); return;
     }
     // in combattimento: si sceglie il bersaglio e l'attacco passa dal Master (attacchi.js); fuori, il tiro di sempre
-    const dist = i === h.mel ? false : i === h.rng ? true : RANGED(w);
+    const dist = qual === 'r' ? true : qual === 'm' ? false : i === h.mel ? false : i === h.rng ? true : RANGED(w);
     // un'arma con munizioni (archi, balestre, fionde…), in combattimento: ci vogliono le munizioni giuste, e una si spende
     const mu = t && combatOn() && S.combatToks && S.combatToks.has(t.id) ? munizioniPer(s, w, h) : null;
     if (mu && !mu.it) { toast('Niente ' + mu.nome + ' nello zaino: ' + (w.n || 'quest\'arma') + ' non può tirare', true); return; }
@@ -413,13 +414,11 @@ function draw() {
 function strip(t, s, open) {
   const cur = num(t.hp), mx = num(t.maxHp) || (s ? R.hpMax(s) : cur) || 1, tmp = s ? num(s.thp) : 0;
   const pct = Math.max(0, Math.min(100, cur / mx * 100)), tp = Math.max(0, Math.min(100 - pct, tmp / mx * 100));
-  const r0 = s && s.res.length ? s.res[0] : null;
-  const pips = r0 ? '<span class="plCh">' + esc(String(r0.n || 'Carica').split(' ')[0]) + ' ' + Array.from({ length: Math.min(8, R.resMax(s, r0)) }, (_, j) => '<i class="plDm' + (j < R.resLeft(s, r0) ? '' : ' u') + '"></i>').join('') + '</span>' : '';
   const face = t.img ? '<span class="plFace" style="background-image:url(&quot;' + esc(t.img) + '&quot;)"></span>' : '<span class="plFace none">' + esc((t.name || '?').slice(0, 1)) + '</span>';
   return '<div class="plStrip">' + face +
     '<div class="plMid"><div class="plRow1"><b class="plName">' + esc((s && s.nome) || t.name || 'Personaggio') + '</b><span class="plHp"><b>' + cur + '</b><span class="muted"> / ' + mx + '</span>' + (tmp ? ' <span class="plTmp">+' + tmp + ' temp</span>' : '') + '</span></div>' +
     '<div class="plBar"><i style="width:' + pct + '%"></i><i class="t" style="width:' + tp + '%"></i></div>' +
-    '<div class="plChips">' + (s ? '<span class="plCh">CA <b>' + R.acValue(s) + '</b></span>' + pips + '<span class="plCh">liv. ' + R.level(s) + '</span>' + (R.level(s) < 20 && !combatOn() && (t.owner === S.user.uid || isGm()) ? '<button class="plCh plLvUp" data-act="lvup" title="Sali di livello">⬆</button>' : '') : '<span class="plCh">scheda da compilare</span>') + '</div></div>' +
+    '<div class="plChips">' + (s ? '<span class="plCh">CA <b>' + R.acValue(s) + '</b></span><span class="plCh">liv. ' + R.level(s) + '</span>' : '<span class="plCh">scheda da compilare</span>') + '</div></div>' +
     (open ? '<button class="plTog" data-act="sheet" title="Scheda completa" aria-label="Scheda completa">' + svg('scheda', 16) + '</button>' : '') +
     '<button class="plTog" data-act="toggle" title="' + (open ? 'Chiudi la plancia' : 'Apri la plancia') + '" aria-label="' + (open ? 'Chiudi la plancia' : 'Apri la plancia') + '"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="' + (open ? 'm6 15 6-6 6 6' : 'm6 9 6 6 6-6') + '"/></svg></button></div>';
 }
@@ -764,13 +763,19 @@ const velocita = (s, t) => Math.max(0, (parseFloat(String(s.speed || '9').replac
 // le icone della barra: { ic, col, n (nome), sub, act, alt (tasto destro), eco ('az'|'bo'|'re'), q (numero), tip }
 function icone(s, t, tab) {
   const out = [], h = hud();
-  if (tab === 'tutto' || tab === 'armi') s.atk.forEach((w, i) => {
+  // un'arma da lancio (tridente, giavellotto, ascia, pugnale) in Mischia è da mischia; a distanza solo nella casella
+  // Distanza. La stessa arma in tutte e due (due tridenti): due icone, una per la mischia e una per il lancio
+  const slot = [];
+  s.atk.forEach((w, i) => {
     if (eArma(w) && i !== h.mel && i !== h.rng) return;            // nello zaino: prima si equipaggia
-    const f = R.dmgFormula(s, w), mano = eArma(w) && i === (manoAttiva(h) === 'rng' ? h.rng : h.mel);
-    // un'arma da lancio (tridente, giavellotto, ascia, pugnale) in Mischia è da mischia; a distanza solo nella casella Distanza
-    const dist = i === h.mel ? false : i === h.rng ? true : RANGED(w);
-    const it = s.inv.items.find(x => String(x.n).toLowerCase() === String(w.n).toLowerCase());
-    out.push({ ic: dist ? 'distanza' : 'mischia', pic: itemPic(it || { n: w.n }, 30), n: w.n || 'Attacco', act: 'roll:atk:' + i, alt: 'roll:dmg:' + i, eco: 'az', mano,
+    if (!eArma(w)) return slot.push([w, i, RANGED(w)]);
+    if (i === h.mel) slot.push([w, i, false]);
+    if (i === h.rng) slot.push([w, i, true]);
+  });
+  if (tab === 'tutto' || tab === 'armi') slot.forEach(([w, i, dist]) => {
+    const f = R.dmgFormula(s, w), mano = eArma(w) && (manoAttiva(h) === 'rng') === dist;
+    const it = s.inv.items.find(x => String(x.n).toLowerCase() === String(w.n).toLowerCase()), due = h.mel === h.rng && eArma(w);
+    out.push({ ic: dist ? 'distanza' : 'mischia', pic: itemPic(it || { n: w.n }, 30), n: (w.n || 'Attacco') + (due ? (dist ? ' (lancio)' : ' (mischia)') : ''), act: 'roll:atk:' + i + (eArma(w) ? (dist ? ':r' : ':m') : ''), alt: 'roll:dmg:' + i, eco: 'az', mano,
       tip: [['Colpire', R.fmt(R.atkBonus(s, w))], ['Danni', f + (w.type ? ' ' + String(w.type).toLowerCase() : '')]].concat(munTip(s, w, h)), g: (dist ? 'Attacco a distanza' : 'Attacco in mischia') + (mano ? ' · in mano' : eArma(w) ? ' · la impugna (gratis)' : '') + ' · clic destro: solo danni' });
   });
   // l'arma nella seconda mano: un attacco con l'azione bonus (senza il modificatore ai danni, regole 2024)
@@ -888,7 +893,7 @@ function onAct(e) {
     if (k === 'thpOk') { const n = box.querySelector('.plThpIn'); s.thp = Math.max(0, num(n && n.value)); P.menu = null; save({ thp: s.thp }); return draw(); }
     if (k === 'adv') { P.adv = Number(b.dataset.act.slice(4)) || 0; return draw(); }
     if (k === 'roll' && (a === 'atk' || a === 'dmg' || a === 'off' || a === 'offd') && s) {   // impugna l'arma dell'attacco (gratis)
-      const i = Number(c), h = hud(), m = a === 'off' || a === 'offd' ? 'mel' : i === h.rng && i !== h.mel ? 'rng' : i === h.mel ? 'mel' : '';
+      const q = b.dataset.act.split(':')[3], i = Number(c), h = hud(), m = a === 'off' || a === 'offd' ? 'mel' : q === 'r' ? 'rng' : q === 'm' ? 'mel' : i === h.rng && i !== h.mel ? 'rng' : i === h.mel ? 'mel' : '';
       if (m && manoAttiva(h) !== m) { s.hud = Object.assign({}, s.hud || {}, { mano: m }); save({ hud: s.hud }); armaInMano(); }
     }
     if (k === 'roll') { const key = b.dataset.act.slice(5); if (P.menu && P.menu.kind !== 'dmg') P.menu = null; draw(); return rollKey(key); }

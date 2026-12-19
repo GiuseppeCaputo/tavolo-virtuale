@@ -445,12 +445,11 @@ export function renderTokens() {
 /* ---------- rotazione (come in Roll20) ---------- */
 // La pedina selezionata ha una maniglia (un pallino, a riposo in alto a destra): la direzione del pallino è quella in cui
 // guarda la pedina, la stessa della creatura in 3D. Trascinandolo gira a scatti di 5° (passa anche da 45° e 90°, per
-// allinearla alle caselle); l'immagine gira insieme. Campo fy, come in 3D: fy = −direzione (0 = verso l'alto della mappa).
+// allinearla alle caselle); l'immagine resta sempre dritta, gira solo il pallino. Campo fy, come in 3D: fy = −direzione (0 = verso l'alto della mappa).
 const SCATTO = Math.PI / 36, POS0 = Math.PI / 4;      // POS0: dove sta il pallino con l'immagine dritta (gioco.css)
 function giraEl(el, f) {                             // f = direzione in cui guarda (0 = su, in senso orario)
   const a = f - POS0, tr = Math.abs(a) > .01 ? 'rotate(' + a + 'rad)' : '';
-  el.querySelector('.face').style.transform = tr;
-  el.querySelector('.rot').style.transform = tr;
+  el.querySelector('.rot').style.transform = tr;        // l'immagine (.face) non gira: si legge sempre dritta
 }
 function rotDown(e) {
   e.stopPropagation(); e.preventDefault();
