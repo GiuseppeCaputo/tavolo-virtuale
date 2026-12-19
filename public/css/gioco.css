@@ -1553,3 +1553,7 @@ body.miraArea #viewport,body.miraArea #c3d{cursor:crosshair}
 #crWin .crScelD{border:1px solid var(--line);border-radius:8px;padding:8px 10px;max-height:260px;overflow:auto;font-size:.85rem}
 #crWin .crScelD p{margin:6px 0}
 @media (max-width:700px){#crWin .crScelB{grid-template-columns:1fr}#crWin .crScelL,#crWin .crScelD{max-height:200px}}
+/* Verifica, Sali di livello e Livello: stessa riga, stessa altezza */
+#shWin .shHero .shHeroBtn{align-self:flex-end;height:40px;margin-left:auto}
+#shWin .shHero .shHeroBtn .btn{height:100%;display:inline-flex;align-items:center;box-sizing:border-box}
+#shWin .shHero .shHeroBtn + .shLvl{height:40px;box-sizing:border-box;align-self:flex-end}
