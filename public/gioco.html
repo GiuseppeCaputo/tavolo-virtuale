@@ -48,6 +48,7 @@
 <link rel="modulepreload" href="js/gioco/selezione.js">
 <link rel="modulepreload" href="js/gioco/chat.js">
 <link rel="modulepreload" href="js/gioco/attacchi.js">
+<link rel="modulepreload" href="js/gioco/regoleauto.js">
 <link rel="modulepreload" href="js/gioco/dispense.js">
 <link rel="modulepreload" href="js/gioco/musica.js">
 <link rel="modulepreload" href="js/gioco/diario.js">
@@ -409,6 +410,7 @@
       <button data-s="anim"><i class="ic" data-ic="animazioni"></i> Animazioni</button>
       <button data-s="audio"><i class="ic" data-ic="volume"></i> Audio</button>
       <button data-s="keys"><i class="ic" data-ic="tastiera"></i> Comandi</button>
+      <button data-s="regole"><i class="ic" data-ic="diario"></i> Regole</button>
     </nav>
     <div class="setBody">
       <button class="setX" id="setX" title="Chiudi (Esc)">✕</button>
@@ -440,6 +442,11 @@
         <label class="setRow"><span><i class="ic" data-ic="ambiente"></i> Ambiente</span> <input type="range" id="volA" min="0" max="100"></label>
         <label class="setRow apMute"><span><input type="checkbox" id="volMute"> Silenzia tutto</span></label>
         <p class="small muted">Anche col pulsante <i class="ic" data-ic="volume"></i> in alto.</p>
+      </section>
+      <section data-s="regole" hidden>
+        <h3>Regole automatiche del tavolo</h3>
+        <p class="small muted">Facoltative: le accende o le spegne il Master e valgono per tutti i giocatori. Spente, quelle cose si fanno a mano come sempre.</p>
+        <div id="regoleBox"></div>
       </section>
       <section data-s="keys" hidden>
         <h3>Comandi</h3>

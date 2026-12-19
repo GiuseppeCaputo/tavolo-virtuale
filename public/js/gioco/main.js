@@ -37,6 +37,7 @@ import './annulla.js';
 import './selezione.js';
 import { startChat } from './chat.js';
 import { startAttacchi } from './attacchi.js';
+import { startRegole } from './regoleauto.js';
 import { startHandouts } from './dispense.js';
 import { startMusic } from './musica.js';
 import { startDiary } from './diario.js';
@@ -110,6 +111,7 @@ function listen() {
   else onSnapshot(query(collection(db, ...T('gmRolls')), where('by', '==', S.user.uid)), s => setGmRolls(docs(s)), fail);
   startChat();          // chat del tavolo e chat segrete
   startAttacchi();      // attacchi con la conferma del Master
+  startRegole();        // regole automatiche facoltative del tavolo (Impostazioni → Regole)
   startHandouts();      // dispense
   startMusic();         // musica e suoni
   startDiary();         // diario delle sessioni

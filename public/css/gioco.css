@@ -1515,3 +1515,7 @@ body.miraArea #viewport,body.miraArea #c3d{cursor:crosshair}
 /* attacchi di opportunità delle creature (Master) */
 #oppBox{position:fixed;right:14px;bottom:150px;z-index:60;background:#1d1712;border:1px solid #ffcf5a;border-radius:10px;padding:8px 10px;color:#e9dcc0;font-size:.85rem;box-shadow:0 6px 18px rgba(0,0,0,.5);max-width:320px}
 #oppBox .oppR{display:flex;gap:6px;align-items:center;margin-top:6px}#oppBox .oppR span{flex:1}
+/* Impostazioni → Regole: titolo e spiegazione su due righe */
+#regoleBox .regR{height:auto;align-items:center;white-space:normal;padding-top:6px;padding-bottom:6px}
+#regoleBox .regR > span:last-child{display:flex;flex-direction:column;line-height:1.25}
+#regoleBox .regR small{color:var(--muted,#a8987e);font-size:.78rem}

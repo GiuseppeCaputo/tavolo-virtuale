@@ -434,6 +434,11 @@ service cloud.firestore {
       }
       // Attacchi: li crea il server (funzione «attacca», con il tiro per colpire) in attesa del Master, che dice se hanno
       // colpito (stato) e con quanti danni; chi ha attaccato può annullare il suo finché è in attesa
+      // regole automatiche facoltative (regoleauto.js): le legge chi gioca, le sceglie il Master
+      match /regole/{d} {
+        allow read: if signedIn() && isMember(tid);
+        allow write: if signedIn() && isGm(tid) && d == 'auto' && request.resource.data.keys().hasOnly(['conc', 'morte', 'durate', 'azioni', 'padronanze', 'lotta', 'opportunita']);
+      }
       match /attacchi/{a} {
         allow read: if signedIn() && isMember(tid);
         allow update: if signedIn() && resource.data.stato == 'attesa' && (

@@ -12,6 +12,7 @@ import { findMon } from './bestiario.js';
 import { tsMostro } from './azionimostri.js';
 import { change, moveTo } from './pedine.js';
 import { incapacitato, haCond } from './condregole.js';
+import { auto } from './regoleauto.js';
 
 const tok = id => S.tokens.find(t => t.id === id);
 const nome = id => (tok(id) || {}).name || 'la creatura';
@@ -45,7 +46,7 @@ async function tsDelMostro(b, ab, cd, perche) {
 
 // a = attacco deciso; colpito; danni inflitti
 hooks.padronanza = async (a, colpito, danni) => {
-  if (!isGm() || !a || !a.mast) return;
+  if (!isGm() || !a || !a.mast || !auto('padronanze')) return;
   const da = tok(a.da), b = tok(a.a); if (!da || !b) return;
   const m = a.mast;
   if (!colpito) {

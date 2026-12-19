@@ -10,6 +10,7 @@ import { findMon } from './bestiario.js';
 import { azioniDi } from './azionimostri.js';
 import { isDown } from './pedine.js';
 import { incapacitato } from './condregole.js';
+import { auto } from './regoleauto.js';
 
 const prima = {};                       // id → [x, y] visti l'ultima volta
 const giocatore = t => !!t.owner && (S.members || []).some(m => m.id === t.owner && m.role !== 'gm');
@@ -57,6 +58,7 @@ function controlla() {
     const p = prima[t.id]; prima[t.id] = [t.x, t.y];
     if (p && (p[0] !== t.x || p[1] !== t.y)) nuovi.push([t, p]);
   });
+  if (!auto('opportunita')) return;
   nuovi.forEach(([t, p]) => reagiscono(t, p).forEach(r => {
     if (!isGm() && r.owner === S.user.uid && hooks.opportunita) hooks.opportunita(r.id, t.id);
     else if (isGm() && !giocatore(r)) proponi(r, t);

@@ -37,6 +37,16 @@ with sync_playwright() as p:
     # scheda del personaggio (pedina senza personaggio dell'account: la scheda sta nel tavolo)
     A.evaluate("t=>import('/js/firebase.js').then(f=>f.setDoc(f.doc(f.db,'tables',t,'sheets','pg'),{v:1,nome:'Brakkar',speed:'9 m',classes:[{n:'Barbaro',lv:7}],ab:{for:18,des:14,cos:16,int:8,sag:12,car:10},atk:[{n:'Tridente',ab:'for',prof:true,dmg:'1d8',addMod:true,type:'Perforanti'},{n:'Arco corto',ab:'des',prof:true,dmg:'1d6',addMod:true,type:'Perforanti'},{n:'Spadone',ab:'for',prof:true,dmg:'2d6',addMod:true,type:'Taglienti'},{n:'Morso',ab:'for',prof:true,dmg:'1d4',addMod:true,type:'Perforanti'}],inv:{items:[{n:'Pozione di guarigione',q:2},{n:'Corda di canapa',q:1},{n:'Pugnale',q:1}]},hud:{eq:{mano2:'Pugnale'}},res:[{n:'Ira',auto:'ira',u:1}],featList:[{n:'Ira'},{n:'Attacco irruento'},{n:'Attacco extra'},{n:'Rami dell\\'albero',src:'Albero del Mondo 6',d:'Reazione: una creatura entro 9 m fa un TS di Forza o viene teletrasportata accanto a te.'}],ac:{mode:'barb'}}))",tid)
     B.wait_for_timeout(1500); B.evaluate("import('/js/gioco/stato.js').then(s=>s.select('pg'))"); B.wait_for_timeout(1200)
+    turno0=lambda: A.evaluate("t=>Promise.all([import('/js/firebase.js'),import('/js/gioco/stato.js')]).then(([f,s])=>f.setDoc(f.doc(f.db,'tables',t,'scenes',s.S.scene,'combat','main'),{on:true,round:1,started:true,turn:'e1',next:'',entries:[{id:'e1',toks:['pg'],name:'Brakkar',pc:true,ini:15,set:true}]}))",tid)
+    turno0(); B.wait_for_timeout(2000)
+    nomi=B.evaluate("[...document.querySelectorAll('#hudBar .hbS[data-act]')].map(b=>b.dataset.act)"); print('regole spente:',[n for n in nomi if n.startswith(('std:','lotta:'))]); assert not any(n.startswith(('std:','lotta:')) for n in nomi)
+    # il Master accende le regole dalle Impostazioni
+    A.click('#setBtn'); A.click('#setWin .setNav [data-s=regole]'); A.wait_for_timeout(300)
+    for k in ['conc','morte','durate','azioni','padronanze','lotta','opportunita']: A.click('#regoleBox [data-auto='+k+']'); A.wait_for_timeout(300)
+    A.locator('#setWin .setBox').screenshot(path='/tmp/regole.png'); A.click('#setX'); A.wait_for_timeout(800)
+    on=A.evaluate("import('/js/gioco/regoleauto.js').then(r=>r.AUTO.map(([k])=>r.auto(k)))"); print('accese:',on); assert all(on)
+    # i giocatori le vedono: Scatto compare
+    B.wait_for_timeout(800); assert B.evaluate("!!document.querySelector('#hudBar [data-act=\"std:scatto\"]')")
     sh=lambda: A.evaluate("t=>JSON.parse(localStorage.fakeDb)['tables/'+t+'/sheets/pg']",tid)
     st=lambda: A.evaluate("import('/js/gioco/stato.js').then(s=>(s.S.tokens.find(t=>t.id==='pg').st)||{})")
     clic=lambda a: (B.evaluate("a=>document.querySelector('#hudBar [data-act=\"'+a+'\"]').click()",a), B.wait_for_timeout(700))

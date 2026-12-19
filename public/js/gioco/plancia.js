@@ -19,6 +19,7 @@ import { setArmaAuto, setModelloPg } from './pedine.js';
 import { turnoKey, mioTurno, combatOn } from './combattimento.js';
 import { scegliBersaglio } from './attacchi.js';
 import * as K from './condizioni.js';
+import { auto } from './regoleauto.js';
 import { avviaMuovi, fineMuovi, MV } from './movimento.js';
 
 const box = $('plancia');
@@ -209,7 +210,7 @@ function finisciConc(perche) {
 function controllaConc(t) {
   const s = P.s, hp = num(t.hp), prima = P.hpPrima && P.hpPrima.id === t.id ? P.hpPrima.hp : undefined;
   P.hpPrima = { id: t.id, hp };
-  if (!s || !s.conc) { P.concTS = null; return; }
+  if (!s || !s.conc || !auto('conc')) { P.concTS = null; return; }
   if ((num(t.maxHp) > 0 && hp <= 0) || K.incapacitato(t)) return finisciConc(hp <= 0 ? 'a 0 punti ferita' : K.incapacitato(t).toLowerCase());
   if (prima !== undefined && hp < prima) {
     const cd = concCD(prima - hp);
@@ -218,7 +219,7 @@ function controllaConc(t) {
   }
 }
 function controllaIra(t) {
-  const s = P.s; if (!R.attivo(s, 'ira')) return;
+  const s = P.s; if (!auto('durate') || !R.attivo(s, 'ira')) return;
   const perche = K.incapacitato(t) ? K.incapacitato(t).toLowerCase() : (s.ac || {}).mode === 'heavy' ? 'con l\'armatura pesante' : num(t.maxHp) > 0 && num(t.hp) <= 0 ? 'a 0 punti ferita' : '';
   if (!perche) return;
   delete s.attivi.ira; save({ attivi: s.attivi }); sincPedina(s);
@@ -244,7 +245,7 @@ function statoAttiva(k) {
   const st = R.statiDisponibili(s).find(x => x.k === k); if (!st) return;
   const on_ = !R.attivo(s, k);
   const t = tok();
-  if (!on_ && k === 'ira' && combatOn() && t && mioTurno(t.id) && !P.iraOk) {
+  if (!on_ && k === 'ira' && auto('durate') && combatOn() && t && mioTurno(t.id) && !P.iraOk) {
     if (!libera('bo')) return;
     usaEco('bo'); P.iraOk = true; drawBar();
     return toast('Ira prolungata (azione bonus): dura fino alla fine del tuo prossimo turno');
@@ -388,7 +389,7 @@ function spendiMunizione(it) {
 }
 // padronanza dell'arma per il Master (lotta.js): nome, CD di Rovesciamento, danni di Colpo di striscio
 function infoMast(s, w) {
-  const m = R.masteryName(w.mast || ''); if (!R.MASTERIES[m]) return {};
+  const m = R.masteryName(w.mast || ''); if (!R.MASTERIES[m] || !auto('padronanze')) return {};
   return { mast: m, mcd: 8 + R.atkMod(s, w) + R.prof(s), gmod: Math.max(0, R.atkMod(s, w)) };
 }
 // Attacco furtivo: una volta per turno, si spegne dopo l'attacco che lo ha usato
@@ -420,7 +421,7 @@ function rollKey(key) {
   if (k === 'off' || k === 'offd') {
     const w = armaSeconda(s, hud()); if (!w) return;
     // Graffio: l'attacco della seconda mano rientra nell'azione Attacco (una volta per turno), non costa l'azione bonus
-    const graffio = k === 'off' && R.masteryName(w.mast || '') === 'Graffio' && (eco().att > 0 || eco().az) && !eco().graffio && combatOn();
+    const graffio = k === 'off' && auto('padronanze') && R.masteryName(w.mast || '') === 'Graffio' && (eco().att > 0 || eco().az) && !eco().graffio && combatOn();
     if (k === 'off' && !graffio && !libera('bo')) return;
     if (k === 'offd') return roll(R.dmgFormula(s, w), w.n + ' (2ª mano): danni');
     const ca = K.condAttacco(t, null, 99), av = unisci(adv, R.atkAdvAuto(s, w), ca.adv.length ? 1 : 0, ca.dis.length ? -1 : 0);
@@ -851,7 +852,7 @@ function azioneStd(k) {
 }
 function inizioMioTurno() {
   const s = P.s; if (!s) return;
-  const via = FINO_AL_TURNO.filter(k => R.attivo(s, k));
+  const via = FINO_AL_TURNO.filter(k => R.attivo(s, k) && (k !== 'irruento' || auto('durate')));
   P.iraOk = false;
   if (!via.length) return;
   via.forEach(k => delete s.attivi[k]);
@@ -859,7 +860,7 @@ function inizioMioTurno() {
   toast('Inizio del turno: finisce ' + via.map(k => ({ difendi: 'Difendi', disimpegno: 'Disimpegno', irruento: 'Attacco irruento' })[k]).join(', '));
 }
 function fineMioTurno() {
-  const s = P.s; if (!s || !R.attivo(s, 'ira')) return;
+  const s = P.s; if (!s || !auto('durate') || !R.attivo(s, 'ira')) return;
   if (P.iraOk || P.iraNuova) { P.iraNuova = false; return; }
   delete s.attivi.ira; save({ attivi: s.attivi }); sincPedina(s); draw();
   toast('Ira finita: in questo turno non hai attaccato, non hai costretto un nemico a un tiro salvezza e non l\'hai prolungata', true);
@@ -1004,14 +1005,14 @@ function icone(s, t, tab) {
   // azioni di tutti (regole 2024): Scatto, Disimpegno, Aiuto (Azione; Scatto e Disimpegno anche bonus con Azione scaltra)
   if (tab === 'tutto' && combatOn()) {
     const scaltra = R.ha(s, 'Azione scaltra') && eco().az ? 'bo' : 'az';
-    out.push({ ic: 'passi', col: '#8fd88a', n: 'Scatto', act: 'std:scatto', eco: scaltra, tip: [['Effetto', '+' + velocita(s, t).toLocaleString('it-IT') + ' m di movimento in questo turno']], g: 'Azione' + (scaltra === 'bo' ? ' bonus (Azione scaltra)' : '') + ': raddoppi il movimento del turno' });
-    out.push({ ic: 'sposta', col: '#8fd88a', n: 'Disimpegno', act: 'std:disimpegno', eco: scaltra, tip: [['Effetto', 'niente attacchi di opportunità fino alla fine del turno']], g: 'Azione' + (scaltra === 'bo' ? ' bonus (Azione scaltra)' : '') + ': ti allontani senza attacchi di opportunità' });
-    out.push({ ic: 'afferrato', col: '#ff8f70', n: 'Afferrare', act: 'lotta:afferrato', eco: 'az', rc: ' atkM', tip: [['TS', 'Forza o Destrezza, CD ' + (8 + R.mod(s, 'for') + R.prof(s))]], g: 'Parte dell\'azione Attacco: il bersaglio a portata (non più di una taglia sopra la tua) fa un TS o è afferrato (velocità 0)' });
-    out.push({ ic: 'prono', col: '#ff8f70', n: 'Spingere a terra', act: 'lotta:prono', eco: 'az', rc: ' atkM', tip: [['TS', 'Forza o Destrezza, CD ' + (8 + R.mod(s, 'for') + R.prof(s))]], g: 'Parte dell\'azione Attacco: il bersaglio a portata fa un TS o cade prono' });
-    out.push({ ic: 'sposta', col: '#ff8f70', n: 'Spingere via', act: 'lotta:spinto', eco: 'az', rc: ' atkM', tip: [['TS', 'Forza o Destrezza, CD ' + (8 + R.mod(s, 'for') + R.prof(s))]], g: 'Parte dell\'azione Attacco: il bersaglio a portata fa un TS o viene spinto via di 1,5 m' });
-    if (K.haCond(t, 'afferrato')) out.push({ ic: 'catene', col: '#ffcf5a', n: 'Liberati', act: 'liberati', eco: 'az', g: 'Azione: prova di Atletica o Acrobazia contro la CD di chi ti tiene' + (t.ef && t.ef.afc ? ' (' + t.ef.afc + ')' : '') });
+    if (auto('azioni')) out.push({ ic: 'passi', col: '#8fd88a', n: 'Scatto', act: 'std:scatto', eco: scaltra, tip: [['Effetto', '+' + velocita(s, t).toLocaleString('it-IT') + ' m di movimento in questo turno']], g: 'Azione' + (scaltra === 'bo' ? ' bonus (Azione scaltra)' : '') + ': raddoppi il movimento del turno' });
+    if (auto('azioni')) out.push({ ic: 'sposta', col: '#8fd88a', n: 'Disimpegno', act: 'std:disimpegno', eco: scaltra, tip: [['Effetto', 'niente attacchi di opportunità fino alla fine del turno']], g: 'Azione' + (scaltra === 'bo' ? ' bonus (Azione scaltra)' : '') + ': ti allontani senza attacchi di opportunità' });
+    if (auto('lotta')) out.push({ ic: 'afferrato', col: '#ff8f70', n: 'Afferrare', act: 'lotta:afferrato', eco: 'az', rc: ' atkM', tip: [['TS', 'Forza o Destrezza, CD ' + (8 + R.mod(s, 'for') + R.prof(s))]], g: 'Parte dell\'azione Attacco: il bersaglio a portata (non più di una taglia sopra la tua) fa un TS o è afferrato (velocità 0)' });
+    if (auto('lotta')) out.push({ ic: 'prono', col: '#ff8f70', n: 'Spingere a terra', act: 'lotta:prono', eco: 'az', rc: ' atkM', tip: [['TS', 'Forza o Destrezza, CD ' + (8 + R.mod(s, 'for') + R.prof(s))]], g: 'Parte dell\'azione Attacco: il bersaglio a portata fa un TS o cade prono' });
+    if (auto('lotta')) out.push({ ic: 'sposta', col: '#ff8f70', n: 'Spingere via', act: 'lotta:spinto', eco: 'az', rc: ' atkM', tip: [['TS', 'Forza o Destrezza, CD ' + (8 + R.mod(s, 'for') + R.prof(s))]], g: 'Parte dell\'azione Attacco: il bersaglio a portata fa un TS o viene spinto via di 1,5 m' });
+    if (auto('lotta') && K.haCond(t, 'afferrato')) out.push({ ic: 'catene', col: '#ffcf5a', n: 'Liberati', act: 'liberati', eco: 'az', g: 'Azione: prova di Atletica o Acrobazia contro la CD di chi ti tiene' + (t.ef && t.ef.afc ? ' (' + t.ef.afc + ')' : '') });
     if (P.fendente && P.fendente.key === turnoKey()) out.push({ ic: 'mischia', col: COL_M, rc: ' atkM', n: 'Doppio fendente', act: 'fendente', g: 'Secondo attacco contro un\'altra creatura entro 1,5 m dalla prima, senza modificatore ai danni. Non costa azioni' });
-    out.push({ ic: 'gruppo', col: '#8fd88a', n: 'Aiuto', act: 'std:aiuto', eco: 'az', g: 'Azione: un alleato ha vantaggio alla prossima prova, o al prossimo attacco contro un nemico entro 1,5 m da te. Lo scrive in chat' });
+    if (auto('azioni')) out.push({ ic: 'gruppo', col: '#8fd88a', n: 'Aiuto', act: 'std:aiuto', eco: 'az', g: 'Azione: un alleato ha vantaggio alla prossima prova, o al prossimo attacco contro un nemico entro 1,5 m da te. Lo scrive in chat' });
   }
   if (tab === 'tutto') {
     out.push({ ic: 'combattimento', col: '#f0c060', n: 'Iniziativa', act: 'roll:ini', tip: [['Bonus', R.fmt(R.initBonus(s))]], g: 'Prova · tira l\'iniziativa' });
@@ -1101,7 +1102,7 @@ function onAct(e) {
     // un'altra azione (attacco, incantesimo, oggetto, prova, fine turno…) chiude «Muovi»; cambiare scheda della barra no
     if (MV.on && k !== 'muovi' && k !== 'tab' && k !== 'eco') { fineMuovi(); drawBar(); }
     if (k === 'muovi') { if (MV.on) { fineMuovi(); return drawBar(); } if (s && t) muovi(s, t); return drawBar(); }
-    if (k === 'difendi') return azioneStd('difendi');
+    if (k === 'difendi') { if (auto('azioni')) return azioneStd('difendi'); if (!libera('az')) return; usaEco('az'); return toast('Difendi (Schivata): fino al tuo prossimo turno chi ti attacca ha svantaggio'); }
     if (k === 'std') return azioneStd(a);
     if (k === 'lotta') return lotta(a);
     if (k === 'liberati') return liberati();
@@ -1201,5 +1202,6 @@ on('tavolo', watch);
 // a fine turno (o fuori dal combattimento) «Muovi» si chiude
 const chiudiMuovi = () => { if (MV.on && !(combatOn() && MV.t && mioTurno(MV.t.id))) fineMuovi(); };
 on('turnoBarra', () => { chiudiMuovi(); drawBar(); });
+on('regole', () => { if (box) draw(); });          // il Master ha acceso o spento una regola automatica
 on('turno', () => { chiudiMuovi(); drawBar(); });
 window.addEventListener('resize', () => drawBar());
