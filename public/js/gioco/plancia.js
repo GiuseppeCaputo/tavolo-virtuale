@@ -807,7 +807,9 @@ let bar = null, tipEl = null;
 // (tv_barra = '0' nel browser: niente barra, la plancia di destra fa tutto come sul telefono; serve alle prove)
 const senzaBarra = () => { try { return localStorage.getItem('tv_barra') === '0'; } catch (e) { return false; } };
 const barOn = () => !isGm() && !phone() && !senzaBarra() && !!P.s && !!tok();
-const TABS = [['tutto', 'Tutto', 'combattimento'], ['armi', 'Armi', 'armi'], ['magie', 'Magie', 'magia'], ['oggetti', 'Oggetti', 'pozione'], ['prove', 'Prove', 'dadi']];
+const TABS = [['tutto', 'Tutto', 'combattimento'], ['armi', 'Armi', 'armi'], ['magie', 'Magie', 'magia'], ['oggetti', 'Oggetti', 'pozione'], ['azioni', 'Azioni', 'passi'], ['prove', 'Prove', 'dadi']];
+// la linguetta Azioni (Scatto, Disimpegno, Aiuto, lotta) c'è solo in combattimento con quelle regole accese
+const tabVisibile = k => k !== 'azioni' || (combatOn() && (auto('azioni') || auto('lotta')));
 const RANGED = w => /arco|balestr|fionda|giavellott|dardo|freccia|cerbottana/i.test(w.n || '') || /munizioni|gittata/i.test(w.note || '');
 const COL_M = '#ff8f70', COL_D = '#8fd88a';      // attacco in mischia (rosso) e a distanza (verde) nella barra
 const CONSUMA = /pozione|pergamena|olio|antitossina|fuoco dell'alchimista|acqua santa|bomba|elisir|razione|kit del guaritore/i;
@@ -1003,16 +1005,16 @@ function icone(s, t, tab) {
     out.push({ ic, col, pic: itemPic(it, 30), rc: rarCls(it), n: it.n, act: 'use:' + i, eco: /pozione/i.test(it.n) ? 'bo' : 'az', q: num(it.q) > 1 ? num(it.q) : '', tip: [['Quantità', num(it.q)]].concat(it.g ? [['Note', it.g]] : []), g: 'Oggetto · clic: usa' });
   });
   // azioni di tutti (regole 2024): Scatto, Disimpegno, Aiuto (Azione; Scatto e Disimpegno anche bonus con Azione scaltra)
-  if (tab === 'tutto' && combatOn()) {
-    const scaltra = R.ha(s, 'Azione scaltra') && eco().az ? 'bo' : 'az';
-    if (auto('azioni')) out.push({ ic: 'passi', col: '#8fd88a', n: 'Scatto', act: 'std:scatto', eco: scaltra, tip: [['Effetto', '+' + velocita(s, t).toLocaleString('it-IT') + ' m di movimento in questo turno']], g: 'Azione' + (scaltra === 'bo' ? ' bonus (Azione scaltra)' : '') + ': raddoppi il movimento del turno' });
-    if (auto('azioni')) out.push({ ic: 'sposta', col: '#8fd88a', n: 'Disimpegno', act: 'std:disimpegno', eco: scaltra, tip: [['Effetto', 'niente attacchi di opportunità fino alla fine del turno']], g: 'Azione' + (scaltra === 'bo' ? ' bonus (Azione scaltra)' : '') + ': ti allontani senza attacchi di opportunità' });
-    if (auto('lotta')) out.push({ ic: 'afferrato', col: '#ff8f70', n: 'Afferrare', act: 'lotta:afferrato', eco: 'az', rc: ' atkM', tip: [['TS', 'Forza o Destrezza, CD ' + (8 + R.mod(s, 'for') + R.prof(s))]], g: 'Parte dell\'azione Attacco: il bersaglio a portata (non più di una taglia sopra la tua) fa un TS o è afferrato (velocità 0)' });
-    if (auto('lotta')) out.push({ ic: 'prono', col: '#ff8f70', n: 'Spingere a terra', act: 'lotta:prono', eco: 'az', rc: ' atkM', tip: [['TS', 'Forza o Destrezza, CD ' + (8 + R.mod(s, 'for') + R.prof(s))]], g: 'Parte dell\'azione Attacco: il bersaglio a portata fa un TS o cade prono' });
-    if (auto('lotta')) out.push({ ic: 'sposta', col: '#ff8f70', n: 'Spingere via', act: 'lotta:spinto', eco: 'az', rc: ' atkM', tip: [['TS', 'Forza o Destrezza, CD ' + (8 + R.mod(s, 'for') + R.prof(s))]], g: 'Parte dell\'azione Attacco: il bersaglio a portata fa un TS o viene spinto via di 1,5 m' });
+  if ((tab === 'azioni' || tab === 'tutto') && combatOn()) {
+    const az = tab === 'azioni', scaltra = R.ha(s, 'Azione scaltra') && eco().az ? 'bo' : 'az';
+    if (az && auto('azioni')) out.push({ ic: 'passi', col: '#8fd88a', n: 'Scatto', act: 'std:scatto', eco: scaltra, tip: [['Effetto', '+' + velocita(s, t).toLocaleString('it-IT') + ' m di movimento in questo turno']], g: 'Azione' + (scaltra === 'bo' ? ' bonus (Azione scaltra)' : '') + ': raddoppi il movimento del turno' });
+    if (az && auto('azioni')) out.push({ ic: 'annulla', col: '#8fd88a', n: 'Disimpegno', act: 'std:disimpegno', eco: scaltra, tip: [['Effetto', 'niente attacchi di opportunità fino alla fine del turno']], g: 'Azione' + (scaltra === 'bo' ? ' bonus (Azione scaltra)' : '') + ': ti allontani senza attacchi di opportunità' });
+    if (az && auto('lotta')) out.push({ ic: 'afferrato', col: '#ff8f70', n: 'Afferrare', act: 'lotta:afferrato', eco: 'az', rc: ' atkM', tip: [['TS', 'Forza o Destrezza, CD ' + (8 + R.mod(s, 'for') + R.prof(s))]], g: 'Parte dell\'azione Attacco: il bersaglio a portata (non più di una taglia sopra la tua) fa un TS o è afferrato (velocità 0)' });
+    if (az && auto('lotta')) out.push({ ic: 'prono', col: '#ff8f70', n: 'Spingere a terra', act: 'lotta:prono', eco: 'az', rc: ' atkM', tip: [['TS', 'Forza o Destrezza, CD ' + (8 + R.mod(s, 'for') + R.prof(s))]], g: 'Parte dell\'azione Attacco: il bersaglio a portata fa un TS o cade prono' });
+    if (az && auto('lotta')) out.push({ ic: 'sposta', col: '#ff8f70', n: 'Spingere via', act: 'lotta:spinto', eco: 'az', rc: ' atkM', tip: [['TS', 'Forza o Destrezza, CD ' + (8 + R.mod(s, 'for') + R.prof(s))]], g: 'Parte dell\'azione Attacco: il bersaglio a portata fa un TS o viene spinto via di 1,5 m' });
     if (auto('lotta') && K.haCond(t, 'afferrato')) out.push({ ic: 'catene', col: '#ffcf5a', n: 'Liberati', act: 'liberati', eco: 'az', g: 'Azione: prova di Atletica o Acrobazia contro la CD di chi ti tiene' + (t.ef && t.ef.afc ? ' (' + t.ef.afc + ')' : '') });
-    if (P.fendente && P.fendente.key === turnoKey()) out.push({ ic: 'mischia', col: COL_M, rc: ' atkM', n: 'Doppio fendente', act: 'fendente', g: 'Secondo attacco contro un\'altra creatura entro 1,5 m dalla prima, senza modificatore ai danni. Non costa azioni' });
-    if (auto('azioni')) out.push({ ic: 'gruppo', col: '#8fd88a', n: 'Aiuto', act: 'std:aiuto', eco: 'az', g: 'Azione: un alleato ha vantaggio alla prossima prova, o al prossimo attacco contro un nemico entro 1,5 m da te. Lo scrive in chat' });
+    if (!az && P.fendente && P.fendente.key === turnoKey()) out.push({ ic: 'mischia', col: COL_M, rc: ' atkM', n: 'Doppio fendente', act: 'fendente', g: 'Secondo attacco contro un\'altra creatura entro 1,5 m dalla prima, senza modificatore ai danni. Non costa azioni' });
+    if (az && auto('azioni')) out.push({ ic: 'gruppo', col: '#8fd88a', n: 'Aiuto', act: 'std:aiuto', eco: 'az', g: 'Azione: un alleato ha vantaggio alla prossima prova, o al prossimo attacco contro un nemico entro 1,5 m da te. Lo scrive in chat' });
   }
   if (tab === 'tutto') {
     out.push({ ic: 'combattimento', col: '#f0c060', n: 'Iniziativa', act: 'roll:ini', tip: [['Bonus', R.fmt(R.initBonus(s))]], g: 'Prova · tira l\'iniziativa' });
@@ -1043,11 +1045,59 @@ function grigie(s, lista, cb, mio, e) {
   });
   return lista;
 }
+/* ---------- barra personalizzabile (linguetta Tutto) ----------
+   ✎ sulla barra: si trascinano le icone per riordinarle, ⊘ le nasconde (restano nella loro linguetta, 👁 le riporta),
+   📌 «Aggiungi da…» fissa in Tutto qualcosa di un'altra linguetta. Salvato nella scheda: s.barra = { ord, nasc, fissi }
+   (chiavi «tipo|nome», stabili anche se armi e oggetti cambiano posto). ↺ Ripristina torna alla barra di partenza. */
+const chiave = o => String(o.act).split(':')[0] + '|' + o.n;
+const ALTRE = ['armi', 'magie', 'oggetti', 'azioni', 'prove'];
+function personalizza(s, t, base) {
+  const c = s.barra || {}, nasc = new Set(c.nasc || []), fissi = c.fissi || [];
+  const qui = new Set(base.map(chiave)), extra = [];
+  if (fissi.length) ALTRE.forEach(tb => icone(s, t, tb).forEach(o => { const k = chiave(o); if (fissi.includes(k) && !qui.has(k)) { qui.add(k); extra.push(Object.assign(o, { pin: true })); } }));
+  let l = base.concat(extra);
+  l.forEach(o => { if (nasc.has(chiave(o))) o.hid = true; });
+  if (!P.edit) l = l.filter(o => !o.hid);
+  const ord = c.ord || [], pos = k => { const i = ord.indexOf(k); return i < 0 ? 1e6 : i; };
+  return l.map((o, i) => [o, i]).sort((a, b) => (pos(chiave(a[0])) - pos(chiave(b[0]))) || a[1] - b[1]).map(x => x[0]);
+}
+function salvaBarra(c) { const s = P.s; s.barra = c; save({ barra: c }); drawBar(); }
+function modificaBarra(e) {
+  const ed = e.target.closest('[data-ed]'); if (!ed) return false;
+  const s = P.s, c = Object.assign({ ord: [], nasc: [], fissi: [] }, s.barra || {}), k = ed.dataset.k, cosa = ed.dataset.ed;
+  e.stopPropagation();
+  if (cosa === 'on') { P.edit = true; P.tab = 'tutto'; P.aggiungi = false; return drawBar() || true; }
+  if (cosa === 'fatto') { P.edit = false; P.aggiungi = false; drawBar(); return true; }
+  if (cosa === 'reset') { P.aggiungi = false; salvaBarra({}); toast('Barra come all\'inizio'); return true; }
+  if (cosa === 'add') { P.aggiungi = !P.aggiungi; drawBar(); return true; }
+  if (cosa === 'nascondi') { c.nasc = c.nasc.includes(k) ? c.nasc.filter(x => x !== k) : c.nasc.concat([k]); salvaBarra(c); return true; }
+  if (cosa === 'stacca') { c.fissi = c.fissi.filter(x => x !== k); salvaBarra(c); return true; }
+  if (cosa === 'fissa') { if (!c.fissi.includes(k)) c.fissi = c.fissi.concat([k]); c.nasc = c.nasc.filter(x => x !== k); salvaBarra(c); return true; }
+  return true;
+}
+// trascinare un'icona su un'altra casella (mouse e dita): pointerdown → pointerup sulla casella d'arrivo
+function trascinaGiu(e) {
+  if (!P.edit || e.target.closest('[data-ed]')) return;
+  const b = e.target.closest('.hbS[data-i]'); if (!b) return;
+  P.trasc = Number(b.dataset.i); b.classList.add('presa'); e.preventDefault();
+}
+function trascinaSu(e) {
+  if (P.trasc === undefined || P.trasc === null) return;
+  const da = P.trasc; P.trasc = null;
+  const el = document.elementFromPoint(e.clientX, e.clientY), b = el && el.closest && el.closest('#hudBar .hbS[data-i], #hudBar .hbS.vuota');
+  const chiavi = (P.barList || []).map(chiave);                     // in modifica non ci sono le icone del momento
+  const a = b ? (b.dataset.i !== undefined ? Number(b.dataset.i) : chiavi.length - 1) : -1, d = da;
+  if (a < 0 || d < 0 || a === d || d >= chiavi.length) return drawBar();
+  const [k] = chiavi.splice(d, 1); chiavi.splice(Math.min(a, chiavi.length), 0, k);
+  salvaBarra(Object.assign({}, P.s.barra || {}, { ord: chiavi }));
+}
+document.addEventListener('pointerup', trascinaSu);
 function drawBar() {
-  if (!bar) { bar = document.createElement('div'); bar.id = 'hudBar'; document.body.appendChild(bar); bar.addEventListener('click', onAct); bar.addEventListener('contextmenu', onAlt); bar.addEventListener('mouseover', tipOn); bar.addEventListener('mouseout', tipOff); }
+  if (!bar) { bar = document.createElement('div'); bar.id = 'hudBar'; document.body.appendChild(bar); bar.addEventListener('click', onAct); bar.addEventListener('pointerdown', trascinaGiu); bar.addEventListener('contextmenu', onAlt); bar.addEventListener('mouseover', tipOn); bar.addEventListener('mouseout', tipOff); }
   const on_ = barOn(); bar.hidden = !on_;
   if (document.body.classList.contains('hudOn') !== on_) { document.body.classList.toggle('hudOn', on_); emit('hudCambiata'); }   // combattimento.js: fila o finestra
   if (!on_) { bar.innerHTML = ''; return; }
+  if (!tabVisibile(P.tab)) P.tab = 'tutto';
   const s = P.s, t = tok(), cb = combatOn(), mio = cb && mioTurno(t.id), e = eco(), vel = velocita(s, t), resta = Math.max(0, vel - e.mv);
   const cur = num(t.hp), mx = num(t.maxHp) || R.hpMax(s) || 1, tmp = num(s.thp), img = s.m3img || s.img || t.img || '';
   const ritratto = '<button class="hbPort" data-act="sheet" title="Scheda completa">' + (img ? '<img alt="" src="' + esc(img) + '">' : '<span>' + esc(((s.nome || t.name || '?').match(/\b\w/g) || ['?']).slice(0, 2).join('').toUpperCase()) + '</span>') + '</button>' +
@@ -1057,11 +1107,21 @@ function drawBar() {
   const risorse = cb ? '<div class="hbRes">' + pip('az', 'az', 'Azione' + (R.numAttacchi(s) > 1 && e.att && !e.az ? ' ' + e.att + '/' + R.numAttacchi(s) : '')) + pip('bo', 'bo', 'Bonus') + pip('re', 're', 'Reazione') +
     '<span class="hbMv" title="Movimento rimasto in questo turno">' + svg('passi', 15) + '<u><b style="width:' + (vel ? Math.min(100, resta / vel * 100) : 0) + '%"></b></u>' + resta.toLocaleString('it-IT') + ' m</span></div>' : '';
   const opp = P.opp && Date.now() - P.opp.ts < 15000 ? [{ ic: 'mischia', col: '#ffcf5a', rc: ' concTs', n: 'Attacco di opportunità', act: 'opp', eco: 're', tip: [['Contro', (S.tokens.find(x => x.id === P.opp.a) || {}).name || '?']], g: 'Reazione: un attacco in mischia contro chi è uscito dalla tua portata' }] : [];
-  const lista = opp.concat(P.concTS && s.conc ? [{ ic: 'concentrazione', col: '#ffcf5a', rc: ' concTs', n: 'TS concentrazione', act: 'concts', q: 'CD ' + P.concTS.cd, tip: [['Concentrazione', s.conc], ['Tiro', 'Costituzione, CD ' + P.concTS.cd + (s.concAdv ? ', con vantaggio' : '')]], g: 'Hai subito danni: clic per tirare. Se fallisci la concentrazione finisce da sola' }] : []).concat(grigie(s, icone(s, t, P.tab), cb, mio, e)), n = Math.max(24, Math.ceil(lista.length / 12) * 12);
-  const cella = (o, i) => o ? '<button class="hbS' + (o.spent ? ' spent' : '') + (o.mano ? ' inMano' : '') + (o.rc || '') + '" data-act="' + o.act + '"' + (o.alt ? ' data-alt="' + o.alt + '"' : '') + ' data-i="' + i + '" aria-label="' + esc(o.n) + '">' +
-    (o.eco ? '<i class="ec ' + o.eco + '"></i>' : '') + (o.pic || svg(o.ic, 28, o.col)) + (o.q !== '' && o.q !== undefined ? '<span class="q">' + esc(o.q) + '</span>' : '') + '</button>' : '<span class="hbS vuota"></span>';
+  let lista = opp.concat(P.concTS && s.conc ? [{ ic: 'concentrazione', col: '#ffcf5a', rc: ' concTs', n: 'TS concentrazione', act: 'concts', q: 'CD ' + P.concTS.cd, tip: [['Concentrazione', s.conc], ['Tiro', 'Costituzione, CD ' + P.concTS.cd + (s.concAdv ? ', con vantaggio' : '')]], g: 'Hai subito danni: clic per tirare. Se fallisci la concentrazione finisce da sola' }] : []).concat(grigie(s, P.tab === 'tutto' ? personalizza(s, t, icone(s, t, 'tutto')) : icone(s, t, P.tab), cb, mio, e)).filter(o => !P.edit || (o.act !== 'opp' && o.act !== 'concts')), n = Math.max(24, Math.ceil(lista.length / 12) * 12);
+  const ed = P.edit && P.tab === 'tutto';
+  const badge = o => !ed ? '' : '<span class="hbEd' + (o.hid ? ' vedi' : '') + '" data-ed="' + (o.pin ? 'stacca' : 'nascondi') + '" data-k="' + esc(chiave(o)) + '" title="' + (o.pin ? 'Togli da Tutto' : o.hid ? 'Mostra di nuovo' : 'Nascondi (in modifica lo ritrovi grigio, 👁 lo riporta)') + '">' + (o.pin ? '📌' : o.hid ? '👁' : '⊘') + '</span>';
+  const cella = (o, i) => o ? '<button class="hbS' + (o.spent ? ' spent' : '') + (o.mano ? ' inMano' : '') + (ed ? ' ed' : '') + (o.hid ? ' hid' : '') + (o.rc || '') + '" data-act="' + o.act + '"' + (o.alt ? ' data-alt="' + o.alt + '"' : '') + ' data-i="' + i + '" aria-label="' + esc(o.n) + '">' +
+    (o.eco ? '<i class="ec ' + o.eco + '"></i>' : '') + (o.pic || svg(o.ic, 28, o.col)) + (o.q !== '' && o.q !== undefined ? '<span class="q">' + esc(o.q) + '</span>' : '') + badge(o) + '</button>' : '<span class="hbS vuota"></span>';
   P.barList = lista;
-  const tabs = '<div class="hbTabs">' + TABS.map(([k, l, ic]) => '<button class="' + (P.tab === k ? 'on' : '') + '" data-act="tab:' + k + '" title="' + l + '">' + svg(ic, 14) + l + '</button>').join('') + '</div>';
+  const strumenti = P.tab !== 'tutto' ? '' : P.edit
+    ? '<span class="hbTools"><button data-ed="add" class="' + (P.aggiungi ? 'on' : '') + '" title="Fissa in Tutto qualcosa di un\'altra linguetta">📌 Aggiungi</button><button data-ed="reset" title="Ripristina la barra di partenza">↺</button><button data-ed="fatto" class="ok">✓ Fatto</button></span>'
+    : '<span class="hbTools"><button data-ed="on" title="Personalizza la barra: riordina, nascondi, aggiungi">✎</button></span>';
+  let agg = '';
+  if (ed && P.aggiungi) {
+    const qui = new Set(lista.map(chiave)), nomiT = { armi: 'Armi', magie: 'Magie', oggetti: 'Oggetti', azioni: 'Azioni', prove: 'Prove' };
+    agg = '<div class="hbMenu hbAgg"><b>Fissa in «Tutto»</b>' + ALTRE.map(tb => { const v = icone(s, t, tb).filter(o => !qui.has(chiave(o)) && !/^tab:/.test(o.act)); return v.length ? '<div class="hbAggT">' + nomiT[tb] + '</div><div class="hbAggL">' + v.map(o => '<button data-ed="fissa" data-k="' + esc(chiave(o)) + '">' + svg(o.ic, 16, o.col) + esc(o.n) + '</button>').join('') + '</div>' : ''; }).join('') + '</div>';
+  }
+  const tabs = '<div class="hbTabs">' + TABS.filter(([k]) => tabVisibile(k)).map(([k, l, ic]) => '<button class="' + (P.tab === k ? 'on' : '') + '" data-act="tab:' + k + '" title="' + l + '">' + svg(ic, 14) + l + '</button>').join('') + strumenti + '</div>';
   const griglia = '<div class="hbGrid">' + Array.from({ length: n }, (_, i) => cella(lista[i], i)).join('') + '</div>';
   const adv = '<div class="hbAdv">' + [[1, 'V', 'Vantaggio'], [0, 'N', 'Normale'], [-1, 'S', 'Svantaggio']].map(([v, l, tt]) => '<button class="' + (P.adv === v ? 'on' : '') + '" data-act="adv:' + v + '" title="' + tt + ' (prossimo tiro di d20)">' + l + '</button>').join('') + '</div>';
   const fin = hooks.turnoFinito && hooks.turnoFinito();
@@ -1071,7 +1131,7 @@ function drawBar() {
   let menu = '';
   if (P.menu && P.menu.bar && P.menu.kind === 'fav') menu = '<div class="hbMenu">' + menuHTML() + '</div>';
   if (P.menu && P.menu.kind === 'dmg') { const sp = s.spell.list[P.menu.i], f = sp && spellFormula(sp, P.menu.lv, false, s); if (f) menu = '<div class="hbMenu"><div class="plMenuInline"><button class="btn small pri" data-act="roll:sdmg:' + P.menu.i + ':' + P.menu.lv + '">' + (sp.heal ? 'Cura ' : 'Danni ') + esc(f) + '</button><button class="btn small" data-act="close">Chiudi</button></div></div>'; }
-  bar.innerHTML = '<div class="hbPortW">' + ritratto + '</div><div class="hbCore">' + menu + risorse + tabs + '<div class="hbBar">' + griglia + '</div></div>' + lato;
+  bar.innerHTML = '<div class="hbPortW">' + ritratto + '</div><div class="hbCore">' + menu + agg + risorse + tabs + '<div class="hbBar">' + griglia + '</div></div>' + lato;
 }
 // dettaglio di un'icona passandoci sopra
 function tipOn(e) {
@@ -1092,7 +1152,9 @@ function onAlt(e) {
 
 /* ---------- eventi ---------- */
 function onAct(e) {
-    if (D.after) return;                                                    // fine di un trascinamento, non un clic
+    if (D.after) return;
+    if (e.currentTarget === bar && modificaBarra(e)) return;              // ✎ personalizzazione della barra
+    if (e.currentTarget === bar && P.edit && e.target.closest('.hbGrid')) return;   // in modifica le icone non fanno niente                                                    // fine di un trascinamento, non un clic
     const root = e.currentTarget, b = e.target.closest('[data-act]'); if (!b || !root.contains(b)) return;
     const [k, a, c] = b.dataset.act.split(':'), s = P.s, t = tok(), h = s ? hud() : null;
     if (tipEl) tipEl.hidden = true;

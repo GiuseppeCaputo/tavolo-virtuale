@@ -37,6 +37,7 @@ with sync_playwright() as p:
     # scheda del personaggio (pedina senza personaggio dell'account: la scheda sta nel tavolo)
     A.evaluate("t=>import('/js/firebase.js').then(f=>f.setDoc(f.doc(f.db,'tables',t,'sheets','pg'),{v:1,nome:'Brakkar',speed:'9 m',classes:[{n:'Barbaro',lv:7}],ab:{for:18,des:14,cos:16,int:8,sag:12,car:10},atk:[{n:'Tridente',ab:'for',prof:true,dmg:'1d8',addMod:true,type:'Perforanti'},{n:'Arco corto',ab:'des',prof:true,dmg:'1d6',addMod:true,type:'Perforanti'},{n:'Spadone',ab:'for',prof:true,dmg:'2d6',addMod:true,type:'Taglienti'},{n:'Morso',ab:'for',prof:true,dmg:'1d4',addMod:true,type:'Perforanti'}],inv:{items:[{n:'Pozione di guarigione',q:2},{n:'Corda di canapa',q:1},{n:'Pugnale',q:1}]},hud:{eq:{mano2:'Pugnale'}},res:[{n:'Ira',auto:'ira',u:1}],featList:[{n:'Ira'},{n:'Attacco irruento'},{n:'Attacco extra'},{n:'Rami dell\\'albero',src:'Albero del Mondo 6',d:'Reazione: una creatura entro 9 m fa un TS di Forza o viene teletrasportata accanto a te.'}],ac:{mode:'barb'}}))",tid)
     B.wait_for_timeout(1500); B.evaluate("import('/js/gioco/stato.js').then(s=>s.select('pg'))"); B.wait_for_timeout(1200)
+    B.evaluate("window.__tab=a=>{for(const t of ['tutto','azioni']){if(document.querySelector('#hudBar [data-act=\\''+a+'\\']'))return;const b=document.querySelector('#hudBar [data-act=\\'tab:'+t+'\\']');if(b)b.click()}}")
     A.evaluate("t=>import('/js/firebase.js').then(f=>f.setDoc(f.doc(f.db,'tables',t,'regole','auto'),{conc:true,morte:true,durate:true,azioni:true,padronanze:true,lotta:true,opportunita:true}))",tid); A.wait_for_timeout(1200)
     turno=lambda e,r: (A.evaluate("([t,e,r])=>Promise.all([import('/js/firebase.js'),import('/js/gioco/stato.js')]).then(([f,s])=>f.setDoc(f.doc(f.db,'tables',t,'scenes',s.S.scene,'combat','main'),{on:true,round:r,started:true,turn:e,next:'',entries:[{id:'e1',toks:['pg'],name:'Brakkar',pc:true,ini:15,set:true},{id:'e2',toks:['gob'],name:'Goblin',pc:false,ini:12,set:true}]}))",[tid,e,r]), A.wait_for_timeout(2000))
     sposta=lambda P,id,x,y: (P.evaluate("([id,x,y])=>Promise.all([import('/js/gioco/pedine.js'),import('/js/gioco/stato.js')]).then(([p,s])=>p.moveTo(s.S.tokens.find(t=>t.id===id),x,y,true,[],true))",[id,x,y]), P.wait_for_timeout(2000))
@@ -58,7 +59,7 @@ with sync_playwright() as p:
     A.evaluate("t=>import('/js/firebase.js').then(f=>Object.entries(JSON.parse(localStorage.fakeDb)).filter(([k,v])=>k.includes('/attacchi/')&&v.stato==='attesa').forEach(([k])=>f.updateDoc(f.doc(f.db,...k.split('/')),{stato:'annullato'})))",tid); A.wait_for_timeout(1500)
     # con Disimpegno niente attacco di opportunità
     sposta(A,'pg',4,4); turno('e2',2); turno('e1',3)
-    B.evaluate("document.querySelector('#hudBar [data-act=\"std:disimpegno\"]').click()"); B.wait_for_timeout(1500)
+    B.evaluate("window.__tab('std:disimpegno');document.querySelector('#hudBar [data-act=\"std:disimpegno\"]').click()"); B.wait_for_timeout(1500)
     n=len(A.evaluate("[...document.querySelectorAll('#oppBox .oppR')]")) if A.evaluate("!!document.getElementById('oppBox')&&!document.getElementById('oppBox').hidden") else 0
     sposta(B,'pg',1,4)
     vis=A.evaluate("!!document.getElementById('oppBox')&&!document.getElementById('oppBox').hidden"); print('Disimpegno, riquadro del Master:',vis); assert not vis

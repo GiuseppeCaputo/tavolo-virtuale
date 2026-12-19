@@ -1519,3 +1519,18 @@ body.miraArea #viewport,body.miraArea #c3d{cursor:crosshair}
 #regoleBox .regR{height:auto;align-items:center;white-space:normal;padding-top:6px;padding-bottom:6px}
 #regoleBox .regR > span:last-child{display:flex;flex-direction:column;line-height:1.25}
 #regoleBox .regR small{color:var(--muted,#a8987e);font-size:.78rem}
+/* barra personalizzabile: ✎, strumenti, icone in modifica, «Aggiungi da…» */
+#hudBar .hbTools{margin-left:auto;display:flex;gap:4px}
+#hudBar .hbTools button{font-size:.75rem;padding:2px 8px;border-radius:7px;background:#2a221a;border:1px solid #6b5a43;color:#e9dcc0;cursor:pointer}
+#hudBar .hbTools button.on,#hudBar .hbTools button.ok{background:#f0c060;color:#1d1712;border-color:#f0c060;font-weight:600}
+#hudBar .hbS.ed{outline:1px dashed #f0c060;outline-offset:-2px;cursor:grab;touch-action:none}
+#hudBar .hbS.ed.presa{opacity:.5;cursor:grabbing}
+#hudBar .hbS.hid{opacity:.35}
+#hudBar .hbEd{position:absolute;top:-6px;right:-6px;width:18px;height:18px;border-radius:50%;background:#7a2416;border:1px solid #ff9a7a;color:#fff;font-size:11px;line-height:16px;text-align:center;cursor:pointer;z-index:2}
+#hudBar .hbEd.vedi{background:#3a3024;border-color:#a8987e;opacity:1}
+#hudBar .hbS.hid .hbEd{opacity:1}
+#hudBar .hbAgg{max-height:260px;overflow:auto;padding:8px}
+#hudBar .hbAggT{font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;color:#a8987e;margin:6px 0 3px}
+#hudBar .hbAggL{display:flex;flex-wrap:wrap;gap:4px}
+#hudBar .hbAggL button{display:flex;align-items:center;gap:4px;font-size:.8rem;padding:3px 8px;border-radius:7px;background:#2a221a;border:1px solid #3a3024;color:#e9dcc0;cursor:pointer}
+#hudBar .hbTools button{white-space:nowrap;line-height:1.3}
