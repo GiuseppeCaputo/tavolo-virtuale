@@ -304,7 +304,8 @@ function chiudiTs() {
 }
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && G.ts) { e.stopPropagation(); chiudiTs(); } }, true);
 // bonus al TS di una creatura del bestiario (i personaggi tirano da soli)
-const bonusTs = (b, ab) => { const m = findMon(b.mon); return m ? tsMostro(m, ab) : 0; };
+// «for|des» (lotta): la creatura sceglie la migliore
+const bonusTs = (b, ab) => { const m = findMon(b.mon); return m ? Math.max(...String(ab).split('|').map(a => tsMostro(m, a))) : 0; };
 async function tiraTs() {
   const q = G.ts; if (!q || !q.sel.size) return;
   const t = S.tokens.find(x => x.id === q.da), az = q.az, x = az.ts, ids = [...q.sel], fatto = q.fatto;
@@ -324,7 +325,7 @@ async function tiraRighe(ids, x) {
     // i personaggi dei giocatori il TS lo tirano loro: nella carta il Master segna superato o fallito
     // condizioni: paralizzato, pietrificato, stordito, privo di sensi falliscono da soli i TS di Forza e Destrezza;
     // trattenuto ha svantaggio ai TS di Destrezza
-    const cs = condTs(b, x.ab);
+    const cs = condTs(b, String(x.ab).split('|')[0]);
     if (cs.fail) { righe.push({ id, nome: b.name || (b.mon ? 'Creatura' : 'Personaggio'), tot: 'fallito (' + cs.fail + ')', ok: false, pg: !b.mon }); continue; }
     if (!b.mon) { righe.push({ id, nome: b.name || 'Personaggio', tot: cs.dis ? 'svantaggio (' + cs.dis + ')' : '', ok: null, pg: true }); continue; }
     const bon = bonusTs(b, x.ab);
@@ -355,7 +356,7 @@ function ascoltaAree() {
 function prossima() {
   if (G.carta || !(G.coda || []).length) return;
   const g = G.coda[0], chi = (S.tokens.find(o => o.id === g.da) || {}).name || 'Un giocatore';
-  G.carta = { fase: 'proposta', doc: g.id, chi, az: { n: g.nome }, x: { abN: g.abN, ab: g.ab, cd: g.cd, dmg: g.dmg, tipo: g.tipo, meta: g.meta, effetto: g.effetto },
+  G.carta = { fase: 'proposta', doc: g.id, chi, az: { n: g.nome }, x: { abN: g.abN, ab: g.ab, cd: g.cd, dmg: g.dmg, tipo: g.tipo, meta: g.meta, effetto: g.effetto, cond: g.cond || '', da: g.da },
     righe: (g.bersagli || []).filter(id => S.tokens.some(o => o.id === id)).map(id => ({ id, nome: (S.tokens.find(o => o.id === id) || {}).name || '?', fuori: false })), danni: 0 };
   cartaTs();
 }
@@ -385,7 +386,7 @@ function cartaTs() {
       ? '<tr class="pg"><td>' + esc(r.nome) + '</td><td colspan="2" class="small muted">tira il giocatore (CD ' + c.x.cd + ')' + (r.tot ? ', con ' + esc(r.tot) : '') + '</td><td><button class="btn small ok" data-pg="' + i + ':1">Superato</button> <button class="btn small no" data-pg="' + i + ':0">Fallito</button></td></tr>'
       : '<tr data-r="' + i + '" title="Clic per cambiare superato / fallito"><td>' + esc(r.nome) + '</td><td><b>' + (r.pg && !r.tot ? '🎲' : esc(String(r.tot))) + '</b></td><td class="' + (r.ok ? 'ok' : 'no') + '">' + (r.ok ? 'superato' : 'fallito') + '</td><td>' + (c.x.dmg ? '−' + r.val + ' PF' : '') + '</td></tr>').join('') + '</table>' +
     (c.x.effetto && c.x.effetto.length > 2 ? '<div class="small muted">Se fallisce: ' + esc(c.x.effetto) + '</div>' : '') +
-    '<div class="attB">' + (c.x.dmg ? '<button class="btn small ok" data-c="applica"' + (c.righe.some(r => r.ok === null) ? ' disabled title="Segna prima i tiri dei giocatori"' : '') + '>Applica i danni</button>' : '<button class="btn small ok" data-c="chiudi">Fatto</button>') + '<button class="cbIcon" data-c="x" title="Chiudi senza applicare">✕</button></div></div>';
+    '<div class="attB">' + (c.x.dmg || c.x.cond ? '<button class="btn small ok" data-c="applica"' + (c.righe.some(r => r.ok === null) ? ' disabled title="Segna prima i tiri dei giocatori"' : '') + '>' + (c.x.dmg ? 'Applica i danni' : 'Applica') + '</button>' : '<button class="btn small ok" data-c="chiudi">Fatto</button>') + '<button class="cbIcon" data-c="x" title="Chiudi senza applicare">✕</button></div></div>';
 }
 async function clicCarta(e) {
   const c = G.carta; if (!c) return;
@@ -403,6 +404,8 @@ async function clicCarta(e) {
   const pg = e.target.closest('[data-pg]'); if (pg) { const [i, v] = pg.dataset.pg.split(':'); c.righe[Number(i)].ok = v === '1'; return cartaTs(); }
   const r = e.target.closest('tr[data-r]'); if (r) { const x = c.righe[Number(r.dataset.r)]; x.ok = !x.ok; return cartaTs(); }
   const k = e.target.closest('[data-c]'); if (!k) return;
+  // lotta (Afferrare, Spingere): chi fallisce viene afferrato, buttato a terra o spinto (lotta.js)
+  if (k.dataset.c === 'applica' && c.x && c.x.cond && hooks.esitoLotta) c.righe.forEach(x => { if (x.ok === false && !x.fuori) hooks.esitoLotta(c.x.cond, c.x.da, x.id, c.x.cd); });
   if (k.dataset.c === 'applica') c.righe.forEach(x => { const b = S.tokens.find(o => o.id === x.id); if (b && x.val && typeof b.hp === 'number' && hooks.changeTok) (hooks.cambiaPf || ((i, hp) => hooks.changeTok(i, { hp: Math.max(0, hp) })))(b.id, b.hp - x.val); });
   chiudiDoc(c, k.dataset.c === 'x' ? 'annullato' : 'fatto');
   G.carta = null; cartaTs(); prossima();

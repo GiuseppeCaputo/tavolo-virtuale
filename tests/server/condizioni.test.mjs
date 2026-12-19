@@ -39,3 +39,14 @@ test('tiri contro la morte: danni a 0 PF, critico, morte istantanea, cure', () =
   assert.deepEqual(K.esitoPf(pg(0, { s: 2, f: 1 }), 5)[0], { ds: { s: 0, f: 0 } });
   assert.deepEqual(K.esitoPf({ hp: 0, maxHp: 30, mon: 'orco' }, 0)[0], {}, 'i mostri no');
 });
+
+test('afferrato e padronanze sui tiri per colpire', () => {
+  const g = { id: 'g', conds: { afferrato: 1 }, af: 'p' };
+  assert.deepEqual(K.condAttacco(g, { id: 'p' }, 1.5).dis, [], 'contro chi lo tiene: normale');
+  assert.deepEqual(K.condAttacco(g, { id: 'o' }, 1.5).dis, ['Afferrato (non attacchi chi ti tiene)']);
+  assert.deepEqual(K.condAttacco({ id: 'g', ef: { fiacca: 'p' } }, { id: 'p' }, 1.5).dis, ['Fiaccato']);
+  assert.deepEqual(K.condAttacco({ id: 'p' }, { id: 'g', ef: { vessa: { src: 'p', n: 0 } } }, 1.5).adv, ['Vessazione']);
+  assert.deepEqual(K.condAttacco({ id: 'x' }, { id: 'g', ef: { vessa: { src: 'p', n: 0 } } }, 1.5).adv, []);
+  assert.deepEqual(K.condAttacco({ id: 'x' }, { id: 'p', st: { difendi: true } }, 1.5).dis, ['Difendi (bersaglio)']);
+  assert.deepEqual(K.condAttacco({ id: 'x' }, { id: 'p', st: { difendi: true }, conds: { afferrato: 1 } }, 1.5).dis, [], 'Difendi non vale con velocità 0');
+});

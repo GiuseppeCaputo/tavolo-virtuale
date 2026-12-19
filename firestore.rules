@@ -139,7 +139,7 @@ service cloud.firestore {
         allow update: if signedIn() && (
           (isGm(tid) && okTokName(request.resource.data.name)) ||
           (resource.data.owner == me()
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hp', 'maxHp', 'hpHide', 'bars', 'conds', 'down', 'ds', 'name', 'color', 'img', 'imgPath', 'size', 'm3', 'fy', 'ar', 'ara', 'm3u', 'm3h', 'rx', 'st'])
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hp', 'maxHp', 'hpHide', 'bars', 'conds', 'down', 'ds', 'name', 'color', 'img', 'imgPath', 'size', 'm3', 'fy', 'ar', 'ara', 'm3u', 'm3h', 'rx', 'st', 'af', 'ef'])
             && okLook(request.resource.data)
             && (!('ds' in request.resource.data) || (request.resource.data.ds is map && request.resource.data.ds.keys().hasOnly(['s', 'f'])))
             && (!('bars' in request.resource.data) || (request.resource.data.bars is list && request.resource.data.bars.size() <= 6))
@@ -451,7 +451,8 @@ service cloud.firestore {
       match /aree/{a} {
         allow read: if signedIn() && isMember(tid);
         allow create: if signedIn() && isMember(tid) && request.resource.data.by == me() && request.resource.data.stato == 'attesa'
-          && request.resource.data.keys().hasOnly(['by', 'da', 'nome', 'ab', 'abN', 'cd', 'dmg', 'tipo', 'meta', 'bersagli', 'stato', 'ts', 'effetto'])
+          && request.resource.data.keys().hasOnly(['by', 'da', 'nome', 'ab', 'abN', 'cd', 'dmg', 'tipo', 'meta', 'bersagli', 'stato', 'ts', 'effetto', 'cond'])
+          && (!('cond' in request.resource.data) || request.resource.data.cond in ['afferrato', 'prono', 'spinto'])
           && request.resource.data.nome is string && request.resource.data.nome.size() <= 60
           && request.resource.data.bersagli is list && request.resource.data.bersagli.size() <= 40
           && request.resource.data.cd is int && request.resource.data.cd >= 0 && request.resource.data.cd <= 40

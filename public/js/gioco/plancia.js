@@ -17,6 +17,7 @@ import { itemIcon, itemPic, rarCls } from './oggettiimg.js';
 import { armaDaNomi } from './creature3d.js';
 import { setArmaAuto, setModelloPg } from './pedine.js';
 import { turnoKey, mioTurno, combatOn } from './combattimento.js';
+import { scegliBersaglio } from './attacchi.js';
 import * as K from './condizioni.js';
 import { avviaMuovi, fineMuovi, MV } from './movimento.js';
 
@@ -385,6 +386,11 @@ function spendiMunizione(it) {
   if (hooks.sheetLocal && P.ref) hooks.sheetLocal(P.ref.path, mut);
   save(patch); draw();
 }
+// padronanza dell'arma per il Master (lotta.js): nome, CD di Rovesciamento, danni di Colpo di striscio
+function infoMast(s, w) {
+  const m = R.masteryName(w.mast || ''); if (!R.MASTERIES[m]) return {};
+  return { mast: m, mcd: 8 + R.atkMod(s, w) + R.prof(s), gmod: Math.max(0, R.atkMod(s, w)) };
+}
 // Attacco furtivo: una volta per turno, si spegne dopo l'attacco che lo ha usato
 function dopoAttacco(s, w) {
   if (R.attivo(s, 'furtivo') && R.furtivoOk(w)) { delete s.attivi.furtivo; save({ attivi: s.attivi }); sincPedina(s); draw(); }
@@ -406,17 +412,19 @@ function rollKey(key) {
     const mu = t && combatOn() && S.combatToks && S.combatToks.has(t.id) ? munizioniPer(s, w, h) : null;
     if (mu && !mu.it) { toast('Niente ' + mu.nome + ' nello zaino: ' + (w.n || 'quest\'arma') + ' non può tirare', true); return; }
     const ca = K.condAttacco(t, null, 99), av = unisci(adv, R.atkAdvAuto(s, w), ca.adv.length ? 1 : 0, ca.dis.length ? -1 : 0), dmg = R.dmgFormula(s, w);
-    if (t && hooks.attacca && hooks.attacca(t.id, Object.assign({ arma: String(w.n || 'Attacco').slice(0, 40), bon: R.atkBonus(s, w) - 2 * x, adv: av, dmg, tipo: w.type || '', cr: R.critMin(s) }, raggio(w, dist)), false, () => { usaAttacco(s); if (mu) spendiMunizione(mu.it); dopoAttacco(s, w); })) return;   // l'Azione (e la munizione) si consuma quando l'attacco parte
+    if (t && hooks.attacca && hooks.attacca(t.id, Object.assign({ arma: String(w.n || 'Attacco').slice(0, 40), bon: R.atkBonus(s, w) - 2 * x, adv: av, dmg, tipo: w.type || '', cr: R.critMin(s) }, infoMast(s, w), raggio(w, dist)), false, () => { usaAttacco(s); if (mu) spendiMunizione(mu.it); dopoAttacco(s, w); })) return;   // l'Azione (e la munizione) si consuma quando l'attacco parte
     dopoAttacco(s, w);
     return roll(R.d20(R.atkBonus(s, w), av, x), (w.n || 'Attacco') + ': colpire');
   }
   if (k === 'dmg') { const w = s.atk[a]; return w && roll(R.dmgFormula(s, w), (w.n || 'Attacco') + ': danni'); }
   if (k === 'off' || k === 'offd') {
     const w = armaSeconda(s, hud()); if (!w) return;
-    if (k === 'off' && !libera('bo')) return;
+    // Graffio: l'attacco della seconda mano rientra nell'azione Attacco (una volta per turno), non costa l'azione bonus
+    const graffio = k === 'off' && R.masteryName(w.mast || '') === 'Graffio' && (eco().att > 0 || eco().az) && !eco().graffio && combatOn();
+    if (k === 'off' && !graffio && !libera('bo')) return;
     if (k === 'offd') return roll(R.dmgFormula(s, w), w.n + ' (2ª mano): danni');
     const ca = K.condAttacco(t, null, 99), av = unisci(adv, R.atkAdvAuto(s, w), ca.adv.length ? 1 : 0, ca.dis.length ? -1 : 0);
-    if (t && hooks.attacca && hooks.attacca(t.id, Object.assign({ arma: String(w.n).slice(0, 40), bon: R.atkBonus(s, w) - 2 * x, adv: av, dmg: R.dmgFormula(s, w), tipo: w.type || '', cr: R.critMin(s) }, raggio(w, false)), false, () => { usaEco('bo'); dopoAttacco(s, w); })) return;
+    if (t && hooks.attacca && hooks.attacca(t.id, Object.assign({ arma: String(w.n).slice(0, 40), bon: R.atkBonus(s, w) - 2 * x, adv: av, dmg: R.dmgFormula(s, w), tipo: w.type || '', cr: R.critMin(s) }, infoMast(s, w), raggio(w, false)), false, () => { if (graffio) { eco().graffio = true; toast('Graffio: l\'attacco con la seconda mano rientra nell\'azione Attacco'); } else usaEco('bo'); dopoAttacco(s, w); })) return;
     dopoAttacco(s, w);
     return roll(R.d20(R.atkBonus(s, w), av, x), w.n + ' (2ª mano): colpire');
   }
@@ -857,6 +865,48 @@ function fineMioTurno() {
   toast('Ira finita: in questo turno non hai attaccato, non hai costretto un nemico a un tiro salvezza e non l\'hai prolungata', true);
   if (hooks.chat) hooks.chat((s.nome || 'Il personaggio') + ': l\'Ira finisce');
 }
+// Doppio fendente: dopo un colpo, un secondo attacco con la stessa arma contro un'altra creatura vicina, senza
+// modificatore ai danni (una volta per turno, non costa azioni)
+hooks.fendente = a => {
+  const s = P.s, t = tok(); if (!s || !t || a.da !== t.id) return;
+  const i = s.atk.findIndex(w => String(w.n || '').slice(0, 40) === a.arma); if (i < 0) return;
+  P.fendente = { i, key: turnoKey(), primo: a.a }; drawBar();
+  toast('Doppio fendente: puoi attaccare un\'altra creatura entro 1,5 m da quella colpita (icona nella barra)');
+};
+function doppioFendente() {
+  const s = P.s, t = tok(), f = P.fendente; if (!s || !t || !f || f.key !== turnoKey()) { P.fendente = null; return drawBar(); }
+  const w = Object.assign({}, s.atk[f.i], { addMod: false }); P.fendente = null; drawBar();
+  hooks.attacca(t.id, Object.assign({ arma: String(w.n || 'Attacco').slice(0, 40), bon: R.atkBonus(s, w) - 2 * exh(t), adv: P.adv || 0, dmg: R.dmgFormula(s, w), tipo: w.type || '', cr: R.critMin(s) }, raggio(w, false)), false, () => {});
+}
+// Afferrare e Spingere (colpo senz'armi, regole 2024): una parte dell'azione Attacco; il bersaglio (non più di una
+// taglia più grande, a portata) fa un TS di Forza o Destrezza (sceglie lui il migliore) contro 8 + For + competenza.
+// Va al Master come le aree (barramaster.js): per chi fallisce lotta.js mette Afferrato, Prono o lo spinge via
+function lotta(cond) {
+  const s = P.s, t = tok(); if (!s || !t) return;
+  if (!libera('az')) return;
+  const cd = 8 + R.mod(s, 'for') + R.prof(s), nomi = { afferrato: 'Afferrare', prono: 'Spingere a terra', spinto: 'Spingere via' };
+  const ok = scegliBersaglio(t.id, { arma: nomi[cond], mischia: true, portata: 1.5 }, id => {
+    const b = S.tokens.find(x => x.id === id); if (!b) return;
+    if ((b.size || 1) > (t.size || 1) * 2) return toast(nomi[cond] + ': ' + (b.name || 'il bersaglio') + ' è troppo grande (più di una taglia sopra la tua)', true);
+    usaAttacco(s);
+    setDoc(doc(collection(db, 'tables', tid, 'aree')), { by: S.user.uid, da: t.id, nome: nomi[cond], ab: 'for|des', abN: 'Forza o Destrezza', cd, dmg: '', tipo: '', meta: false,
+      bersagli: [id], stato: 'attesa', ts: Date.now(), effetto: cond === 'afferrato' ? 'Afferrato (velocità 0) da ' + (s.nome || t.name) : cond === 'prono' ? 'Cade prono' : 'Spinto via di 1,5 m', cond })
+      .then(() => toast(nomi[cond] + ': ' + (b.name || 'il bersaglio') + ' fa un TS di Forza o Destrezza CD ' + cd + ' · decide il Master'))
+      .catch(er => toast(errMsg(er), true));
+  });
+  if (!ok) toast('Afferrare e Spingere: in combattimento, nel tuo turno', true);
+}
+// afferrato: Azione per liberarsi, prova di Atletica o Acrobazia (la migliore) contro la CD di chi ti tiene
+function liberati() {
+  const s = P.s, t = tok(); if (!s || !t || !libera('az')) return;
+  usaEco('az');
+  const sk = R.skillBonus(s, 'atletica') >= R.skillBonus(s, 'acrobazia') ? 'atletica' : 'acrobazia', cd = t.ef && t.ef.afc;
+  Promise.resolve(roll(R.d20(R.skillBonus(s, sk), P.adv || 0, exh(t)), 'Liberarsi (' + (sk === 'atletica' ? 'Atletica' : 'Acrobazia') + (cd ? ', CD ' + cd : '') + ')')).then(r => {
+    if (!r || typeof r.total !== 'number' || !cd) return;
+    if (r.total >= cd) { const conds = Object.assign({}, t.conds || {}); delete conds.afferrato; hooks.changeTok(t.id, { conds, af: '' }); toast('Ti sei liberato (' + r.total + ' contro CD ' + cd + ')'); }
+    else toast('Non ti liberi (' + r.total + ' contro CD ' + cd + ')', true);
+  });
+}
 function usaAttacco(s) {
   P.iraOk = true;                                    // attaccare tiene viva l'Ira
   const t = tok(); if (!combatOn() || !t || !mioTurno(t.id)) return;
@@ -936,6 +986,11 @@ function icone(s, t, tab) {
     const scaltra = R.ha(s, 'Azione scaltra') && eco().az ? 'bo' : 'az';
     out.push({ ic: 'passi', col: '#8fd88a', n: 'Scatto', act: 'std:scatto', eco: scaltra, tip: [['Effetto', '+' + velocita(s, t).toLocaleString('it-IT') + ' m di movimento in questo turno']], g: 'Azione' + (scaltra === 'bo' ? ' bonus (Azione scaltra)' : '') + ': raddoppi il movimento del turno' });
     out.push({ ic: 'sposta', col: '#8fd88a', n: 'Disimpegno', act: 'std:disimpegno', eco: scaltra, tip: [['Effetto', 'niente attacchi di opportunità fino alla fine del turno']], g: 'Azione' + (scaltra === 'bo' ? ' bonus (Azione scaltra)' : '') + ': ti allontani senza attacchi di opportunità' });
+    out.push({ ic: 'afferrato', col: '#ff8f70', n: 'Afferrare', act: 'lotta:afferrato', eco: 'az', rc: ' atkM', tip: [['TS', 'Forza o Destrezza, CD ' + (8 + R.mod(s, 'for') + R.prof(s))]], g: 'Parte dell\'azione Attacco: il bersaglio a portata (non più di una taglia sopra la tua) fa un TS o è afferrato (velocità 0)' });
+    out.push({ ic: 'prono', col: '#ff8f70', n: 'Spingere a terra', act: 'lotta:prono', eco: 'az', rc: ' atkM', tip: [['TS', 'Forza o Destrezza, CD ' + (8 + R.mod(s, 'for') + R.prof(s))]], g: 'Parte dell\'azione Attacco: il bersaglio a portata fa un TS o cade prono' });
+    out.push({ ic: 'sposta', col: '#ff8f70', n: 'Spingere via', act: 'lotta:spinto', eco: 'az', rc: ' atkM', tip: [['TS', 'Forza o Destrezza, CD ' + (8 + R.mod(s, 'for') + R.prof(s))]], g: 'Parte dell\'azione Attacco: il bersaglio a portata fa un TS o viene spinto via di 1,5 m' });
+    if (K.haCond(t, 'afferrato')) out.push({ ic: 'catene', col: '#ffcf5a', n: 'Liberati', act: 'liberati', eco: 'az', g: 'Azione: prova di Atletica o Acrobazia contro la CD di chi ti tiene' + (t.ef && t.ef.afc ? ' (' + t.ef.afc + ')' : '') });
+    if (P.fendente && P.fendente.key === turnoKey()) out.push({ ic: 'mischia', col: COL_M, rc: ' atkM', n: 'Doppio fendente', act: 'fendente', g: 'Secondo attacco contro un\'altra creatura entro 1,5 m dalla prima, senza modificatore ai danni. Non costa azioni' });
     out.push({ ic: 'gruppo', col: '#8fd88a', n: 'Aiuto', act: 'std:aiuto', eco: 'az', g: 'Azione: un alleato ha vantaggio alla prossima prova, o al prossimo attacco contro un nemico entro 1,5 m da te. Lo scrive in chat' });
   }
   if (tab === 'tutto') {
@@ -1027,6 +1082,9 @@ function onAct(e) {
     if (k === 'muovi') { if (MV.on) { fineMuovi(); return drawBar(); } if (s && t) muovi(s, t); return drawBar(); }
     if (k === 'difendi') return azioneStd('difendi');
     if (k === 'std') return azioneStd(a);
+    if (k === 'lotta') return lotta(a);
+    if (k === 'liberati') return liberati();
+    if (k === 'fendente') return doppioFendente();
     if (k === 'fine') { if (hooks.fineTurno) hooks.fineTurno(); return; }
     if (k === 'bspell') { const key = 'spell:' + a; P.menu = P.menu && P.menu.key === key ? null : { kind: 'fav', key, bar: true }; return draw(); }
     if (k === 'toggle') { setOpen(!isOpen()); P.menu = null; P.pers = false; return draw(); }

@@ -25,6 +25,11 @@ export function condAttacco(att, ber, dist) {
   d(att, 'invisibile', adv);
   ['accecato', 'paralizzato', 'pietrificato', 'stordito', 'privo', 'trattenuto'].forEach(c => d(ber, c, adv));
   d(ber, 'invisibile', dis);
+  // afferrato: svantaggio agli attacchi contro chi non lo tiene (af = chi lo tiene)
+  if (haCond(att, 'afferrato') && att.af && ber && att.af !== ber.id) dis.push('Afferrato (non attacchi chi ti tiene)');
+  // padronanze delle armi: Fiaccare (il prossimo attacco ha svantaggio), Vessazione (chi l'ha colpito ha vantaggio)
+  if (att && att.ef && att.ef.fiacca) dis.push('Fiaccato');
+  if (ber && ber.ef && ber.ef.vessa && att && ber.ef.vessa.src === att.id) adv.push('Vessazione');
   // Difendi del bersaglio: svantaggio a chi lo attacca (non se è incapacitato o ha velocità 0)
   if (ber && ber.st && ber.st.difendi && !incapacitato(ber) && !fermo(ber)) dis.push('Difendi (bersaglio)');
   if (haCond(ber, 'prono')) (dist <= 1.5 ? adv : dis).push('Prono (bersaglio' + (dist <= 1.5 ? ', vicino)' : ', lontano)'));

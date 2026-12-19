@@ -135,6 +135,10 @@ function pubForm(t) {
   if (t.scuro > 0) o.scuro = t.scuro;                          // scurovisione in metri (luci.js, la sceglie il Master)
   // resistenze ai danni e stati attivi (Ira, Attacco irruento…) che la scheda del personaggio scrive per il Master
   if (Array.isArray(t.rx)) o.rx = t.rx.filter(x => typeof x === 'string').slice(0, 14).map(x => x.slice(0, 20));
+  // lotta e padronanze delle armi: af = chi la tiene afferrata; ef = effetti a tempo (fiacca, lento: id di chi li ha
+  // dati; vessa: { src, n }; afc: CD per liberarsi)
+  if (typeof t.af === 'string' && t.af) o.af = t.af.slice(0, 40);
+  if (t.ef && typeof t.ef === 'object' && Object.keys(t.ef).length) o.ef = t.ef;
   if (t.st && typeof t.st === 'object') o.st = Object.fromEntries(Object.entries(t.st).filter(([k, v]) => /^\w{1,12}$/.test(k) && v === true).slice(0, 8));
   if (isPlayer(t.owner) && t.maxHp > 0) {
     if (t.hpHide) o.hpHide = true; else { o.hp = t.hp ?? 0; o.maxHp = t.maxHp; }
@@ -166,7 +170,7 @@ export const tokRefs = id => ['tokens', 'tokenPriv', 'gmTokens'].map(c => ref(c,
 // salva la pedina dove deve stare: nascosta (solo Master) oppure visibile (dati pubblici + riservati)
 // rec: etichetta per l'annulla (niente = non si registra: migrazioni e nebbia automatica)
 // campi che il proprietario può cambiare (come nelle regole del database)
-const OWN_PUB = ['hp', 'maxHp', 'hpHide', 'bars', 'conds', 'down', 'ds', 'name', 'color', 'img', 'imgPath', 'size', 'm3', 'ar', 'ara', 'rx', 'st'];
+const OWN_PUB = ['hp', 'maxHp', 'hpHide', 'bars', 'conds', 'down', 'ds', 'name', 'color', 'img', 'imgPath', 'size', 'm3', 'ar', 'ara', 'rx', 'st', 'af', 'ef'];
 const OWN_PRIV = ['hp', 'maxHp', 'hpHide', 'bars'];
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 function patch(cur, next, keys) {

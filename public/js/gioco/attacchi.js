@@ -73,6 +73,12 @@ export function avviaAttacco(da, info, forza, partito) {
   mira3D(da);
   return true;
 }
+// scegliere un bersaglio a portata per un'azione che non è un attacco (Afferrare, Spingere): cb(id) col bersaglio
+export function scegliBersaglio(da, info, cb) {
+  if (!avviaAttacco(da, Object.assign({ kind: 'pugni' }, info))) return false;
+  if (A.mira) A.mira.cb = cb;
+  return true;
+}
 function fineMira() {
   A.mira = null; const b = $('attMira'); if (b) b.hidden = true; document.body.classList.remove('mira');
   document.querySelectorAll('#tokens .token.attaccante').forEach(x => x.classList.remove('attaccante'));
@@ -116,6 +122,7 @@ hooks.mira = id => {
       if (!isGm()) { toast(p.perche + ': scegli un altro bersaglio', true); return true; }
       if (A.mira.forza !== id) { A.mira.forza = id; toast(p.perche + ' · clicca di nuovo per attaccare lo stesso', true); return true; }
     }
+    if (A.mira.cb) { const cb = A.mira.cb; fineMira(); cb(id); return true; }   // non un attacco col server: lotta (scegliBersaglio)
     // vantaggio e svantaggio: gittata, Attacco irruento del bersaglio, condizioni di chi attacca e del bersaglio
     const c = condAttacco(da, bt, distanza(da, bt)), pro = c.adv.slice(), contro = c.dis.slice();
     if (bt.st && bt.st.irruento) pro.push(nome(id) + ' ha usato Attacco irruento');
@@ -145,6 +152,8 @@ export function startAttacchi() {
     A.list = s.docs.map(d => Object.assign({ id: d.id }, d.data()));
     // all'apertura del tavolo gli attacchi già decisi non si rivedono
     if (A.primo) { A.list.forEach(a => { if (a.stato !== 'attesa') A.giocati.add(a.id); }); A.primo = false; }
+    // Doppio fendente: il mio attacco colpito → secondo attacco (plancia.js)
+    A.list.forEach(a => { if (a.stato === 'colpito' && a.mast === 'Doppio fendente' && a.by === S.user.uid && !A.giocati.has(a.id) && !(A.fendenti || (A.fendenti = new Set())).has(a.id)) { A.fendenti.add(a.id); if (hooks.fendente) hooks.fendente(a); } });
     A.list.forEach(a => { if (a.stato === 'attesa' && !A.girati.has(a.id)) { A.girati.add(a.id); delete A.ca[a.a]; giraContro(a.da, a.a); } });
     render(); gioca(); pulisci(); emit('attacchi');
   }, () => {});
@@ -263,6 +272,9 @@ async function decidi(a, colpito, fissi, criFisso) {
     A.applica[a.id] = colpito ? danni : 0; A.cri = Object.assign(A.cri || {}, { [a.id]: cri });
     setTimeout(() => applica(a.id), 9000);                // se la scena non parte (altra scena, pagina nascosta…)
     await updateDoc(ref(a.id), colpito ? { stato: 'colpito', danni, cri } : { stato: 'mancato' });
+    // padronanza dell'arma e effetti usati (Fiaccare, Vessazione): lotta.js
+    if (hooks.attaccoDeciso) hooks.attaccoDeciso(a);
+    if (hooks.padronanza) setTimeout(() => hooks.padronanza(a, colpito, danni), colpito ? 1500 : 300);
   } catch (er) { toast(errMsg(er), true); delete A.applica[a.id]; }
   finally { A.occupati.delete(a.id); }
 }
