@@ -193,7 +193,35 @@ function setHp(v) {
   const t = tok(); if (!t || !hooks.changeTok) return;
   const s = P.s, cur = num(t.hp), tmp = s ? num(s.thp) : 0, mx = s ? R.hpMax(s) : (t.maxHp || cur);
   if (s && v < cur && tmp > 0) { const use = Math.min(tmp, cur - v); s.thp = tmp - use; v += use; save({ thp: s.thp }); }
-  hooks.changeTok(t.id, { hp: Math.max(0, Math.min(mx, v)) });
+  const hp = Math.min(mx, v);
+  if (hooks.cambiaPf) hooks.cambiaPf(t.id, hp); else hooks.changeTok(t.id, { hp: Math.max(0, hp) });   // tiri contro la morte (danni a 0, cure)
+}
+/* ---------- concentrazione (regole 2024) ----------
+   Danni mentre ti concentri: TS di Costituzione, CD 10 o metà dei danni (massimo 30). A 0 PF o incapacitato finisce. */
+const concCD = dmg => Math.min(30, Math.max(10, Math.floor(dmg / 2)));
+function finisciConc(perche) {
+  const s = P.s; if (!s || !s.conc) return;
+  toast('Concentrazione su ' + s.conc + ' finita: ' + perche, true);
+  s.conc = ''; save({ conc: '' }); if (hooks.chat) hooks.chat((s.nome || 'Il personaggio') + ' perde la concentrazione (' + perche + ')');
+  draw();
+}
+function controllaConc(t) {
+  const s = P.s, hp = num(t.hp), prima = P.hpPrima && P.hpPrima.id === t.id ? P.hpPrima.hp : undefined;
+  P.hpPrima = { id: t.id, hp };
+  if (!s || !s.conc) { P.concTS = null; return; }
+  if ((num(t.maxHp) > 0 && hp <= 0) || K.incapacitato(t)) return finisciConc(hp <= 0 ? 'a 0 punti ferita' : K.incapacitato(t).toLowerCase());
+  if (prima !== undefined && hp < prima) {
+    const cd = concCD(prima - hp);
+    P.concTS = { cd: Math.max(cd, P.concTS ? P.concTS.cd : 0), n: (P.concTS ? P.concTS.n : 0) + 1 };
+    toast('Hai subito ' + (prima - hp) + ' danni mentre ti concentri su ' + s.conc + ': TS di Costituzione CD ' + cd);
+  }
+}
+async function tiraConc() {
+  const s = P.s, c = P.concTS; if (!s || !c) return;
+  P.concTS = null; drawBar();
+  const adv = s.concAdv ? 1 : 0, r = await roll(R.d20(R.saveBonus(s, 'cos'), adv, exh(tok())), 'TS concentrazione (CD ' + c.cd + ')');
+  if (!r || typeof r.total !== 'number') return;
+  if (r.total >= c.cd) toast('Concentrazione mantenuta (' + r.total + ' contro CD ' + c.cd + ')'); else finisciConc('TS fallito, ' + r.total + ' contro CD ' + c.cd);
 }
 // vantaggio e svantaggio: uno qualsiasi di ciascuno si annullano
 const unisci = (...v) => { const p = v.some(x => x > 0), m = v.some(x => x < 0); return p && m ? 0 : p ? 1 : m ? -1 : 0; };
@@ -425,6 +453,7 @@ function allFavs() {
 function draw() {
   if (!box) return;
   const t = tok();
+  if (t && P.s && !isGm()) controllaConc(t);
   drawBar();
   if (!t || isGm()) { box.hidden = true; box.innerHTML = ''; return; }
   box.hidden = false;
@@ -891,7 +920,7 @@ function drawBar() {
   const pip = (k, cls, lab) => '<button class="hbE' + (e[k] ? ' used' : '') + '" data-act="eco:' + k + '" title="' + lab + (e[k] ? ' (usata: clic per ridarla)' : '') + '"><i class="' + cls + '"></i>' + lab + '</button>';
   const risorse = cb ? '<div class="hbRes">' + pip('az', 'az', 'Azione' + (R.numAttacchi(s) > 1 && e.att && !e.az ? ' ' + e.att + '/' + R.numAttacchi(s) : '')) + pip('bo', 'bo', 'Bonus') + pip('re', 're', 'Reazione') +
     '<span class="hbMv" title="Movimento rimasto in questo turno">' + svg('passi', 15) + '<u><b style="width:' + (vel ? resta / vel * 100 : 0) + '%"></b></u>' + resta.toLocaleString('it-IT') + ' m</span></div>' : '';
-  const lista = grigie(s, icone(s, t, P.tab), cb, mio, e), n = Math.max(24, Math.ceil(lista.length / 12) * 12);
+  const lista = (P.concTS && s.conc ? [{ ic: 'concentrazione', col: '#ffcf5a', rc: ' concTs', n: 'TS concentrazione', act: 'concts', q: 'CD ' + P.concTS.cd, tip: [['Concentrazione', s.conc], ['Tiro', 'Costituzione, CD ' + P.concTS.cd + (s.concAdv ? ', con vantaggio' : '')]], g: 'Hai subito danni: clic per tirare. Se fallisci la concentrazione finisce da sola' }] : []).concat(grigie(s, icone(s, t, P.tab), cb, mio, e)), n = Math.max(24, Math.ceil(lista.length / 12) * 12);
   const cella = (o, i) => o ? '<button class="hbS' + (o.spent ? ' spent' : '') + (o.mano ? ' inMano' : '') + (o.rc || '') + '" data-act="' + o.act + '"' + (o.alt ? ' data-alt="' + o.alt + '"' : '') + ' data-i="' + i + '" aria-label="' + esc(o.n) + '">' +
     (o.eco ? '<i class="ec ' + o.eco + '"></i>' : '') + (o.pic || svg(o.ic, 28, o.col)) + (o.q !== '' && o.q !== undefined ? '<span class="q">' + esc(o.q) + '</span>' : '') + '</button>' : '<span class="hbS vuota"></span>';
   P.barList = lista;
@@ -960,6 +989,7 @@ function onAct(e) {
     }
     if (k === 'roll') { const key = b.dataset.act.slice(5); if (P.menu && P.menu.kind !== 'dmg') P.menu = null; draw(); return rollKey(key); }
     if (k === 'stato') return statoAttiva(a);
+    if (k === 'concts') return tiraConc();
     if (k === 'priv') return usaPriv(Number(a));
     if (k === 'res') { const st = R.statiDisponibili(s).find(x => x.res && x.res.test(String((s.res[a] || {}).n || ''))); if (root === bar && !st) usaEco('bo'); return useRes(Number(a)); }
     if (k === 'use') {

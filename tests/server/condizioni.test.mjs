@@ -25,3 +25,17 @@ test('tiri salvezza, prove, iniziativa, velocità, azioni', () => {
   assert.ok(K.resisteTutto(T('pietrificato')));
   assert.equal(K.somma(1, -1), 0); assert.equal(K.somma(1, 1, 0), 1); assert.equal(K.somma(0, -1), -1);
 });
+
+test('tiri contro la morte: danni a 0 PF, critico, morte istantanea, cure', () => {
+  const pg = (hp, ds) => ({ name: 'Ndrugno', hp, maxHp: 30, ds });
+  assert.deepEqual(K.esitoPf(pg(0), -4)[0], { ds: { s: 0, f: 1 } });
+  assert.deepEqual(K.esitoPf(pg(0, { s: 1, f: 1 }), -9, true)[0], { ds: { s: 1, f: 3 } });
+  assert.deepEqual(K.esitoPf(pg(10), 0)[0], {}, 'scendere a 0 non è un fallimento');
+  assert.deepEqual(K.esitoPf(pg(10), 0, false)[0], {});
+  assert.deepEqual(K.esitoPf({ hp: 10, maxHp: 30 }, 0)[0], {});
+  const m = K.esitoPf(pg(10), 0); assert.equal(m[1], null);
+  // 45 danni con 10 PF: ne avanzano 35 ≥ 30 → morte istantanea (chi chiama passa a = 0 e il danno vero)
+  assert.deepEqual(K.esitoPf(pg(10), -35)[0], { ds: { s: 0, f: 3 } });
+  assert.deepEqual(K.esitoPf(pg(0, { s: 2, f: 1 }), 5)[0], { ds: { s: 0, f: 0 } });
+  assert.deepEqual(K.esitoPf({ hp: 0, maxHp: 30, mon: 'orco' }, 0)[0], {}, 'i mostri no');
+});

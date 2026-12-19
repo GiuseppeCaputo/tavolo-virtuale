@@ -260,7 +260,7 @@ async function decidi(a, colpito, fissi, criFisso) {
   try {
     const cri = !!criFisso, danni = colpito ? Math.max(0, fissi || 0) : 0;
     A.mod = ''; delete A.fase[a.id];
-    A.applica[a.id] = colpito ? danni : 0;
+    A.applica[a.id] = colpito ? danni : 0; A.cri = Object.assign(A.cri || {}, { [a.id]: cri });
     setTimeout(() => applica(a.id), 9000);                // se la scena non parte (altra scena, pagina nascosta…)
     await updateDoc(ref(a.id), colpito ? { stato: 'colpito', danni, cri } : { stato: 'mancato' });
   } catch (er) { toast(errMsg(er), true); delete A.applica[a.id]; }
@@ -289,7 +289,8 @@ function applica(id) {
   const danni = A.applica[id], a = A.list.find(x => x.id === id); delete A.applica[id];
   const t = a && tok(a.a);
   if (!danni || !t || typeof t.hp !== 'number' || !hooks.changeTok) return;
-  hooks.changeTok(t.id, { hp: Math.max(0, t.hp - danni) });
+  const cri = !!(A.cri || {})[id]; if (A.cri) delete A.cri[id];
+  if (hooks.cambiaPf) hooks.cambiaPf(t.id, t.hp - danni, cri); else hooks.changeTok(t.id, { hp: Math.max(0, t.hp - danni) });
 }
 // il Master tiene pulita la raccolta: via gli attacchi decisi da più di 2 minuti
 let pulito = 0;

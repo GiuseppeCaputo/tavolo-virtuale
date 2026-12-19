@@ -62,3 +62,4 @@ export function renderDsEd(box, t, change, onRoll) {
   const rb = box.querySelector('.dsRoll');
   if (rb) rb.onclick = async () => { rb.disabled = true; try { await onRoll(); } finally { rb.disabled = false; } };
 }
+

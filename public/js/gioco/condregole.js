@@ -43,3 +43,20 @@ export const condIni = t => ({ adv: haCond(t, 'invisibile') ? nomeC('invisibile'
 export const resisteTutto = t => haCond(t, 'pietrificato');
 // vantaggio (+1), svantaggio (−1) o niente da più fonti: uno qualsiasi di ciascuno si annullano
 export const somma = (...v) => { const p = v.some(x => x > 0), m = v.some(x => x < 0); return p && m ? 0 : p ? 1 : m ? -1 : 0; };
+
+const pulisciDs = d => { if (!d || typeof d !== 'object') return null; const c = v => Math.max(0, Math.min(3, Math.round(Number(v) || 0))); return { s: c(d.s), f: c(d.f) }; };
+/* ---------- danni e cure ai personaggi (regole 2024) ----------
+   a = PF dopo il colpo, anche sotto lo 0 (non ancora arrotondati a 0); crit = colpo critico. Personaggio (non mostro):
+   a 0 PF un danno è un fallimento (due se critico); se il danno che avanza arrivando a 0 è almeno pari ai PF massimi
+   muore subito; una cura da 0 azzera i tiri. → [campi in più da scrivere sulla pedina, frase per l'avviso o null] */
+export function esitoPf(t, a, crit) {
+  if (!t || t.mon || !(Number(t.maxHp) > 0)) return [{}, null];
+  const da = Math.max(0, Number(t.hp) || 0), mx = Number(t.maxHp), d = pulisciDs(t.ds) || { s: 0, f: 0 }, chi = t.name || 'Il personaggio';
+  if (a < da || (da <= 0 && a < 0)) {
+    if (da <= 0) { const f = Math.min(3, d.f + (crit ? 2 : 1)); return [{ ds: { s: d.s, f } }, chi + ' a 0 PF subisce danni: ' + (crit ? 'due fallimenti (critico)' : 'un fallimento') + ' ai tiri contro la morte' + (f >= 3 ? ' — morto' : '')]; }
+    if (a <= 0 && -a >= mx) return [{ ds: { s: 0, f: 3 } }, chi + ': danni enormi (' + (-a) + ' oltre lo 0, PF massimi ' + mx + ') — morte istantanea'];
+    return [{}, null];
+  }
+  if (a > da && da <= 0 && (d.s || d.f)) return [{ ds: { s: 0, f: 0 } }, chi + ' si riprende: tiri contro la morte azzerati'];
+  return [{}, null];
+}

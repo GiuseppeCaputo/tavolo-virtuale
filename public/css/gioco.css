@@ -1509,3 +1509,6 @@ body.miraArea #viewport,body.miraArea #c3d{cursor:crosshair}
 #shWin .shUso .shChk{font-size:.82rem;margin:0}
 #shWin .shUsoT{font-style:normal;font-size:.68rem;font-weight:500;border-radius:8px;padding:1px 6px;margin-left:8px;vertical-align:middle;background:#3a3024;color:#e9dcc0}
 #shWin .shUsoT.az{background:#5a4718}#shWin .shUsoT.bo{background:#5a3214}#shWin .shUsoT.re{background:#1e3a5a}
+/* TS di concentrazione da tirare: lampeggia finché non si tira */
+#hudBar .hbS.concTs{box-shadow:inset 0 0 0 2px #ffcf5a;animation:concTs 1.2s ease-in-out infinite}
+@keyframes concTs{50%{box-shadow:inset 0 0 0 2px #ffcf5a,0 0 12px #ffcf5a}}

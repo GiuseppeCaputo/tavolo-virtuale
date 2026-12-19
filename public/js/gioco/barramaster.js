@@ -403,7 +403,7 @@ async function clicCarta(e) {
   const pg = e.target.closest('[data-pg]'); if (pg) { const [i, v] = pg.dataset.pg.split(':'); c.righe[Number(i)].ok = v === '1'; return cartaTs(); }
   const r = e.target.closest('tr[data-r]'); if (r) { const x = c.righe[Number(r.dataset.r)]; x.ok = !x.ok; return cartaTs(); }
   const k = e.target.closest('[data-c]'); if (!k) return;
-  if (k.dataset.c === 'applica') c.righe.forEach(x => { const b = S.tokens.find(o => o.id === x.id); if (b && x.val && typeof b.hp === 'number' && hooks.changeTok) hooks.changeTok(b.id, { hp: Math.max(0, b.hp - x.val) }); });
+  if (k.dataset.c === 'applica') c.righe.forEach(x => { const b = S.tokens.find(o => o.id === x.id); if (b && x.val && typeof b.hp === 'number' && hooks.changeTok) (hooks.cambiaPf || ((i, hp) => hooks.changeTok(i, { hp: Math.max(0, hp) })))(b.id, b.hp - x.val); });
   chiudiDoc(c, k.dataset.c === 'x' ? 'annullato' : 'fatto');
   G.carta = null; cartaTs(); prossima();
 }

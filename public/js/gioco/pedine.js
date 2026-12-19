@@ -21,6 +21,7 @@ import { areaVisible, areaClear, fogOn } from './nebbia.js';
 import { openCrop, uploadTokenImage, deleteTokenImage } from './immagini.js';
 import { cleanConds, condIconsHTML } from './condizioni.js';
 import { cleanDs, dsHTML } from './tirimorte.js';
+import { esitoPf } from './condregole.js';
 import { openTokMenu, refreshTokMenu } from './menupedina.js';
 import { walk2D, tokAppear, tokGone } from './animazioni.js';
 import { lightRowHTML, bindLightRow } from './luci.js';
@@ -277,6 +278,7 @@ export async function dissolveGroup(id) {
   await setGroups(map, 'Sciogli il gruppo');
 }
 hooks.changeTok = (id, f) => change(id, f);
+hooks.cambiaPf = (id, hp, crit) => cambiaPf(id, hp, crit);
 // modifica: subito a schermo, salvataggio dopo 0,4 s (più clic di fila = un solo salvataggio)
 const timers = {};
 // auto: modifica automatica (nebbia), che non va tra le azioni da annullare
@@ -301,6 +303,13 @@ export function setArmaAuto(id, v) {
   const t = anyTok(id); if (!t || t.ara === v || !okArma(v)) return;
   t.ara = v;
   updateDoc(ref(hid[id] ? 'gmTokens' : 'tokens', id), { ara: v }).catch(() => {});
+}
+// cambia i PF di una pedina applicando le regole dei tiri contro la morte (danni a 0 PF, morte istantanea, cure)
+export function cambiaPf(id, hp, crit) {
+  const t = S.tokens.find(x => x.id === id); if (!t) return;
+  const [extra, frase] = esitoPf(t, hp, crit);           // hp può essere sotto lo 0: serve per la morte istantanea
+  if (frase) toast(frase, /morto|morte/.test(frase));
+  return change(id, Object.assign({ hp: Math.max(0, hp) }, extra));
 }
 export function change(id, f, auto) {
   if (!anyTok(id)) return;
