@@ -145,7 +145,9 @@ export async function attacca(db, uid, data, rnd) {
     // solo nel proprio turno: l'ordine di iniziativa pubblico dice di chi è il turno (id della voce)
     const c = await db.doc(base + '/scenes/' + active + '/combat/main').get(), cb = c.exists ? c.data() : null;
     const voce = cb && cb.on && cb.turn && (cb.entries || []).find(e => e.id === cb.turn);
-    if (!voce || !(voce.toks || []).includes(d.da)) throw new Errore('failed-precondition', 'Non è il tuo turno');
+    // fuori turno solo la Reazione (attacco di opportunità): basta essere nel combattimento
+    const inCombat = cb && cb.on && (cb.entries || []).some(e => (e.toks || []).includes(d.da));
+    if (d.reaz === true ? !inCombat : (!voce || !(voce.toks || []).includes(d.da))) throw new Errore('failed-precondition', 'Non è il tuo turno');
   }
   // un attacco alla volta: finché il Master non risponde al precedente non ne parte un altro (nemmeno del Master)
   const vecchio = Date.now() - 30 * 60 * 1000;
@@ -172,6 +174,7 @@ export async function attacca(db, uid, data, rnd) {
     if (Number.isInteger(d.mcd) && d.mcd >= 5 && d.mcd <= 30) extra.mcd = d.mcd;
     if (Number.isInteger(d.gmod) && d.gmod >= 0 && d.gmod <= 10) extra.gmod = d.gmod;
   }
+  if (d.reaz === true) extra.reaz = true;            // attacco di opportunità (Reazione)
   const att = Object.assign({ da: d.da, a: d.a, by: uid, gm, scene: active, arma, kind, tipo, dmg, adv, stato: 'attesa', ts, roll: rr.id }, extra);
   // l'attacco lo leggono tutti (per vederlo in scena): il tiro segreto del Master resta solo in gmRolls
   const num = { bon, d20, tot: r.total, crit: r.crit };

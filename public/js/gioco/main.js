@@ -32,6 +32,7 @@ import './scheda.js';
 import './plancia.js';
 import './barramaster.js';
 import './lotta.js';
+import './opportunita.js';
 import './annulla.js';
 import './selezione.js';
 import { startChat } from './chat.js';

@@ -221,6 +221,15 @@ function onAlt(ev) {
   ev.preventDefault();
   if (o.sp || mst(t).g[o.n]) ripristina(t, G.az[o.i]);
 }
+// attacco di opportunità di una creatura (opportunita.js): il suo primo attacco in mischia, subito contro chi si allontana
+hooks.attaccoOpportunita = (rid, tid2) => {
+  const t = S.tokens.find(x => x.id === rid), m = t && findMon(t.mon);
+  const az = m && azioniDi(m).find(a => a.att && a.att.mischia);
+  if (!az) return toast('Questa creatura non ha attacchi in mischia', true);
+  if (inAttesa().length) return toast('C\'è già un attacco in attesa: decidi prima quello', true);
+  const x = az.att;
+  if (avviaAttacco(t.id, { arma: x.arma, bon: x.bon, dmg: x.dmg, tipo: x.tipo, adv: 0, reaz: true }, true) && hooks.mira) hooks.mira(tid2);
+};
 // un attacco della creatura: bersaglio sulla mappa (portata e gittata controllate in attacchi.js)
 function attacca(t, az, partito) {
   if (inAttesa().length) return toast('C\'è già un attacco in attesa: decidi prima quello', true);

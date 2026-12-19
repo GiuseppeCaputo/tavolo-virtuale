@@ -865,6 +865,26 @@ function fineMioTurno() {
   toast('Ira finita: in questo turno non hai attaccato, non hai costretto un nemico a un tiro salvezza e non l\'hai prolungata', true);
   if (hooks.chat) hooks.chat((s.nome || 'Il personaggio') + ': l\'Ira finisce');
 }
+// attacchi di opportunità (opportunita.js): la portata della mia arma in Mischia; quando un nemico esce dalla
+// portata compare per 15 secondi un'icona: clic = attacco in mischia con la Reazione
+hooks.portataMischia = id => {
+  const t = tok(), s = P.s; if (!t || t.id !== id || !s) return 1.5;
+  const h = hud(), w = h.mel !== undefined && h.mel !== null ? s.atk[h.mel] : null;
+  return w ? raggio(w, false).portata || 1.5 : 1.5;   // senz'armi: colpo senz'armi a 1,5 m
+};
+hooks.opportunita = (rid, bid) => {
+  const t = tok(); if (!t || t.id !== rid || eco().re || K.incapacitato(t)) return;
+  P.opp = { a: bid, ts: Date.now() }; drawBar();
+  toast((S.tokens.find(x => x.id === bid) || {}).name + ' esce dalla tua portata: attacco di opportunità (Reazione)?');
+  setTimeout(() => { if (P.opp && Date.now() - P.opp.ts >= 15000) { P.opp = null; drawBar(); } }, 15100);
+};
+function opportunita() {
+  const s = P.s, t = tok(), o = P.opp; P.opp = null; drawBar();
+  if (!s || !t || !o || !libera('re')) return;
+  const h = hud(), w = h.mel !== undefined && h.mel !== null ? s.atk[h.mel] : { n: 'Colpo senz\'armi', dmg: '1', type: 'Contundenti', addMod: true, prof: true };
+  const info = Object.assign({ arma: String(w.n || 'Attacco').slice(0, 40), bon: R.atkBonus(s, w) - 2 * exh(t), adv: P.adv || 0, dmg: R.dmgFormula(s, w), tipo: w.type || '', cr: R.critMin(s), reaz: true }, infoMast(s, w));
+  if (hooks.attacca(t.id, info, true, () => usaEco('re')) && hooks.mira) hooks.mira(o.a);
+}
 // Doppio fendente: dopo un colpo, un secondo attacco con la stessa arma contro un'altra creatura vicina, senza
 // modificatore ai danni (una volta per turno, non costa azioni)
 hooks.fendente = a => {
@@ -1035,7 +1055,8 @@ function drawBar() {
   const pip = (k, cls, lab) => '<button class="hbE' + (e[k] ? ' used' : '') + '" data-act="eco:' + k + '" title="' + lab + (e[k] ? ' (usata: clic per ridarla)' : '') + '"><i class="' + cls + '"></i>' + lab + '</button>';
   const risorse = cb ? '<div class="hbRes">' + pip('az', 'az', 'Azione' + (R.numAttacchi(s) > 1 && e.att && !e.az ? ' ' + e.att + '/' + R.numAttacchi(s) : '')) + pip('bo', 'bo', 'Bonus') + pip('re', 're', 'Reazione') +
     '<span class="hbMv" title="Movimento rimasto in questo turno">' + svg('passi', 15) + '<u><b style="width:' + (vel ? Math.min(100, resta / vel * 100) : 0) + '%"></b></u>' + resta.toLocaleString('it-IT') + ' m</span></div>' : '';
-  const lista = (P.concTS && s.conc ? [{ ic: 'concentrazione', col: '#ffcf5a', rc: ' concTs', n: 'TS concentrazione', act: 'concts', q: 'CD ' + P.concTS.cd, tip: [['Concentrazione', s.conc], ['Tiro', 'Costituzione, CD ' + P.concTS.cd + (s.concAdv ? ', con vantaggio' : '')]], g: 'Hai subito danni: clic per tirare. Se fallisci la concentrazione finisce da sola' }] : []).concat(grigie(s, icone(s, t, P.tab), cb, mio, e)), n = Math.max(24, Math.ceil(lista.length / 12) * 12);
+  const opp = P.opp && Date.now() - P.opp.ts < 15000 ? [{ ic: 'mischia', col: '#ffcf5a', rc: ' concTs', n: 'Attacco di opportunità', act: 'opp', eco: 're', tip: [['Contro', (S.tokens.find(x => x.id === P.opp.a) || {}).name || '?']], g: 'Reazione: un attacco in mischia contro chi è uscito dalla tua portata' }] : [];
+  const lista = opp.concat(P.concTS && s.conc ? [{ ic: 'concentrazione', col: '#ffcf5a', rc: ' concTs', n: 'TS concentrazione', act: 'concts', q: 'CD ' + P.concTS.cd, tip: [['Concentrazione', s.conc], ['Tiro', 'Costituzione, CD ' + P.concTS.cd + (s.concAdv ? ', con vantaggio' : '')]], g: 'Hai subito danni: clic per tirare. Se fallisci la concentrazione finisce da sola' }] : []).concat(grigie(s, icone(s, t, P.tab), cb, mio, e)), n = Math.max(24, Math.ceil(lista.length / 12) * 12);
   const cella = (o, i) => o ? '<button class="hbS' + (o.spent ? ' spent' : '') + (o.mano ? ' inMano' : '') + (o.rc || '') + '" data-act="' + o.act + '"' + (o.alt ? ' data-alt="' + o.alt + '"' : '') + ' data-i="' + i + '" aria-label="' + esc(o.n) + '">' +
     (o.eco ? '<i class="ec ' + o.eco + '"></i>' : '') + (o.pic || svg(o.ic, 28, o.col)) + (o.q !== '' && o.q !== undefined ? '<span class="q">' + esc(o.q) + '</span>' : '') + '</button>' : '<span class="hbS vuota"></span>';
   P.barList = lista;
@@ -1085,6 +1106,7 @@ function onAct(e) {
     if (k === 'lotta') return lotta(a);
     if (k === 'liberati') return liberati();
     if (k === 'fendente') return doppioFendente();
+    if (k === 'opp') return opportunita();
     if (k === 'fine') { if (hooks.fineTurno) hooks.fineTurno(); return; }
     if (k === 'bspell') { const key = 'spell:' + a; P.menu = P.menu && P.menu.key === key ? null : { kind: 'fav', key, bar: true }; return draw(); }
     if (k === 'toggle') { setOpen(!isOpen()); P.menu = null; P.pers = false; return draw(); }

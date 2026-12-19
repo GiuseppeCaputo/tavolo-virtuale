@@ -54,7 +54,7 @@ export const tipoDi = (testo, kind) => {
 export function avviaAttacco(da, info, forza, partito) {
   const t = tok(da); if (!t) return false;
   if (!forza && !combatOn()) return false;
-  if (!isGm() && !turnoDi(da)) { toast('Puoi attaccare solo nel tuo turno', true); return true; }
+  if (!isGm() && !turnoDi(da) && !info.reaz) { toast('Puoi attaccare solo nel tuo turno', true); return true; }
   if (inAttesa().length) { toast('C\'è già un attacco in attesa del Master', true); return true; }
   const kind = info.kind || kindDi(info.arma, t);
   A.mira = { da, partito, info: Object.assign({}, info, { kind, tipo: tipoDi(info.tipo, kind) }) };
