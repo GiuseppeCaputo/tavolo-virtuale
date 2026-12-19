@@ -61,6 +61,8 @@ with sync_playwright() as p:
     # due tridenti: uno in Mischia e uno in Distanza → due icone; in mischia niente lancio (portata 1,5 m)
     A.evaluate("t=>import('/js/firebase.js').then(f=>f.updateDoc(f.doc(f.db,'tables',t,'sheets','pg'),{hud:{mel:0,rng:0,eq:{mano2:'Pugnale'}}}))",tid); B.wait_for_timeout(1500)
     nomi=B.evaluate("[...document.querySelectorAll('#hudBar .hbS[data-act]')].map(b=>b.getAttribute('aria-label')+'='+b.dataset.act)"); print('due tridenti:',nomi)
+    B.keyboard.press('Escape'); B.wait_for_timeout(300); B.locator('#hudBar').screenshot(path='/tmp/barra.png')
+    assert B.locator('#hudBar .hbS.atkM svg').count()>=2 and B.locator('#hudBar .hbS.atkD svg').count()==1 and B.locator('#hudBar .hbS.atkM img, #hudBar .hbS.atkM .oiPic').count()==0
     assert 'Tridente (mischia)=roll:atk:0:m' in nomi and 'Tridente (lancio)=roll:atk:0:r' in nomi
     info=[]
     B.evaluate("import('/js/gioco/stato.js').then(s=>{s.hooks.__a=s.hooks.attacca;s.hooks.attacca=(d,i)=>{window.__i=(window.__i||[]).concat([i]);return true}})")

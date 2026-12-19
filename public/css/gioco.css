@@ -1496,3 +1496,6 @@ body.miraArea #viewport,body.miraArea #c3d{cursor:crosshair}
 #shWin .shHeroId{flex:1 1 220px}
 #shWin .shHeroBtn{display:flex;gap:6px;align-items:center;align-self:center;flex-wrap:wrap}
 #shWin .shHero .shHeroBtn + .shLvl{margin-left:0}
+/* barra in basso: attacchi con la stessa icona per tutti, colorati (mischia rossa, distanza verde) */
+#hudBar .hbS.atkM{background:radial-gradient(circle at 50% 45%,rgba(255,110,80,.22),rgba(0,0,0,0) 70%),#1d1712;box-shadow:inset 0 0 0 1px rgba(255,120,90,.45)}
+#hudBar .hbS.atkD{background:radial-gradient(circle at 50% 45%,rgba(120,220,120,.2),rgba(0,0,0,0) 70%),#1d1712;box-shadow:inset 0 0 0 1px rgba(130,210,120,.45)}

@@ -733,6 +733,7 @@ const senzaBarra = () => { try { return localStorage.getItem('tv_barra') === '0'
 const barOn = () => !isGm() && !phone() && !senzaBarra() && !!P.s && !!tok();
 const TABS = [['tutto', 'Tutto', 'combattimento'], ['armi', 'Armi', 'armi'], ['magie', 'Magie', 'magia'], ['oggetti', 'Oggetti', 'pozione'], ['prove', 'Prove', 'dadi']];
 const RANGED = w => /arco|balestr|fionda|giavellott|dardo|freccia|cerbottana/i.test(w.n || '') || /munizioni|gittata/i.test(w.note || '');
+const COL_M = '#ff8f70', COL_D = '#8fd88a';      // attacco in mischia (rosso) e a distanza (verde) nella barra
 const CONSUMA = /pozione|pergamena|olio|antitossina|fuoco dell'alchimista|acqua santa|bomba|elisir|razione|kit del guaritore/i;
 // azioni del turno: si azzerano quando cambia il turno
 function eco() {
@@ -774,15 +775,16 @@ function icone(s, t, tab) {
   });
   if (tab === 'tutto' || tab === 'armi') slot.forEach(([w, i, dist]) => {
     const f = R.dmgFormula(s, w), mano = eArma(w) && (manoAttiva(h) === 'rng') === dist;
-    const it = s.inv.items.find(x => String(x.n).toLowerCase() === String(w.n).toLowerCase()), due = h.mel === h.rng && eArma(w);
-    out.push({ ic: dist ? 'distanza' : 'mischia', pic: itemPic(it || { n: w.n }, 30), n: (w.n || 'Attacco') + (due ? (dist ? ' (lancio)' : ' (mischia)') : ''), act: 'roll:atk:' + i + (eArma(w) ? (dist ? ':r' : ':m') : ''), alt: 'roll:dmg:' + i, eco: 'az', mano,
+    const due = h.mel === h.rng && eArma(w);
+    // icona uguale per tutti: spada per la mischia, arco per la distanza (il nome dell'arma è nel dettaglio)
+    out.push({ ic: dist ? 'distanza' : 'mischia', col: dist ? COL_D : COL_M, rc: dist ? ' atkD' : ' atkM', n: (w.n || 'Attacco') + (due ? (dist ? ' (lancio)' : ' (mischia)') : ''), act: 'roll:atk:' + i + (eArma(w) ? (dist ? ':r' : ':m') : ''), alt: 'roll:dmg:' + i, eco: 'az', mano,
       tip: [['Colpire', R.fmt(R.atkBonus(s, w))], ['Danni', f + (w.type ? ' ' + String(w.type).toLowerCase() : '')]].concat(munTip(s, w, h)), g: (dist ? 'Attacco a distanza' : 'Attacco in mischia') + (mano ? ' · in mano' : eArma(w) ? ' · la impugna (gratis)' : '') + ' · clic destro: solo danni' });
   });
   // l'arma nella seconda mano: un attacco con l'azione bonus (senza il modificatore ai danni, regole 2024)
   const off = armaSeconda(s, h);
   if (off && (tab === 'tutto' || tab === 'armi')) {
-    const it = s.inv.items.find(x => low(x.n) === low(off.n)), mano = manoAttiva(h) === 'mel';
-    out.push({ ic: 'mischia', pic: itemPic(it || { n: off.n }, 30), n: off.n + ' (2ª mano)', act: 'roll:off', alt: 'roll:offd', eco: 'bo', mano,
+    const mano = manoAttiva(h) === 'mel';
+    out.push({ ic: 'mischia', col: COL_M, rc: ' atkM', n: off.n + ' (2ª mano)', act: 'roll:off', alt: 'roll:offd', eco: 'bo', mano,
       tip: [['Colpire', R.fmt(R.atkBonus(s, off))], ['Danni', R.dmgFormula(s, off) + (off.type ? ' ' + String(off.type).toLowerCase() : '')]],
       g: 'Seconda mano · azione bonus' + (/leggera/i.test(off.note || '') ? '' : ' (le regole la vogliono «Leggera»)') + ' · clic destro: solo danni' });
   }
@@ -794,7 +796,7 @@ function icone(s, t, tab) {
   });
   // uno stato che usa una carica (Ira, Stregoneria innata) prende il posto della carica: un'icona sola, col numero rimasto
   const carica = st => st.res ? s.res.find(r => st.res.test(String(r.n || ''))) : null;
-  if (tab === 'tutto') R.statiDisponibili(s).forEach(st => out.push({ q: carica(st) && R.resMax(s, carica(st)) ? R.resLeft(s, carica(st)) + '/' + R.resMax(s, carica(st)) : '', ic: st.k === 'ira' ? 'fuoco' : st.k === 'stregInn' ? 'magia' : st.k === 'furtivo' ? 'nascosto' : 'mischia', col: R.attivo(s, st.k) ? '#ff5a3a' : '#c9bca6',
+  if (tab === 'tutto') R.statiDisponibili(s).forEach(st => out.push({ q: carica(st) && R.resMax(s, carica(st)) ? R.resLeft(s, carica(st)) + '/' + R.resMax(s, carica(st)) : '', ic: st.k === 'ira' ? 'fuoco' : st.k === 'stregInn' ? 'magia' : st.k === 'furtivo' ? 'nascosto' : 'esplosione', col: R.attivo(s, st.k) ? '#ff5a3a' : '#c9bca6',
     n: st.n + (R.attivo(s, st.k) ? ' (attiva)' : ''), act: 'stato:' + st.k, eco: R.attivo(s, st.k) ? '' : st.eco, mano: R.attivo(s, st.k), tip: [['Stato', R.attivo(s, st.k) ? 'attivo: clic per finirlo' : 'spento: clic per attivarlo']].concat(carica(st) && R.resMax(s, carica(st)) ? [['Utilizzi', R.resLeft(s, carica(st)) + ' su ' + R.resMax(s, carica(st))]] : []), g: st.g }));
   const giaStato = r => R.statiDisponibili(s).some(st => st.res && st.res.test(String(r.n || '')));
   if (tab === 'tutto') s.res.forEach((r, i) => !giaStato(r) && out.push({ ic: 'fuoco', col: '#ff9a4a', n: r.n || 'Carica', act: 'res:' + i, eco: 'bo', q: R.resLeft(s, r) + '/' + R.resMax(s, r), spent: !R.resLeft(s, r), tip: [['Cariche', R.resLeft(s, r) + ' su ' + R.resMax(s, r)]], g: 'Capacità · clic: usa una carica' }));
