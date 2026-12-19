@@ -69,11 +69,11 @@ export const ARMI = {
 const SINISTRA = new Set(['arco', 'balestra_leggera']);
 // armi in asta: a riposo la punta in su (come un bastone), non verso terra
 const ASTE = new Set(['lancia', 'giavellotto', 'tridente', 'alabarda']);
-// a due mani (guardia Guardia2M e attacchi Att2Mani, presi da un'animazione di Meshy): le armi «Due mani» sempre, la spada
-// lunga («Versatile») se la seconda mano è libera (niente «+scudo», niente «+una» = la seconda mano tiene altro).
-// Lancia e tridente restano a una mano: l'attacco a due mani è un colpo dall'alto, non un affondo
+// a due mani (guardia Guardia2M e attacchi Att2Mani, presi da un'animazione di Meshy): le armi «Due mani» sempre, le
+// «Versatili» (spada lunga, lancia, tridente) se la seconda mano è libera (niente «+scudo», niente «+una» = la seconda
+// mano tiene altro)
 const DUE_MANI = new Set(['spadone', 'maglio', 'ascia_bipenne', 'alabarda']);
-const VERSATILI = new Set(['spada']);
+const VERSATILI = new Set(['spada', 'lancia', 'tridente']);
 // scelte del menu «Arma» nella finestra della pedina
 export const SCELTE_ARMA = [['spada', 'Spada lunga'], ['spada+scudo', 'Spada lunga e scudo'], ['spada_corta', 'Spada corta'],
   ['spada_corta+scudo', 'Spada corta e scudo'], ['scimitarra', 'Scimitarra'], ['scimitarra+scudo', 'Scimitarra e scudo'],
