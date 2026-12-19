@@ -260,7 +260,18 @@ function formaVariante(st) {
     const [q, ax] = _qv;
     if (O.spine1) O.spine1.quaternion.multiply(q.setFromAxisAngle(ax, V.gobbo));
     if (O.neck) O.neck.quaternion.multiply(q.setFromAxisAngle(ax, -V.gobbo * .7));
+    st.gobbo = true;
   }
+}
+// la gobba si aggiunge sopra l'animazione a ogni fotogramma: prima del fotogramma dopo va tolta. Finché un'animazione
+// gira la riscrive lei; ma finita la caduta (Death ferma all'ultimo fotogramma) le ossa restano com'erano e la gobba
+// si sommava all'infinito: il goblin a terra continuava a contorcersi
+function togliGobba(st) {
+  if (!st.gobbo) return;
+  const V = st.V, O = st.ossa, [q, ax] = _qv;
+  if (O.spine1) O.spine1.quaternion.multiply(q.setFromAxisAngle(ax, -V.gobbo));
+  if (O.neck) O.neck.quaternion.multiply(q.setFromAxisAngle(ax, V.gobbo * .7));
+  st.gobbo = false;
 }
 // nomi delle ossa: le esportazioni di Meshy li scrivono in due modi (mixamorig:Spine1 / Spine01)
 const nomeOsso = n => String(n).replace(/^mixamorig:?/, '').toLowerCase().replace('spine01', 'spine1').replace('spine02', 'spine2');
@@ -447,6 +458,7 @@ export function tickCreatura(st, dt, moving, dir, down, faceYaw, guard) {
   let d = st.want - st.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
   st.yaw += d * Math.min(1, dt * 8);
   st.holder.rotation.y = st.yaw;
+  togliGobba(st);
   st.mix.update(Math.min(dt, .1));
   if (st.V) formaVariante(st);
   dueManiPeso(st, Math.min(dt, .1));
