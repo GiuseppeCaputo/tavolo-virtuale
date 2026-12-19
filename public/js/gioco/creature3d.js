@@ -12,7 +12,8 @@ const loaderGltf = () => import('./modelli3d.js').then(m => m.loaderGltf());   /
 const FILE = { scheletro: 1.75, zombi: 1.75, goblin: 1.1, bandito: 1.75, troll: 1.75, cultista: 1.75 };
 // versione di ogni file: i modelli restano nella cache del browser per giorni, quindi quando un file cambia si alza il
 // suo numero (finisce nell'indirizzo, ?v=…) e i browser lo riscaricano
-const VER = { scheletro: 3, zombi: 3, goblin: 4, bandito: 3, troll: 2, cultista: 2, spada: 2, pugnale: 2, scimitarra: 2, ascia: 2, arco: 2, scudo: 2 };
+const VER = { scheletro: 3, zombi: 3, goblin: 4, bandito: 3, troll: 2, cultista: 2, spada: 2, pugnale: 2, scimitarra: 2, ascia: 2, arco: 2, scudo: 2,
+  spadone: 1, lancia: 1, tridente: 1, alabarda: 1, maglio: 1, ascia_bipenne: 1, mazza: 1, mazza_chiodata: 1, falcetto: 1, balestra_leggera: 1 };
 // id del modello sulla pedina → [nome nel menu, file, altezza (se diversa), variante, arma se la pedina non ne dice nessuna]
 // Varianti dello stesso file (stessa famiglia): colori ricalcolati sulla texture e proporzioni/postura cambiate sulle
 // ossa (vedi «varianti» più giù). Nel menu della pedina di una creatura del bestiario escono solo i modelli della sua famiglia.
@@ -58,24 +59,41 @@ export function modelliPer(t) {
 export const ARMI = {
   spada: ['Spada lunga', 'spada', 1, .045], spada_corta: ['Spada corta', 'spada', .74, .035], scimitarra: ['Scimitarra', 'scimitarra', 1, .045],
   pugnale: ['Pugnale', 'pugnale', 1, .015], ascia: ['Ascia', 'ascia', 1, .07, -1], arco: ['Arco', 'arco', 1, 0],
+  // seconda tornata di Meshy (dicembre 2026); il giavellotto è la lancia più corta
+  spadone: ['Spadone', 'spadone', 1, .05], lancia: ['Lancia', 'lancia', 1, 0], giavellotto: ['Giavellotto', 'lancia', .72, 0],
+  tridente: ['Tridente', 'tridente', 1, 0], alabarda: ['Alabarda', 'alabarda', 1, 0, -1], maglio: ['Maglio', 'maglio', 1, .03],
+  ascia_bipenne: ['Ascia bipenne', 'ascia_bipenne', 1, .03], mazza: ['Mazza', 'mazza', 1, .03], mazza_chiodata: ['Mazza chiodata', 'mazza_chiodata', 1, .03],
+  falcetto: ['Falcetto', 'falcetto', 1, .02, -1], balestra_leggera: ['Balestra leggera', 'balestra_leggera', 1, 0],
 };
+// armi tenute nella mano sinistra, dritte (si tirano: arco e balestre)
+const SINISTRA = new Set(['arco', 'balestra_leggera']);
+// armi in asta: a riposo la punta in su (come un bastone), non verso terra
+const ASTE = new Set(['lancia', 'giavellotto', 'tridente', 'alabarda']);
 // scelte del menu «Arma» nella finestra della pedina
 export const SCELTE_ARMA = [['spada', 'Spada lunga'], ['spada+scudo', 'Spada lunga e scudo'], ['spada_corta', 'Spada corta'],
   ['spada_corta+scudo', 'Spada corta e scudo'], ['scimitarra', 'Scimitarra'], ['scimitarra+scudo', 'Scimitarra e scudo'],
-  ['pugnale', 'Pugnale'], ['ascia', 'Ascia'], ['ascia+scudo', 'Ascia e scudo'], ['arco', 'Arco'], ['scudo', 'Solo scudo']];
+  ['pugnale', 'Pugnale'], ['ascia', 'Ascia'], ['ascia+scudo', 'Ascia e scudo'], ['arco', 'Arco'],
+  ['spadone', 'Spadone'], ['ascia_bipenne', 'Ascia bipenne'], ['maglio', 'Maglio'], ['alabarda', 'Alabarda'],
+  ['lancia', 'Lancia'], ['lancia+scudo', 'Lancia e scudo'], ['giavellotto', 'Giavellotto'], ['tridente', 'Tridente'], ['tridente+scudo', 'Tridente e scudo'],
+  ['mazza', 'Mazza'], ['mazza+scudo', 'Mazza e scudo'], ['mazza_chiodata', 'Mazza chiodata'], ['mazza_chiodata+scudo', 'Mazza chiodata e scudo'],
+  ['falcetto', 'Falcetto'], ['balestra_leggera', 'Balestra leggera'], ['scudo', 'Solo scudo']];
 export const okArma = v => v === '' || /^[a-z_]{1,20}(\+scudo)?$/.test(v) && (v === 'scudo' || !!ARMI[v.split('+')[0]]);
 // dai nomi delle armi (azioni del bestiario, caselle della plancia): la prima da mischia con un modello, lo scudo se c'è;
 // l'arco solo se non c'è niente da mischia
-const RX_ARMI = [['spada_corta', /spada corta|stocco/i], ['spada', /spada|spadone/i], ['scimitarra', /scimitarr/i],
-  ['pugnale', /pugnal/i], ['ascia', /ascia|asce/i],
-  // finché non c'è un modello del falcetto, il falcetto rituale del cultista e la lama del patto diventano un pugnale
-  ['pugnale', /falcett|lama del patto/i]];
+const RX_ARMI = [['spada_corta', /spada corta|stocco/i], ['spadone', /spadone/i], ['spada', /spada/i], ['scimitarra', /scimitarr/i],
+  ['pugnale', /pugnal/i], ['ascia_bipenne', /ascia bipenne|ascia a due mani/i], ['ascia', /ascia|asce/i],
+  ['alabarda', /alabard/i], ['tridente', /tridente/i], ['giavellotto', /giavellott/i], ['lancia', /lancia(?! da cavaliere)/i],
+  ['maglio', /maglio/i], ['mazza_chiodata', /mazza chiodat|morning ?star/i], ['mazza', /\bmazza\b(?!frusto)/i],
+  ['falcetto', /falcett/i],
+  // la lama del patto (warlock) diventa un pugnale
+  ['pugnale', /lama del patto/i]];
 export function armaDaNomi(nomi) {
   nomi = (nomi || []).map(n => String(n || '')).filter(Boolean);
   let main = '';
   for (const n of nomi) { const r = RX_ARMI.find(([, re]) => re.test(n)); if (r) { main = r[0]; break; } }
   const scudo = nomi.some(n => /scudo/i.test(n));
   if (!main && nomi.some(n => /\barco\b/i.test(n))) return 'arco';
+  if (!main && nomi.some(n => /balestr/i.test(n))) return 'balestra_leggera';
   return main ? main + (scudo ? '+scudo' : '') : (scudo ? 'scudo' : '');
 }
 // arma di una creatura del bestiario (dalle sue azioni)
@@ -255,7 +273,7 @@ export async function armaCreatura(st, v) {
   if (!st || !st.pugni || st.arma === v) return;
   st.arma = v; st.armi.forEach(h => h.parent && h.parent.remove(h)); st.armi = [];
   const T = st.T, [main, extra] = v.split('+'), scudo = main === 'scudo' || extra === 'scudo';
-  const def = ARMI[main], arco = main === 'arco';
+  const def = ARMI[main], arco = SINISTRA.has(main);
   // grandezza: quella vera per un umano; più piccola per i goblin, più grande per le creature grandi
   const f = Math.max(.6, Math.min(1.4, st.h / 1.75));
   const pezzi = [];
@@ -274,6 +292,7 @@ export async function armaCreatura(st, v) {
     st.armi.push(h);
   });
   st.lato = def ? (arco ? 'L' : 'R') : '';
+  st.asta = ASTE.has(main);
 }
 // nel pugno: l'impugnatura lungo l'asse del pugno, la lama dalla parte del pollice
 function attaccaMano(st, h, w, lato, su, verso) {
@@ -322,7 +341,7 @@ function polso(st, dt) {
   const G = st.pugni[st.lato], osso = st.ossa[st.lato === 'L' ? 'lefthand' : 'righthand']; if (!G || !osso) return;
   st.holder.updateWorldMatrix(true, true);
   const hw = osso.getWorldQuaternion(_q[0]), aw = _v[0].fromArray(G.a).applyQuaternion(hw).normalize();
-  const want = (st.lato === 'L' ? _v[1].set(0, 1, st.pg ? .3 : .15) : st.pg ? _v[1].set(-.3, .6, .75) : _v[1].set(0, -.55, .85)).normalize().applyQuaternion(st.holder.getWorldQuaternion(_q[1]));
+  const want = (st.lato === 'L' ? _v[1].set(0, 1, st.pg ? .3 : .15) : st.pg ? _v[1].set(-.3, .6, .75) : st.asta ? _v[1].set(0, .95, .3) : _v[1].set(0, -.55, .85)).normalize().applyQuaternion(st.holder.getWorldQuaternion(_q[1]));
   const q = _q[2].setFromUnitVectors(aw, want), pq = osso.parent.getWorldQuaternion(_q[3]).invert();
   const target = pq.multiply(q).multiply(hw);
   osso.quaternion.slerp(target, st.pw);

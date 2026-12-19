@@ -28,8 +28,8 @@ with sync_playwright() as p:
     assert ar['fam'][0]==['goblin_tirapiedi','goblin','goblin_capo'] and ar['fam'][1]==['bandito','bandito_capo','assassino'] and ar['fam'][2]==[] and ar['fam'][3]>=9
     print('armi:',ar)
     assert ar['skeleton']=='spada_corta' and ar['zombie']=='' and ar['goblin-minion']=='pugnale' and ar['goblin-warrior']=='scimitarra'
-    assert ar['bandit']=='scimitarra' and ar['tough']=='' and ar['spy']=='spada_corta' and ar['scout']=='spada_corta' and ar['cultist']=='pugnale'
-    assert ar['pg1']=='spada+scudo' and ar['pg2']=='arco' and ar['pg3']=='arco' and ar['pg4']=='ascia' and ar['ok']==[True,True,True,False,False]
+    assert ar['bandit']=='scimitarra' and ar['tough']=='mazza' and ar['spy']=='spada_corta' and ar['scout']=='spada_corta' and ar['cultist']=='falcetto'
+    assert ar['pg1']=='spada+scudo' and ar['pg2']=='mazza' and ar['pg3']=='arco' and ar['pg4']=='ascia_bipenne' and ar['ok']==[True,True,True,True,False]
     # pedine: scheletro senza arma sulla pedina (quella tipica del modello), bandito con ascia e scudo scelti a mano,
     # goblin con l'arco (automatica), zombi senza, capitano disarmato a mano
     A.evaluate("""t=>Promise.all([import('/js/firebase.js'),import('/js/gioco/stato.js')]).then(([f,s])=>{
