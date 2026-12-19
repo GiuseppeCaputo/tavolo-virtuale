@@ -25,6 +25,8 @@ export function condAttacco(att, ber, dist) {
   d(att, 'invisibile', adv);
   ['accecato', 'paralizzato', 'pietrificato', 'stordito', 'privo', 'trattenuto'].forEach(c => d(ber, c, adv));
   d(ber, 'invisibile', dis);
+  // Difendi del bersaglio: svantaggio a chi lo attacca (non se è incapacitato o ha velocità 0)
+  if (ber && ber.st && ber.st.difendi && !incapacitato(ber) && !fermo(ber)) dis.push('Difendi (bersaglio)');
   if (haCond(ber, 'prono')) (dist <= 1.5 ? adv : dis).push('Prono (bersaglio' + (dist <= 1.5 ? ', vicino)' : ', lontano)'));
   const crit = dist <= 1.5 ? prima(ber, ['paralizzato', 'privo']) : '';
   return { adv, dis, crit };

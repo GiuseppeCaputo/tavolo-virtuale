@@ -133,6 +133,7 @@ export function statiDisponibili(s) {
 export function datiPedina(s) {
   const rx = resistenze(s).concat(String(s.dres || '').toLowerCase().split(/[,;]\s*|\s+e\s+/).map(x => x.trim()).filter(Boolean));
   const st = {}; statiDisponibili(s).forEach(x => { if (attivo(s, x.k)) st[x.k] = true; });
+  ['difendi', 'disimpegno'].forEach(k => { if (attivo(s, k)) st[k] = true; });   // azioni di tutti con effetto fino al turno dopo
   return { rx: [...new Set(rx)].slice(0, 14), st };
 }
 export const unisci = (...v) => { const p = v.some(x => x > 0), m = v.some(x => x < 0); return p && m ? 0 : p ? 1 : m ? -1 : 0; };
@@ -162,7 +163,7 @@ export function effettiAttivi(s) {
 }
 export const initAdv = s => !!(s.ini || {}).adv || haPriv(s, /^(Istinto ferino|Atleta straordinario)$/i);
 export const VANT_TS = [[/^Percezione del pericolo$/i, ['des'], 'Percezione del pericolo (non se incapacitato)'], [/^Astuzia gnomesca$/i, ['int', 'sag', 'car'], 'Astuzia gnomesca']];
-export const saveAdv = (s, a) => { if (a === 'for' && attivo(s, 'ira')) return 'Ira'; const v = VANT_TS.find(([re, ab]) => ab.includes(a) && haPriv(s, re)); return v ? v[2] : ''; };
+export const saveAdv = (s, a) => { if (a === 'for' && attivo(s, 'ira')) return 'Ira'; if (a === 'des' && attivo(s, 'difendi')) return 'Difendi'; const v = VANT_TS.find(([re, ab]) => ab.includes(a) && haPriv(s, re)); return v ? v[2] : ''; };
 // percezione passiva: 10 + Percezione (+5 con vantaggio, −5 con svantaggio: nel campo «altri bonus»)
 export const passive = s => 10 + skillBonus(s, 'percezione') + num(s.passX);
 

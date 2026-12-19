@@ -216,6 +216,13 @@ function controllaConc(t) {
     toast('Hai subito ' + (prima - hp) + ' danni mentre ti concentri su ' + s.conc + ': TS di Costituzione CD ' + cd);
   }
 }
+function controllaIra(t) {
+  const s = P.s; if (!R.attivo(s, 'ira')) return;
+  const perche = K.incapacitato(t) ? K.incapacitato(t).toLowerCase() : (s.ac || {}).mode === 'heavy' ? 'con l\'armatura pesante' : num(t.maxHp) > 0 && num(t.hp) <= 0 ? 'a 0 punti ferita' : '';
+  if (!perche) return;
+  delete s.attivi.ira; save({ attivi: s.attivi }); sincPedina(s);
+  toast('Ira finita: ' + perche, true);
+}
 async function tiraConc() {
   const s = P.s, c = P.concTS; if (!s || !c) return;
   P.concTS = null; drawBar();
@@ -235,6 +242,13 @@ function statoAttiva(k) {
   const s = P.s; if (!s) return;
   const st = R.statiDisponibili(s).find(x => x.k === k); if (!st) return;
   const on_ = !R.attivo(s, k);
+  const t = tok();
+  if (!on_ && k === 'ira' && combatOn() && t && mioTurno(t.id) && !P.iraOk) {
+    if (!libera('bo')) return;
+    usaEco('bo'); P.iraOk = true; drawBar();
+    return toast('Ira prolungata (azione bonus): dura fino alla fine del tuo prossimo turno');
+  }
+  if (on_ && k === 'ira') { P.iraNuova = true; P.iraOk = false; }
   if (on_ && st.eco && !libera(st.eco)) return;
   if (on_ && st.res) {
     const i = s.res.findIndex(r => st.res.test(String(r.n || '')));
@@ -453,7 +467,7 @@ function allFavs() {
 function draw() {
   if (!box) return;
   const t = tok();
-  if (t && P.s && !isGm()) controllaConc(t);
+  if (t && P.s && !isGm()) { controllaConc(t); controllaIra(t); }
   drawBar();
   if (!t || isGm()) { box.hidden = true; box.innerHTML = ''; return; }
   box.hidden = false;
@@ -792,7 +806,13 @@ const CONSUMA = /pozione|pergamena|olio|antitossina|fuoco dell'alchimista|acqua 
 function eco() {
   const k = turnoKey();
   // la Reazione resta spesa per tutto il round: torna libera solo all'inizio del proprio turno
-  if (P.eco.key !== k) { const t = tok(), re = !!P.eco.re && !(t && mioTurno(t.id)); P.eco = { key: k, az: false, bo: false, re, mv: 0, att: 0 }; }
+  if (P.eco.key !== k) {
+    const t = tok(), ora = !!(t && combatOn() && mioTurno(t.id)), era = !!P.eco.mio;
+    const re = !!P.eco.re && !ora;
+    P.eco = { key: k, az: false, bo: false, re, mv: 0, att: 0, mio: ora };
+    if (era && !ora) setTimeout(fineMioTurno, 0);      // dopo il ridisegno in corso
+    if (ora) setTimeout(inizioMioTurno, 0);
+  }
   return P.eco;
 }
 // «Muovi»: dopo uno spostamento resta attivo con i metri che restano (il movimento si può spezzare: un pezzo,
@@ -805,7 +825,40 @@ function muovi(s, t) {
   });
 }
 // Attacco extra: l'azione Attacco comprende più attacchi (2, 3 o 4); l'Azione è spesa dopo l'ultimo
+// durate (regole 2024): all'inizio del proprio turno finiscono Difendi, Disimpegno e Attacco irruento; l'Ira finisce
+// alla fine del turno se non hai attaccato, non hai costretto un nemico a un TS e non l'hai prolungata (azione bonus)
+const FINO_AL_TURNO = ['difendi', 'disimpegno', 'irruento'];
+// Difendi, Scatto, Disimpegno, Aiuto
+function azioneStd(k) {
+  const s = P.s, t = tok(); if (!s || !t) return;
+  const ek = (k === 'scatto' || k === 'disimpegno') && R.ha(s, 'Azione scaltra') && eco().az ? 'bo' : 'az';
+  if (!libera(ek)) return;
+  usaEco(ek);
+  const nome = s.nome || t.name || 'Il personaggio';
+  if (k === 'scatto') { if (combatOn()) eco().mv -= velocita(s, t); if (MV.on) { fineMuovi(); muovi(s, t); } drawBar(); return toast('Scatto: +' + velocita(s, t).toLocaleString('it-IT') + ' m di movimento in questo turno'); }
+  if (k === 'aiuto') { if (hooks.chat) hooks.chat(nome + ' usa Aiuto: un alleato ha vantaggio alla prossima prova o al prossimo attacco contro un nemico vicino'); return toast('Aiuto: il Master e l\'alleato lo vedono in chat'); }
+  s.attivi = Object.assign({}, s.attivi || {}, { [k]: true });
+  save({ attivi: s.attivi }); sincPedina(s); draw();
+  toast(k === 'difendi' ? 'Difendi: fino al tuo prossimo turno chi ti attacca ha svantaggio e hai vantaggio ai TS di Destrezza' : 'Disimpegno: in questo turno puoi muoverti senza attacchi di opportunità');
+}
+function inizioMioTurno() {
+  const s = P.s; if (!s) return;
+  const via = FINO_AL_TURNO.filter(k => R.attivo(s, k));
+  P.iraOk = false;
+  if (!via.length) return;
+  via.forEach(k => delete s.attivi[k]);
+  save({ attivi: s.attivi }); sincPedina(s); draw();
+  toast('Inizio del turno: finisce ' + via.map(k => ({ difendi: 'Difendi', disimpegno: 'Disimpegno', irruento: 'Attacco irruento' })[k]).join(', '));
+}
+function fineMioTurno() {
+  const s = P.s; if (!s || !R.attivo(s, 'ira')) return;
+  if (P.iraOk || P.iraNuova) { P.iraNuova = false; return; }
+  delete s.attivi.ira; save({ attivi: s.attivi }); sincPedina(s); draw();
+  toast('Ira finita: in questo turno non hai attaccato, non hai costretto un nemico a un tiro salvezza e non l\'hai prolungata', true);
+  if (hooks.chat) hooks.chat((s.nome || 'Il personaggio') + ': l\'Ira finisce');
+}
 function usaAttacco(s) {
+  P.iraOk = true;                                    // attaccare tiene viva l'Ira
   const t = tok(); if (!combatOn() || !t || !mioTurno(t.id)) return;
   const e = eco(), n = R.numAttacchi(s);
   e.att = (e.att || 0) + 1;
@@ -878,6 +931,13 @@ function icone(s, t, tab) {
     const [ic, col] = itemIcon(it.n);
     out.push({ ic, col, pic: itemPic(it, 30), rc: rarCls(it), n: it.n, act: 'use:' + i, eco: /pozione/i.test(it.n) ? 'bo' : 'az', q: num(it.q) > 1 ? num(it.q) : '', tip: [['Quantità', num(it.q)]].concat(it.g ? [['Note', it.g]] : []), g: 'Oggetto · clic: usa' });
   });
+  // azioni di tutti (regole 2024): Scatto, Disimpegno, Aiuto (Azione; Scatto e Disimpegno anche bonus con Azione scaltra)
+  if (tab === 'tutto' && combatOn()) {
+    const scaltra = R.ha(s, 'Azione scaltra') && eco().az ? 'bo' : 'az';
+    out.push({ ic: 'passi', col: '#8fd88a', n: 'Scatto', act: 'std:scatto', eco: scaltra, tip: [['Effetto', '+' + velocita(s, t).toLocaleString('it-IT') + ' m di movimento in questo turno']], g: 'Azione' + (scaltra === 'bo' ? ' bonus (Azione scaltra)' : '') + ': raddoppi il movimento del turno' });
+    out.push({ ic: 'sposta', col: '#8fd88a', n: 'Disimpegno', act: 'std:disimpegno', eco: scaltra, tip: [['Effetto', 'niente attacchi di opportunità fino alla fine del turno']], g: 'Azione' + (scaltra === 'bo' ? ' bonus (Azione scaltra)' : '') + ': ti allontani senza attacchi di opportunità' });
+    out.push({ ic: 'gruppo', col: '#8fd88a', n: 'Aiuto', act: 'std:aiuto', eco: 'az', g: 'Azione: un alleato ha vantaggio alla prossima prova, o al prossimo attacco contro un nemico entro 1,5 m da te. Lo scrive in chat' });
+  }
   if (tab === 'tutto') {
     out.push({ ic: 'combattimento', col: '#f0c060', n: 'Iniziativa', act: 'roll:ini', tip: [['Bonus', R.fmt(R.initBonus(s))]], g: 'Prova · tira l\'iniziativa' });
     out.push({ ic: 'dadi', col: '#f0c060', n: 'Prove e tiri salvezza', act: 'tab:prove', g: 'Apre la linguetta Prove' });
@@ -919,7 +979,7 @@ function drawBar() {
     '<div class="hbHp" title="Punti ferita"><b style="width:' + Math.max(0, Math.min(100, cur / mx * 100)) + '%"></b><span>' + cur + ' / ' + mx + (tmp ? ' +' + tmp : '') + '</span></div>';
   const pip = (k, cls, lab) => '<button class="hbE' + (e[k] ? ' used' : '') + '" data-act="eco:' + k + '" title="' + lab + (e[k] ? ' (usata: clic per ridarla)' : '') + '"><i class="' + cls + '"></i>' + lab + '</button>';
   const risorse = cb ? '<div class="hbRes">' + pip('az', 'az', 'Azione' + (R.numAttacchi(s) > 1 && e.att && !e.az ? ' ' + e.att + '/' + R.numAttacchi(s) : '')) + pip('bo', 'bo', 'Bonus') + pip('re', 're', 'Reazione') +
-    '<span class="hbMv" title="Movimento rimasto in questo turno">' + svg('passi', 15) + '<u><b style="width:' + (vel ? resta / vel * 100 : 0) + '%"></b></u>' + resta.toLocaleString('it-IT') + ' m</span></div>' : '';
+    '<span class="hbMv" title="Movimento rimasto in questo turno">' + svg('passi', 15) + '<u><b style="width:' + (vel ? Math.min(100, resta / vel * 100) : 0) + '%"></b></u>' + resta.toLocaleString('it-IT') + ' m</span></div>' : '';
   const lista = (P.concTS && s.conc ? [{ ic: 'concentrazione', col: '#ffcf5a', rc: ' concTs', n: 'TS concentrazione', act: 'concts', q: 'CD ' + P.concTS.cd, tip: [['Concentrazione', s.conc], ['Tiro', 'Costituzione, CD ' + P.concTS.cd + (s.concAdv ? ', con vantaggio' : '')]], g: 'Hai subito danni: clic per tirare. Se fallisci la concentrazione finisce da sola' }] : []).concat(grigie(s, icone(s, t, P.tab), cb, mio, e)), n = Math.max(24, Math.ceil(lista.length / 12) * 12);
   const cella = (o, i) => o ? '<button class="hbS' + (o.spent ? ' spent' : '') + (o.mano ? ' inMano' : '') + (o.rc || '') + '" data-act="' + o.act + '"' + (o.alt ? ' data-alt="' + o.alt + '"' : '') + ' data-i="' + i + '" aria-label="' + esc(o.n) + '">' +
     (o.eco ? '<i class="ec ' + o.eco + '"></i>' : '') + (o.pic || svg(o.ic, 28, o.col)) + (o.q !== '' && o.q !== undefined ? '<span class="q">' + esc(o.q) + '</span>' : '') + '</button>' : '<span class="hbS vuota"></span>';
@@ -965,7 +1025,8 @@ function onAct(e) {
     // un'altra azione (attacco, incantesimo, oggetto, prova, fine turno…) chiude «Muovi»; cambiare scheda della barra no
     if (MV.on && k !== 'muovi' && k !== 'tab' && k !== 'eco') { fineMuovi(); drawBar(); }
     if (k === 'muovi') { if (MV.on) { fineMuovi(); return drawBar(); } if (s && t) muovi(s, t); return drawBar(); }
-    if (k === 'difendi') { if (!libera('az')) return; usaEco('az'); return toast('Difendi (Schivata): fino al tuo prossimo turno chi ti attacca ha svantaggio'); }
+    if (k === 'difendi') return azioneStd('difendi');
+    if (k === 'std') return azioneStd(a);
     if (k === 'fine') { if (hooks.fineTurno) hooks.fineTurno(); return; }
     if (k === 'bspell') { const key = 'spell:' + a; P.menu = P.menu && P.menu.key === key ? null : { kind: 'fav', key, bar: true }; return draw(); }
     if (k === 'toggle') { setOpen(!isOpen()); P.menu = null; P.pers = false; return draw(); }
