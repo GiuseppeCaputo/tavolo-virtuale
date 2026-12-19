@@ -787,9 +787,12 @@ function icone(s, t, tab) {
       q: num(sp.lv) ? num(sp.lv) + '°' : '', tip: [['Livello', num(sp.lv) ? num(sp.lv) + '°' : 'trucchetto']].concat(sp.kind === 'atk' ? [['Tiro per colpire', R.fmt(R.spellAtk(s))]] : sp.kind === 'save' ? [['Tiro salvezza', (R.ABIL_NAME[sp.sab] || '?') + ', CD ' + R.spellDC(s)]] : []),
       g: 'Incantesimo · clic: scegli lo slot' });
   });
-  if (tab === 'tutto') R.statiDisponibili(s).forEach(st => out.push({ ic: st.k === 'ira' ? 'fuoco' : st.k === 'stregInn' ? 'magia' : st.k === 'furtivo' ? 'nascosto' : 'mischia', col: R.attivo(s, st.k) ? '#ff5a3a' : '#c9bca6',
-    n: st.n + (R.attivo(s, st.k) ? ' (attiva)' : ''), act: 'stato:' + st.k, eco: R.attivo(s, st.k) ? '' : st.eco, mano: R.attivo(s, st.k), tip: [['Stato', R.attivo(s, st.k) ? 'attivo: clic per finirlo' : 'spento: clic per attivarlo']], g: st.g }));
-  if (tab === 'tutto') s.res.forEach((r, i) => out.push({ ic: 'fuoco', col: '#ff9a4a', n: r.n || 'Carica', act: 'res:' + i, eco: 'bo', q: R.resLeft(s, r) + '/' + R.resMax(s, r), spent: !R.resLeft(s, r), tip: [['Cariche', R.resLeft(s, r) + ' su ' + R.resMax(s, r)]], g: 'Capacità · clic: usa una carica' }));
+  // uno stato che usa una carica (Ira, Stregoneria innata) prende il posto della carica: un'icona sola, col numero rimasto
+  const carica = st => st.res ? s.res.find(r => st.res.test(String(r.n || ''))) : null;
+  if (tab === 'tutto') R.statiDisponibili(s).forEach(st => out.push({ q: carica(st) && R.resMax(s, carica(st)) ? R.resLeft(s, carica(st)) + '/' + R.resMax(s, carica(st)) : '', ic: st.k === 'ira' ? 'fuoco' : st.k === 'stregInn' ? 'magia' : st.k === 'furtivo' ? 'nascosto' : 'mischia', col: R.attivo(s, st.k) ? '#ff5a3a' : '#c9bca6',
+    n: st.n + (R.attivo(s, st.k) ? ' (attiva)' : ''), act: 'stato:' + st.k, eco: R.attivo(s, st.k) ? '' : st.eco, mano: R.attivo(s, st.k), tip: [['Stato', R.attivo(s, st.k) ? 'attivo: clic per finirlo' : 'spento: clic per attivarlo']].concat(carica(st) && R.resMax(s, carica(st)) ? [['Utilizzi', R.resLeft(s, carica(st)) + ' su ' + R.resMax(s, carica(st))]] : []), g: st.g }));
+  const giaStato = r => R.statiDisponibili(s).some(st => st.res && st.res.test(String(r.n || '')));
+  if (tab === 'tutto') s.res.forEach((r, i) => !giaStato(r) && out.push({ ic: 'fuoco', col: '#ff9a4a', n: r.n || 'Carica', act: 'res:' + i, eco: 'bo', q: R.resLeft(s, r) + '/' + R.resMax(s, r), spent: !R.resLeft(s, r), tip: [['Cariche', R.resLeft(s, r) + ' su ' + R.resMax(s, r)]], g: 'Capacità · clic: usa una carica' }));
   if (tab === 'tutto' || tab === 'oggetti') s.inv.items.forEach((it, i) => {
     if (num(it.q) <= 0 || !(tab === 'oggetti' || CONSUMA.test(it.n) || h.fav.includes('item:' + i))) return;
     const [ic, col] = itemIcon(it.n);

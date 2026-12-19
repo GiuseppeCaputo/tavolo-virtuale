@@ -40,10 +40,12 @@ with sync_playwright() as p:
     sh=lambda: A.evaluate("t=>JSON.parse(localStorage.fakeDb)['tables/'+t+'/sheets/pg']",tid)
     pt=lambda: A.evaluate("import('/js/gioco/stato.js').then(s=>{const t=s.S.tokens.find(t=>t.id==='pg');return {rx:t.rx||null,st:t.st||null}})")
     nomi=B.evaluate("[...document.querySelectorAll('#hudBar .hbS[data-act]')].map(b=>b.getAttribute('aria-label'))"); print('icone:',nomi)
-    assert 'Ira' in nomi and 'Attacco irruento' in nomi
+    assert nomi.count('Ira')==1 and 'Attacco irruento' in nomi, 'una sola icona per l\'Ira (stato e carica insieme)'
+    assert B.inner_text('#hudBar .hbS[data-act="stato:ira"] .q')=='3/4'
     B.hover('#hudBar .hbS[aria-label="Tridente"]'); B.wait_for_timeout(200); tip=B.inner_text('#hbTip'); print('prima:',tip.replace('\n',' | ')); assert '1d8+4' in tip
     B.click('#hudBar .hbS[data-act="stato:ira"]'); B.wait_for_timeout(1500)
     s=sh(); print('attivi:',s.get('attivi'),'ira usate:',s['res'][0]['u']); assert s['attivi']=={'ira':True} and s['res'][0]['u']==2
+    assert B.inner_text('#hudBar .hbS[data-act="stato:ira"] .q')=='2/4'
     B.hover('#hudBar .hbS[aria-label="Tridente"]'); B.wait_for_timeout(200); tip=B.inner_text('#hbTip'); print('in ira:',tip.replace('\n',' | ')); assert '1d8+2+4' in tip
     B.hover('#hudBar .hbS[aria-label="Arco corto"]'); B.wait_for_timeout(200); tip=B.inner_text('#hbTip'); assert '1d6+2 ' in tip or tip.strip().endswith('1d6+2 perforanti'), tip
     p=pt(); print('pedina:',p); assert p['st']=={'ira':True} and 'taglienti' in p['rx']
