@@ -134,8 +134,8 @@ with sync_playwright() as p:
     B.locator('#plancia').screenshot(path=OUT+'plancia_armi.png')
     B.click('#plancia [data-act="wsel:mel:-1"]'); B.wait_for_timeout(800); assert sheet()['hud']['mel']==-1 and B.locator('#plancia .plSlot[data-act="slot:mischia"].empty').count()==1
     B.click('#plancia [data-act="slot:mischia"]'); B.wait_for_timeout(300); B.click('#plancia [data-act="wsel:mel:0"]'); B.wait_for_timeout(800); assert sheet()['hud']['mel']==0
-    # la pedina del personaggio porta l'arma per la vista 3D (campo ara: il tridente non ha un modello → nessuna)
-    tk=[v for v in col(B,'tokens') if v.get('owner') and 'ara' in v]; print('arma 3D sulla pedina:',[v['ara'] for v in tk]); assert tk and tk[0]['ara']==''
+    # la pedina del personaggio porta l'arma per la vista 3D (campo ara: il tridente, dal modello di Meshy)
+    tk=[v for v in col(B,'tokens') if v.get('owner') and 'ara' in v]; print('arma 3D sulla pedina:',[v['ara'] for v in tk]); assert tk and tk[0]['ara']=='tridente'
     B.click('#plancia [data-act="slot:cintura"]'); B.wait_for_timeout(300); assert B.locator('#plancia .plPop.r').count()==1; B.click('#plancia .plPopX'); B.wait_for_timeout(200)
     # armatura svuotata a mano: resta vuota
     B.click('#plancia [data-act="slot:armatura"]'); B.wait_for_timeout(300); B.click('#plancia [data-act="eq:armatura:-1"]'); B.wait_for_timeout(800)

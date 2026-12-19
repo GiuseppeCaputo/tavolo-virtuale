@@ -519,7 +519,8 @@ function attacks() {
       field('Note', inp('atk.' + i + '.note', { max: 120, ph: 'Da lancio (6/18 m), portata…' })) + '</div>' +
       '<div class="small muted">Colpire ' + c('atk:' + i) + ' · danni ' + c('dmg:' + i) + '</div></div>';
     const two = R.twoHanded(s, w), mt = R.masteryText(s, w);
-    return '<div class="shWeap"><div class="shWeapH"><h4>' + esc(w.n || 'Attacco') + '</h4><span>' + esc([R.masteryName(w.mast), w.type, w.dmg2 ? (two ? 'a due mani' : 'a una mano') : ''].filter(Boolean).join(' · ')) + '</span></div>' +
+    return '<div class="shWeap"><div class="shWeapH"><h4>' + esc(w.n || 'Attacco') + '</h4><span>' + esc([R.masteryName(w.mast), w.type, w.dmg2 ? (two ? 'a due mani' : 'a una mano') : R.dueMani(w) ? 'a due mani' : ''].filter(Boolean).join(' · ')) + '</span></div>' +
+      (R.manoOccupata(s, w) ? '<p class="shWarn">A due mani: con «' + esc(R.secondaMano(s)) + '» nella seconda mano non puoi attaccare.</p>' : '') +
       '<div class="shWeapB"><button class="btn" data-roll="atk:' + i + '">Colpire <b>' + comp('atk:' + i) + '</b></button><button class="btn" data-roll="dmg:' + i + '">Danni <b>' + comp('dmg:' + i) + '</b></button>' +
       '<button class="btn ghost" data-roll="crit:' + i + '">Critico</button></div>' +
       ((w.note || mt) ? '<p>' + esc([w.note, mt ? R.masteryName(w.mast) + ': ' + mt : ''].filter(Boolean).join(' ')) + '</p>' : '') + '</div>';
@@ -653,6 +654,8 @@ function onEdit(el, full) {
     }
   }
   if (/^classes\.|^specie$/.test(k)) autoPresets();
+  // lo scudo della CA è quello della seconda mano della plancia: tolto qui, lascia libera anche quella
+  if (k === 'ac.shield' && !v && W.s.hud && W.s.hud.eq && /scudo/i.test(String(W.s.hud.eq.mano2 || ''))) W.s.hud = Object.assign({}, W.s.hud, { eq: Object.assign({}, W.s.hud.eq, { mano2: '' }) });
   if (/^ac\.(mode|base|maxDex)$/.test(k)) { delete W.s.ac.arm; delete W.s.ac.furt; delete W.s.ac.forReq; }   // valori a mano: non è più l'armatura del catalogo
   touch();
   if (full || el.dataset.r) render(); else updateComputed();

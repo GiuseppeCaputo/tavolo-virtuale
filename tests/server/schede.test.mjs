@@ -123,3 +123,22 @@ test('privilegi nella barra: uso scelto nella scheda, altrimenti quello dell\'SR
   assert.equal(R.costoPriv(s, { n: 'x', uso: 're', costo: 'ira' }).n, 'Ira');
   assert.equal(R.costoPriv(s, { n: 'Azione impetuosa' }).n, 'Azione impetuosa');
 });
+
+test('Due mani e Versatile: la seconda mano decide (regole 2024)', () => {
+  const spada = { n: 'Spada lunga', dmg: '1d8', dmg2: '1d10', addMod: true, ab: 'for', note: 'Versatile (1d10)' };
+  const spadone = { n: 'Spadone', dmg: '2d6', addMod: true, ab: 'for', note: 'Due mani, pesante' };
+  const s = pg({ ab: { for: 16 } });
+  assert.equal(R.dmgFormula(s, spada), '1d10+3', 'seconda mano libera: a due mani');
+  assert.equal(R.manoOccupata(s, spadone), '');
+  s.ac.shield = true;
+  assert.equal(R.dmgFormula(s, spada), '1d8+3', 'con lo scudo: a una mano');
+  assert.equal(R.manoOccupata(s, spadone), 'Scudo', 'spadone con lo scudo: non si attacca');
+  s.ac.shield = false; s.hud = { eq: { mano2: 'Torcia' } };
+  assert.equal(R.dmgFormula(s, spada), '1d8+3', 'una torcia nella seconda mano: a una mano');
+  assert.equal(R.manoOccupata(s, spadone), 'Torcia');
+  s.hud = { eq: { mano2: 'Spada lunga' } };
+  assert.equal(R.dmgFormula(s, spada), '1d10+3', 'la stessa arma nelle due caselle: impugnata a due mani');
+  s.hud = { eq: { mano2: '' } };
+  assert.equal(R.dmgFormula(s, spada), '1d10+3');
+  assert.equal(R.dueMani(spadone), true); assert.equal(R.dueMani(spada), false);
+});

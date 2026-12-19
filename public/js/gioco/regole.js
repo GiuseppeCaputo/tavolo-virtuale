@@ -209,8 +209,19 @@ export const atkAb = w => w.ab !== undefined && w.ab !== null ? w.ab : /accurata
 const atkAbDi = (s, w) => (artiMarziali(s) && daMonaco(w) && atkAb(w) === 'for' ? 'acc' : atkAb(w));
 export const atkMod = (s, w) => { const a = atkAbDi(s, w); return a === 'acc' ? Math.max(mod(s, 'for'), mod(s, 'des')) : (a ? mod(s, a) : 0); };
 export const atkBonus = (s, w) => atkMod(s, w) + (w.prof !== false ? prof(s) : 0) + num(w.mag) + (munizioni(w) && haPriv(s, /^(Stile di combattimento: )?Tiro$/i) ? 2 : 0);   // stile Tiro: +2 a distanza
-// arma versatile: senza scudo si usano i danni a due mani
-export const twoHanded = (s, w) => !!(w.dmg2 && !(s.ac || {}).shield);
+// Seconda mano (regole 2024): quello che c'è nella casella «2ª mano» della plancia ('' = libera); lo scudo della scheda
+// conta anche se la casella è vuota. Un'arma «Due mani» si usa per attaccare solo con la seconda mano libera; una
+// «Versatile» con la seconda mano libera fa i danni a due mani. La stessa arma nelle due caselle conta come libera
+const lc = x => String(x || '').toLowerCase().trim();
+export function secondaMano(s) {
+  const eq = (s.hud && s.hud.eq) || {}, m = String(eq.mano2 || '');
+  return m || ((s.ac || {}).shield ? 'Scudo' : '');
+}
+export const dueMani = w => /due mani/i.test(String((w && w.note) || ''));
+const occupata = (s, w) => { const m = secondaMano(s); return m && lc(m) !== lc(w.n) ? m : ''; };
+// cosa impedisce di attaccare con l'arma (seconda mano occupata), '' se niente
+export const manoOccupata = (s, w) => (dueMani(w) && occupata(s, w)) || '';
+export const twoHanded = (s, w) => !!(w.dmg2 && !occupata(s, w));
 export function dmgFormula(s, w, crit) {
   let d = String((twoHanded(s, w) ? w.dmg2 : w.dmg) || '').replace(/\s+/g, '').toLowerCase();
   // Arti marziali: il dado del monaco se è più grande di quello dell'arma (colpo senz'armi: 1 → dado del monaco)

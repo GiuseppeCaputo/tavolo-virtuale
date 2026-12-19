@@ -58,7 +58,9 @@ function armaInMano() {
   const t = tok(); if (!t || !P.s) return;
   const s = P.s, h = hud(), at = i => (i >= 0 && s.atk && s.atk[i] ? s.atk[i].n : '');
   // in mano quella del momento (stile Baldur's Gate 3): l'arma a distanza se l'ultimo attacco è stato a distanza
-  setArmaAuto(t.id, manoAttiva(h) === 'rng' && at(h.rng) ? armaDaNomi([at(h.rng)]) : armaDaNomi([at(h.mel), h.eq.mano2, at(h.rng)]));
+  let a3 = manoAttiva(h) === 'rng' && at(h.rng) ? armaDaNomi([at(h.rng)]) : armaDaNomi([at(h.mel), h.eq.mano2, at(h.rng)]);
+  if (a3 && !a3.includes('+') && R.secondaMano(s) && !/scudo/i.test(R.secondaMano(s))) a3 += '+una';   // la seconda mano tiene altro: a una mano
+  setArmaAuto(t.id, a3);
   // modello 3D della pagina del personaggio sulla sua pedina (solo per i personaggi dell'account)
   if (t.char) setModelloPg(t.id, s.m3url || '', s.m3h);
 }
@@ -78,7 +80,7 @@ function hud() {
   const s = P.s, h = Object.assign({ fav: null, mel: null, rng: null, fig: 'big', eqOn: true, resOn: true, invOn: true, eq: {} }, s.hud || {});
   h.eq = Object.assign({}, h.eq || {});
   if (h.eq.armatura === undefined && s.ac && s.ac.arm) h.eq.armatura = s.ac.arm;   // svuotata a mano: '' e resta vuota          // l'armatura della scheda, se non scelta a mano
-  if (h.eq.mano2 === undefined && s.ac && s.ac.shield) h.eq.mano2 = 'Scudo';
+  if (!h.eq.mano2 && s.ac && s.ac.shield) h.eq.mano2 = 'Scudo';   // lo scudo spuntato nella scheda
   if (!Array.isArray(h.fav)) h.fav = defaultFav(s);
   if (h.mel === null || (h.mel >= 0 && !s.atk[h.mel])) h.mel = s.atk.findIndex(w => !isRanged(w));
   if (h.rng === null || (h.rng >= 0 && !s.atk[h.rng])) { h.rng = s.atk.findIndex(isRanged); if (h.rng < 0) h.rng = s.atk.findIndex(isThrown); }
@@ -107,6 +109,8 @@ function raggio(w, dist) {
   // in mischia si colpisce solo entro la portata: per lanciarla si usa la casella Distanza
   return { mischia: true, portata: /\bportata\b/i.test(nota) ? 3 : 1.5 };
 }
+// arma «Due mani» con la seconda mano occupata (scudo, torcia, un'altra arma): non si attacca
+const dueManiMsg = (s, w) => (w.n || 'Quest\'arma') + ' è a due mani: togli «' + R.secondaMano(s) + '» dalla seconda mano per attaccare';
 const manoAttiva = h => (h.mano === 'rng' && h.rng >= 0) || h.mel < 0 ? 'rng' : 'mel';
 const eArma = w => !!(weaponOf({ n: w.n, cat: w.cat }) || (P.s && weaponOf(P.s.inv.items.find(x => low(x.n) === low(w.n)))));   // anche rinominata («Ascia arrugginita»)
 // armi a distanza (munizioni); quelle da lancio valgono per la mischia e, se non c'è altro, anche per la distanza
@@ -179,9 +183,12 @@ function defaultFav(s) {
   return f;
 }
 async function saveHud(patch) {
-  const h = Object.assign({}, P.s.hud || {}, patch);
-  P.s.hud = h; draw();
-  try { await updateDoc(P.ref, { hud: h }); } catch (er) { toast(errMsg(er), true); }
+  const h = Object.assign({}, P.s.hud || {}, patch), f = { hud: h };
+  // lo scudo nella seconda mano è quello della CA (scheda): messo o tolto dalla plancia, la CA cambia con lui
+  const sc = /scudo/i.test(String((h.eq || {}).mano2 || ''));
+  if (patch.eq && P.s.ac && !!P.s.ac.shield !== sc) { P.s.ac = Object.assign({}, P.s.ac, { shield: sc }); f['ac.shield'] = sc; }
+  P.s.hud = h; draw(); armaInMano();
+  try { await updateDoc(P.ref, f); } catch (er) { toast(errMsg(er), true); }
 }
 async function save(fields) {
   try { await updateDoc(P.ref, fields); } catch (er) { toast(errMsg(er), true); }
@@ -401,7 +408,9 @@ function rollKey(key) {
   // il vantaggio scelto vale per un tiro di d20, poi si torna a «Normale»
   if (adv && ['atk', 'off', 'sv', 'sk', 'ini'].includes(k)) { P.adv = 0; draw(); }
   if (k === 'atk') {
-    const w = s.atk[a]; if (!w || !libera('az')) return;
+    const w = s.atk[a]; if (!w) return;
+    if (R.manoOccupata(s, w)) { toast(dueManiMsg(s, w), true); return; }
+    if (!libera('az')) return;
     // in combattimento si attacca solo con le armi equipaggiate (Mischia, Distanza): da ovunque parta il tiro
     const h = hud(), i = Number(a);
     if (t && combatOn() && S.combatToks && S.combatToks.has(t.id) && eArma(w) && i !== h.mel && i !== h.rng) {
@@ -531,7 +540,8 @@ function body(t, s) {
   const wcard = (lbl, i) => {
     const w = s.atk[i]; if (!w) return '<div class="plW empty"><span class="plH">' + lbl + '</span><span class="small muted">nessun attacco</span></div>';
     const f = R.dmgFormula(s, w), m = /^(\d*)d(\d+)([+-]\d+)?$/.exec(f), rng = m ? ((Number(m[1]) || 1) + num(m[3])) + '–' + ((Number(m[1]) || 1) * Number(m[2]) + num(m[3])) : f;
-    return '<div class="plW"><span class="plH">' + lbl + '</span><b class="plWn">' + esc(w.n || 'Attacco') + '</b><div class="plWb"><button class="btn small" data-act="roll:atk:' + i + '">Colpire ' + R.fmt(R.atkBonus(s, w)) + '</button><button class="btn small" data-act="roll:dmg:' + i + '" title="' + esc(f) + '">' + esc(rng) + '</button></div></div>';
+    const occ = R.manoOccupata(s, w), pr = R.dueMani(w) || R.twoHanded(s, w) ? '2 mani' : w.dmg2 ? '1 mano' : '';
+    return '<div class="plW' + (occ ? ' occ' : '') + '"' + (occ ? ' title="' + esc(dueManiMsg(s, w)) + '"' : '') + '><span class="plH">' + lbl + (pr ? ' <i class="plPresa">' + pr + '</i>' : '') + '</span><b class="plWn">' + esc(w.n || 'Attacco') + '</b><div class="plWb"><button class="btn small" data-act="roll:atk:' + i + '">Colpire ' + R.fmt(R.atkBonus(s, w)) + '</button><button class="btn small" data-act="roll:dmg:' + i + '" title="' + esc(f) + '">' + esc(rng) + '</button></div></div>';
   };
   const bar = barOn();       // con la barra in basso il pannello è solo da guardare: i tiri e gli usi stanno nella barra
   if (!bar) o += '<div class="plWs">' + wcard('Mischia', h.mel) + wcard('Distanza', h.rng) + '</div>';
@@ -883,8 +893,10 @@ hooks.opportunita = (rid, bid) => {
 };
 function opportunita() {
   const s = P.s, t = tok(), o = P.opp; P.opp = null; drawBar();
-  if (!s || !t || !o || !libera('re')) return;
-  const h = hud(), w = h.mel !== undefined && h.mel !== null ? s.atk[h.mel] : { n: 'Colpo senz\'armi', dmg: '1', type: 'Contundenti', addMod: true, prof: true };
+  if (!s || !t || !o) return;
+  const h = hud(), w = h.mel !== undefined && h.mel !== null && h.mel >= 0 && s.atk[h.mel] ? s.atk[h.mel] : { n: 'Colpo senz\'armi', dmg: '1', type: 'Contundenti', addMod: true, prof: true };
+  if (R.manoOccupata(s, w)) return toast(dueManiMsg(s, w), true);
+  if (!libera('re')) return;
   const info = Object.assign({ arma: String(w.n || 'Attacco').slice(0, 40), bon: R.atkBonus(s, w) - 2 * exh(t), adv: P.adv || 0, dmg: R.dmgFormula(s, w), tipo: w.type || '', cr: R.critMin(s), reaz: true }, infoMast(s, w));
   if (hooks.attacca(t.id, info, true, () => usaEco('re')) && hooks.mira) hooks.mira(o.a);
 }
@@ -965,10 +977,12 @@ function icone(s, t, tab) {
   });
   if (tab === 'tutto' || tab === 'armi') slot.forEach(([w, i, dist]) => {
     const f = R.dmgFormula(s, w), mano = eArma(w) && (manoAttiva(h) === 'rng') === dist;
-    const due = h.mel === h.rng && eArma(w);
+    const due = h.mel === h.rng && eArma(w), occ = R.manoOccupata(s, w);
+    const presa = R.dueMani(w) ? [['Impugnatura', 'a due mani']] : w.dmg2 ? [['Impugnatura', R.twoHanded(s, w) ? 'a due mani (versatile)' : 'a una mano (2ª mano occupata)']] : [];
     // icona uguale per tutti: spada per la mischia, arco per la distanza (il nome dell'arma è nel dettaglio)
     out.push({ ic: dist ? 'distanza' : 'mischia', col: dist ? COL_D : COL_M, rc: dist ? ' atkD' : ' atkM', n: (w.n || 'Attacco') + (due ? (dist ? ' (lancio)' : ' (mischia)') : ''), act: 'roll:atk:' + i + (eArma(w) ? (dist ? ':r' : ':m') : ''), alt: 'roll:dmg:' + i, eco: 'az', mano,
-      tip: [['Colpire', R.fmt(R.atkBonus(s, w))], ['Danni', f + (w.type ? ' ' + String(w.type).toLowerCase() : '')]].concat(munTip(s, w, h)), g: (dist ? 'Attacco a distanza' : 'Attacco in mischia') + (mano ? ' · in mano' : eArma(w) ? ' · la impugna (gratis)' : '') + ' · clic destro: solo danni' });
+      spent: !!occ, no: occ ? dueManiMsg(s, w) : '',
+      tip: [['Colpire', R.fmt(R.atkBonus(s, w))], ['Danni', f + (w.type ? ' ' + String(w.type).toLowerCase() : '')]].concat(presa, munTip(s, w, h)), g: (dist ? 'Attacco a distanza' : 'Attacco in mischia') + (mano ? ' · in mano' : eArma(w) ? ' · la impugna (gratis)' : '') + ' · clic destro: solo danni' });
   });
   // l'arma nella seconda mano: un attacco con l'azione bonus (senza il modificatore ai danni, regole 2024)
   const off = armaSeconda(s, h);

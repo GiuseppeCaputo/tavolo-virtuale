@@ -69,6 +69,10 @@ export const ARMI = {
 const SINISTRA = new Set(['arco', 'balestra_leggera']);
 // armi in asta: a riposo la punta in su (come un bastone), non verso terra
 const ASTE = new Set(['lancia', 'giavellotto', 'tridente', 'alabarda']);
+// a due mani in guardia e negli attacchi: le armi «Due mani» sempre, le «Versatili» se la seconda mano è libera
+// (niente «+scudo», niente «+una» = la seconda mano tiene altro, dalla plancia)
+const DUE_MANI = new Set(['spadone', 'maglio', 'ascia_bipenne', 'alabarda']);
+const VERSATILI = new Set(['spada', 'lancia', 'tridente']);
 // scelte del menu «Arma» nella finestra della pedina
 export const SCELTE_ARMA = [['spada', 'Spada lunga'], ['spada+scudo', 'Spada lunga e scudo'], ['spada_corta', 'Spada corta'],
   ['spada_corta+scudo', 'Spada corta e scudo'], ['scimitarra', 'Scimitarra'], ['scimitarra+scudo', 'Scimitarra e scudo'],
@@ -77,7 +81,7 @@ export const SCELTE_ARMA = [['spada', 'Spada lunga'], ['spada+scudo', 'Spada lun
   ['lancia', 'Lancia'], ['lancia+scudo', 'Lancia e scudo'], ['giavellotto', 'Giavellotto'], ['tridente', 'Tridente'], ['tridente+scudo', 'Tridente e scudo'],
   ['mazza', 'Mazza'], ['mazza+scudo', 'Mazza e scudo'], ['mazza_chiodata', 'Mazza chiodata'], ['mazza_chiodata+scudo', 'Mazza chiodata e scudo'],
   ['falcetto', 'Falcetto'], ['balestra_leggera', 'Balestra leggera'], ['scudo', 'Solo scudo']];
-export const okArma = v => v === '' || /^[a-z_]{1,20}(\+scudo)?$/.test(v) && (v === 'scudo' || !!ARMI[v.split('+')[0]]);
+export const okArma = v => v === '' || /^[a-z_]{1,20}(\+scudo|\+una)?$/.test(v) && (v === 'scudo' || !!ARMI[v.split('+')[0]]);
 // dai nomi delle armi (azioni del bestiario, caselle della plancia): la prima da mischia con un modello, lo scudo se c'è;
 // l'arco solo se non c'è niente da mischia
 const RX_ARMI = [['spada_corta', /spada corta|stocco/i], ['spadone', /spadone/i], ['spada', /spada/i], ['scimitarra', /scimitarr/i],
@@ -293,6 +297,8 @@ export async function armaCreatura(st, v) {
   });
   st.lato = def ? (arco ? 'L' : 'R') : '';
   st.asta = ASTE.has(main);
+  // dove va la mano sinistra sul manico, sotto la destra (metri per un umano): un po' più giù della presa spostata
+  st.due = def && (DUE_MANI.has(main) || (VERSATILI.has(main) && !extra)) ? Math.max(.13, (def[3] || 0) * .85 + (st.asta ? .28 : .1)) * f : 0;
 }
 // nel pugno: l'impugnatura lungo l'asse del pugno, la lama dalla parte del pollice
 function attaccaMano(st, h, w, lato, su, verso) {
@@ -346,6 +352,68 @@ function polso(st, dt) {
   const target = pq.multiply(q).multiply(hw);
   osso.quaternion.slerp(target, st.pw);
 }
+// Due mani: in guardia e durante un attacco la mano sinistra va sul manico, sotto la destra. In guardia anche la destra
+// viene davanti al petto (la guardia delle animazioni è a una mano, col braccio largo). IK a due ossa del braccio
+// (spalla-gomito-polso), poi il pugno sinistro girato lungo il manico. Il passaggio è graduale (st.p2)
+function dueManiPeso(st, dt) {
+  const vuole = st.due && st.lato === 'R' && st.pugni && (st.cur === 'Guardia' || /^Att/.test(st.cur || '')) ? 1 : 0;
+  st.p2 = (st.p2 || 0) + (vuole - (st.p2 || 0)) * Math.min(1, dt * 8);
+  st.p2g = (st.p2g || 0) + ((vuole && st.cur === 'Guardia' ? 1 : 0) - (st.p2g || 0)) * Math.min(1, dt * 8);
+}
+// porta il polso dell'osso c (braccio a-b-c) sul punto t (mondo), con peso w (analitico, due passate)
+function ik(T, a, b, c, t, w) {
+  const pa = new T.Vector3(), pb = new T.Vector3(), pc = new T.Vector3(), q = new T.Quaternion(), cl = x => Math.min(1, Math.max(-1, x));
+  for (let it = 0; it < 2; it++) {
+    a.getWorldPosition(pa); b.getWorldPosition(pb); c.getWorldPosition(pc);
+    const lab = pb.distanceTo(pa), lcb = pc.distanceTo(pb), lat = Math.min(Math.max(t.distanceTo(pa), .01), (lab + lcb) * .999);
+    const ac = pc.clone().sub(pa).normalize(), ab = pb.clone().sub(pa).normalize(), at = t.clone().sub(pa).normalize();
+    const ba = pa.clone().sub(pb).normalize(), bc = pc.clone().sub(pb).normalize();
+    const d0 = Math.acos(cl((lcb * lcb - lab * lab - lat * lat) / (-2 * lab * lat))) - Math.acos(cl(ac.dot(ab)));
+    const d1 = Math.acos(cl((lat * lat - lab * lab - lcb * lcb) / (-2 * lab * lcb))) - Math.acos(cl(ba.dot(bc)));
+    const d2 = Math.acos(cl(ac.dot(at)));
+    const ax0 = new T.Vector3().crossVectors(ac, ab); if (ax0.lengthSq() < 1e-8) return; ax0.normalize();
+    const ax1 = new T.Vector3().crossVectors(ac, at), ok1 = ax1.lengthSq() > 1e-10; ax1.normalize();
+    const agi = a.getWorldQuaternion(new T.Quaternion()).invert(), bgi = b.getWorldQuaternion(new T.Quaternion()).invert();
+    const l0 = ax0.clone().applyQuaternion(agi), l0b = ax0.clone().applyQuaternion(bgi), l1 = ax1.clone().applyQuaternion(agi);
+    a.quaternion.multiply(q.setFromAxisAngle(l0, d0 * w));
+    b.quaternion.multiply(q.setFromAxisAngle(l0b, d1 * w));
+    if (ok1) a.quaternion.multiply(q.setFromAxisAngle(l1, d2 * w));
+    a.updateWorldMatrix(false, true);
+  }
+}
+// in guardia: il pugno destro davanti al petto, un po' sotto le spalle e appena a destra
+function dueManiDestra(st) {
+  if (st.p2g < .01) return;
+  const T = st.T, O = st.ossa, GR = st.pugni.R, a = O.rightarm, b = O.rightforearm, c = O.righthand, sl = O.leftarm;
+  if (!GR || !a || !b || !c || !sl) return;
+  st.holder.updateWorldMatrix(true, true);
+  const ref = new T.Vector3(); st.holder.getWorldScale(ref); const m = ref.x;
+  const pr = a.getWorldPosition(new T.Vector3()), pl = sl.getWorldPosition(new T.Vector3());
+  const fw = new T.Vector3(0, 0, 1).applyQuaternion(st.holder.getWorldQuaternion(new T.Quaternion())), dx = pr.clone().sub(pl).normalize();
+  const t = pr.clone().add(pl).multiplyScalar(.5).addScaledVector(fw, .3 * m).addScaledVector(dx, .06 * m);
+  t.y -= .26 * m;
+  c.updateWorldMatrix(true, false);
+  t.sub(c.localToWorld(new T.Vector3().fromArray(GR.p)).sub(c.getWorldPosition(new T.Vector3())));
+  ik(T, a, b, c, t, st.p2g);
+}
+function dueMani(st) {
+  if ((st.p2 || 0) < .01) return;
+  const T = st.T, O = st.ossa, GR = st.pugni.R, GL = st.pugni.L, mr = O.righthand, a = O.leftarm, b = O.leftforearm, c = O.lefthand;
+  if (!GR || !GL || !mr || !a || !b || !c) return;
+  st.holder.updateWorldMatrix(true, true);
+  // il punto del manico: dal pugno destro lungo l'asse dell'arma, verso il pomolo
+  const ref = new T.Vector3(); st.holder.getWorldScale(ref);
+  const hq = mr.getWorldQuaternion(new T.Quaternion()), asse = new T.Vector3().fromArray(GR.a).applyQuaternion(hq).normalize();
+  const presa = mr.localToWorld(new T.Vector3().fromArray(GR.p)).addScaledVector(asse, -st.due * ref.x);
+  // il centro del pugno sinistro non è il polso: lo scarto si toglie dal bersaglio
+  c.updateWorldMatrix(true, false);
+  presa.sub(c.localToWorld(new T.Vector3().fromArray(GL.p)).sub(c.getWorldPosition(new T.Vector3())));
+  ik(T, a, b, c, presa, st.p2);
+  // il pugno sinistro girato lungo il manico (stesso verso del destro)
+  const hw = c.getWorldQuaternion(new T.Quaternion()), aw = new T.Vector3().fromArray(GL.a).applyQuaternion(hw).normalize();
+  const q = new T.Quaternion().setFromUnitVectors(aw, asse), pq = c.parent.getWorldQuaternion(new T.Quaternion()).invert();
+  c.quaternion.slerp(pq.multiply(q).multiply(hw), st.p2);
+}
 function play(st, name, fade = .25) {
   const a = st.act[name]; if (!a || st.cur === name) return;
   const old = st.cur && st.act[st.cur];
@@ -394,7 +462,10 @@ export function tickCreatura(st, dt, moving, dir, down, faceYaw, guard) {
   st.holder.rotation.y = st.yaw;
   st.mix.update(Math.min(dt, .1));
   if (st.V) formaVariante(st);
+  dueManiPeso(st, Math.min(dt, .1));
+  dueManiDestra(st);
   polso(st, Math.min(dt, .1));
+  if (st.pugni) dueMani(st);
 }
 // chi guarda con gli occhi della creatura gira la visuale: la creatura si gira con lui. fy = direzione della
 // telecamera (v3.yaw, che guarda verso -Z); il modello guarda verso +Z, quindi mezzo giro in più
