@@ -355,8 +355,10 @@ function polso(st, dt) {
 // Due mani: in guardia e durante un attacco la mano sinistra va sul manico, sotto la destra. In guardia anche la destra
 // viene davanti al petto (la guardia delle animazioni è a una mano, col braccio largo). IK a due ossa del braccio
 // (spalla-gomito-polso), poi il pugno sinistro girato lungo il manico. Il passaggio è graduale (st.p2)
+// spenta finché non arrivano animazioni a due mani vere (Meshy): l'IK sulla guardia a una mano fa passare il manico nel corpo
+const POSA_DUE_MANI = false;
 function dueManiPeso(st, dt) {
-  const vuole = st.due && st.lato === 'R' && st.pugni && (st.cur === 'Guardia' || /^Att/.test(st.cur || '')) ? 1 : 0;
+  const vuole = POSA_DUE_MANI && st.due && st.lato === 'R' && st.pugni && (st.cur === 'Guardia' || /^Att/.test(st.cur || '')) ? 1 : 0;
   st.p2 = (st.p2 || 0) + (vuole - (st.p2 || 0)) * Math.min(1, dt * 8);
   st.p2g = (st.p2g || 0) + ((vuole && st.cur === 'Guardia' ? 1 : 0) - (st.p2g || 0)) * Math.min(1, dt * 8);
 }
