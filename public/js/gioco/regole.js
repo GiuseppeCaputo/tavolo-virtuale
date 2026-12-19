@@ -62,7 +62,7 @@ export const prof = s => 2 + Math.floor((level(s) - 1) / 4);
 // tiri salvezza: modificatore + competenza + altri bonus
 // competenza nei tiri salvezza: quella segnata nella scheda; se non ne è segnata nessuna, quella della prima classe
 export const svProf = (s, a) => Object.values(s.sv || {}).some(Boolean) ? !!(s.sv || {})[a] : !!((classInfo((classes(s)[0] || {}).n) || {}).sv || []).includes(a);
-export const saveBonus = (s, a) => mod(s, a) + (svProf(s, a) ? prof(s) : 0) + num((s.svx || {})[a]);
+export const saveBonus = (s, a) => mod(s, a) + (svProf(s, a) ? prof(s) : 0) + num((s.svx || {})[a]) + auraProt(s);   // + Aura di protezione del paladino
 // abilità: 1 = competenza, 2 = maestria (doppia); Factotum (bardo) = metà competenza per difetto
 // alle prove di abilità senza competenza
 export function skillBonus(s, k) {
@@ -74,9 +74,95 @@ export function skillBonus(s, k) {
 export const initBonus = s => mod(s, 'des') + ((s.ini || {}).alert ? prof(s) : 0) + num((s.ini || {}).x);
 // vantaggi che danno i privilegi (si riconoscono dal nome tra i privilegi della scheda): non vanno spuntati a mano
 const haPriv = (s, re) => (s.featList || []).some(f => re.test(String(f.n || '')));
-export const initAdv = s => !!(s.ini || {}).adv || haPriv(s, /^Istinto ferino$/i);
+export const ha = (s, nome) => haPriv(s, new RegExp('^' + nome.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(:|$)', 'i'));
+/* ---------- automazioni dei privilegi dell'SRD ----------
+   Gli effetti si riconoscono dal nome dei privilegi nella scheda (featList) e dagli stati attivi (s.attivi):
+   ira, irruento (Attacco irruento, fino al tuo prossimo turno), stregInn (Stregoneria innata), furtivo (Attacco
+   furtivo sul prossimo colpo). Valgono ovunque si tira: scheda, plancia, attacchi col Master. */
+export const attivo = (s, k) => !!((s.attivi || {})[k]);
+export const rageDmg = s => { const l = classLevel(s, 'Barbaro'); return l >= 16 ? 4 : l >= 9 ? 3 : 2; };
+const munizioni = w => /munizioni/i.test(w.note || '');
+// attacco basato sulla Forza: caratteristica Forza, o Accurata quando la Forza è la migliore (non le armi con munizioni)
+export const diForza = (s, w) => { if (munizioni(w)) return false; const a = atkAb(w); return a === 'for' || (a === 'acc' && mod(s, 'for') >= mod(s, 'des')); };
+const senzArmi = w => /senz'?\s?armi|pugno|calcio/i.test(w.n || '');
+const daMonaco = w => senzArmi(w) || (!munizioni(w) && /(^|,\s*)(semplice|leggera)/i.test(w.note || '') && !/pesante|due mani/i.test(w.note || ''));
+// Arti marziali (monaco senza armatura né scudo): dado dei colpi senz'armi e delle armi da monaco, Destrezza al posto della Forza
+export const artiMarziali = s => { const l = classLevel(s, 'Monaco'); if (!l || !ha(s, 'Arti marziali') || ['light', 'medium', 'heavy'].includes((s.ac || {}).mode) || (s.ac || {}).shield) return 0; return l >= 17 ? 12 : l >= 11 ? 10 : l >= 5 ? 8 : 6; };
+export const furtivoDadi = s => Math.ceil(classLevel(s, 'Ladro') / 2);
+export const furtivoOk = w => munizioni(w) || /accurata/i.test(w.note || '') || /gittata/i.test(w.note || '') && !/lancio/i.test(w.note || '');
+export const numAttacchi = s => ha(s, 'Tre attacchi extra') ? 4 : ha(s, 'Due attacchi extra') ? 3 : ha(s, 'Attacco extra') ? 2 : 1;
+export const critMin = s => ha(s, 'Critico superiore') ? 18 : ha(s, 'Critico migliorato') ? 19 : 20;
+export const auraProt = s => (ha(s, 'Aura di protezione') ? Math.max(1, mod(s, 'car')) : 0);
+// metri in più: Movimento veloce (barbaro 5), Girovago (ranger 6), Movimento senza armatura (monaco 2+)
+export function velExtra(s) {
+  const a = (s.ac || {}).mode, pes = a === 'heavy', arm = ['light', 'medium', 'heavy'].includes(a);
+  let m = 0;
+  if (ha(s, 'Movimento veloce') && !pes) m += 3;
+  if (ha(s, 'Girovago') && !pes) m += 3;
+  const l = classLevel(s, 'Monaco');
+  if (ha(s, 'Movimento senza armatura') && !arm && !(s.ac || {}).shield) m += l >= 18 ? 9 : l >= 14 ? 7.5 : l >= 10 ? 6 : l >= 6 ? 4.5 : 3;
+  return m;
+}
+// resistenze ai danni: Ira; specie (Nano, Tiefling, Dragonide) e Resilienza immonda/draconica dai privilegi della scheda
+export function resistenze(s) {
+  const r = [];
+  if (attivo(s, 'ira')) r.push('contundenti', 'perforanti', 'taglienti');
+  if (ha(s, 'Resilienza nanica')) r.push('veleno');
+  (s.featList || []).forEach(f => {
+    const m = String(f.n || '').match(/^(Antenato draconico|Retaggio immondo): (.+)$/); if (!m) return;
+    const t = String(f.d || '').match(/Tipo di danno: (\w+)/) || String(f.d || '').match(/Resistenza (?:ai danni )?(?:da |al |ai )?(\w+)/i);
+    if (t) r.push(t[1].toLowerCase());
+  });
+  return [...new Set(r)];
+}
+// vantaggio alle prove: Ira (Forza), Atleta straordinario (Atletica)
+export const checkAdv = (s, a, sk) => (attivo(s, 'ira') && a === 'for') || (sk === 'atletica' && (attivo(s, 'ira') || ha(s, 'Atleta straordinario')));
+// vantaggio ai tiri per colpire: Attacco irruento (con la Forza)
+export const atkAdvAuto = (s, w) => (attivo(s, 'irruento') && diForza(s, w) ? 1 : 0);
+// gli stati che la scheda può attivare (pulsanti nella plancia e nella scheda): res = nome della carica che si spende,
+// eco = azione che costa nel proprio turno
+export function statiDisponibili(s) {
+  const o = [];
+  if (classLevel(s, 'Barbaro') && ha(s, 'Ira')) o.push({ k: 'ira', n: 'Ira', res: /^Ira$/i, eco: 'bo', g: 'Azione bonus: +' + rageDmg(s) + ' ai danni con la Forza, vantaggio a prove e TS di Forza, resistenza a contundenti, perforanti e taglienti. Dura fino alla fine del tuo prossimo turno, prolungabile (fino a 10 minuti)' });
+  if (ha(s, 'Attacco irruento')) o.push({ k: 'irruento', n: 'Attacco irruento', g: 'Al primo attacco del turno: vantaggio agli attacchi con la Forza fino al tuo prossimo turno, ma chi ti attacca ha vantaggio' });
+  if (classLevel(s, 'Ladro') && ha(s, 'Attacco furtivo')) o.push({ k: 'furtivo', n: 'Attacco furtivo', g: '+' + furtivoDadi(s) + 'd6 al prossimo colpo con arma accurata o a distanza (con vantaggio, o con un alleato accanto al bersaglio). Una volta per turno: si spegne da solo dopo l\'attacco' });
+  if (classLevel(s, 'Stregone') && ha(s, 'Stregoneria innata')) o.push({ k: 'stregInn', n: 'Stregoneria innata', res: /^Stregoneria innata$/i, eco: 'bo', g: 'Azione bonus, 1 minuto: CD degli incantesimi +1 e vantaggio ai loro tiri per colpire' });
+  return o;
+}
+// ciò che il Master deve sapere della pedina: resistenze (Ira, specie, campo della scheda) e stati attivi
+export function datiPedina(s) {
+  const rx = resistenze(s).concat(String(s.dres || '').toLowerCase().split(/[,;]\s*|\s+e\s+/).map(x => x.trim()).filter(Boolean));
+  const st = {}; statiDisponibili(s).forEach(x => { if (attivo(s, x.k)) st[x.k] = true; });
+  return { rx: [...new Set(rx)].slice(0, 14), st };
+}
+export const unisci = (...v) => { const p = v.some(x => x > 0), m = v.some(x => x < 0); return p && m ? 0 : p ? 1 : m ? -1 : 0; };
+// i privilegi che l'app applica da sola, sempre (per la riga «Automatici» della scheda)
+export function autoPassivi(s) {
+  const o = [];
+  if (numAttacchi(s) > 1) o.push(numAttacchi(s) + ' attacchi con l\'azione Attacco');
+  if (critMin(s) < 20) o.push('critico con ' + critMin(s) + '–20');
+  if (velExtra(s)) o.push('velocità +' + velExtra(s).toLocaleString('it-IT') + ' m');
+  if (artiMarziali(s)) o.push('Arti marziali d' + artiMarziali(s) + ' (Destrezza)');
+  if (auraProt(s)) o.push('Aura di protezione +' + auraProt(s) + ' ai TS');
+  if (haPriv(s, /^(Stile di combattimento: )?Tiro$/i)) o.push('Tiro: +2 a distanza');
+  if (ha(s, 'Colpi radiosi')) o.push('Colpi radiosi +1d8');
+  if (ha(s, 'Resilienza draconica')) o.push('Resilienza draconica (PF e CA)');
+  if (initAdv(s) && !(s.ini || {}).adv) o.push('vantaggio all\'iniziativa');
+  if (ha(s, 'Atleta straordinario')) o.push('vantaggio ad Atletica');
+  return o;
+}
+// riassunto degli effetti attivi, per le etichette
+export function effettiAttivi(s) {
+  const o = [];
+  if (attivo(s, 'ira')) o.push('Ira: +' + rageDmg(s) + ' ai danni con la Forza, vantaggio a prove e TS di Forza, resistenza a contundenti, perforanti e taglienti');
+  if (attivo(s, 'irruento')) o.push('Attacco irruento: vantaggio agli attacchi con la Forza; chi ti attacca ha vantaggio');
+  if (attivo(s, 'stregInn')) o.push('Stregoneria innata: CD +1 e vantaggio agli attacchi con incantesimi');
+  if (attivo(s, 'furtivo')) o.push('Attacco furtivo: +' + furtivoDadi(s) + 'd6 sul prossimo colpo con arma accurata o a distanza');
+  return o;
+}
+export const initAdv = s => !!(s.ini || {}).adv || haPriv(s, /^(Istinto ferino|Atleta straordinario)$/i);
 export const VANT_TS = [[/^Percezione del pericolo$/i, ['des'], 'Percezione del pericolo (non se incapacitato)'], [/^Astuzia gnomesca$/i, ['int', 'sag', 'car'], 'Astuzia gnomesca']];
-export const saveAdv = (s, a) => { const v = VANT_TS.find(([re, ab]) => ab.includes(a) && haPriv(s, re)); return v ? v[2] : ''; };
+export const saveAdv = (s, a) => { if (a === 'for' && attivo(s, 'ira')) return 'Ira'; const v = VANT_TS.find(([re, ab]) => ab.includes(a) && haPriv(s, re)); return v ? v[2] : ''; };
 // percezione passiva: 10 + Percezione (+5 con vantaggio, −5 con svantaggio: nel campo «altri bonus»)
 export const passive = s => 10 + skillBonus(s, 'percezione') + num(s.passX);
 
@@ -87,7 +173,7 @@ export const AC_MODES = [['manual', 'Valore a mano'], ['none', 'Senza armatura (
 export function acValue(s) {
   const a = s.ac || {}, m = a.mode || 'manual', d = mod(s, 'des');
   if (m === 'manual') return num(a.manual) || 10;
-  let v = m === 'none' ? 10 + d : m === 'light' ? num(a.base) + d : m === 'medium' ? num(a.base) + Math.min(d, a.maxDex === undefined || a.maxDex === '' ? 2 : num(a.maxDex))
+  let v = m === 'none' ? 10 + d + (ha(s, 'Resilienza draconica') ? mod(s, 'car') : 0) : m === 'light' ? num(a.base) + d : m === 'medium' ? num(a.base) + Math.min(d, a.maxDex === undefined || a.maxDex === '' ? 2 : num(a.maxDex))
     : m === 'heavy' ? num(a.base) : m === 'barb' ? 10 + d + mod(s, 'cos')
       : a.shield ? 10 + d : 10 + d + mod(s, 'sag');   // il monaco con lo scudo perde la Difesa senza armatura
   if (a.shield) v += 2;
@@ -111,18 +197,29 @@ export function hpMax(s) {
       first = false;
     }
   }
+  if (ha(s, 'Resilienza draconica')) tot += classLevel(s, 'Stregone');   // +3 al 3° livello, poi +1 per livello da stregone
   return Math.max(1, tot || 1);
 }
 
 // attacchi: «acc» = Accurata (la migliore fra Forza e Destrezza)
 // caratteristica non indicata (attacco scritto a mano): Accurata → la migliore, a distanza (munizioni) → Des, altrimenti For
 export const atkAb = w => w.ab !== undefined && w.ab !== null ? w.ab : /accurata/i.test(w.note || '') ? 'acc' : /munizioni/i.test(w.note || '') ? 'des' : 'for';
-export const atkMod = (s, w) => { const a = atkAb(w); return a === 'acc' ? Math.max(mod(s, 'for'), mod(s, 'des')) : (a ? mod(s, a) : 0); };
-export const atkBonus = (s, w) => atkMod(s, w) + (w.prof !== false ? prof(s) : 0) + num(w.mag);
+// Arti marziali: con un'arma da monaco o senz'armi il monaco può usare la Destrezza
+const atkAbDi = (s, w) => (artiMarziali(s) && daMonaco(w) && atkAb(w) === 'for' ? 'acc' : atkAb(w));
+export const atkMod = (s, w) => { const a = atkAbDi(s, w); return a === 'acc' ? Math.max(mod(s, 'for'), mod(s, 'des')) : (a ? mod(s, a) : 0); };
+export const atkBonus = (s, w) => atkMod(s, w) + (w.prof !== false ? prof(s) : 0) + num(w.mag) + (munizioni(w) && haPriv(s, /^(Stile di combattimento: )?Tiro$/i) ? 2 : 0);   // stile Tiro: +2 a distanza
 // arma versatile: senza scudo si usano i danni a due mani
 export const twoHanded = (s, w) => !!(w.dmg2 && !(s.ac || {}).shield);
 export function dmgFormula(s, w, crit) {
   let d = String((twoHanded(s, w) ? w.dmg2 : w.dmg) || '').replace(/\s+/g, '').toLowerCase();
+  // Arti marziali: il dado del monaco se è più grande di quello dell'arma (colpo senz'armi: 1 → dado del monaco)
+  const am = artiMarziali(s);
+  if (am && daMonaco(w)) { const m = d.match(/^(\d*)d(\d+)/); if (!m || Number(m[2]) < am) d = m ? d.replace(/^(\d*)d(\d+)/, '1d' + am) : '1d' + am; }
+  // Ira: danni in più con gli attacchi di Forza; Attacco furtivo (stato attivo) con le armi accurate o a distanza;
+  // Colpi radiosi del paladino (11°) con le armi da mischia
+  if (attivo(s, 'ira') && classLevel(s, 'Barbaro') && diForza(s, w)) d = joinFormula(d, rageDmg(s));
+  if (attivo(s, 'furtivo') && classLevel(s, 'Ladro') && furtivoOk(w)) d += '+' + furtivoDadi(s) + 'd6';
+  if (ha(s, 'Colpi radiosi') && !munizioni(w)) d += '+1d8';
   if (crit) d = d.replace(/(\d*)d(\d+)/g, (m, n, f) => (2 * (Number(n) || 1)) + 'd' + f);   // critico: dadi raddoppiati
   let extra = (w.addMod !== false ? atkMod(s, w) : 0) + num(w.mag);
   return joinFormula(d, extra);
@@ -138,7 +235,7 @@ export function spellAb(s) {
   return '';
 }
 export const spellAbAuto = s => !(s.spell || {}).ab && !!spellAb(s);   // presa dalla classe, non scritta
-export const spellDC = s => 8 + mod(s, spellAb(s)) + prof(s) + num((s.spell || {}).x);
+export const spellDC = s => 8 + mod(s, spellAb(s)) + prof(s) + num((s.spell || {}).x) + (attivo(s, 'stregInn') ? 1 : 0);
 export const spellAtk = s => mod(s, spellAb(s)) + prof(s) + num((s.spell || {}).x);
 // slot (tabella dell'incantatore multiclasse; mezzi incantatori arrotondati per eccesso)
 const SLOTS = [[], [2], [3], [4, 2], [4, 3], [4, 3, 2], [4, 3, 3], [4, 3, 3, 1], [4, 3, 3, 2], [4, 3, 3, 3, 1], [4, 3, 3, 3, 2],

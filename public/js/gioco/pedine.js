@@ -132,6 +132,9 @@ function pubForm(t) {
   if (typeof t.fy === 'number' && isFinite(t.fy)) o.fy = Math.round(t.fy * 100) / 100;   // dove guarda la creatura 3D (visuale di chi la impersona)                            // creatura 3D animata al posto della sagoma (creature3d.js)
   if (t.luce && (t.luce.b > 0 || t.luce.d > 0)) o.luce = { b: t.luce.b, d: t.luce.d };   // luce che porta con sé (luci.js, la sceglie il Master)
   if (t.scuro > 0) o.scuro = t.scuro;                          // scurovisione in metri (luci.js, la sceglie il Master)
+  // resistenze ai danni e stati attivi (Ira, Attacco irruento…) che la scheda del personaggio scrive per il Master
+  if (Array.isArray(t.rx)) o.rx = t.rx.filter(x => typeof x === 'string').slice(0, 14).map(x => x.slice(0, 20));
+  if (t.st && typeof t.st === 'object') o.st = Object.fromEntries(Object.entries(t.st).filter(([k, v]) => /^\w{1,12}$/.test(k) && v === true).slice(0, 8));
   if (isPlayer(t.owner) && t.maxHp > 0) {
     if (t.hpHide) o.hpHide = true; else { o.hp = t.hp ?? 0; o.maxHp = t.maxHp; }
   }
@@ -162,7 +165,7 @@ export const tokRefs = id => ['tokens', 'tokenPriv', 'gmTokens'].map(c => ref(c,
 // salva la pedina dove deve stare: nascosta (solo Master) oppure visibile (dati pubblici + riservati)
 // rec: etichetta per l'annulla (niente = non si registra: migrazioni e nebbia automatica)
 // campi che il proprietario può cambiare (come nelle regole del database)
-const OWN_PUB = ['hp', 'maxHp', 'hpHide', 'bars', 'conds', 'down', 'ds', 'name', 'color', 'img', 'imgPath', 'size', 'm3', 'ar', 'ara'];
+const OWN_PUB = ['hp', 'maxHp', 'hpHide', 'bars', 'conds', 'down', 'ds', 'name', 'color', 'img', 'imgPath', 'size', 'm3', 'ar', 'ara', 'rx', 'st'];
 const OWN_PRIV = ['hp', 'maxHp', 'hpHide', 'bars'];
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 function patch(cur, next, keys) {

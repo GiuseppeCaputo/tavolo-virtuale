@@ -67,3 +67,49 @@ test('vantaggi dai privilegi: Percezione del pericolo (TS Des), Istinto ferino (
   const g = pg({ featList: [{ n: 'Astuzia gnomesca' }] });
   assert.ok(R.saveAdv(g, 'int') && R.saveAdv(g, 'car') && !R.saveAdv(g, 'des') && !R.initAdv(g));
 });
+
+const F = (...n) => n.map(x => ({ n: x }));
+test('Ira: danni in più con la Forza, vantaggio a prove e TS di Forza, resistenze; non con le armi a distanza', () => {
+  const s = pg({ classes: [{ n: 'Barbaro', lv: 7 }], ab: { for: 17, des: 13 }, featList: F('Ira', 'Attacco irruento', 'Attacco extra', 'Movimento veloce', 'Istinto ferino'), ac: { mode: 'barb' } });
+  const ascia = { n: 'Ascia bipenne', dmg: '1d12', note: 'Pesante, due mani', type: 'Taglienti' }, arco = { n: 'Arco lungo', dmg: '1d8', note: 'Munizioni (gittata 45/180; freccia), pesante, due mani' };
+  assert.equal(R.dmgFormula(s, ascia), '1d12+3');
+  assert.equal(R.saveAdv(s, 'for'), '');
+  s.attivi = { ira: true };
+  assert.equal(R.dmgFormula(s, ascia), '1d12+2+3', 'Ira +2 dal 1° all\'8°');
+  assert.equal(R.dmgFormula(s, arco), '1d8+1', 'a distanza niente Ira');
+  assert.equal(R.saveAdv(s, 'for'), 'Ira'); assert.ok(R.checkAdv(s, 'for')); assert.ok(R.checkAdv(s, 'for', 'atletica')); assert.ok(!R.checkAdv(s, 'des'));
+  assert.deepEqual(R.resistenze(s), ['contundenti', 'perforanti', 'taglienti']);
+  assert.deepEqual(R.datiPedina(s), { rx: ['contundenti', 'perforanti', 'taglienti'], st: { ira: true } });
+  s.classes[0].lv = 9; assert.equal(R.rageDmg(s), 3); s.classes[0].lv = 16; assert.equal(R.rageDmg(s), 4);
+  // Attacco irruento: vantaggio solo con la Forza
+  s.attivi = { irruento: true }; assert.equal(R.atkAdvAuto(s, ascia), 1); assert.equal(R.atkAdvAuto(s, arco), 0);
+  assert.equal(R.numAttacchi(s), 2); assert.equal(R.velExtra(s), 3); assert.ok(R.initAdv(s));
+  s.ac.mode = 'heavy'; assert.equal(R.velExtra(s), 0, 'Movimento veloce: non con l\'armatura pesante');
+});
+
+test('guerriero Campione, ladro, monaco, paladino, stregone: automazioni dei privilegi', () => {
+  const g = pg({ classes: [{ n: 'Guerriero', sub: 'Campione', lv: 11 }], featList: F('Attacco extra', 'Due attacchi extra', 'Critico migliorato', 'Atleta straordinario', 'Stile di combattimento: Tiro') , ab: { des: 16 } });
+  assert.equal(R.numAttacchi(g), 3); assert.equal(R.critMin(g), 19); assert.ok(R.initAdv(g)); assert.ok(R.checkAdv(g, 'for', 'atletica'));
+  const arco = { n: 'Arco lungo', dmg: '1d8', note: 'Munizioni (gittata 45/180; freccia)' };
+  assert.equal(R.atkBonus(g, arco), 3 + 4 + 2, 'stile Tiro +2');
+  g.featList.push({ n: 'Critico superiore' }, { n: 'Tre attacchi extra' }); assert.equal(R.critMin(g), 18); assert.equal(R.numAttacchi(g), 4);
+  // ladro 5: Attacco furtivo 3d6 col pugnale (accurata), non con l'ascia
+  const l = pg({ classes: [{ n: 'Ladro', lv: 5 }], featList: F('Attacco furtivo'), ab: { des: 16 }, attivi: { furtivo: true } });
+  assert.equal(R.dmgFormula(l, { n: 'Pugnale', dmg: '1d4', note: 'Accurata, leggera, lancio' }), '1d4+3d6+3');
+  assert.equal(R.dmgFormula(l, { n: 'Ascia', dmg: '1d6', note: 'Leggera' }), '1d6', 'For 10: +0');
+  // monaco 5 senza armatura: d8 col colpo senz'armi e la lancia (semplice), con la Destrezza; velocità +3 m
+  const m = pg({ classes: [{ n: 'Monaco', lv: 5 }], featList: F('Arti marziali', 'Movimento senza armatura'), ab: { for: 10, des: 16 }, ac: { mode: 'monk' } });
+  assert.equal(R.dmgFormula(m, { n: 'Colpo senz\'armi', dmg: '1', note: '' }), '1d8+3');
+  assert.equal(R.dmgFormula(m, { n: 'Lancia', dmg: '1d6', note: 'Semplice, versatile', ab: 'for' }), '1d8+3');
+  assert.equal(R.atkBonus(m, { n: 'Lancia', dmg: '1d6', note: 'Semplice' }), 3 + 3);
+  assert.equal(R.velExtra(m), 3); m.classes[0].lv = 10; assert.equal(R.velExtra(m), 6);
+  // paladino 11: Aura di protezione (+Car ai TS, minimo 1) e Colpi radiosi
+  const p = pg({ classes: [{ n: 'Paladino', lv: 11 }], featList: F('Aura di protezione', 'Colpi radiosi'), ab: { car: 16, for: 16 }, sv: { sag: true, car: true } });
+  assert.equal(R.saveBonus(p, 'des'), 0 + 3); assert.equal(R.saveBonus(p, 'car'), 3 + 4 + 3);
+  assert.equal(R.dmgFormula(p, { n: 'Spada lunga', dmg: '1d8', note: 'Versatile' }), '1d8+1d8+3');
+  // stregone draconico 3: PF +3, CA 10 + Des + Car; Stregoneria innata: CD +1
+  const st = pg({ classes: [{ n: 'Stregone', lv: 3 }], featList: F('Resilienza draconica', 'Stregoneria innata'), ab: { des: 14, car: 16, cos: 14 }, ac: { mode: 'none' } });
+  assert.equal(R.hpMax(st), 6 + 2 + 2 * (4 + 2) + 3); assert.equal(R.acValue(st), 10 + 2 + 3);
+  const cd = R.spellDC(st); st.attivi = { stregInn: true }; assert.equal(R.spellDC(st), cd + 1);
+  assert.deepEqual(R.statiDisponibili(st).map(x => x.k), ['stregInn']);
+});

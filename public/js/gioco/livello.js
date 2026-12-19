@@ -153,6 +153,9 @@ function applica(s) {
     cl.pf[b.a - 1] = G.pfMode === 'tiro' ? G.pfVal : 0;
     for (let i = 0; i < cl.pf.length; i++) if (cl.pf[i] === undefined || cl.pf[i] === null) cl.pf[i] = 0;
     nuoviP.filter(p => !/^Sottoclasse/.test(p.n) && !/^Aumento dei punteggi/.test(p.n) && !/^Dono epico$/.test(p.n)).forEach(p => s.featList.push({ n: p.n, src: (p.sub ? subN + ' ' : '') + lab, d: p.d }));
+    // 20° livello: Campione primordiale (barbaro, Forza e Costituzione) e Corpo e mente (monaco, Destrezza e Saggezza) +4, fino a 25
+    const piu4 = { 'Campione primordiale': ['for', 'cos'], 'Corpo e mente': ['des', 'sag'] };
+    nuoviP.forEach(p => (piu4[p.n] || []).forEach(a => { s.ab[a] = Math.min(25, Math.max(num(s.ab[a]), Math.min(25, num(s.ab[a]) + 4))); }));
   }
   if (sO) {
     cl.sub = G.sub || G.subMano.trim();

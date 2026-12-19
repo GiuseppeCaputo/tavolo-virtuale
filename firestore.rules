@@ -139,11 +139,14 @@ service cloud.firestore {
         allow update: if signedIn() && (
           (isGm(tid) && okTokName(request.resource.data.name)) ||
           (resource.data.owner == me()
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hp', 'maxHp', 'hpHide', 'bars', 'conds', 'down', 'ds', 'name', 'color', 'img', 'imgPath', 'size', 'm3', 'fy', 'ar', 'ara', 'm3u', 'm3h'])
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hp', 'maxHp', 'hpHide', 'bars', 'conds', 'down', 'ds', 'name', 'color', 'img', 'imgPath', 'size', 'm3', 'fy', 'ar', 'ara', 'm3u', 'm3h', 'rx', 'st'])
             && okLook(request.resource.data)
             && (!('ds' in request.resource.data) || (request.resource.data.ds is map && request.resource.data.ds.keys().hasOnly(['s', 'f'])))
             && (!('bars' in request.resource.data) || (request.resource.data.bars is list && request.resource.data.bars.size() <= 6))
-            && (!('conds' in request.resource.data) || (request.resource.data.conds is map && request.resource.data.conds.size() <= 15))));
+            && (!('conds' in request.resource.data) || (request.resource.data.conds is map && request.resource.data.conds.size() <= 15))
+            // resistenze ai danni (rx) e stati attivi (st: ira, irruento…) dalla scheda, per il Master che applica i danni
+            && (!('rx' in request.resource.data) || (request.resource.data.rx is list && request.resource.data.rx.size() <= 14))
+            && (!('st' in request.resource.data) || (request.resource.data.st is map && request.resource.data.st.size() <= 8))));
       }
       match /tokenPriv/{k} {
         allow read: if signedIn() && (isGm(tid) || resource.data.owner == me());

@@ -182,6 +182,9 @@ async function save(now) {
 // PF massimi calcolati → pedina
 function syncTok(s, id) {
   const t = S.tokens.find(x => x.id === id); if (!t || !hooks.changeTok) return;
+  // resistenze e stati attivi (Ira…) per il Master che applica i danni
+  const d = R.datiPedina(s);
+  if (JSON.stringify(t.rx || []) !== JSON.stringify(d.rx) || JSON.stringify(t.st || {}) !== JSON.stringify(d.st)) hooks.changeTok(id, d);
   const mx = R.hpMax(s);
   if (t.maxHp === mx) return;
   const full = !t.maxHp || (t.hp ?? 0) >= t.maxHp;               // era al massimo: resta al massimo
@@ -411,10 +414,10 @@ function vitals(t) {
       (showDs ? '<div class="shDeath"><span class="lbl">Tiri contro la morte</span>' + dsPips(t) + '</div>' : '') + '</div>' +
     '<div class="shStat"><span class="lbl">Classe Armatura</span><span class="big">' + c('ac') + '</span><small>' + esc(s.ac.mode === 'manual' ? '' : armorWorn(s) ? s.ac.arm : acNote.replace(/ \(.*\)/, '')) + (s.ac.shield && s.ac.mode !== 'monk' ? ' · scudo' : '') +
       (strengthShort(s) ? '<br><span class="warn">Forza ' + s.ac.forReq + ' richiesta: velocità −3 m</span>' : '') + '</small></div>' +
-    '<div class="shStat">' + (E() ? '<span class="lbl">Iniziativa</span><span class="big">' + c('ini') + '</span>' : '<button class="shStatRoll" data-roll="ini"><span class="lbl">Iniziativa</span><span class="big">' + comp('ini') + '</span></button>') + '<small>' + (R.initAdv(s) ? 'con vantaggio' + (!(s.ini || {}).adv ? ' (Istinto ferino)' : '') : '') + '</small></div>' +
-    '<div class="shStat"><span class="lbl">Velocità</span><span class="big">' + esc(s.speed || '—') + '</span><small>' + (x ? '−' + (x * R.EXH_SPEED).toLocaleString('it-IT') + ' m per Indebolimento' : esc(s.size || '')) + '</small></div>' +
+    '<div class="shStat">' + (E() ? '<span class="lbl">Iniziativa</span><span class="big">' + c('ini') + '</span>' : '<button class="shStatRoll" data-roll="ini"><span class="lbl">Iniziativa</span><span class="big">' + comp('ini') + '</span></button>') + '<small>' + (R.initAdv(s) ? 'con vantaggio' + (!(s.ini || {}).adv ? ' (' + (R.ha(s, 'Istinto ferino') ? 'Istinto ferino' : 'Atleta straordinario') + ')' : '') : '') + '</small></div>' +
+    '<div class="shStat"><span class="lbl">Velocità</span><span class="big">' + esc(s.speed || '—') + (R.velExtra(s) ? ' <span class="shPlus">+' + R.velExtra(s).toLocaleString('it-IT') + ' m</span>' : '') + '</span><small>' + (x ? '−' + (x * R.EXH_SPEED).toLocaleString('it-IT') + ' m per Indebolimento' : R.velExtra(s) ? 'dai privilegi di classe' : esc(s.size || '')) + '</small></div>' +
     '<div class="shStat"><span class="lbl">Competenza</span><span class="big">' + c('pb') + '</span><small>' + c('cd') + '</small></div>' +
-    '<div class="shStat"><span class="lbl">Percezione passiva</span><span class="big">' + c('pp') + '</span><small></small></div></section>' + (E() ? '' : defensesHTML()) +
+    '<div class="shStat"><span class="lbl">Percezione passiva</span><span class="big">' + c('pp') + '</span><small></small></div></section>' + (E() ? '' : statiHTML() + defensesHTML()) +
     (x ? '<div class="shWarn">' + ic('esausto') + ' Indebolimento ' + x + ': −' + (2 * x) + ' a tutti i tiri di d20 della scheda (già sottratto).</div>' : '');
 }
 // PF temporanei (nella scheda): «+ temp» quando sono zero, «+8» quando ci sono; un clic apre il campo per cambiarli
@@ -425,6 +428,14 @@ function thpHTML() {
     : '<button class="shThp" id="shThp" title="Aggiungi PF temporanei">+ temp</button>';
 }
 // resistenze, immunità e vulnerabilità ai danni: solo promemoria, in Gioca solo se scritte
+// stati attivabili (Ira, Attacco irruento, Attacco furtivo, Stregoneria innata) e cosa fanno quando sono accesi
+function statiHTML() {
+  const s = W.s, st = R.statiDisponibili(s); if (!st.length) return '';
+  const auto = R.autoPassivi(s);
+  return '<div class="shStati">' + st.map(x => '<button class="shStato' + (R.attivo(s, x.k) ? ' on' : '') + '" data-stato="' + x.k + '" title="' + esc(x.g) + '">' + (R.attivo(s, x.k) ? '● ' : '○ ') + esc(x.n) + '</button>').join('') +
+    (R.effettiAttivi(s).length ? '<div class="shStatiE">' + R.effettiAttivi(s).map(esc).join('<br>') + '</div>' : '') +
+    (auto.length ? '<div class="shStatiA small muted">Automatici: ' + auto.map(esc).join(' · ') + '</div>' : '') + '</div>';
+}
 function defensesHTML() {
   const s = W.s, d = [['dres', 'Res.'], ['dimm', 'Imm.'], ['dvul', 'Vuln.']].filter(([k]) => String(s[k] || '').trim());
   return d.length ? '<div class="shDef">' + d.map(([k, l]) => '<span class="shDefT ' + k + '"><b>' + l + '</b> ' + esc(s[k]) + '</span>').join('') + '</div>' : '';
@@ -670,6 +681,17 @@ win.addEventListener('click', async e => {
     if (p.join('.') === 'res' && arr[i] && arr[i].auto && !s.resOff.includes(arr[i].auto)) s.resOff.push(arr[i].auto);   // tolta a mano: non torna da sola
     arr.splice(i, 1); touch(); return render();
   }
+  if (b.dataset.stato) {
+    const k = b.dataset.stato, st = R.statiDisponibili(s).find(x => x.k === k); if (!st) return;
+    const on_ = !R.attivo(s, k);
+    if (on_ && st.res) {
+      const r = s.res.find(z => st.res.test(String(z.n || '')));
+      if (r && R.resMax(s, r) > 0 && R.resLeft(s, r) <= 0) return toast(st.n + ': nessun utilizzo rimasto (si recupera col riposo)', true);
+      if (r) r.u = num(r.u) + 1;
+    }
+    s.attivi = Object.assign({}, s.attivi || {}); if (on_) s.attivi[k] = true; else delete s.attivi[k];
+    touch(); render(); return toast(st.n + (on_ ? ': attiva' : ': finita'));
+  }
   if (b.dataset.nuovo !== undefined) { const it = s.inv.items[b.dataset.nuovo]; if (it) { delete it.nuovo; touch(); render(); } return; }
   if (b.dataset.info !== undefined) { W.invInfo[b.dataset.info] = !W.invInfo[b.dataset.info]; return render(); }
   if (b.dataset.invimg !== undefined && isGm()) {
@@ -719,17 +741,18 @@ async function doRoll(key, btn) {
   let adv = W.adv, f, label;
   const lab = l => { const gm = isGm() && t && t.owner !== S.user.uid; return ((gm ? (s.nome || t.name || '').split(' ')[0] + ': ' : '') + l).slice(0, 40); };
   switch (k) {
-    case 'ab': f = R.d20(R.mod(s, a), adv, x); label = 'Prova di ' + R.ABIL_NAME[a]; break;
+    case 'ab': if (R.checkAdv(s, a)) adv = adv < 0 ? 0 : 1; f = R.d20(R.mod(s, a), adv, x); label = 'Prova di ' + R.ABIL_NAME[a]; break;
     case 'sv': if (R.saveAdv(s, a)) adv = Math.min(1, adv + 1); f = R.d20(R.saveBonus(s, a), adv, x); label = 'TS ' + R.ABIL_NAME[a]; break;
     case 'sk': {
-      const arm = a === 'furtivita' && stealthDis(s); if (arm) adv = adv > 0 ? 0 : -1;   // armatura: svantaggio (con vantaggio si annullano)
+      const arm = a === 'furtivita' && stealthDis(s), pro = R.checkAdv(s, (R.SKILLS.find(z => z[0] === a) || [])[2], a);
+      adv = R.unisci(adv, arm ? -1 : 0, pro ? 1 : 0);   // armatura: svantaggio; Ira (Forza), Atleta straordinario: vantaggio; si annullano
       f = R.d20(R.skillBonus(s, a), adv, x); label = (R.SKILLS.find(z => z[0] === a) || [])[1] + (arm ? ' (armatura)' : ''); break;
     }
     case 'ini': if (R.initAdv(s)) adv = Math.min(1, adv + 1); f = R.d20(R.initBonus(s), adv, x); label = 'Iniziativa'; break;
-    case 'atk': f = R.d20(R.atkBonus(s, s.atk[a]), adv, x); label = (s.atk[a].n || 'Attacco') + ': colpire'; break;
+    case 'atk': adv = R.unisci(adv, R.atkAdvAuto(s, s.atk[a])); f = R.d20(R.atkBonus(s, s.atk[a]), adv, x); label = (s.atk[a].n || 'Attacco') + ': colpire'; break;
     case 'dmg': f = R.dmgFormula(s, s.atk[a]); label = (s.atk[a].n || 'Attacco') + ': danni'; break;
     case 'crit': f = R.dmgFormula(s, s.atk[a], true); label = (s.atk[a].n || 'Attacco') + ': critico'; break;
-    case 'satk': f = R.d20(R.spellAtk(s), adv, x); label = 'Attacco con incantesimo'; break;
+    case 'satk': adv = R.unisci(adv, R.attivo(s, 'stregInn') ? 1 : 0); f = R.d20(R.spellAtk(s), adv, x); label = 'Attacco con incantesimo'; break;
     case 'spell': case 'scrit': { const sp = s.spell.list[a], lv = Number(key.split(':')[2]) || num(sp.lv);
       f = spellFormula(sp, lv, k === 'scrit'); label = (sp.n || 'Incantesimo') + (k === 'scrit' ? ': critico' : sp.heal ? ': cura' : ': danni') + (lv > num(sp.lv) ? ' (' + lv + '°)' : ''); break; }
     case 'conc': if (s.concAdv) adv = Math.min(1, adv + 1); f = R.d20(R.saveBonus(s, 'cos'), adv, x); label = 'TS concentrazione'; break;
@@ -759,6 +782,7 @@ function rest(long) {
 }
 // riposo sulla scheda s (anche dalla plancia): cambia la scheda e restituisce cosa cambiare sulla pedina t (o null)
 export function restSheet(s, t, long) {
+  s.attivi = {};                                   // dopo un riposo Ira, Attacco irruento e gli altri stati sono finiti
   s.res.forEach(r => {
     const how = R.resRest(s, r);
     if (long ? how !== '' : how === 'short') r.u = 0;

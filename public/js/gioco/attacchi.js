@@ -114,8 +114,13 @@ hooks.mira = id => {
       // il giocatore sceglie un altro bersaglio; il Master può forzare con un secondo clic sullo stesso
       if (!isGm()) { toast(p.perche + ': scegli un altro bersaglio', true); return true; }
       if (A.mira.forza !== id) { A.mira.forza = id; toast(p.perche + ' · clicca di nuovo per attaccare lo stesso', true); return true; }
+    } else if (bt.st && bt.st.irruento && !(p.adv < 0)) {
+      // Attacco irruento del bersaglio: chi lo attacca ha vantaggio (con uno svantaggio si annullano)
+      const prima = A.mira.info.adv || 0;
+      A.mira.info = Object.assign({}, A.mira.info, { adv: prima < 0 ? 0 : 1 });
+      if (prima <= 0) toast((prima < 0 ? 'Vantaggio (annulla lo svantaggio)' : 'Vantaggio') + ': ' + nome(id) + ' ha usato Attacco irruento');
     } else if (p.adv < 0) {
-      const prima = A.mira.info.adv || 0, adv = prima > 0 ? 0 : -1;   // vantaggio e svantaggio si annullano
+      const prima = A.mira.info.adv || 0, adv = prima > 0 || (bt.st && bt.st.irruento) ? 0 : -1;   // vantaggio (anche da Attacco irruento del bersaglio) e svantaggio si annullano
       A.mira.info = Object.assign({}, A.mira.info, { adv });
       toast('Svantaggio' + (prima > 0 ? ' (annulla il vantaggio)' : '') + ': ' + p.perche);
     }
@@ -222,8 +227,13 @@ document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.cl
 
 // resistenze, immunità e vulnerabilità del bersaglio (scheda del bestiario) per quel tipo di danno
 export function difese(t, tipo) {
-  const m = t && t.mon ? findMon(t.mon) : null; if (!m) return { righe: [], sug: '' };
   const r = String(tipo || '').toLowerCase().slice(0, 6), has = v => !!r && String(v || '').toLowerCase().includes(r);
+  // personaggio: le resistenze le scrive la sua scheda sulla pedina (Ira, specie, campo Resistenze)
+  if (t && Array.isArray(t.rx) && !t.mon) {
+    const v = t.rx.join(', '), si = has(v), ira = t.st && t.st.ira && /^(conton|perfor|taglie)/.test(r);
+    return { righe: v ? [['Resistente', v + (ira ? ' (Ira)' : ''), si]] : [], sug: si ? 'mezzo' : 'uno' };
+  }
+  const m = t && t.mon ? findMon(t.mon) : null; if (!m) return { righe: [], sug: '' };
   const righe = [['Immune', m.imm], ['Resistente', m.res], ['Vulnerabile', m.vul]].filter(([, v]) => v).map(([n, v]) => [n, v, has(v)]);
   const sug = has(m.imm) ? 'zero' : has(m.res) ? 'mezzo' : has(m.vul) ? 'doppio' : 'uno';
   return { righe, sug };

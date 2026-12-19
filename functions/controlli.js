@@ -110,7 +110,7 @@ export async function muovi(db, uid, data) {
   return { x, y };
 }
 
-/* Attacco: {tid, da, a, bon, adv, arma, kind, tipo, dmg} → il tiro per colpire lo fa il server e l'attacco resta
+/* Attacco: {tid, da, a, bon, adv, arma, kind, tipo, dmg, cr} → il tiro per colpire lo fa il server e l'attacco resta
    «in attesa» (raccolta attacchi) finché il Master non dice se ha colpito: poi i danni li tira e li toglie lui.
    da = pedina che attacca, a = bersaglio. Il giocatore attacca solo con una sua pedina, durante il suo turno di
    combattimento, e solo bersagli che vede (non nascosti) nella scena in onda. Il Master con qualsiasi pedina, sempre;
@@ -154,6 +154,10 @@ export async function attacca(db, uid, data, rnd) {
   const formula = (adv ? (adv > 0 ? '2d20kh1' : '2d20kl1') : '1d20') + (bon ? (bon > 0 ? '+' : '') + bon : '');
   const r = rollFormula(formula, rnd), ts = Date.now();
   const d20 = r.parts[0].dice.filter(x => x.k)[0].r;
+  // Critico migliorato (19–20) e superiore (18–20) del Campione: cr = il risultato minimo del d20 per il critico
+  const cr = d.cr === undefined ? 20 : d.cr;
+  if (![18, 19, 20].includes(cr)) throw new Errore('invalid-argument', 'Critico non valido');
+  if (d20 >= cr && d20 < 20) r.crit = 'max';
   const name = String(me.name || '?').slice(0, 40);
   const tiro = { by: uid, name, formula, label: (arma + ': colpire').slice(0, 40), total: r.total, parts: r.parts, crit: r.crit, ts };
   if (gm) tiro.secret = true;

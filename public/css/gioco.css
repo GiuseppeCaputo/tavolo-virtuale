@@ -1485,3 +1485,10 @@ body.miraArea #viewport,body.miraArea #c3d{cursor:crosshair}
 #shWin .shRow:has(.xIn) [data-c]{min-width:0;text-align:right}
 #shWin .shAbilTop .abIn{flex:none;width:52px;min-width:52px}
 #shWin .shAbilN{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* stati attivi della scheda (Ira, Attacco irruento…) */
+#shWin .shStati{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}
+#shWin .shStato{border:1px solid #6b5a43;background:#2a221a;color:#e9dcc0;border-radius:14px;padding:3px 10px;font-size:.85rem;cursor:pointer}
+#shWin .shStato.on{background:#7a2416;border-color:#ff7a4a;color:#fff}
+#shWin .shStatiE{flex-basis:100%;font-size:.8rem;color:#ffb08a}
+#shWin .shStatiA{flex-basis:100%}
+#shWin .shPlus{font-size:.6em;color:#9fd39a}

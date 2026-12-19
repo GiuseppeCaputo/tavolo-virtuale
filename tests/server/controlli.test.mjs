@@ -143,6 +143,13 @@ test('attacchi: tiro del server, in attesa del Master, solo nel proprio turno', 
   assert.equal(D['tables/T/attacchi/' + r.id].dmg, '1d8+3');
   // vantaggio: due d20, tiene il più alto
   assert.equal((await att({ adv: 1 })).tot, 25); decidi();
+  // Critico migliorato: con cr 19 anche un 19 è critico; con 20 no; valori strani rifiutati
+  const r19 = n => n === 20 ? 19 : n;
+  const c19 = await attacca(db, 'p1', { tid: 'T', da: 'marco', a: 'orco', bon: 5, cr: 19 }, r19); decidi();
+  assert.equal(c19.d20, 19); assert.equal(c19.crit, 'max');
+  const n19 = await attacca(db, 'p1', { tid: 'T', da: 'marco', a: 'orco', bon: 5 }, r19); decidi();
+  assert.equal(n19.crit, '');
+  await errore(() => att({ cr: 2 }), 'invalid-argument');
   // non è il suo turno
   D['tables/T/scenes/S1/combat/main'].turn = 'e2';
   await errore(() => att(), 'failed-precondition');

@@ -27,7 +27,7 @@ export function controlli(s) {
   // caratteristiche
   const ab = AB.map(a => num(s.ab[a]));
   if (ab.every(v => v === 10)) add('err', 'Le caratteristiche sono tutte 10: sembrano non compilate', { k: 'ab.for' });
-  AB.forEach(a => { const v = num(s.ab[a]); if (v < 1 || v > 30) add('err', R.ABIL_NAME[a] + ' ' + v + ': deve stare tra 1 e 30', { k: 'ab.' + a }); else if (v > 20) add('avv', R.ABIL_NAME[a] + ' ' + v + ': oltre 20 solo con un Dono epico o un oggetto magico', { k: 'ab.' + a }); });
+  AB.forEach(a => { const v = num(s.ab[a]); if (v < 1 || v > 30) add('err', R.ABIL_NAME[a] + ' ' + v + ': deve stare tra 1 e 30', { k: 'ab.' + a }); else if (v > 20 && !(v <= 25 && ((['for', 'cos'].includes(a) && R.ha(s, 'Campione primordiale')) || (['des', 'sag'].includes(a) && R.ha(s, 'Corpo e mente'))))) add('avv', R.ABIL_NAME[a] + ' ' + v + ': oltre 20 solo con un Dono epico o un oggetto magico', { k: 'ab.' + a }); });
   const tot = ab.reduce((t, v) => t + v, 0);
   if (R.level(s) <= 3 && tot > 84) add('avv', 'Totale delle caratteristiche ' + tot + ': alto per un personaggio di livello ' + R.level(s) + ' (la serie standard col background fa 75)', { k: 'ab.for' });
   // tiri salvezza della prima classe

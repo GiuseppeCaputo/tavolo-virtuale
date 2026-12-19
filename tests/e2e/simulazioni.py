@@ -119,6 +119,7 @@ for cl,r in risultati.items():
     for e in r['log']:
         lv=e['lv']; cos=(e['ab']['cos']-10)//2; pre=cl+' '+str(lv)+': '
         att=hd+cos+(lv-1)*(hd//2+1+cos)
+        if cl=='Stregone' and lv>=3: att+=lv      # Resilienza draconica (Stregoneria draconica): +3 al 3°, poi +1 per livello
         if e['pf']!=att: problemi.append(pre+'PF %d invece di %d'%(e['pf'],att))
         if e['prof']!=2+(lv-1)//4: problemi.append(pre+'competenza')
         # privilegi della classe e della sottoclasse fino a questo livello
