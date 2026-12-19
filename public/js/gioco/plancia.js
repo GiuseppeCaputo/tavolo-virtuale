@@ -325,7 +325,7 @@ function rollKey(key) {
     if (t && hooks.attacca && hooks.attacca(t.id, Object.assign({ arma: String(w.n).slice(0, 40), bon: R.atkBonus(s, w) - 2 * x, adv, dmg: R.dmgFormula(s, w), tipo: w.type || '' }, raggio(w, false)), false, () => usaEco('bo'))) return;
     return roll(R.d20(R.atkBonus(s, w), adv, x), w.n + ' (2ª mano): colpire');
   }
-  if (k === 'sv') return roll(R.d20(R.saveBonus(s, a), adv, x), 'TS ' + R.ABIL_NAME[a]);
+  if (k === 'sv') return roll(R.d20(R.saveBonus(s, a), piu(R.saveAdv(s, a) ? 1 : 0), x), 'TS ' + R.ABIL_NAME[a] + (R.saveAdv(s, a) ? ' (vantaggio)' : ''));
   if (k === 'sk') { const arm = a === 'furtivita' && stealthDis(s); return roll(R.d20(R.skillBonus(s, a), piu(arm ? -1 : 0), x), (R.SKILLS.find(z => z[0] === a) || [])[1] + (arm ? ' (armatura)' : '')); }
   if (k === 'ini') return roll(R.d20(R.initBonus(s), piu(R.initAdv(s) ? 1 : 0), x), 'Iniziativa', t ? { ini: t.id } : undefined);
   if (k === 'sdmg') { const sp = s.spell.list[a], lv = Number(key.split(':')[2]) || num(sp.lv); return roll(spellFormula(sp, lv, false, s), (sp.n || 'Incantesimo') + (sp.heal ? ': cura' : ': danni')); }
@@ -347,7 +347,7 @@ function favInfo(key) {
   if (k === 'spell') { const sp = s.spell.list[a]; return sp && { n: sp.n || 'Incantesimo', ic: 'magia', sub: num(sp.lv) ? num(sp.lv) + '°' : 'trucch.', menu: true }; }
   if (k === 'item') { const it = s.inv.items[a]; return it && { n: it.n || 'Oggetto', ic: itemIcon(it.n)[0], pic: itemPic(it, 22), sub: '×' + num(it.q), rc: rarCls(it) }; }
   if (k === 'sk') { const sk = R.SKILLS.find(z => z[0] === a); return sk && { n: sk[1], ic: 'dadi', sub: R.fmt(R.skillBonus(s, a)) }; }
-  if (k === 'sv') return R.ABIL_NAME[a] && { n: 'TS ' + R.ABIL.find(z => z[0] === a)[2], ic: 'scudo', sub: R.fmt(R.saveBonus(s, a)) };
+  if (k === 'sv') return R.ABIL_NAME[a] && { n: 'TS ' + R.ABIL.find(z => z[0] === a)[2], ic: 'scudo', sub: R.fmt(R.saveBonus(s, a)) + (R.saveAdv(s, a) ? ' · vant.' : '') };
   if (k === 'ini') return { n: 'Iniziativa', ic: 'combattimento', sub: R.fmt(R.initBonus(s)) };
   return null;
 }

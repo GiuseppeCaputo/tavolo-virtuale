@@ -60,3 +60,10 @@ test('abilità, maestria, factotum, iniziativa con Allerta', () => {
   const b = pg({ classes: [{ n: 'Bardo', lv: 2 }], ab: { car: 16 }, jack: true });
   assert.equal(R.skillBonus(b, 'persuasione'), 3 + 1, 'Factotum: metà competenza per difetto');
 });
+
+test('vantaggi dai privilegi: Percezione del pericolo (TS Des), Istinto ferino (iniziativa), Astuzia gnomesca', () => {
+  const s = pg({ classes: [{ n: 'Barbaro', lv: 7 }], featList: [{ n: 'Percezione del pericolo' }, { n: 'Istinto ferino' }] });
+  assert.ok(R.saveAdv(s, 'des') && !R.saveAdv(s, 'for') && R.initAdv(s));
+  const g = pg({ featList: [{ n: 'Astuzia gnomesca' }] });
+  assert.ok(R.saveAdv(g, 'int') && R.saveAdv(g, 'car') && !R.saveAdv(g, 'des') && !R.initAdv(g));
+});

@@ -1477,3 +1477,11 @@ body.miraArea #viewport,body.miraArea #c3d{cursor:crosshair}
 .vfL li{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--line);border-radius:8px;margin:6px 0;background:var(--panel)}
 .vfL .vfT{flex:1;min-width:200px}.vferr{border-color:var(--red)!important}.vfavv{border-color:var(--gold)!important}
 .plLvUp{cursor:pointer;border:1px solid var(--gold);color:var(--gold);background:transparent;font:inherit;pointer-events:auto}
+/* scheda in Modifica: le righe di tiri salvezza e abilità in colonne fisse (pallino · nome · bonus · totale), così i
+   numeri restano allineati anche nelle colonne strette; il punteggio non si schiaccia accanto ai nomi lunghi */
+#shWin .shRow:has(.xIn){display:grid;grid-template-columns:18px minmax(0,1fr) 46px 30px;column-gap:6px}
+#shWin .shRow:has(.xIn) .shRowN{line-height:1.2;overflow-wrap:break-word;hyphens:auto;-webkit-hyphens:auto}
+#shWin .shRow:has(.xIn) .xIn{width:46px!important}
+#shWin .shRow:has(.xIn) [data-c]{min-width:0;text-align:right}
+#shWin .shAbilTop .abIn{flex:none;width:52px;min-width:52px}
+#shWin .shAbilN{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

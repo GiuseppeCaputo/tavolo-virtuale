@@ -411,7 +411,7 @@ function vitals(t) {
       (showDs ? '<div class="shDeath"><span class="lbl">Tiri contro la morte</span>' + dsPips(t) + '</div>' : '') + '</div>' +
     '<div class="shStat"><span class="lbl">Classe Armatura</span><span class="big">' + c('ac') + '</span><small>' + esc(s.ac.mode === 'manual' ? '' : armorWorn(s) ? s.ac.arm : acNote.replace(/ \(.*\)/, '')) + (s.ac.shield && s.ac.mode !== 'monk' ? ' · scudo' : '') +
       (strengthShort(s) ? '<br><span class="warn">Forza ' + s.ac.forReq + ' richiesta: velocità −3 m</span>' : '') + '</small></div>' +
-    '<div class="shStat">' + (E() ? '<span class="lbl">Iniziativa</span><span class="big">' + c('ini') + '</span>' : '<button class="shStatRoll" data-roll="ini"><span class="lbl">Iniziativa</span><span class="big">' + comp('ini') + '</span></button>') + '<small>' + (R.initAdv(s) ? 'con vantaggio' : '') + '</small></div>' +
+    '<div class="shStat">' + (E() ? '<span class="lbl">Iniziativa</span><span class="big">' + c('ini') + '</span>' : '<button class="shStatRoll" data-roll="ini"><span class="lbl">Iniziativa</span><span class="big">' + comp('ini') + '</span></button>') + '<small>' + (R.initAdv(s) ? 'con vantaggio' + (!(s.ini || {}).adv ? ' (Istinto ferino)' : '') : '') + '</small></div>' +
     '<div class="shStat"><span class="lbl">Velocità</span><span class="big">' + esc(s.speed || '—') + '</span><small>' + (x ? '−' + (x * R.EXH_SPEED).toLocaleString('it-IT') + ' m per Indebolimento' : esc(s.size || '')) + '</small></div>' +
     '<div class="shStat"><span class="lbl">Competenza</span><span class="big">' + c('pb') + '</span><small>' + c('cd') + '</small></div>' +
     '<div class="shStat"><span class="lbl">Percezione passiva</span><span class="big">' + c('pp') + '</span><small></small></div></section>' + (E() ? '' : defensesHTML()) +
@@ -478,8 +478,8 @@ function abilities() {
   return panelHead('Caratteristiche e abilità', '<span class="small muted">' + (E() ? 'clicca il pallino: ○ niente · ● competenza · ◉ maestria' : 'clicca un nome per tirare') + '</span>') +
     '<div class="shAbils">' + R.ABIL.map(([k, n]) => {
       const rows = ['<div class="shRow">' + (E() ? '<button class="shDot' + (R.svProf(s, k) ? ' on' : '') + '" data-sv="' + k + '" title="Competenza' + (classSave(k) ? ' (dalla classe ' + esc(classSave(k)) + ')' : '') + '"></button>' : '<span class="shDot' + (R.svProf(s, k) ? ' on' : '') + '"></span>') +
-        (E() ? '<span class="shRowN"><b>Tiro salvezza</b>' + (classSave(k) ? ' <span class="shFrom">' + esc(classSave(k)) + '</span>' : '') + '</span>' + inp('svx.' + k, { type: 'num', cls: 'xIn', ph: '±' }) + c('sv:' + k)
-          : '<button class="shRollRow" data-roll="sv:' + k + '"><span><b>Tiro salvezza</b></span><b>' + comp('sv:' + k) + '</b></button>') + '</div>']
+        (E() ? '<span class="shRowN"><b>Tiro salvezza</b>' + (classSave(k) ? ' <span class="shFrom">' + esc(classSave(k)) + '</span>' : '') + (R.saveAdv(s, k) ? ' <span class="shFrom" title="' + esc(R.saveAdv(s, k)) + '">vantaggio</span>' : '') + '</span>' + inp('svx.' + k, { type: 'num', cls: 'xIn', ph: '±' }) + c('sv:' + k)
+          : '<button class="shRollRow" data-roll="sv:' + k + '"><span><b>Tiro salvezza</b>' + (R.saveAdv(s, k) ? '<span class="shTag" title="' + esc(R.saveAdv(s, k)) + '">VAN</span>' : '') + '</span><b>' + comp('sv:' + k) + '</b></button>') + '</div>']
         .concat(R.SKILLS.filter(z => z[2] === k).map(([sk, sn]) => {
           const p = num(s.sk[sk]);
           return '<div class="shRow">' + (E() ? '<button class="shDot' + DOT[p] + '" data-prof="' + sk + '" title="Competenza / maestria"></button>' : '<span class="shDot' + DOT[p] + '"></span>') +
@@ -720,7 +720,7 @@ async function doRoll(key, btn) {
   const lab = l => { const gm = isGm() && t && t.owner !== S.user.uid; return ((gm ? (s.nome || t.name || '').split(' ')[0] + ': ' : '') + l).slice(0, 40); };
   switch (k) {
     case 'ab': f = R.d20(R.mod(s, a), adv, x); label = 'Prova di ' + R.ABIL_NAME[a]; break;
-    case 'sv': f = R.d20(R.saveBonus(s, a), adv, x); label = 'TS ' + R.ABIL_NAME[a]; break;
+    case 'sv': if (R.saveAdv(s, a)) adv = Math.min(1, adv + 1); f = R.d20(R.saveBonus(s, a), adv, x); label = 'TS ' + R.ABIL_NAME[a]; break;
     case 'sk': {
       const arm = a === 'furtivita' && stealthDis(s); if (arm) adv = adv > 0 ? 0 : -1;   // armatura: svantaggio (con vantaggio si annullano)
       f = R.d20(R.skillBonus(s, a), adv, x); label = (R.SKILLS.find(z => z[0] === a) || [])[1] + (arm ? ' (armatura)' : ''); break;

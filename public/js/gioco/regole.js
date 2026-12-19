@@ -72,7 +72,11 @@ export function skillBonus(s, k) {
 }
 // iniziativa (prova di Destrezza): Destrezza + competenza con il talento Allerta + altri bonus
 export const initBonus = s => mod(s, 'des') + ((s.ini || {}).alert ? prof(s) : 0) + num((s.ini || {}).x);
-export const initAdv = s => !!(s.ini || {}).adv;
+// vantaggi che danno i privilegi (si riconoscono dal nome tra i privilegi della scheda): non vanno spuntati a mano
+const haPriv = (s, re) => (s.featList || []).some(f => re.test(String(f.n || '')));
+export const initAdv = s => !!(s.ini || {}).adv || haPriv(s, /^Istinto ferino$/i);
+export const VANT_TS = [[/^Percezione del pericolo$/i, ['des'], 'Percezione del pericolo (non se incapacitato)'], [/^Astuzia gnomesca$/i, ['int', 'sag', 'car'], 'Astuzia gnomesca']];
+export const saveAdv = (s, a) => { const v = VANT_TS.find(([re, ab]) => ab.includes(a) && haPriv(s, re)); return v ? v[2] : ''; };
 // percezione passiva: 10 + Percezione (+5 con vantaggio, −5 con svantaggio: nel campo «altri bonus»)
 export const passive = s => 10 + skillBonus(s, 'percezione') + num(s.passX);
 
