@@ -299,6 +299,24 @@ export const RES_MX = [['', 'Numero fisso'], ['prof', 'Bonus di competenza'], ['
   ['mod:int', 'Mod. di Intelligenza (min. 1)'], ['mod:sag', 'Mod. di Saggezza (min. 1)'], ['mod:car', 'Mod. di Carisma (min. 1)'], ['lv', 'Livello del personaggio']];
 export function resRest(s, r) { const p = preset(r); return p ? (typeof p.rest === 'function' ? p.rest(presetLevel(s, p)) : p.rest) : (r.rest || ''); }
 export const resLeft = (s, r) => Math.max(0, resMax(s, r) - num(r.u));
+// uso in combattimento dei privilegi dell'SRD che l'app conosce: già pronti nella barra (si possono cambiare dalla scheda)
+export const USO_SRD = {
+  'Ispirazione bardica': { uso: 'bo', costo: 'Ispirazione bardica' }, 'Controfascino': { uso: 're' },
+  'Incanalare divinità': { uso: 'az', costo: 'Incanalare Divinità' }, 'Abiurare nemici': { uso: 'az', costo: 'Incanalare Divinità' }, 'Intervento divino': { uso: 'az' },
+  'Forma selvatica': { uso: 'bo', costo: 'Forma selvatica' },
+  'Recuperare energie': { uso: 'bo', costo: 'Recuperare energie' }, 'Azione impetuosa': { uso: 'gr', costo: 'Azione impetuosa' }, 'Indomabile': { uso: 'gr', costo: 'Indomito' },
+  'Azione scaltra': { uso: 'bo' }, 'Schivata prodigiosa': { uso: 're' },
+  'Devia attacchi': { uso: 're' }, 'Imposizione delle mani': { uso: 'bo' }
+};
+// uso effettivo di un privilegio: quello scelto nella scheda, altrimenti quello dell'SRD (nella barra)
+export function usoDi(f) {
+  if (!f) return {};
+  if (f.uso !== undefined) return { uso: f.uso || '', costo: f.costo || '', bar: !!f.bar };
+  const d = USO_SRD[String(f.n || '').trim()];
+  return d ? { uso: d.uso, costo: d.costo || '', bar: true } : {};
+}
+// privilegio con un costo (campo costo = nome di una carica: «Ira», «Incanalare divinità»…): la carica che spende
+export const costoPriv = (s, f) => { const c = usoDi(f).costo; return c ? (s.res || []).find(r => String(r.n || '').trim().toLowerCase() === String(c).trim().toLowerCase()) || null : null; };
 // risorse della classe (e della specie) che il personaggio ha a questo livello
 export function presetsFor(s) {
   const sp = String(s.specie || '').trim().toLowerCase();

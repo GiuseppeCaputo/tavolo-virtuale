@@ -9,7 +9,7 @@
 // Non letti: si contano in questo browser (localStorage); numero sulla scheda «Chat» e riquadro in fondo alla mappa.
 import { ic } from '../icone.js';
 import { db, doc, collection, setDoc, deleteDoc, onSnapshot, query, orderBy, limit, where, writeBatch, getDocs } from '../firebase.js';
-import { $, S, tid, isGm, on, esc, toast, errMsg, memberName, userColor, confirmInline } from './stato.js';
+import { $, S, tid, isGm, on, esc, toast, errMsg, memberName, userColor, confirmInline, hooks } from './stato.js';
 import { roll } from './dadi.js';
 
 const MAX = 500, KEEP = 100;
@@ -118,6 +118,13 @@ async function openThread(uids) {
 }
 
 /* ---------- invio ---------- */
+// messaggio al tavolo (chat di tutti) scritto dall'app per conto del giocatore: «Ndrugno usa Rami dell'albero»
+export async function annuncia(text) {
+  const me = S.members.find(m => m.id === S.user.uid);
+  const msg = { by: S.user.uid, name: String((me && me.name) || S.user.displayName || '?').slice(0, 40), text: String(text).slice(0, MAX), ts: Date.now() };
+  try { await setDoc(doc(collection(db, ...T('chat'))), msg); } catch (er) { toast(errMsg(er), true); }
+}
+hooks.chat = annuncia;
 async function send(e) {
   e.preventDefault();
   const inp = $('chatText'), text = inp.value.trim();

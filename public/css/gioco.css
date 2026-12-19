@@ -1502,3 +1502,10 @@ body.miraArea #viewport,body.miraArea #c3d{cursor:crosshair}
 /* barra: ciò che ora non si può usare è grigio */
 #hudBar .hbS.spent{opacity:.4;filter:grayscale(1)}
 #hbTip .g.no{color:#ff9a7a}
+/* privilegi: uso in combattimento (una riga discreta in Modifica, un'etichetta in lettura) */
+#shWin .shUso{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px;padding-top:6px;border-top:1px dashed rgba(201,188,166,.2)}
+#shWin .shUso .lbl{font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:#a8987e;margin-right:2px}
+#shWin .shUso select{width:auto;min-width:0;max-width:170px;padding:3px 6px;font-size:.82rem}
+#shWin .shUso .shChk{font-size:.82rem;margin:0}
+#shWin .shUsoT{font-style:normal;font-size:.68rem;font-weight:500;border-radius:8px;padding:1px 6px;margin-left:8px;vertical-align:middle;background:#3a3024;color:#e9dcc0}
+#shWin .shUsoT.az{background:#5a4718}#shWin .shUsoT.bo{background:#5a3214}#shWin .shUsoT.re{background:#1e3a5a}

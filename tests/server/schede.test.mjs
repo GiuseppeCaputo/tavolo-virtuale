@@ -113,3 +113,13 @@ test('guerriero Campione, ladro, monaco, paladino, stregone: automazioni dei pri
   const cd = R.spellDC(st); st.attivi = { stregInn: true }; assert.equal(R.spellDC(st), cd + 1);
   assert.deepEqual(R.statiDisponibili(st).map(x => x.k), ['stregInn']);
 });
+
+test('privilegi nella barra: uso scelto nella scheda, altrimenti quello dell\'SRD; costo = una carica', () => {
+  const s = pg({ classes: [{ n: 'Guerriero', lv: 2 }], res: [{ n: 'Ira', auto: 'ira' }, { n: 'Azione impetuosa', mx: '', m: 1 }] });
+  assert.deepEqual(R.usoDi({ n: 'Azione impetuosa' }), { uso: 'gr', costo: 'Azione impetuosa', bar: true });
+  assert.deepEqual(R.usoDi({ n: 'Rami dell\'albero' }), {});
+  assert.deepEqual(R.usoDi({ n: 'Rami dell\'albero', uso: 're', costo: 'Ira', bar: true }), { uso: 're', costo: 'Ira', bar: true });
+  assert.deepEqual(R.usoDi({ n: 'Azione scaltra', uso: '' }), { uso: '', costo: '', bar: false }, 'tolto dalla scheda: resta tolto');
+  assert.equal(R.costoPriv(s, { n: 'x', uso: 're', costo: 'ira' }).n, 'Ira');
+  assert.equal(R.costoPriv(s, { n: 'Azione impetuosa' }).n, 'Azione impetuosa');
+});

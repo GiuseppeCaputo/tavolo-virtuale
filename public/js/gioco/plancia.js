@@ -219,6 +219,23 @@ function statoAttiva(k) {
   save({ attivi: s.attivi, res: s.res }); sincPedina(s); draw();
   toast(st.n + (on_ ? ': attiva' : ': finita'));
 }
+// usare un privilegio dalla barra: controlla e spende l'azione e l'utilizzo, e lo dice in chat al tavolo
+function usaPriv(i) {
+  const s = P.s, f0 = s.featList[i], f = Object.assign({ n: f0 && f0.n }, R.usoDi(f0)); if (!f0 || !f.uso) return;
+  const r = R.costoPriv(s, f0);
+  if (r && R.resMax(s, r) && !R.resLeft(s, r)) return toast('Nessun utilizzo di «' + r.n + '» rimasto (si recupera col riposo)', true);
+  if (f.uso !== 'gr' && !libera(f.uso)) return;
+  if (r) { r.u = num(r.u) + 1; save({ res: s.res }); }
+  if (f.uso !== 'gr') usaEco(f.uso);
+  // effetti dell'SRD: Azione impetuosa ridà l'Azione; Recuperare energie cura 1d10 + livello da guerriero
+  if (/^Azione impetuosa$/i.test(f.n) && combatOn()) { const e = eco(); e.az = false; e.att = 0; }
+  if (/^Recuperare energie$/i.test(f.n)) {
+    Promise.resolve(roll('1d10+' + R.classLevel(s, 'Guerriero'), 'Recuperare energie (PF)')).then(r => { if (r && r.total > 0) { setHp(num(tok().hp) + r.total); toast('Recuperare energie: +' + r.total + ' PF'); } });
+  }
+  if (hooks.chat) hooks.chat((s.nome || tok().name || 'Il personaggio') + ' usa ' + (f.n || 'un privilegio') + (r ? ' (−1 ' + r.n + ')' : ''));
+  toast((f.n || 'Privilegio') + ': usato' + (r ? ' · ' + r.n + ' ' + R.resLeft(s, r) + '/' + R.resMax(s, r) : ''));
+  draw();
+}
 function useRes(i) {
   const s = P.s, r = s.res[i]; if (!r) return;
   const st = R.statiDisponibili(s).find(x => x.res && x.res.test(String(r.n || '')));
@@ -745,7 +762,8 @@ const CONSUMA = /pozione|pergamena|olio|antitossina|fuoco dell'alchimista|acqua 
 // azioni del turno: si azzerano quando cambia il turno
 function eco() {
   const k = turnoKey();
-  if (P.eco.key !== k) P.eco = { key: k, az: false, bo: false, re: false, mv: 0, att: 0 };
+  // la Reazione resta spesa per tutto il round: torna libera solo all'inizio del proprio turno
+  if (P.eco.key !== k) { const t = tok(), re = !!P.eco.re && !(t && mioTurno(t.id)); P.eco = { key: k, az: false, bo: false, re, mv: 0, att: 0 }; }
   return P.eco;
 }
 // «Muovi»: dopo uno spostamento resta attivo con i metri che restano (il movimento si può spezzare: un pezzo,
@@ -771,11 +789,11 @@ const ECO_N = { az: 'l\'Azione', bo: 'l\'azione bonus', re: 'la Reazione' };
 function libera(k) {
   const t = tok(), inc = K.incapacitato(t);
   if (inc && combatOn()) { toast(inc + ': non puoi fare azioni, azioni bonus né reazioni', true); return false; }
-  if (!combatOn() || !t || !mioTurno(t.id) || !eco()[k]) return true;
-  toast('Hai già usato ' + ECO_N[k] + ' in questo turno' + (k === 'az' && R.numAttacchi(P.s) > 1 ? ' (' + R.numAttacchi(P.s) + ' attacchi su ' + R.numAttacchi(P.s) + ')' : '') + '. Se una regola te ne dà un\'altra, clicca sulla spia per liberarla', true);
+  if (!combatOn() || !t || (k !== 're' && !mioTurno(t.id)) || !eco()[k]) return true;
+  toast('Hai già usato ' + ECO_N[k] + (k === 're' ? ' in questo round (torna all\'inizio del tuo turno)' : ' in questo turno') + (k === 'az' && R.numAttacchi(P.s) > 1 ? ' (' + R.numAttacchi(P.s) + ' attacchi su ' + R.numAttacchi(P.s) + ')' : '') + '. Se una regola te ne dà un\'altra, clicca sulla spia per liberarla', true);
   return false;
 }
-function usaEco(k) { const t = tok(); if (!combatOn() || !t || !mioTurno(t.id)) return; eco()[k] = true; drawBar(); }
+function usaEco(k) { const t = tok(); if (!combatOn() || !t || (k !== 're' && !mioTurno(t.id))) return; eco()[k] = true; drawBar(); }
 // velocità della scheda, meno l'Indebolimento e −3 m con un'armatura pesante senza la Forza richiesta
 const velocita = (s, t) => K.fermo(t) ? 0 : Math.max(0, (parseFloat(String(s.speed || '9').replace(',', '.')) || 9) + R.velExtra(s) - exh(t) * R.EXH_SPEED - (strengthShort(s) ? 3 : 0));   // + Movimento veloce, Girovago, Movimento senza armatura
 // le icone della barra: { ic, col, n (nome), sub, act, alt (tasto destro), eco ('az'|'bo'|'re'), q (numero), tip }
@@ -817,6 +835,15 @@ function icone(s, t, tab) {
     n: st.n + (R.attivo(s, st.k) ? ' (attiva)' : ''), act: 'stato:' + st.k, eco: R.attivo(s, st.k) ? '' : st.eco, mano: R.attivo(s, st.k), tip: [['Stato', R.attivo(s, st.k) ? 'attivo: clic per finirlo' : 'spento: clic per attivarlo']].concat(carica(st) && R.resMax(s, carica(st)) ? [['Utilizzi', R.resLeft(s, carica(st)) + ' su ' + R.resMax(s, carica(st))]] : []), g: st.g }));
   const giaStato = r => R.statiDisponibili(s).some(st => st.res && st.res.test(String(r.n || '')));
   if (tab === 'tutto') s.res.forEach((r, i) => !giaStato(r) && out.push({ ic: 'fuoco', col: '#ff9a4a', n: r.n || 'Carica', act: 'res:' + i, eco: 'bo', q: R.resLeft(s, r) + '/' + R.resMax(s, r), spent: !R.resLeft(s, r), tip: [['Cariche', R.resLeft(s, r) + ' su ' + R.resMax(s, r)]], g: 'Capacità · clic: usa una carica' }));
+  // privilegi e talenti messi nella barra dalla scheda (anche quelli scritti a mano): spendono la loro azione e il costo
+  if (tab === 'tutto') s.featList.forEach((f0, i) => {
+    const f = R.usoDi(f0); f.n = f0.n; f.d = f0.d;
+    if (!f.bar || !f.uso) return;
+    const r = R.costoPriv(s, f), q = r && R.resMax(s, r) ? R.resLeft(s, r) + '/' + R.resMax(s, r) : '';
+    out.push({ ic: 'diario', col: { az: '#f0c060', bo: '#ff9a4a', re: '#7ab8ff', gr: '#c9bca6' }[f.uso], n: f.n || 'Privilegio', act: 'priv:' + i, eco: f.uso === 'gr' ? '' : f.uso, q,
+      spent: !!(r && R.resMax(s, r) && !R.resLeft(s, r)), no: r && R.resMax(s, r) && !R.resLeft(s, r) ? 'Nessun utilizzo di «' + r.n + '» rimasto' : '',
+      tip: [['Uso', { az: 'Azione', bo: 'Azione bonus', re: 'Reazione', gr: 'Gratuito' }[f.uso]]].concat(r ? [['Costo', '1 di «' + r.n + '»' + (q ? ' (' + q + ')' : '')]] : []), g: f.d || '' });
+  });
   if (tab === 'tutto' || tab === 'oggetti') s.inv.items.forEach((it, i) => {
     if (num(it.q) <= 0 || !(tab === 'oggetti' || CONSUMA.test(it.n) || h.fav.includes('item:' + i))) return;
     const [ic, col] = itemIcon(it.n);
@@ -845,7 +872,7 @@ function grigie(s, lista, cb, mio, e) {
     if (!no && cb && o.eco && K.incapacitato(tok())) no = K.incapacitato(tok()) + ': niente azioni, azioni bonus né reazioni';
     if (!no && cb && o.eco && !(/^stato:/.test(o.act) && R.attivo(s, o.act.slice(6)))) {
       if (!mio && o.eco !== 're') no = 'Non è il tuo turno';
-      else if (mio && e[o.eco]) no = 'Hai già usato ' + ECO_N[o.eco] + ' (clic sulla spia per liberarla)';
+      else if ((mio || o.eco === 're') && e[o.eco]) no = 'Hai già usato ' + ECO_N[o.eco] + ' (clic sulla spia per liberarla)';
     }
     if (no) { o.spent = true; o.no = no; }
   });
@@ -933,6 +960,7 @@ function onAct(e) {
     }
     if (k === 'roll') { const key = b.dataset.act.slice(5); if (P.menu && P.menu.kind !== 'dmg') P.menu = null; draw(); return rollKey(key); }
     if (k === 'stato') return statoAttiva(a);
+    if (k === 'priv') return usaPriv(Number(a));
     if (k === 'res') { const st = R.statiDisponibili(s).find(x => x.res && x.res.test(String((s.res[a] || {}).n || ''))); if (root === bar && !st) usaEco('bo'); return useRes(Number(a)); }
     if (k === 'use') {
       P.menu = null; P.ctx = null; draw();

@@ -535,13 +535,25 @@ function weightBar() {
     (E() ? '<div class="shRowF"><label class="shChk">' + inp('inv.big', { type: 'check', rerender: true }) + ' Conta come una taglia più grande (es. Goliath)</label>' +
       '<label class="shChk">' + inp('inv.noCoins', { type: 'check', rerender: true }) + ' Escludi il peso delle monete</label></div>' : '') + '</div>';
 }
+// in combattimento: quale azione costa, se spende una carica e se va nella barra in basso (una riga sola, discreta)
+const USO_N = { az: 'Azione', bo: 'Bonus', re: 'Reazione', gr: 'Gratuito' };
+function usoPriv(f, i) {
+  const p = 'featList.' + i + '.', s = W.s;
+  if (f.uso === undefined && R.usoDi(f).uso) Object.assign(f, R.usoDi(f));   // privilegio dell'SRD: parte già impostato
+  const cariche = (s.res || []).filter(r => r.n).map(r => [r.n, '1 di ' + r.n]);
+  return '<div class="shUso"><span class="lbl">In combattimento</span>' +
+    inp(p + 'uso', { type: 'select', rerender: true, opts: [['', 'Non si usa (passivo)'], ['az', 'Azione'], ['bo', 'Azione bonus'], ['re', 'Reazione'], ['gr', 'Gratuito']] }) +
+    (f.uso ? inp(p + 'costo', { type: 'select', rerender: true, opts: [['', 'Nessun costo']].concat(cariche) }) +
+      '<label class="shChk" title="Un\'icona nella barra in basso: con un clic spende l\'azione e il costo e lo scrive in chat">' + inp(p + 'bar', { type: 'check', rerender: true }) + ' Nella barra</label>' : '') +
+    '</div>';
+}
 // privilegi, tratti e talenti; competenze e lingue
 function feats() {
   const s = W.s;
   const list = s.featList.map((f, i) => E()
     ? '<div class="shWeap form"><div class="shRowF">' + field('Nome', inp('featList.' + i + '.n', { max: 60 })) + field('Origine', inp('featList.' + i + '.src', { max: 30, ph: 'Barbaro 3, Nano, talento…', w: '150px' }), 'sm') +
-      '<button class="btn shDel" data-del="featList.' + i + '" title="Togli">✕</button></div>' + inp('featList.' + i + '.d', { type: 'area', rows: 2, ph: 'Cosa fa' }) + '</div>'
-    : '<details class="shFeat"><summary>' + esc(f.n || 'Privilegio') + '<span>' + esc(f.src || '') + '</span></summary><p>' + esc(f.d || '') + '</p></details>').join('');
+      '<button class="btn shDel" data-del="featList.' + i + '" title="Togli">✕</button></div>' + inp('featList.' + i + '.d', { type: 'area', rows: 2, ph: 'Cosa fa' }) + usoPriv(f, i) + '</div>'
+    : '<details class="shFeat"><summary>' + esc(f.n || 'Privilegio') + (R.usoDi(f).uso ? '<em class="shUsoT ' + R.usoDi(f).uso + '">' + USO_N[R.usoDi(f).uso] + '</em>' : '') + '<span>' + esc(f.src || '') + '</span></summary><p>' + esc(f.d || '') + '</p></details>').join('');
   return panelHead('Privilegi, tratti e talenti') + (list || '<p class="small muted">Niente ancora. ' + (E() ? '' : 'Aggiungili da ' + ic('modifica') + ' Modifica.') + '</p>') +
     (E() ? '<button class="btn small" data-add="featList">+ Privilegio o talento</button>' : '') +
     '<div class="shSub">Competenze e lingue</div>' + (E()
