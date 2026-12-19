@@ -3,7 +3,7 @@
 // (taglio luminoso per i taglienti, stella per i perforanti, onda e polvere per i contundenti). Sul critico: taglio
 // dorato, stella, scossa della visuale e reazione forte. Lo vedono tutti allo stesso modo (attacchi.js decide quando).
 import { v3 } from './modelli3d.js';
-import { azione } from './creature3d.js';
+import { azione, aDueMani } from './creature3d.js';
 import { iconPaths } from '../icone.js';
 
 // puntatore a forma di spada (punta in alto a sinistra) mentre si sceglie il bersaglio: lo usa anche attacchi.js
@@ -150,7 +150,9 @@ export async function attacco3D(a, e, impatto) {
   tieni[a.a] = reaz[a.a] = now() + 8000;
   gira(A, B); gira(B, A);
   await wait(250);
-  const [clip, imp] = CLIP[a.kind] || CLIP.pugni;
+  let [clip, imp] = CLIP[a.kind] || CLIP.pugni;
+  // arma impugnata a due mani (spadone, maglio…): colpo dall'alto a due mani (due varianti)
+  if (A.cr && aDueMani(A.cr) && (a.kind === 'fendente' || a.kind === 'affondo')) [clip, imp] = Math.random() < .5 || !A.cr.act.Att2ManiB ? ['Att2Mani', .5] : ['Att2ManiB', .78];
   const d = A.cr ? azione(A.cr, clip) : 0;
   if (d && (a.kind === 'fendente' || a.kind === 'affondo') && A.cr.arma) setTimeout(() => scia(A.cr, d * 1000 * .4), d * 1000 * Math.max(0, imp - .22));
   const tImp = d ? d * imp * 1000 : 250;

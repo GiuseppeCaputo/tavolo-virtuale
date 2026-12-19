@@ -16,7 +16,7 @@ import { stealthDis, strengthShort, weaponOf, isRangedWeapon, fromWeapon, loadEq
 import { itemIcon, itemPic, rarCls } from './oggettiimg.js';
 import { armaDaNomi } from './creature3d.js';
 import { setArmaAuto, setModelloPg } from './pedine.js';
-import { turnoKey, mioTurno, combatOn } from './combattimento.js';
+import { turnoKey, mioTurno, combatOn, iniGiaTirata } from './combattimento.js';
 import { scegliBersaglio } from './attacchi.js';
 import * as K from './condizioni.js';
 import { auto } from './regoleauto.js';
@@ -57,8 +57,14 @@ function watch() {
 function armaInMano() {
   const t = tok(); if (!t || !P.s) return;
   const s = P.s, h = hud(), at = i => (i >= 0 && s.atk && s.atk[i] ? s.atk[i].n : '');
-  // in mano quella del momento (stile Baldur's Gate 3): l'arma a distanza se l'ultimo attacco è stato a distanza
-  let a3 = manoAttiva(h) === 'rng' && at(h.rng) ? armaDaNomi([at(h.rng)]) : armaDaNomi([at(h.mel), h.eq.mano2, at(h.rng)]);
+  // in mano quella del momento (stile Baldur's Gate 3): l'arma a distanza se l'ultimo attacco è stato a distanza. Lo scudo
+  // della seconda mano resta al braccio, tranne con le armi a due mani (arco, balestra): prima spariva con qualsiasi
+  // arma a distanza e rimetterlo nella casella non serviva a niente
+  let a3;
+  if (manoAttiva(h) === 'rng' && at(h.rng)) {
+    const r = armaDaNomi([at(h.rng)]);
+    a3 = !r ? armaDaNomi([h.eq.mano2]) : R.dueMani(s.atk[h.rng]) || /^(arco|balestra)/.test(r) ? r : armaDaNomi([at(h.rng), h.eq.mano2]);
+  } else a3 = armaDaNomi([at(h.mel), h.eq.mano2, at(h.rng)]);
   if (a3 && !a3.includes('+') && R.secondaMano(s) && !/scudo/i.test(R.secondaMano(s))) a3 += '+una';   // la seconda mano tiene altro: a una mano
   setArmaAuto(t.id, a3);
   // modello 3D della pagina del personaggio sulla sua pedina (solo per i personaggi dell'account)
@@ -445,6 +451,7 @@ function rollKey(key) {
     return roll(R.d20(R.saveBonus(s, a), v, x), 'TS ' + R.ABIL_NAME[a] + (v > 0 ? ' (vantaggio)' : v < 0 ? ' (svantaggio)' : ''));
   }
   if (k === 'sk') { const arm = a === 'furtivita' && stealthDis(s), sa = (R.SKILLS.find(z => z[0] === a) || [])[2]; return roll(R.d20(R.skillBonus(s, a), unisci(adv, arm ? -1 : 0, R.checkAdv(s, sa, a) ? 1 : 0, K.condProva(t) ? -1 : 0), x), (R.SKILLS.find(z => z[0] === a) || [])[1] + (arm ? ' (armatura)' : '')); }
+  if (k === 'ini' && t && !isGm() && iniGiaTirata(t.id)) return toast('Hai già tirato l\'iniziativa per questo combattimento', true);
   if (k === 'ini') { const ci = K.condIni(t); return roll(R.d20(R.initBonus(s), unisci(adv, R.initAdv(s) || ci.adv ? 1 : 0, ci.dis ? -1 : 0), x), 'Iniziativa', t ? { ini: t.id } : undefined); }
   if (k === 'sdmg') { const sp = s.spell.list[a], lv = Number(key.split(':')[2]) || num(sp.lv); return roll(spellFormula(sp, lv, false, s), (sp.n || 'Incantesimo') + (sp.heal ? ': cura' : ': danni')); }
 }

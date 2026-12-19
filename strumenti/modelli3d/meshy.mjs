@@ -18,6 +18,8 @@ import { prune, dedup, resample, meshopt, textureCompress, weld } from '@gltf-tr
 import { MeshoptEncoder, MeshoptDecoder } from 'meshoptimizer';
 import sharp from 'sharp';
 import fs from 'node:fs';
+// solo la matematica (matrici e quaternioni) per riportare le animazioni da uno scheletro all'altro
+import * as THREE from '../../tests/node_modules/three/build/three.module.js';
 // chiudiMani e separaGambe sono le stesse che usa il browser per i modelli caricati dai giocatori
 import { chiudiMani, separaGambe } from '../../public/js/gioco/preparamodello.js';
 
@@ -60,26 +62,86 @@ function copia(src, nome, soloPrimo = false) {
 for (const [nome, file] of Object.entries(clips)) if (file.includes('@')) await prendi(nome, ...file.split('@')); else copia(await io.read(file), nome);
 if (!unico && !clips.Idle && clips.Walk) idleDaWalk(await io.read(clips.Walk));
 
-// un'animazione presa da un altro umanoide di Meshy: ossa abbinate per nome (mixamorig:Spine1 = Spine01)
-async function prendi(nome, file, clip) {
+// un'animazione presa da un altro umanoide (Meshy o Mixamo): ossa abbinate per nome (mixamorig:Spine1 = Spine01).
+// Riportata nello spazio del mondo: per ogni osso la rotazione rispetto alla sua posa di riposo, applicata alla posa
+// di riposo del mio (così funziona anche se i due scheletri hanno ossa orientate diversamente, come Mixamo e Meshy);
+// dello spostamento solo quello delle anche, in proporzione all'altezza.
+// Con un tempo (Nome=file@animazione@secondi) non l'animazione ma la posa di quell'istante, ferma con il respiro
+// (Guardia2M: la posa di partenza di un attacco a due mani, con le mani già unite sul manico)
+async function prendi(nome, file, clip, tPosa) {
   const NB = n => String(n).replace(/^mixamorig:?/, '').toLowerCase().replace('spine01', 'spine1').replace('spine02', 'spine2');
-  const mie = new Map(root.listNodes().map(n => [NB(n.getName()), n]));
   const src = await io.read(file), a = src.getRoot().listAnimations().find(x => x.getName() === clip);
   if (!a) throw new Error(file + ': manca l\'animazione ' + clip);
-  const hipsSrc = a.listChannels().find(c => NB(c.getTargetNode()?.getName()) === 'hips' && c.getTargetPath() === 'translation');
-  const k = hipsSrc ? mie.get('hips').getTranslation()[1] / hipsSrc.getSampler().getOutput().getArray()[1] : 1;
-  const anim = doc.createAnimation(nome);
-  for (const ch of a.listChannels()) {
-    const nn = NB(ch.getTargetNode()?.getName()), tgt = mie.get(nn), path = ch.getTargetPath(); if (!tgt) continue;
-    if (path === 'scale' || (path === 'translation' && nn !== 'hips')) continue;   // proporzioni diverse: solo rotazioni
-    const s = ch.getSampler(), to = s.getOutput().getArray().slice();
-    if (path === 'translation') for (let i = 0; i < to.length; i++) to[i] *= k;
-    const ai = doc.createAccessor().setType('SCALAR').setArray(new Float32Array(s.getInput().getArray())).setBuffer(buf);
-    const ao = doc.createAccessor().setType(s.getOutput().getType()).setArray(new Float32Array(to)).setBuffer(buf);
-    const ns = doc.createAnimationSampler().setInput(ai).setOutput(ao).setInterpolation(s.getInterpolation());
-    anim.addSampler(ns).addChannel(doc.createAnimationChannel().setTargetNode(tgt).setTargetPath(path).setSampler(ns));
+  const grafo = r => {   // nodi con genitore e posa di riposo
+    const L = r.listNodes(), par = new Map();
+    L.forEach(n => n.listChildren().forEach(c => par.set(c, n)));
+    return { L, par, byNb: new Map(L.map(n => [NB(n.getName()), n])) };
+  };
+  const GS = grafo(src.getRoot()), GT = grafo(root);
+  const canali = new Map();   // nodo sorgente -> { rotation, translation }
+  a.listChannels().forEach(ch => { const n = ch.getTargetNode(); if (!n) return; if (!canali.has(n)) canali.set(n, {}); canali.get(n)[ch.getTargetPath()] = ch.getSampler(); });
+  const M = (n, rot, pos) => new THREE.Matrix4().compose(new THREE.Vector3(...(pos || n.getTranslation())), new THREE.Quaternion(...(rot || n.getRotation())), new THREE.Vector3(...n.getScale()));
+  // matrici del mondo (memo) con le rotazioni/posizioni locali date da loc(n) -> [rot, pos] o null (riposo)
+  function mondo(G, loc) {
+    const W = new Map();
+    const w = n => { if (W.has(n)) return W.get(n); const l = loc ? loc(n) : null, m = M(n, l && l[0], l && l[1]), p = G.par.get(n); const r = p ? w(p).clone().multiply(m) : m; W.set(n, r); return r; };
+    G.L.forEach(w); return W;
   }
-  console.log('  +', nome.padEnd(7), clip, '(da ' + file.split('/').pop() + ')');
+  const qW = m => { const q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(); m.decompose(p, q, s); return q; };
+  const pW = m => new THREE.Vector3().setFromMatrixPosition(m);
+  const RS = mondo(GS), RT = mondo(GT);
+  const coppie = [...GT.byNb].filter(([k]) => GS.byNb.has(k) && canali.has(GS.byNb.get(k))).map(([k, t]) => [k, t, GS.byNb.get(k)]);
+  const hipsS = GS.byNb.get('hips'), hipsT = GT.byNb.get('hips');
+  const k = hipsS && hipsT ? pW(RT.get(hipsT)).y / Math.max(1e-6, pW(RS.get(hipsS)).y) : 1;
+  const posa = t => {   // rotazioni locali (e posizione delle anche) del mio scheletro al tempo t
+    const WS = mondo(GS, n => { const c = canali.get(n); return c ? [c.rotation ? campiona(c.rotation, t) : null, c.translation ? campiona(c.translation, t) : null] : null; });
+    const out = new Map(), WT = new Map();
+    const w = n => {
+      if (WT.has(n)) return WT.get(n);
+      const p = GT.par.get(n), pm = p ? w(p) : new THREE.Matrix4(), cp = coppie.find(c => c[1] === n);
+      let m;
+      if (cp) {
+        const s = cp[2], d = qW(WS.get(s)).multiply(qW(RS.get(s)).invert());       // rotazione rispetto al riposo (mondo)
+        const qw = d.multiply(qW(RT.get(n)));                                          // applicata al mio riposo
+        const ql = qW(pm).invert().multiply(qw);
+        let pos = n.getTranslation();
+        if (n === hipsT) {   // anche: spostamento del mondo in proporzione, riportato nel genitore
+          const dw = pW(WS.get(s)).sub(pW(RS.get(s))).multiplyScalar(k), pw = pW(RT.get(n)).add(dw);
+          pos = pw.applyMatrix4(pm.clone().invert()).toArray();
+        }
+        out.set(n, [ql.toArray(), pos]);
+        m = pm.clone().multiply(M(n, ql.toArray(), pos));
+      } else m = pm.clone().multiply(M(n));
+      WT.set(n, m); return m;
+    };
+    GT.L.forEach(w); return out;
+  };
+  const dur = Math.max(...a.listSamplers().map(x => { const t = x.getInput().getArray(); return t[t.length - 1]; }));
+  const RESP = { spine: .02, spine1: .025, spine2: .025, neck: .015, head: .01 };
+  let tempi, pose;
+  if (tPosa !== undefined) {
+    const p0 = posa(Number(tPosa)), N = 31, D = 3; tempi = []; pose = [];
+    for (let f = 0; f < N; f++) {
+      const t = f / (N - 1) * D, wv = Math.sin(t / D * Math.PI * 2), p = new Map();
+      p0.forEach(([r, ps], n) => { const nn = NB(n.getName()); p.set(n, [RESP[nn] ? qmul(r, qax(1, 0, 0, RESP[nn] * wv)) : r, ps]); });
+      tempi.push(t); pose.push(p);
+    }
+  } else {
+    const N = Math.max(2, Math.round(dur * 30) + 1); tempi = []; pose = [];
+    for (let f = 0; f < N; f++) { const t = dur * f / (N - 1); tempi.push(t); pose.push(posa(t)); }
+  }
+  const anim = doc.createAnimation(nome), ai = doc.createAccessor().setType('SCALAR').setArray(new Float32Array(tempi)).setBuffer(buf);
+  for (const [, n] of coppie) {
+    const rv = new Float32Array(tempi.length * 4); pose.forEach((p, f) => rv.set(p.get(n)[0], f * 4));
+    const ao = doc.createAccessor().setType('VEC4').setArray(rv).setBuffer(buf), ns = doc.createAnimationSampler().setInput(ai).setOutput(ao).setInterpolation('LINEAR');
+    anim.addSampler(ns).addChannel(doc.createAnimationChannel().setTargetNode(n).setTargetPath('rotation').setSampler(ns));
+    if (n === hipsT) {
+      const tv = new Float32Array(tempi.length * 3); pose.forEach((p, f) => tv.set(p.get(n)[1], f * 3));
+      const at = doc.createAccessor().setType('VEC3').setArray(tv).setBuffer(buf), nt = doc.createAnimationSampler().setInput(ai).setOutput(at).setInterpolation('LINEAR');
+      anim.addSampler(nt).addChannel(doc.createAnimationChannel().setTargetNode(n).setTargetPath('translation').setSampler(nt));
+    }
+  }
+  console.log('  +', nome.padEnd(7), clip + (tPosa !== undefined ? ' (posa a ' + tPosa + ' s)' : ''), '(da ' + file.split('/').pop() + ', ' + coppie.length + ' ossa)');
 }
 
 // valore di un canale al tempo t (interpolazione lineare; per le rotazioni slerp)

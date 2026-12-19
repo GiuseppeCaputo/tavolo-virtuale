@@ -12,7 +12,7 @@ const loaderGltf = () => import('./modelli3d.js').then(m => m.loaderGltf());   /
 const FILE = { scheletro: 1.75, zombi: 1.75, goblin: 1.1, bandito: 1.75, troll: 1.75, cultista: 1.75 };
 // versione di ogni file: i modelli restano nella cache del browser per giorni, quindi quando un file cambia si alza il
 // suo numero (finisce nell'indirizzo, ?v=…) e i browser lo riscaricano
-const VER = { scheletro: 3, zombi: 3, goblin: 4, bandito: 3, troll: 2, cultista: 2, spada: 2, pugnale: 2, scimitarra: 2, ascia: 2, arco: 2, scudo: 2,
+const VER = { scheletro: 4, zombi: 4, goblin: 5, bandito: 4, troll: 3, cultista: 3, spada: 2, pugnale: 2, scimitarra: 2, ascia: 2, arco: 2, scudo: 2,
   spadone: 1, lancia: 1, tridente: 1, alabarda: 1, maglio: 1, ascia_bipenne: 1, mazza: 1, mazza_chiodata: 1, falcetto: 1, balestra_leggera: 1 };
 // id del modello sulla pedina → [nome nel menu, file, altezza (se diversa), variante, arma se la pedina non ne dice nessuna]
 // Varianti dello stesso file (stessa famiglia): colori ricalcolati sulla texture e proporzioni/postura cambiate sulle
@@ -69,10 +69,11 @@ export const ARMI = {
 const SINISTRA = new Set(['arco', 'balestra_leggera']);
 // armi in asta: a riposo la punta in su (come un bastone), non verso terra
 const ASTE = new Set(['lancia', 'giavellotto', 'tridente', 'alabarda']);
-// a due mani in guardia e negli attacchi: le armi «Due mani» sempre, le «Versatili» se la seconda mano è libera
-// (niente «+scudo», niente «+una» = la seconda mano tiene altro, dalla plancia)
+// a due mani (guardia Guardia2M e attacchi Att2Mani, presi da un'animazione di Meshy): le armi «Due mani» sempre, la spada
+// lunga («Versatile») se la seconda mano è libera (niente «+scudo», niente «+una» = la seconda mano tiene altro).
+// Lancia e tridente restano a una mano: l'attacco a due mani è un colpo dall'alto, non un affondo
 const DUE_MANI = new Set(['spadone', 'maglio', 'ascia_bipenne', 'alabarda']);
-const VERSATILI = new Set(['spada', 'lancia', 'tridente']);
+const VERSATILI = new Set(['spada']);
 // scelte del menu «Arma» nella finestra della pedina
 export const SCELTE_ARMA = [['spada', 'Spada lunga'], ['spada+scudo', 'Spada lunga e scudo'], ['spada_corta', 'Spada corta'],
   ['spada_corta+scudo', 'Spada corta e scudo'], ['scimitarra', 'Scimitarra'], ['scimitarra+scudo', 'Scimitarra e scudo'],
@@ -162,7 +163,7 @@ function loadFile(T, file) {
 // Le animazioni che un modello caricato da un giocatore non ha (camminata, guardia, colpita, a terra…) gliele presta lo
 // zombi, che ha lo stesso scheletro umanoide: tracce rinominate sulle sue ossa, solo rotazioni (le proporzioni sono
 // diverse) più l'altezza delle anche riportata alla sua
-const SERVONO = ['Idle', 'Walk', 'Death', 'Hit', 'Guardia', 'GuardiaNuda', 'AttFendente', 'AttAffondo', 'AttArco', 'AttPugni', 'Parata', 'Schivata', 'ColpoForte'];
+const SERVONO = ['Idle', 'Walk', 'Death', 'Hit', 'Guardia', 'GuardiaNuda', 'AttFendente', 'AttAffondo', 'AttArco', 'AttPugni', 'Parata', 'Schivata', 'ColpoForte', 'Guardia2M', 'Att2Mani', 'Att2ManiB'];
 async function prestaAnimazioni(T, g) {
   const manca = SERVONO.filter(n => !g.animations.some(a => a.name === n)); if (!manca.length) return;
   const z = await loadFile(T, 'zombi');
@@ -352,15 +353,14 @@ function polso(st, dt) {
   const target = pq.multiply(q).multiply(hw);
   osso.quaternion.slerp(target, st.pw);
 }
-// Due mani: in guardia e durante un attacco la mano sinistra va sul manico, sotto la destra. In guardia anche la destra
-// viene davanti al petto (la guardia delle animazioni è a una mano, col braccio largo). IK a due ossa del braccio
-// (spalla-gomito-polso), poi il pugno sinistro girato lungo il manico. Il passaggio è graduale (st.p2)
-// spenta finché non arrivano animazioni a due mani vere (Meshy): l'IK sulla guardia a una mano fa passare il manico nel corpo
-const POSA_DUE_MANI = false;
+// Due mani: in guardia e durante un attacco la mano sinistra va sul manico, sotto la destra (IK a due ossa del braccio:
+// spalla-gomito-polso, poi il pugno sinistro girato lungo il manico). Il passaggio è graduale (st.p2)
+// con le animazioni a due mani (Guardia2M, Att2Mani…) le mani sono già unite: la sinistra si aggiusta sul manico.
+// (Sulla guardia a una mano no: il braccio largo faceva passare il manico dentro il corpo)
+export const aDueMani = st => !!(st && st.due && st.lato === 'R' && st.act.Guardia2M);
 function dueManiPeso(st, dt) {
-  const vuole = POSA_DUE_MANI && st.due && st.lato === 'R' && st.pugni && (st.cur === 'Guardia' || /^Att/.test(st.cur || '')) ? 1 : 0;
+  const vuole = aDueMani(st) && st.pugni && /^(Guardia2M|Att2Mani)/.test(st.cur || '') ? 1 : 0;
   st.p2 = (st.p2 || 0) + (vuole - (st.p2 || 0)) * Math.min(1, dt * 8);
-  st.p2g = (st.p2g || 0) + ((vuole && st.cur === 'Guardia' ? 1 : 0) - (st.p2g || 0)) * Math.min(1, dt * 8);
 }
 // porta il polso dell'osso c (braccio a-b-c) sul punto t (mondo), con peso w (analitico, due passate)
 function ik(T, a, b, c, t, w) {
@@ -382,21 +382,6 @@ function ik(T, a, b, c, t, w) {
     if (ok1) a.quaternion.multiply(q.setFromAxisAngle(l1, d2 * w));
     a.updateWorldMatrix(false, true);
   }
-}
-// in guardia: il pugno destro davanti al petto, un po' sotto le spalle e appena a destra
-function dueManiDestra(st) {
-  if (st.p2g < .01) return;
-  const T = st.T, O = st.ossa, GR = st.pugni.R, a = O.rightarm, b = O.rightforearm, c = O.righthand, sl = O.leftarm;
-  if (!GR || !a || !b || !c || !sl) return;
-  st.holder.updateWorldMatrix(true, true);
-  const ref = new T.Vector3(); st.holder.getWorldScale(ref); const m = ref.x;
-  const pr = a.getWorldPosition(new T.Vector3()), pl = sl.getWorldPosition(new T.Vector3());
-  const fw = new T.Vector3(0, 0, 1).applyQuaternion(st.holder.getWorldQuaternion(new T.Quaternion())), dx = pr.clone().sub(pl).normalize();
-  const t = pr.clone().add(pl).multiplyScalar(.5).addScaledVector(fw, .3 * m).addScaledVector(dx, .06 * m);
-  t.y -= .26 * m;
-  c.updateWorldMatrix(true, false);
-  t.sub(c.localToWorld(new T.Vector3().fromArray(GR.p)).sub(c.getWorldPosition(new T.Vector3())));
-  ik(T, a, b, c, t, st.p2g);
 }
 function dueMani(st) {
   if ((st.p2 || 0) < .01) return;
@@ -445,7 +430,7 @@ export function azione(st, nome) {
 // st.want = dove guarda da ferma: l'ultima direzione di marcia, o quella scelta da chi la «impersona» (giraVerso)
 // guard = è nell'ordine di iniziativa: da ferma sta in guardia (con l'arma o a mani nude)
 export function tickCreatura(st, dt, moving, dir, down, faceYaw, guard) {
-  const g = guard && (st.arma ? st.act.Guardia : st.act.GuardiaNuda) ? (st.arma ? 'Guardia' : 'GuardiaNuda') : 'Idle';
+  const g = guard && (st.arma ? st.act.Guardia : st.act.GuardiaNuda) ? (st.arma ? (aDueMani(st) ? 'Guardia2M' : 'Guardia') : 'GuardiaNuda') : 'Idle';
   if (st.az > 0) st.az -= Math.min(dt, .1) * st.mix.timeScale;   // un'azione in corso (azione): finisce prima lei
   if (st.az > 0) { /* resta com'è */ }
   else if (down) play(st, 'Death', .2);
@@ -465,7 +450,6 @@ export function tickCreatura(st, dt, moving, dir, down, faceYaw, guard) {
   st.mix.update(Math.min(dt, .1));
   if (st.V) formaVariante(st);
   dueManiPeso(st, Math.min(dt, .1));
-  dueManiDestra(st);
   polso(st, Math.min(dt, .1));
   if (st.pugni) dueMani(st);
 }

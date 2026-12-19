@@ -32,7 +32,8 @@ with sync_playwright() as p:
     # Brakkar: spadone (Due mani) in Mischia, spada lunga (Versatile) nello zaino, scudo nella seconda mano
     A.evaluate("""t=>import('/js/firebase.js').then(f=>f.setDoc(f.doc(f.db,'tables',t,'sheets','pg'),{v:1,nome:'Brakkar',speed:'9 m',classes:[{n:'Guerriero',lv:3}],ab:{for:18,des:14,cos:16,int:8,sag:12,car:10},
       ac:{mode:'manual',manual:16,shield:true},
-      atk:[{n:'Spadone',ab:'for',prof:true,dmg:'2d6',addMod:true,type:'Taglienti',note:'Due mani, pesante'},{n:'Spada lunga',ab:'for',prof:true,dmg:'1d8',dmg2:'1d10',addMod:true,type:'Taglienti',note:'Versatile (1d10)'}],
+      atk:[{n:'Spadone',ab:'for',prof:true,dmg:'2d6',addMod:true,type:'Taglienti',note:'Due mani, pesante'},{n:'Spada lunga',ab:'for',prof:true,dmg:'1d8',dmg2:'1d10',addMod:true,type:'Taglienti',note:'Versatile (1d10)'},
+        {n:'Giavellotto',ab:'for',prof:true,dmg:'1d6',addMod:true,type:'Perforanti',note:'Da lancio (gittata 9/36)'},{n:'Arco corto',ab:'des',prof:true,dmg:'1d6',addMod:true,type:'Perforanti',note:'Due mani, munizioni (gittata 24/96; freccia)'}],
       inv:{items:[{n:'Spadone',q:1,cat:'Spadone'},{n:'Spada lunga',q:1,cat:'Spada lunga'},{n:'Scudo',q:1,cat:'Scudo'},{n:'Torcia',q:1,cat:'Torcia'}]},
       hud:{mel:0,rng:-1,eq:{mano2:'Scudo'}}}))""",tid)
     B.wait_for_timeout(1500); B.evaluate("import('/js/gioco/stato.js').then(s=>s.select('pg'))"); B.wait_for_timeout(1500)
@@ -54,4 +55,10 @@ with sync_playwright() as p:
     B.evaluate("t=>import('/js/firebase.js').then(f=>f.updateDoc(f.doc(f.db,'tables',t,'sheets','pg'),{'hud.eq':{mano2:'Torcia'}}))",tid); B.wait_for_timeout(1200)
     t2=tipDanni(); print('tip torcia:',t2); assert '1d8+4' in t2 and 'una mano' in t2
     assert B.evaluate("import('/js/gioco/stato.js').then(s=>(s.S.tokens.find(t=>t.id==='pg')||{}).ara)")=='spada+una', 'in 3D a una mano'
+    # 3D con l'arma a distanza in mano: lo scudo resta al braccio col giavellotto, sparisce solo con l'arco (due mani)
+    ara=lambda: B.evaluate("import('/js/gioco/stato.js').then(s=>(s.S.tokens.find(t=>t.id==='pg')||{}).ara)")
+    hud=lambda d: (B.evaluate("([t,d])=>import('/js/firebase.js').then(f=>f.updateDoc(f.doc(f.db,'tables',t,'sheets','pg'),{hud:d}))",[tid,d]), B.wait_for_timeout(1500))
+    hud({'mel':1,'rng':2,'mano':'rng','eq':{'mano2':'Scudo'}}); print('giavellotto e scudo:',ara()); assert ara()=='giavellotto+scudo'
+    hud({'mel':1,'rng':3,'mano':'rng','eq':{'mano2':'Scudo'}}); print('arco:',ara()); assert ara()=='arco'
+    hud({'mel':1,'rng':3,'mano':'mel','eq':{'mano2':'Scudo'}}); print('di nuovo in mischia:',ara()); assert ara()=='spada+scudo'
     print('errori', errs)

@@ -23,6 +23,11 @@ import { nameHidden, tokColor } from './pedine.js';
 const C = { pub: null, gm: null, mode: '', unsub: [], lastPub: '', min: false, open: false, prevTurn: undefined, prevOn: false, first: true };
 // per gli attacchi (attacchi.js): c'è un combattimento in corso? è il turno di questa pedina?
 export const combatOn = () => !!(C.pub && C.pub.on);
+// in combattimento l'iniziativa si tira una volta sola: la pedina ha già il suo valore nell'ordine?
+export function iniGiaTirata(id) {
+  const p = C.pub, e = p && p.on && (p.entries || []).find(x => (x.toks || []).includes(id));
+  return !!(e && e.set);
+}
 export function turnoDi(id) {
   const p = C.pub, e = p && p.on && p.turn && (p.entries || []).find(x => x.id === p.turn);
   return !!e && (e.toks || []).includes(id);
@@ -162,7 +167,8 @@ async function applyIniRolls() {
     const i = g.entries.findIndex(e => e.toks.includes(r.ini));
     if (i >= 0) {
       const e = g.entries[i];
-      if (!e.pc || e.manual || e.roll === r.id || (e.rollTs || 0) >= r.ts) continue;
+      // già nell'ordine con la sua iniziativa: in combattimento non si rilancia (vale il primo tiro)
+      if (!e.pc || e.manual || e.ini != null || e.roll === r.id || (e.rollTs || 0) >= r.ts) continue;
       g.entries.splice(i, 1); useRoll(e, r); place(g.entries, e);
       changed = true; names.push((tok(r.ini) || {}).name + ' ' + r.total);
     } else {

@@ -73,16 +73,16 @@ with sync_playwright() as p:
     ra=[r for r in col(A,'gmRolls') if r.get('ini')][0]
     print('Anna (tiro segreto) entra con',ent['Anna Elfa']['ini'],'tiro',ra['total'])
     assert ent['Anna Elfa']['ini']==ra['total']
-    B.click('#shWin [data-roll="ini"]'); B.wait_for_timeout(2500)
-    last=sorted([r for r in col(A,'rolls') if r.get('ini')],key=lambda r:r['ts'])[-1]
-    ent={e['base']:e for e in col(A,'combatGm')[0]['entries']}
-    print('Marco ritira:',last['total'],'→ nel combattimento',ent['Marco il Nano']['ini'])
-    assert ent['Marco il Nano']['ini']==last['total']
+    # Marco ha già la sua iniziativa: in combattimento non si rilancia (niente tiro, un avviso)
+    n0=len([r for r in col(A,'rolls') if r.get('ini')])
+    B.click('#shWin [data-roll="ini"]'); B.wait_for_timeout(1500)
+    msg=B.evaluate("document.getElementById('toast').textContent"); print('Marco ritira:',msg)
+    assert 'già tirato' in msg and len([r for r in col(A,'rolls') if r.get('ini')])==n0
+    ent={e['base']:e for e in col(A,'combatGm')[0]['entries']}; assert ent['Marco il Nano']['ini']==r1[0]['total']
     # il Master scrive a mano: un nuovo tiro non lo cambia più
     inp=A.locator('#cbWin .cbRow:has-text("Marco il Nano") .cbIni'); inp.fill('30'); inp.dispatch_event('change'); A.wait_for_timeout(800)
-    B.click('#shWin [data-roll="ini"]'); B.wait_for_timeout(2500)
     ent={e['base']:e for e in col(A,'combatGm')[0]['entries']}
-    print('dopo il valore del Master e un nuovo tiro:',ent['Marco il Nano']['ini'],ent['Marco il Nano'].get('manual'))
+    print('dopo il valore del Master:',ent['Marco il Nano']['ini'],ent['Marco il Nano'].get('manual'))
     assert ent['Marco il Nano']['ini']==30
     pub=col(A,'combat')[0]; print('ordine pubblico:',[(e['name'],e['ini']) for e in pub['entries']])
     A.screenshot(path=OUT+'ini_gm.png'); C.screenshot(path=OUT+'ini_anna.png')
