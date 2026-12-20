@@ -11,6 +11,7 @@
 //   Es. Guardia=zombi2.glb@Combat_Stance
 //   --pugni: chiude le mani a pugno e salva dove impugnano le armi (chiudiMani, in public/js/gioco/preparamodello.js)
 //   --tieni: con un GLB del gioco come base (anche già compresso) tiene tutte le sue animazioni e aggiunge le nuove
+//   --via=A,B: toglie quelle animazioni dal file base (con --tieni, per sostituirne una)
 //   --gambe: toglie la «membrana» che Meshy a volte lascia tra gli stivali (separaGambe, nello stesso file)
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
@@ -43,6 +44,9 @@ if (unico) {   // file unico: rinomino le animazioni che servono, tolgo le altre
     if (m) { console.log('  +', m[0].padEnd(7), a.getName()); presi.add(m[0]); a.setName(m[0]); } else if (TIENI) console.log('  =', a.getName()); else { console.log('  -', a.getName()); via(a); }
   });
 } else root.listAnimations().forEach(via);   // via le animazioni del file base (Meshy ci mette una posa di un fotogramma)
+// --via=A,B: toglie quelle animazioni dal file base (con --tieni: per sostituirne una vecchia)
+const VIA = (argv.find(x => x.startsWith('--via=')) || '').slice(6).split(',').filter(Boolean);
+root.listAnimations().forEach(x => { if (VIA.includes(x.getName())) { console.log('  -', x.getName()); via(x); } });
 
 function copia(src, nome, soloPrimo = false) {
   const a = src.getRoot().listAnimations()[0];
@@ -90,6 +94,13 @@ async function prendi(nome, file, clip, tPosa) {
   const qW = m => { const q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(); m.decompose(p, q, s); return q; };
   const pW = m => new THREE.Vector3().setFromMatrixPosition(m);
   const RS = mondo(GS), RT = mondo(GT);
+  // il riposo vero della sorgente è la posa del legame della pelle (inverseBindMatrices), non la posa dei nodi nel file:
+  // un FBX convertito ha i nodi già nella posa dell'animazione (con una guardia quasi ferma non si muoveva più niente)
+  for (const sk of src.getRoot().listSkins()) {
+    const ibm = sk.getInverseBindMatrices(); if (!ibm) continue;
+    const mesh = GS.L.find(n => n.getSkin() === sk), mw = mesh ? RS.get(mesh) : new THREE.Matrix4();
+    sk.listJoints().forEach((j, i) => RS.set(j, mw.clone().multiply(new THREE.Matrix4().fromArray(ibm.getElement(i, [])).invert())));
+  }
   const coppie = [...GT.byNb].filter(([k]) => GS.byNb.has(k) && canali.has(GS.byNb.get(k))).map(([k, t]) => [k, t, GS.byNb.get(k)]);
   const hipsS = GS.byNb.get('hips'), hipsT = GT.byNb.get('hips');
   const k = hipsS && hipsT ? pW(RT.get(hipsT)).y / Math.max(1e-6, pW(RS.get(hipsS)).y) : 1;

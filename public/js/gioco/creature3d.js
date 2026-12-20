@@ -12,7 +12,7 @@ const loaderGltf = () => import('./modelli3d.js').then(m => m.loaderGltf());   /
 const FILE = { scheletro: 1.75, zombi: 1.75, goblin: 1.1, bandito: 1.75, troll: 1.75, cultista: 1.75 };
 // versione di ogni file: i modelli restano nella cache del browser per giorni, quindi quando un file cambia si alza il
 // suo numero (finisce nell'indirizzo, ?v=…) e i browser lo riscaricano
-const VER = { scheletro: 4, zombi: 4, goblin: 5, bandito: 4, troll: 3, cultista: 3, spada: 2, pugnale: 2, scimitarra: 2, ascia: 2, arco: 2, scudo: 2,
+const VER = { scheletro: 5, zombi: 5, goblin: 6, bandito: 5, troll: 4, cultista: 4, spada: 2, pugnale: 2, scimitarra: 2, ascia: 2, arco: 2, scudo: 2,
   spadone: 1, lancia: 1, tridente: 1, alabarda: 1, maglio: 1, ascia_bipenne: 1, mazza: 1, mazza_chiodata: 1, falcetto: 1, balestra_leggera: 1 };
 // id del modello sulla pedina → [nome nel menu, file, altezza (se diversa), variante, arma se la pedina non ne dice nessuna]
 // Varianti dello stesso file (stessa famiglia): colori ricalcolati sulla texture e proporzioni/postura cambiate sulle
@@ -69,7 +69,7 @@ export const ARMI = {
 const SINISTRA = new Set(['arco', 'balestra_leggera']);
 // armi in asta: a riposo la punta in su (come un bastone), non verso terra
 const ASTE = new Set(['lancia', 'giavellotto', 'tridente', 'alabarda']);
-// a due mani (guardia Guardia2M e attacchi Att2Mani, presi da un'animazione di Meshy): le armi «Due mani» sempre, le
+// a due mani (guardia GuardiaDue e attacchi Att2Mani, presi da animazioni di Meshy): le armi «Due mani» sempre, le
 // «Versatili» (spada lunga, lancia, tridente) se la seconda mano è libera (niente «+scudo», niente «+una» = la seconda
 // mano tiene altro)
 const DUE_MANI = new Set(['spadone', 'maglio', 'ascia_bipenne', 'alabarda']);
@@ -163,7 +163,7 @@ function loadFile(T, file) {
 // Le animazioni che un modello caricato da un giocatore non ha (camminata, guardia, colpita, a terra…) gliele presta lo
 // zombi, che ha lo stesso scheletro umanoide: tracce rinominate sulle sue ossa, solo rotazioni (le proporzioni sono
 // diverse) più l'altezza delle anche riportata alla sua
-const SERVONO = ['Idle', 'Walk', 'Death', 'Hit', 'Guardia', 'GuardiaNuda', 'AttFendente', 'AttAffondo', 'AttArco', 'AttPugni', 'Parata', 'Schivata', 'ColpoForte', 'Guardia2M', 'Att2Mani', 'Att2ManiB'];
+const SERVONO = ['Idle', 'Walk', 'Death', 'Hit', 'Guardia', 'GuardiaNuda', 'AttFendente', 'AttAffondo', 'AttArco', 'AttPugni', 'Parata', 'Schivata', 'ColpoForte', 'GuardiaDue', 'Att2Mani', 'Att2ManiB'];
 async function prestaAnimazioni(T, g) {
   const manca = SERVONO.filter(n => !g.animations.some(a => a.name === n)); if (!manca.length) return;
   const z = await loadFile(T, 'zombi');
@@ -366,13 +366,37 @@ function polso(st, dt) {
 }
 // Due mani: in guardia e durante un attacco la mano sinistra va sul manico, sotto la destra (IK a due ossa del braccio:
 // spalla-gomito-polso, poi il pugno sinistro girato lungo il manico). Il passaggio è graduale (st.p2)
-// con le animazioni a due mani (Guardia2M, Att2Mani…) le mani sono già unite: la sinistra si aggiusta sul manico.
+// con le animazioni a due mani (GuardiaDue, Att2Mani…) le mani sono già sul manico: la sinistra si aggiusta.
 // (Sulla guardia a una mano no: il braccio largo faceva passare il manico dentro il corpo)
-const GUARDIA_2M = false;
-export const aDueMani = st => !!(st && st.due && st.lato === 'R' && st.act.Guardia2M);
+export const aDueMani = st => !!(st && st.due && st.lato === 'R' && st.act.Att2Mani);
 function dueManiPeso(st, dt) {
-  const vuole = aDueMani(st) && st.pugni && /^(Guardia2M|Att2Mani)/.test(st.cur || '') ? 1 : 0;
+  const vuole = aDueMani(st) && st.pugni && /^(GuardiaDue|Att2Mani)/.test(st.cur || '') ? 1 : 0;
   st.p2 = (st.p2 || 0) + (vuole - (st.p2 || 0)) * Math.min(1, dt * 8);
+  st.pgd = (st.pgd || 0) + ((vuole && st.cur === 'GuardiaDue' ? 1 : 0) - (st.pgd || 0)) * Math.min(1, dt * 8);
+}
+// GuardiaDue (posa da lancia: destra sul fianco, sinistra avanti): il braccio destro un po' in fuori (la mano entrava nel
+// fianco) e l'arma girata dal pugno destro verso il sinistro, che poi ci si appoggia sopra (dueMani)
+const BRACCIO_FUORI = .35;
+function guardiaDue(st) {
+  if ((st.pgd || 0) < .01) return;
+  const T = st.T, O = st.ossa, GR = st.pugni.R, GL = st.pugni.L, sa = O.rightarm, mr = O.righthand, ml = O.lefthand;
+  if (!GR || !GL || !sa || !mr || !ml) return;
+  st.holder.updateWorldMatrix(true, true);
+  // braccio in fuori: rotazione attorno all'asse avanti della creatura, nello spazio della spalla
+  const hq = st.holder.getWorldQuaternion(new T.Quaternion()), fw = new T.Vector3(0, 0, 1).applyQuaternion(hq);
+  const loc = fw.clone().applyQuaternion(sa.getWorldQuaternion(new T.Quaternion()).invert());
+  sa.quaternion.multiply(new T.Quaternion().setFromAxisAngle(loc, BRACCIO_FUORI * st.pgd));
+  sa.updateWorldMatrix(false, true);
+  // l'arma punta dal pugno destro al sinistro
+  const pr = mr.localToWorld(new T.Vector3().fromArray(GR.p)), pl = ml.localToWorld(new T.Vector3().fromArray(GL.p));
+  const want = pl.sub(pr).normalize(), hw = mr.getWorldQuaternion(new T.Quaternion());
+  // la posa è di fianco (la lancia verso la sinistra del corpo): la creatura si gira quanto basta perché l'arma punti
+  // verso dove guarda (angolo misurato nello spazio della creatura, quindi non dipende da come è già girata)
+  const loc2 = want.clone().applyQuaternion(hq.clone().invert());
+  st.gdOff = -Math.atan2(loc2.x, loc2.z) * .85;
+  const aw = new T.Vector3().fromArray(GR.a).applyQuaternion(hw).normalize();
+  const q = new T.Quaternion().setFromUnitVectors(aw, want), pq = mr.parent.getWorldQuaternion(new T.Quaternion()).invert();
+  mr.quaternion.slerp(pq.multiply(q).multiply(hw), st.pgd);
 }
 // porta il polso dell'osso c (braccio a-b-c) sul punto t (mondo), con peso w (analitico, due passate)
 function ik(T, a, b, c, t, w) {
@@ -403,7 +427,10 @@ function dueMani(st) {
   // il punto del manico: dal pugno destro lungo l'asse dell'arma, verso il pomolo
   const ref = new T.Vector3(); st.holder.getWorldScale(ref);
   const hq = mr.getWorldQuaternion(new T.Quaternion()), asse = new T.Vector3().fromArray(GR.a).applyQuaternion(hq).normalize();
-  const presa = mr.localToWorld(new T.Vector3().fromArray(GR.p)).addScaledVector(asse, -st.due * ref.x);
+  const pR = mr.localToWorld(new T.Vector3().fromArray(GR.p));
+  // nella guardia da lancia la sinistra è più avanti sul manico (alla distanza che ha nella posa); negli attacchi sotto la destra
+  const dl = st.cur === 'GuardiaDue' ? c.localToWorld(new T.Vector3().fromArray(GL.p)).distanceTo(pR) : -st.due * ref.x;
+  const presa = pR.addScaledVector(asse, dl);
   // il centro del pugno sinistro non è il polso: lo scarto si toglie dal bersaglio
   c.updateWorldMatrix(true, false);
   presa.sub(c.localToWorld(new T.Vector3().fromArray(GL.p)).sub(c.getWorldPosition(new T.Vector3())));
@@ -442,9 +469,9 @@ export function azione(st, nome) {
 // st.want = dove guarda da ferma: l'ultima direzione di marcia, o quella scelta da chi la «impersona» (giraVerso)
 // guard = è nell'ordine di iniziativa: da ferma sta in guardia (con l'arma o a mani nude)
 export function tickCreatura(st, dt, moving, dir, down, faceYaw, guard) {
-  // guardia a due mani solo con una posa fatta apposta (GUARDIA_2M): quella ricavata dall'attacco faceva passare l'arma tra
-  // le gambe e il braccio nel corpo; intanto in guardia l'arma si tiene come le altre, gli attacchi restano a due mani
-  const g = guard && (st.arma ? st.act.Guardia : st.act.GuardiaNuda) ? (st.arma ? (GUARDIA_2M && aDueMani(st) ? 'Guardia2M' : 'Guardia') : 'GuardiaNuda') : 'Idle';
+  // guardia a due mani: la posa fatta apposta (GuardiaDue, da Text to Motion di Meshy). Quella ricavata dall'attacco
+  // (Guardia2M) faceva passare l'arma tra le gambe: non si usa più
+  const g = guard && (st.arma ? st.act.Guardia : st.act.GuardiaNuda) ? (st.arma ? (aDueMani(st) && st.act.GuardiaDue ? 'GuardiaDue' : 'Guardia') : 'GuardiaNuda') : 'Idle';
   if (st.az > 0) st.az -= Math.min(dt, .1) * st.mix.timeScale;   // un'azione in corso (azione): finisce prima lei
   if (st.az > 0) { /* resta com'è */ }
   else if (down) play(st, 'Death', .2);
@@ -460,11 +487,12 @@ export function tickCreatura(st, dt, moving, dir, down, faceYaw, guard) {
   if (down && st.cur === 'Death') st.want = st.yaw;
   let d = st.want - st.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
   st.yaw += d * Math.min(1, dt * 8);
-  st.holder.rotation.y = st.yaw;
+  st.holder.rotation.y = st.yaw + (st.gdOff || 0) * (st.pgd || 0);
   togliGobba(st);
   st.mix.update(Math.min(dt, .1));
   if (st.V) formaVariante(st);
   dueManiPeso(st, Math.min(dt, .1));
+  if (st.pugni) guardiaDue(st);
   polso(st, Math.min(dt, .1));
   if (st.pugni) dueMani(st);
 }
