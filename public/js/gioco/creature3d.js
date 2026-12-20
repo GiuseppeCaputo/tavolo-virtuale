@@ -368,6 +368,9 @@ function polso(st, dt) {
 // spalla-gomito-polso, poi il pugno sinistro girato lungo il manico). Il passaggio è graduale (st.p2)
 // con le animazioni a due mani (GuardiaDue, Att2Mani…) le mani sono già sul manico: la sinistra si aggiusta.
 // (Sulla guardia a una mano no: il braccio largo faceva passare il manico dentro il corpo)
+// guardia a due mani spenta: anche la posa di Text to Motion (di fianco, da lancia) non andava, storta e a scatti
+// (girare la creatura e il braccio a ogni fotogramma). Si riaccende con una guardia fatta per armi tenute davanti
+const GUARDIA_DUE = false;
 export const aDueMani = st => !!(st && st.due && st.lato === 'R' && st.act.Att2Mani);
 function dueManiPeso(st, dt) {
   const vuole = aDueMani(st) && st.pugni && /^(GuardiaDue|Att2Mani)/.test(st.cur || '') ? 1 : 0;
@@ -471,7 +474,7 @@ export function azione(st, nome) {
 export function tickCreatura(st, dt, moving, dir, down, faceYaw, guard) {
   // guardia a due mani: la posa fatta apposta (GuardiaDue, da Text to Motion di Meshy). Quella ricavata dall'attacco
   // (Guardia2M) faceva passare l'arma tra le gambe: non si usa più
-  const g = guard && (st.arma ? st.act.Guardia : st.act.GuardiaNuda) ? (st.arma ? (aDueMani(st) && st.act.GuardiaDue ? 'GuardiaDue' : 'Guardia') : 'GuardiaNuda') : 'Idle';
+  const g = guard && (st.arma ? st.act.Guardia : st.act.GuardiaNuda) ? (st.arma ? (GUARDIA_DUE && aDueMani(st) && st.act.GuardiaDue ? 'GuardiaDue' : 'Guardia') : 'GuardiaNuda') : 'Idle';
   if (st.az > 0) st.az -= Math.min(dt, .1) * st.mix.timeScale;   // un'azione in corso (azione): finisce prima lei
   if (st.az > 0) { /* resta com'è */ }
   else if (down) play(st, 'Death', .2);
