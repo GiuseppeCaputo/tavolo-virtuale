@@ -116,8 +116,8 @@ export async function muovi(db, uid, data) {
    combattimento, e solo bersagli che vede (non nascosti) nella scena in onda. Il Master con qualsiasi pedina, sempre;
    il suo tiro resta segreto (gmRolls), quello del giocatore lo vedono tutti (rolls).
    bon: bonus per colpire (dalla scheda); adv: 1 vantaggio, -1 svantaggio; dmg: formula dei danni (la tirerà il Master);
-   kind: che animazione fare (fendente, affondo, arco, pugni); tipo: tipo di danno (taglienti…). */
-const KINDS = ['fendente', 'affondo', 'arco', 'pugni'];
+   kind: che animazione fare (fendente, affondo, arco, pugni, magia); tipo: tipo di danno (taglienti…). */
+const KINDS = ['fendente', 'affondo', 'arco', 'pugni', 'magia'];
 export async function attacca(db, uid, data, rnd) {
   if (data && data.warm) return { ok: true };
   const d = data || {}, me = await membro(db, d.tid, uid), gm = me.role === 'gm';

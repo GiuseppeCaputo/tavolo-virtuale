@@ -5,6 +5,7 @@
 import { v3 } from './modelli3d.js';
 import { azione, aDueMani } from './creature3d.js';
 import { iconPaths } from '../icone.js';
+import { hooks } from './stato.js';
 
 // puntatore a forma di spada (punta in alto a sinistra) mentre si sceglie il bersaglio: lo usa anche attacchi.js
 export const SPADA_CUR = (() => {
@@ -13,7 +14,11 @@ export const SPADA_CUR = (() => {
   const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 512 512"><g fill="#e2b35a" stroke="#1b1408" stroke-width="30" paint-order="stroke" stroke-linejoin="round">' + d + '</g></svg>';
   return 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '") 30 2, crosshair';
 })();
-const CLIP = { fendente: ['AttFendente', .58], affondo: ['AttAffondo', .5], arco: ['AttArco', .55], pugni: ['AttPugni', .35] };
+const CLIP = { fendente: ['AttFendente', .58], affondo: ['AttAffondo', .5], arco: ['AttArco', .55], pugni: ['AttPugni', .35], magia: ['Incanto', .42] };
+// attacchi a distanza: un proiettile vola da chi attacca al bersaglio (frecce, armi lanciate, incantesimi)
+const DISTANZA = new Set(['arco', 'magia']);
+// lancio: in mano un'arma che non è un arco o una balestra (giavellotto, tridente, ascia, pugnale…)
+const lancia = A => !!(A.cr && A.cr.arma && A.cr.act.Lancio && !/^(arco|balestra)/.test(A.cr.arma) && A.cr.armi.length);
 const now = () => performance.now();
 const wait = ms => new Promise(r => setTimeout(r, ms));
 // animazione a fotogrammi; finisce comunque dopo «dur» anche se la pagina non disegna (scheda in secondo piano), così
@@ -117,6 +122,38 @@ function freccia(A, B, U) {
   return anima(dur, u => { G.position.lerpVectors(p0, p1, u); tr.geometry.setFromPoints([p0.clone().lerp(p1, Math.max(0, u - .35)), G.position.clone()]); tr.material.opacity = .6 * (1 - u * .5); })
     .then(() => { v3.scene.remove(tr); tr.geometry.dispose(); setTimeout(() => { v3.scene.remove(G); G.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }, 900); });
 }
+// l'arma lanciata: una copia di quella in mano vola al bersaglio, girando se non è da punta (ascia, martello)
+function armaVola(A, B, U) {
+  const T = v3.T, src = A.cr.armi[0], G = new T.Group(), w = src.clone(true);
+  src.updateWorldMatrix(true, true); const sc = new T.Vector3(); src.getWorldScale(sc);
+  w.position.set(0, 0, 0); w.quaternion.identity(); w.scale.copy(sc); G.add(w);
+  const punta = A.cr.asta, p0 = new T.Vector3(A.pos[0], 1.5 * U, A.pos[1]), p1 = new T.Vector3(B.pos[0], (B.cr ? B.cr.h * .6 : U), B.pos[1]);
+  const dir = p1.clone().sub(p0).normalize(); v3.scene.add(G); src.visible = false;
+  const dur = durFreccia(A, B, U) * 1.3, ax = new T.Vector3().crossVectors(dir, new T.Vector3(0, 1, 0)).normalize();
+  return anima(dur, u => {
+    G.position.lerpVectors(p0, p1, u); G.position.y += Math.sin(u * Math.PI) * .35 * U;
+    // da punta: la punta (asse Z della presa) verso il bersaglio; le altre girano su se stesse
+    if (punta) G.quaternion.setFromUnitVectors(new T.Vector3(0, 0, 1), dir);
+    else G.quaternion.setFromAxisAngle(ax, u * Math.PI * 4);
+  }).then(() => { setTimeout(() => { v3.scene.remove(G); src.visible = true; }, 500); });
+}
+// l'incantesimo: una sfera di luce dalla mano al bersaglio, con una scia
+function sfera(A, B, U) {
+  const T = v3.T, G = new T.Mesh(new T.SphereGeometry(.09 * U, 16, 12), new T.MeshBasicMaterial({ color: 0xbfe3ff }));
+  const alone = new T.Mesh(new T.SphereGeometry(.2 * U, 16, 12), new T.MeshBasicMaterial({ color: 0x7ab8ff, transparent: true, opacity: .35, depthWrite: false }));
+  G.add(alone);
+  const p0 = new T.Vector3(A.pos[0], 1.25 * U, A.pos[1]), p1 = new T.Vector3(B.pos[0], (B.cr ? B.cr.h * .6 : U), B.pos[1]);
+  const tr = new T.Line(new T.BufferGeometry().setFromPoints([p0, p0]), new T.LineBasicMaterial({ color: 0x9fd0ff, transparent: true, opacity: .7 }));
+  v3.scene.add(G); v3.scene.add(tr);
+  return anima(durFreccia(A, B, U), u => { G.position.lerpVectors(p0, p1, u); alone.scale.setScalar(1 + Math.sin(u * 20) * .15); tr.geometry.setFromPoints([p0.clone().lerp(p1, Math.max(0, u - .3)), G.position.clone()]); })
+    .then(() => { [G, tr].forEach(o => { v3.scene.remove(o); o.geometry.dispose(); }); alone.geometry.dispose(); });
+}
+// incantesimo ad area: il gesto di chi lo lancia (le braccia in alto, poi giù)
+hooks.incantoArea = id => incantoArea(id);
+export function incantoArea(id) {
+  const A = v3.standees[id];
+  if (v3.on && A && A.cr && A.cr.act.IncantoArea && A.cr.cur !== 'Death') azione(A.cr, 'IncantoArea');
+}
 const durFreccia = (A, B, U) => Math.min(600, 120 + Math.hypot(A.pos[0] - B.pos[0], A.pos[1] - B.pos[1]) / U * 60);
 // lampo sul corpo del bersaglio (rosso: colpito, oro: critico)
 function lampo(cr, col, dur) {
@@ -151,19 +188,28 @@ export async function attacco3D(a, e, impatto) {
   gira(A, B); gira(B, A);
   await wait(250);
   let [clip, imp] = CLIP[a.kind] || CLIP.pugni;
-  // arma impugnata a due mani (spadone, maglio…): colpo dall'alto a due mani (due varianti)
-  if (A.cr && aDueMani(A.cr) && (a.kind === 'fendente' || a.kind === 'affondo')) [clip, imp] = Math.random() < .5 || !A.cr.act.Att2ManiB ? ['Att2Mani', .5] : ['Att2ManiB', .78];
+  if (a.kind === 'magia' && !(A.cr && A.cr.act.Incanto)) [clip, imp] = CLIP.arco;
+  const lancio = a.kind === 'arco' && lancia(A);
+  if (lancio) [clip, imp] = ['Lancio', .45];
+  // arma impugnata a due mani: in asta (lancia, tridente, alabarda) un affondo; le altre un colpo dall'alto (due varianti),
+  // e sul critico il colpo pesante
+  if (A.cr && aDueMani(A.cr) && (a.kind === 'fendente' || a.kind === 'affondo')) {
+    if (A.cr.asta && A.cr.act.AttAsta) [clip, imp] = ['AttAsta', .33];
+    else if (e.cri && A.cr.act.Att2ManiCrit) [clip, imp] = ['Att2ManiCrit', .5];
+    else [clip, imp] = Math.random() < .5 || !A.cr.act.Att2ManiB ? ['Att2Mani', .5] : ['Att2ManiB', .78];
+  }
+  const volo = (A2, B2, U2) => a.kind === 'magia' ? sfera(A2, B2, U2) : lancio ? armaVola(A2, B2, U2) : freccia(A2, B2, U2);
   const d = A.cr ? azione(A.cr, clip) : 0;
   if (d && (a.kind === 'fendente' || a.kind === 'affondo') && A.cr.arma) setTimeout(() => scia(A.cr, d * 1000 * .4), d * 1000 * Math.max(0, imp - .22));
   const tImp = d ? d * imp * 1000 : 250;
   if (!e.colpito) {                                       // mancato: parata con un'arma in mano, altrimenti schivata
     // per chi guarda, il gesto di difesa deve arrivare insieme al colpo: la schivata dà il meglio a metà (parte 0,6 s
     // prima), la parata verso un terzo (0,5 s prima); con l'arco si conta l'arrivo della freccia
-    const para = B.cr && B.cr.arma && a.kind !== 'arco' && B.cr.act.Parata, prima = para ? 500 : 600;
+    const para = B.cr && B.cr.arma && !DISTANZA.has(a.kind) && B.cr.act.Parata, prima = para ? 500 : 600;
     const difesa = () => { if (B.cr) azione(B.cr, para ? 'Parata' : 'Schivata'); };
-    if (a.kind === 'arco') {
+    if (DISTANZA.has(a.kind)) {
       await wait(tImp); const df = durFreccia(A, B, U);
-      setTimeout(difesa, Math.max(0, df - prima)); await freccia(A, B, U); await wait(Math.max(0, prima - df));
+      setTimeout(difesa, Math.max(0, df - prima)); await volo(A, B, U); await wait(Math.max(0, prima - df));
     } else { await wait(Math.max(0, tImp - prima)); difesa(); await wait(Math.min(prima, tImp)); }
     if (para) pausa([A.cr, B.cr], 70);
     scritta(() => testa(B, U), para ? 'Parato' : 'Mancato', para ? 'par' : 'man');
@@ -173,7 +219,7 @@ export async function attacco3D(a, e, impatto) {
     return true;
   }
   await wait(tImp);
-  if (a.kind === 'arco') await freccia(A, B, U);
+  if (DISTANZA.has(a.kind)) await volo(A, B, U);
   const T = v3.T, p = new T.Vector3(B.pos[0] + (A.pos[0] - B.pos[0]) * .25, (B.cr ? B.cr.h : 1.75 * U) * .62, B.pos[1] + (A.pos[1] - B.pos[1]) * .25), piedi = new T.Vector3(B.pos[0], 0, B.pos[1]);
   const cri = !!e.cri, tipo = String(a.tipo || '').toLowerCase();
   pausa([A.cr, B.cr], cri ? 140 : 80);

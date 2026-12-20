@@ -60,7 +60,7 @@ with sync_playwright() as p:
     B.evaluate("import('/js/gioco/stato.js').then(s=>s.hooks.mira('orco'))"); B.wait_for_timeout(2500)
     att=A.evaluate("Object.entries(JSON.parse(localStorage.fakeDb)).filter(([k])=>k.includes('/attacchi/')).map(([k,v])=>v)")
     print('attacco:',[(a['arma'],a['a'],a['dmg'],a['tipo'],a['kind'],a['adv']) for a in att])
-    assert att and att[-1]['arma']=='Dardo di fuoco' and att[-1]['a']=='orco' and att[-1]['dmg']=='2d10' and att[-1]['tipo']=='fuoco' and att[-1]['kind']=='arco' and att[-1]['adv']==-1
+    assert att and att[-1]['arma']=='Dardo di fuoco' and att[-1]['a']=='orco' and att[-1]['dmg']=='2d10' and att[-1]['tipo']=='fuoco' and att[-1]['kind']=='magia' and att[-1]['adv']==-1
     assert usata(), 'Azione spesa quando l\'attacco parte'
     # Brakkar annulla il dardo; poi l'arco corto: una freccia spesa quando l'attacco parte («Frecce (20)» → «Frecce» ×19)
     B.click('#attCarte [data-k=x]'); B.wait_for_timeout(1000)

@@ -150,7 +150,10 @@ function renderDraws() {
 // e le pedine che ci finiscono dentro si illuminano per un momento, per tutti
 let seenDraws = null;
 on('scena', () => { seenDraws = null; });
+const gesti = new Set();
 function newAreas() {
+  // incantesimo ad area appena lanciato (con «da»): chi lo lancia fa il gesto in 3D (una volta sola per area)
+  (S.draws || []).forEach(d => { if (d.kind === 'area' && d.da && !gesti.has(d.id)) { gesti.add(d.id); if (Date.now() - (d.ts || 0) < 6000 && hooks.incantoArea) hooks.incantoArea(d.da); } });
   const now = Date.now(), list = (S.draws || []).filter(d => !(d.exp && d.exp > now - LIVE_MS * 2));
   if (!seenDraws) { seenDraws = new Set(list.map(d => d.id)); return; }
   list.filter(d => !seenDraws.has(d.id)).forEach(d => {

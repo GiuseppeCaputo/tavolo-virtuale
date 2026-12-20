@@ -355,7 +355,7 @@ async function attacco2D(a, e, impatto) {
   if (!eb) { impatto(); return; }
   const ra = ea && ea.getBoundingClientRect(), rb = eb.getBoundingClientRect();
   const dx = ra ? (rb.left + rb.width / 2) - (ra.left + ra.width / 2) : 0, dy = ra ? (rb.top + rb.height / 2) - (ra.top + ra.height / 2) : 0;
-  if (ea && a.kind === 'arco') {
+  if (ea && (a.kind === 'arco' || a.kind === 'magia')) {
     ea.animate([{ translate: '0 0' }, { translate: (-dx * .06) + 'px ' + (-dy * .06) + 'px' }, { translate: '0 0' }], { duration: 260 });
     const f = document.createElement('div'); f.className = 'fx2Freccia'; document.body.appendChild(f);
     const x0 = ra.left + ra.width / 2, y0 = ra.top + ra.height / 2, ang = Math.atan2(dy, dx) * 180 / Math.PI;

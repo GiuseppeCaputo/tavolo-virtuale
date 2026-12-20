@@ -88,12 +88,13 @@ document.addEventListener('contextmenu', e => { if (AM.on && e.target.closest &&
 function conferma() {
   const d = AM.d; if (!d) return toast('Punta l\'area sulla mappa', true);
   const ids = tokensIn(areaGeom(d), S.tokens, grid(), AM.t.id).map(t => t.id);
-  const fatto = AM.fatto;
+  const fatto = AM.fatto, chi = AM.t && AM.t.id;
   fineArea();
   // l'area resta qualche secondo per tutti (con l'effetto), poi sparisce da sola
   const data = { by: S.user.uid, color: d.color, kind: 'area', ts: Date.now(), shape: d.shape, x: Math.round(d.x), y: Math.round(d.y), ang: Math.round(d.ang * 1000) / 1000, size: d.size, exp: Date.now() + 8000 };
   if (d.shape === 'linea') data.w = d.w;
   if (d.tok) { data.tok = d.tok; data.r0 = Math.round(d.r0); }
+  if (chi) data.da = chi;          // chi la lancia: in 3D fa il gesto dell'incantesimo ad area
   if (d.fx) data.fx = d.fx;
   const r = doc(collection(db, ...sp('draws')));
   setDoc(r, data).then(() => setTimeout(() => deleteDoc(r).catch(() => {}), 8500)).catch(() => {});

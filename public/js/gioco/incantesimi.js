@@ -226,8 +226,9 @@ export function gittataIncantesimo(sp) {
   const r = String(sp.r || '').toLowerCase(), d = String(sp.d || '').toLowerCase(), n = String(sp.n || '').toLowerCase();
   if (/arma spirituale|spada arcana|evoca/.test(n)) return { kind: 'affondo' };
   const m = r.match(/([\d,]+)\s*m/);
-  if (m) { const g = parseFloat(m[1].replace(',', '.')); return { distanza: true, gitt: [g, g], kind: 'arco' }; }
+  // kind magia: in 3D il gesto dell'incantesimo e una sfera di luce verso il bersaglio
+  if (m) { const g = parseFloat(m[1].replace(',', '.')); return { distanza: true, gitt: [g, g], kind: 'magia' }; }
   const sc = /scagli/.test(d) && d.match(/(?:entro|a) ([\d,]+) metri/);
-  if (sc) { const g = parseFloat(sc[1].replace(',', '.')); return { mischia: true, portata: 1.5, distanza: true, gitt: [g, g], kind: 'affondo' }; }
-  return { mischia: true, portata: 1.5, kind: 'affondo' };
+  if (sc) { const g = parseFloat(sc[1].replace(',', '.')); return { mischia: true, portata: 1.5, distanza: true, gitt: [g, g], kind: 'magia' }; }
+  return { mischia: true, portata: 1.5, kind: 'magia' };
 }

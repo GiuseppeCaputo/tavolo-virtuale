@@ -266,6 +266,9 @@ test('nebbia: la scrive e la cancella il Master (eliminare una scena con la nebb
 test('disegni e ping: ognuno i propri', async () => {
   await assertSucceeds(addDoc(collection(db('p1'), T + '/scenes/S1/draws'), { by: 'p1', color: '#f00', kind: 'free', ts: 1, pts: [] }));
   await assertFails(addDoc(collection(db('p1'), T + '/scenes/S1/draws'), { by: 'p2', color: '#f00', kind: 'free', ts: 1, pts: [] }));
+  // incantesimo ad area con chi lo lancia (da): il gesto in 3D
+  await assertSucceeds(addDoc(collection(db('p1'), T + '/scenes/S1/draws'), { by: 'p1', color: '#f00', kind: 'area', ts: 1, shape: 'sfera', x: 0, y: 0, ang: 0, size: 6, exp: 9, da: 'tokP1' }));
+  await assertFails(addDoc(collection(db('p1'), T + '/scenes/S1/draws'), { by: 'p1', color: '#f00', kind: 'area', ts: 1, shape: 'sfera', x: 0, y: 0, ang: 0, size: 6, exp: 9, da: 5 }));
   // temporaneo: chi lo disegna lo aggiorna; un disegno normale non si modifica; quello di un altro nemmeno
   const tmp = { by: 'p1', color: '#f00', kind: 'area', shape: 'cono', x: 1, y: 1, ang: 0, size: 3, ts: 1, exp: 99 };
   await assertSucceeds(setDoc(doc(db('p1'), T + '/scenes/S1/draws/live1'), tmp));

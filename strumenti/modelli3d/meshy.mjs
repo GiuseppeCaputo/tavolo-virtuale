@@ -11,6 +11,7 @@
 //   Es. Guardia=zombi2.glb@Combat_Stance
 //   --pugni: chiude le mani a pugno e salva dove impugnano le armi (chiudiMani, in public/js/gioco/preparamodello.js)
 //   --tieni: con un GLB del gioco come base (anche già compresso) tiene tutte le sue animazioni e aggiunge le nuove
+//   Nome=file.glb@animazione#v1.5#fermo: 1,5 volte più veloce, senza spostarsi
 //   --via=A,B: toglie quelle animazioni dal file base (con --tieni, per sostituirne una)
 //   --gambe: toglie la «membrana» che Meshy a volte lascia tra gli stivali (separaGambe, nello stesso file)
 import { NodeIO } from '@gltf-transform/core';
@@ -63,7 +64,13 @@ function copia(src, nome, soloPrimo = false) {
   }
   console.log('  +', nome.padEnd(7), a.getName());
 }
-for (const [nome, file] of Object.entries(clips)) if (file.includes('@')) await prendi(nome, ...file.split('@')); else copia(await io.read(file), nome);
+// modificatori dopo l'animazione: #v1.5 = 1,5 volte più veloce; #fermo = senza spostamento in avanti/di lato (le anche
+// restano sulla loro verticale: chi lancia non esce dalla sua casella)
+for (const [nome, spec] of Object.entries(clips)) {
+  const [file, ...mod] = spec.split('#'), opz = { v: 1, fermo: mod.includes('fermo') };
+  mod.forEach(m => { if (/^v[\d.]+$/.test(m)) opz.v = parseFloat(m.slice(1)); });
+  if (file.includes('@')) { const [f, c, t] = file.split('@'); await prendi(nome, f, c, t, opz); } else copia(await io.read(file), nome);
+}
 if (!unico && !clips.Idle && clips.Walk) idleDaWalk(await io.read(clips.Walk));
 
 // un'animazione presa da un altro umanoide (Meshy o Mixamo): ossa abbinate per nome (mixamorig:Spine1 = Spine01).
@@ -72,7 +79,7 @@ if (!unico && !clips.Idle && clips.Walk) idleDaWalk(await io.read(clips.Walk));
 // dello spostamento solo quello delle anche, in proporzione all'altezza.
 // Con un tempo (Nome=file@animazione@secondi) non l'animazione ma la posa di quell'istante, ferma con il respiro
 // (Guardia2M: la posa di partenza di un attacco a due mani, con le mani già unite sul manico)
-async function prendi(nome, file, clip, tPosa) {
+async function prendi(nome, file, clip, tPosa, opz = {}) {
   const NB = n => String(n).replace(/^mixamorig:?/, '').toLowerCase().replace('spine01', 'spine1').replace('spine02', 'spine2');
   const src = await io.read(file), a = src.getRoot().listAnimations().find(x => x.getName() === clip);
   if (!a) throw new Error(file + ': manca l\'animazione ' + clip);
@@ -117,7 +124,9 @@ async function prendi(nome, file, clip, tPosa) {
         const ql = qW(pm).invert().multiply(qw);
         let pos = n.getTranslation();
         if (n === hipsT) {   // anche: spostamento del mondo in proporzione, riportato nel genitore
-          const dw = pW(WS.get(s)).sub(pW(RS.get(s))).multiplyScalar(k), pw = pW(RT.get(n)).add(dw);
+          const dw = pW(WS.get(s)).sub(pW(RS.get(s))).multiplyScalar(k);
+          if (opz.fermo) { dw.x = 0; dw.z = 0; }
+          const pw = pW(RT.get(n)).add(dw);
           pos = pw.applyMatrix4(pm.clone().invert()).toArray();
         }
         out.set(n, [ql.toArray(), pos]);
@@ -139,7 +148,7 @@ async function prendi(nome, file, clip, tPosa) {
     }
   } else {
     const N = Math.max(2, Math.round(dur * 30) + 1); tempi = []; pose = [];
-    for (let f = 0; f < N; f++) { const t = dur * f / (N - 1); tempi.push(t); pose.push(posa(t)); }
+    for (let f = 0; f < N; f++) { const t = dur * f / (N - 1); tempi.push(t / (opz.v || 1)); pose.push(posa(t)); }
   }
   const anim = doc.createAnimation(nome), ai = doc.createAccessor().setType('SCALAR').setArray(new Float32Array(tempi)).setBuffer(buf);
   for (const [, n] of coppie) {
