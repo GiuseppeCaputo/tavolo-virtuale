@@ -12,7 +12,7 @@ const loaderGltf = () => import('./modelli3d.js').then(m => m.loaderGltf());   /
 const FILE = { scheletro: 1.75, zombi: 1.75, goblin: 1.1, bandito: 1.75, troll: 1.75, cultista: 1.75 };
 // versione di ogni file: i modelli restano nella cache del browser per giorni, quindi quando un file cambia si alza il
 // suo numero (finisce nell'indirizzo, ?v=…) e i browser lo riscaricano
-const VER = { scheletro: 5, zombi: 5, goblin: 6, bandito: 5, troll: 4, cultista: 4, spada: 2, pugnale: 2, scimitarra: 2, ascia: 2, arco: 2, scudo: 2,
+const VER = { scheletro: 6, zombi: 6, goblin: 7, bandito: 6, troll: 5, cultista: 5, spada: 2, pugnale: 2, scimitarra: 2, ascia: 2, arco: 2, scudo: 2,
   spadone: 1, lancia: 1, tridente: 1, alabarda: 1, maglio: 1, ascia_bipenne: 1, mazza: 1, mazza_chiodata: 1, falcetto: 1, balestra_leggera: 1 };
 // id del modello sulla pedina → [nome nel menu, file, altezza (se diversa), variante, arma se la pedina non ne dice nessuna]
 // Varianti dello stesso file (stessa famiglia): colori ricalcolati sulla texture e proporzioni/postura cambiate sulle
@@ -163,7 +163,7 @@ function loadFile(T, file) {
 // Le animazioni che un modello caricato da un giocatore non ha (camminata, guardia, colpita, a terra…) gliele presta lo
 // zombi, che ha lo stesso scheletro umanoide: tracce rinominate sulle sue ossa, solo rotazioni (le proporzioni sono
 // diverse) più l'altezza delle anche riportata alla sua
-const SERVONO = ['Idle', 'Walk', 'Death', 'Hit', 'Guardia', 'GuardiaNuda', 'AttFendente', 'AttAffondo', 'AttArco', 'AttPugni', 'Parata', 'Schivata', 'ColpoForte', 'GuardiaDue', 'Att2Mani', 'Att2ManiB'];
+const SERVONO = ['Idle', 'Walk', 'Death', 'Hit', 'Guardia', 'GuardiaNuda', 'AttFendente', 'AttAffondo', 'AttArco', 'AttPugni', 'Parata', 'Schivata', 'ColpoForte', 'Att2Mani', 'Att2ManiB'];
 async function prestaAnimazioni(T, g) {
   const manca = SERVONO.filter(n => !g.animations.some(a => a.name === n)); if (!manca.length) return;
   const z = await loadFile(T, 'zombi');
