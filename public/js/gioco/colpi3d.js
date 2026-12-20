@@ -198,6 +198,8 @@ export async function attacco3D(a, e, impatto) {
     else if (e.cri && A.cr.act.Att2ManiCrit) [clip, imp] = ['Att2ManiCrit', .5];
     else [clip, imp] = Math.random() < .5 || !A.cr.act.Att2ManiB ? ['Att2Mani', .5] : ['Att2ManiB', .78];
   }
+  // affondo con le aste: la punta verso il petto del bersaglio (vedi miraPunta)
+  if (A.cr && clip === 'AttAsta') A.cr.mira = new v3.T.Vector3(B.pos[0], (B.cr ? B.cr.h * .55 : U), B.pos[1]);
   const volo = (A2, B2, U2) => a.kind === 'magia' ? sfera(A2, B2, U2) : lancio ? armaVola(A2, B2, U2) : freccia(A2, B2, U2);
   const d = A.cr ? azione(A.cr, clip) : 0;
   if (d && (a.kind === 'fendente' || a.kind === 'affondo') && A.cr.arma) setTimeout(() => scia(A.cr, d * 1000 * .4), d * 1000 * Math.max(0, imp - .22));

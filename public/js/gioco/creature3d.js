@@ -396,24 +396,43 @@ function ik(T, a, b, c, t, w) {
     a.updateWorldMatrix(false, true);
   }
 }
+// affondo (AttAsta): la punta dell'arma girata verso il bersaglio (st.mira, punto del mondo messo da colpi3d), entrando e
+// uscendo con gradualità; il resto del corpo fa l'animazione
+function miraPunta(st, dt) {
+  const vuole = st.mira && st.cur === 'AttAsta' ? 1 : 0;
+  st.pm = (st.pm || 0) + (vuole - (st.pm || 0)) * Math.min(1, dt * 10);
+  if (st.pm < .01 || !st.mira) return;
+  const T = st.T, mr = st.ossa.righthand, GR = st.pugni.R; if (!mr || !GR) return;
+  st.holder.updateWorldMatrix(true, true);
+  const pR = mr.localToWorld(new T.Vector3().fromArray(GR.p)), want = st.mira.clone().sub(pR).normalize();
+  const hw = mr.getWorldQuaternion(new T.Quaternion()), aw = new T.Vector3().fromArray(GR.a).applyQuaternion(hw).normalize();
+  const q = new T.Quaternion().setFromUnitVectors(aw, want), pq = mr.parent.getWorldQuaternion(new T.Quaternion()).invert();
+  mr.quaternion.slerp(pq.multiply(q).multiply(hw), st.pm);
+}
 function dueMani(st) {
   if ((st.p2 || 0) < .01) return;
   const T = st.T, O = st.ossa, GR = st.pugni.R, GL = st.pugni.L, mr = O.righthand, a = O.leftarm, b = O.leftforearm, c = O.lefthand;
   if (!GR || !GL || !mr || !a || !b || !c) return;
   st.holder.updateWorldMatrix(true, true);
-  // il punto del manico: dal pugno destro lungo l'asse dell'arma, verso il pomolo
-  const ref = new T.Vector3(); st.holder.getWorldScale(ref);
+  const ref = new T.Vector3(); st.holder.getWorldScale(ref); const m = ref.x;
   const hq = mr.getWorldQuaternion(new T.Quaternion()), asse = new T.Vector3().fromArray(GR.a).applyQuaternion(hq).normalize();
   const pR = mr.localToWorld(new T.Vector3().fromArray(GR.p));
-  const presa = pR.addScaledVector(asse, -st.due * ref.x);
-  // il centro del pugno sinistro non è il polso: lo scarto si toglie dal bersaglio
+  // il punto del manico più vicino a dove l'animazione tiene già la mano sinistra (così il braccio si sposta il meno
+  // possibile), sotto la destra, verso il pomolo: tra 7 cm e la lunghezza della presa
   c.updateWorldMatrix(true, false);
-  presa.sub(c.localToWorld(new T.Vector3().fromArray(GL.p)).sub(c.getWorldPosition(new T.Vector3())));
-  ik(T, a, b, c, presa, st.p2);
-  // il pugno sinistro girato lungo il manico (stesso verso del destro)
+  const pL = c.localToWorld(new T.Vector3().fromArray(GL.p));
+  const lungo = Math.max(st.due * 2, .25) * m, tt = Math.min(-.07 * m, Math.max(-lungo, pL.clone().sub(pR).dot(asse)));
+  const presa = pR.clone().addScaledVector(asse, tt);
+  // il pugno girato lungo il manico (stesso verso del destro): prima la rotazione voluta, poi dove finisce il centro del
+  // pugno con quella rotazione; il polso va messo in modo che il pugno (non il polso) stia sul manico
   const hw = c.getWorldQuaternion(new T.Quaternion()), aw = new T.Vector3().fromArray(GL.a).applyQuaternion(hw).normalize();
-  const q = new T.Quaternion().setFromUnitVectors(aw, asse), pq = c.parent.getWorldQuaternion(new T.Quaternion()).invert();
-  c.quaternion.slerp(pq.multiply(q).multiply(hw), st.p2);
+  const qd = new T.Quaternion().setFromUnitVectors(aw, asse).multiply(hw);
+  const off = pL.sub(c.getWorldPosition(new T.Vector3())).applyQuaternion(hw.clone().invert()).applyQuaternion(qd);
+  // la mano sinistra dei modelli non si chiude bene a pugno: spostata di 3 cm di lato le dita avvolgono il manico
+  off.addScaledVector(new T.Vector3().crossVectors(asse, new T.Vector3().fromArray(GL.e).applyQuaternion(qd)).normalize(), -.03 * m);
+  ik(T, a, b, c, presa.sub(off), st.p2);
+  const pq = c.parent.getWorldQuaternion(new T.Quaternion()).invert();
+  c.quaternion.slerp(pq.multiply(qd), st.p2);
 }
 function play(st, name, fade = .25) {
   const a = st.act[name]; if (!a || st.cur === name) return;
@@ -466,7 +485,7 @@ export function tickCreatura(st, dt, moving, dir, down, faceYaw, guard) {
   if (st.V) formaVariante(st);
   dueManiPeso(st, Math.min(dt, .1));
   polso(st, Math.min(dt, .1));
-  if (st.pugni) dueMani(st);
+  if (st.pugni) { miraPunta(st, Math.min(dt, .1)); dueMani(st); }
 }
 // chi guarda con gli occhi della creatura gira la visuale: la creatura si gira con lui. fy = direzione della
 // telecamera (v3.yaw, che guarda verso -Z); il modello guarda verso +Z, quindi mezzo giro in più
