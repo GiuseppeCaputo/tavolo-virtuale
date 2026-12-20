@@ -351,7 +351,8 @@ function attaccaScudo(st, h) {
 const _q = [], _v = [];
 const TAGLIO = Math.PI / 2;
 function polso(st, dt) {
-  const g = st.cur === 'Guardia', vuole = st.lato && (g || st.cur === 'Idle' || st.cur === 'Walk') ? 1 : 0;
+  // anche nella guardia a due mani: la posa presa dall'attacco teneva l'arma in giù, tra le gambe
+  const g = st.cur === 'Guardia' || st.cur === 'Guardia2M', vuole = st.lato && (g || st.cur === 'Idle' || st.cur === 'Walk') ? 1 : 0;
   if (vuole) st.pg = g;
   st.pw += (vuole - st.pw) * Math.min(1, dt * 6);
   if (st.pw < .01 || !st.lato) return;
