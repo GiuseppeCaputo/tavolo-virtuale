@@ -12,7 +12,7 @@ const loaderGltf = () => import('./modelli3d.js').then(m => m.loaderGltf());   /
 const FILE = { scheletro: 1.75, zombi: 1.75, goblin: 1.1, bandito: 1.75, troll: 1.75, cultista: 1.75 };
 // versione di ogni file: i modelli restano nella cache del browser per giorni, quindi quando un file cambia si alza il
 // suo numero (finisce nell'indirizzo, ?v=…) e i browser lo riscaricano
-const VER = { scheletro: 7, zombi: 7, goblin: 8, bandito: 7, troll: 6, cultista: 6, spada: 2, pugnale: 2, scimitarra: 2, ascia: 2, arco: 2, scudo: 2,
+const VER = { scheletro: 8, zombi: 8, goblin: 9, bandito: 8, troll: 7, cultista: 7, spada: 2, pugnale: 2, scimitarra: 2, ascia: 2, arco: 2, scudo: 2,
   spadone: 1, lancia: 1, tridente: 1, alabarda: 1, maglio: 1, ascia_bipenne: 1, mazza: 1, mazza_chiodata: 1, falcetto: 1, balestra_leggera: 1 };
 // id del modello sulla pedina → [nome nel menu, file, altezza (se diversa), variante, arma se la pedina non ne dice nessuna]
 // Varianti dello stesso file (stessa famiglia): colori ricalcolati sulla texture e proporzioni/postura cambiate sulle
