@@ -372,7 +372,7 @@ function polso(st, dt) {
 const guardiaDi = st => aDueMani(st) ? (st.asta && st.act.GuardiaAsta ? 'GuardiaAsta' : st.act.GuardiaSpadone ? 'GuardiaSpadone' : 'Guardia') : 'Guardia';
 export const aDueMani = st => !!(st && st.due && st.lato === 'R' && st.act.Att2Mani);
 function dueManiPeso(st, dt) {
-  const vuole = aDueMani(st) && st.pugni && /^(GuardiaSpadone|GuardiaAsta|Att2Mani|AttAsta)/.test(st.cur || '') ? 1 : 0;
+  const vuole = aDueMani(st) && st.pugni && /^(GuardiaSpadone|Att2Mani)/.test(st.cur || '') ? 1 : 0;
   st.p2 = (st.p2 || 0) + (vuole - (st.p2 || 0)) * Math.min(1, dt * 8);
 }
 // porta il polso dell'osso c (braccio a-b-c) sul punto t (mondo), con peso w (analitico, due passate)
@@ -396,18 +396,24 @@ function ik(T, a, b, c, t, w) {
     a.updateWorldMatrix(false, true);
   }
 }
-// affondo (AttAsta): la punta dell'arma girata verso il bersaglio (st.mira, punto del mondo messo da colpi3d), entrando e
-// uscendo con gradualità; il resto del corpo fa l'animazione
-function miraPunta(st, dt) {
-  const vuole = st.mira && st.cur === 'AttAsta' ? 1 : 0;
+// armi in asta (GuardiaAsta e AttAsta, da Bayonet Stab): la destra indietro sul fianco, la sinistra avanti sull'asta.
+// Le braccia restano come nell'animazione: è l'arma che va dalla mano destra verso la sinistra (oltre c'è la punta),
+// e il pugno sinistro si gira lungo l'asta. (Prima la sinistra veniva tirata sotto la destra, come per uno spadone,
+// e il braccio si storceva)
+function asta(st, dt) {
+  const vuole = st.asta && aDueMani(st) && /^(GuardiaAsta|AttAsta)$/.test(st.cur || '') ? 1 : 0;
   st.pm = (st.pm || 0) + (vuole - (st.pm || 0)) * Math.min(1, dt * 10);
-  if (st.pm < .01 || !st.mira) return;
-  const T = st.T, mr = st.ossa.righthand, GR = st.pugni.R; if (!mr || !GR) return;
+  if (st.pm < .01) return;
+  const T = st.T, mr = st.ossa.righthand, ml = st.ossa.lefthand, GR = st.pugni.R, GL = st.pugni.L; if (!mr || !ml || !GR || !GL) return;
   st.holder.updateWorldMatrix(true, true);
-  const pR = mr.localToWorld(new T.Vector3().fromArray(GR.p)), want = st.mira.clone().sub(pR).normalize();
-  const hw = mr.getWorldQuaternion(new T.Quaternion()), aw = new T.Vector3().fromArray(GR.a).applyQuaternion(hw).normalize();
-  const q = new T.Quaternion().setFromUnitVectors(aw, want), pq = mr.parent.getWorldQuaternion(new T.Quaternion()).invert();
-  mr.quaternion.slerp(pq.multiply(q).multiply(hw), st.pm);
+  const pR = mr.localToWorld(new T.Vector3().fromArray(GR.p)), pL = ml.localToWorld(new T.Vector3().fromArray(GL.p));
+  const want = pL.sub(pR).normalize(), gira = (osso, G) => {
+    const hw = osso.getWorldQuaternion(new T.Quaternion()), aw = new T.Vector3().fromArray(G.a).applyQuaternion(hw).normalize();
+    // il foro del pugno è una linea: si gira del meno possibile (anche al contrario)
+    const q = new T.Quaternion().setFromUnitVectors(aw, aw.dot(want) < 0 && G === GL ? want.clone().negate() : want), pq = osso.parent.getWorldQuaternion(new T.Quaternion()).invert();
+    osso.quaternion.slerp(pq.multiply(q).multiply(hw), st.pm);
+  };
+  gira(mr, GR); gira(ml, GL);
 }
 function dueMani(st) {
   if ((st.p2 || 0) < .01) return;
@@ -485,7 +491,7 @@ export function tickCreatura(st, dt, moving, dir, down, faceYaw, guard) {
   if (st.V) formaVariante(st);
   dueManiPeso(st, Math.min(dt, .1));
   polso(st, Math.min(dt, .1));
-  if (st.pugni) { miraPunta(st, Math.min(dt, .1)); dueMani(st); }
+  if (st.pugni) { asta(st, Math.min(dt, .1)); dueMani(st); }
 }
 // chi guarda con gli occhi della creatura gira la visuale: la creatura si gira con lui. fy = direzione della
 // telecamera (v3.yaw, che guarda verso -Z); il modello guarda verso +Z, quindi mezzo giro in più
