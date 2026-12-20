@@ -353,16 +353,28 @@ const TAGLIO = Math.PI / 2;
 function polso(st, dt) {
   const g = st.cur === 'Guardia', vuole = st.lato && (g || st.cur === 'Idle' || st.cur === 'Walk') ? 1 : 0;
   if (vuole) st.pg = g;
+  if (!vuole && st.pw < .02) st.pe = null;          // il dorso si riprende dall'animazione la prossima volta
   st.pw += (vuole - st.pw) * Math.min(1, dt * 6);
   if (st.pw < .01 || !st.lato) return;
   const T = st.T; if (!_q.length) { _q.push(new T.Quaternion(), new T.Quaternion(), new T.Quaternion(), new T.Quaternion()); _v.push(new T.Vector3(), new T.Vector3()); }
   const G = st.pugni[st.lato], osso = st.ossa[st.lato === 'L' ? 'lefthand' : 'righthand']; if (!G || !osso) return;
   st.holder.updateWorldMatrix(true, true);
-  const hw = osso.getWorldQuaternion(_q[0]), aw = _v[0].fromArray(G.a).applyQuaternion(hw).normalize();
+  const hw = osso.getWorldQuaternion(_q[0]);
   const want = (st.lato === 'L' ? _v[1].set(0, 1, st.pg ? .3 : .15) : st.pg ? _v[1].set(-.3, .6, .75) : st.asta ? _v[1].set(0, .95, .3) : _v[1].set(0, -.55, .85)).normalize().applyQuaternion(st.holder.getWorldQuaternion(_q[1]));
-  const q = _q[2].setFromUnitVectors(aw, want), pq = osso.parent.getWorldQuaternion(_q[3]).invert();
-  const target = pq.multiply(q).multiply(hw);
-  osso.quaternion.slerp(target, st.pw);
+  // orientamento completo del pugno, non solo l'asse: l'asse dell'arma su «want» e il dorso della mano (G.e) fermo,
+  // preso dall'animazione la prima volta e poi tenuto (nello spazio della creatura). Prima si girava solo l'asse con la
+  // rotazione più corta: quando l'animazione teneva il pugno quasi al contrario, quella rotazione cambiava di colpo da
+  // un fotogramma all'altro e il polso (con l'arma) si metteva a ruotare
+  const H = st.holder.getWorldQuaternion(_q[1]), Hi = H.clone().invert();
+  if (!st.pe || st.peLato !== st.lato) { st.pe = new T.Vector3().fromArray(G.e).applyQuaternion(hw).applyQuaternion(Hi); st.peLato = st.lato; }
+  const eW = st.pe.clone().applyQuaternion(H);
+  eW.addScaledVector(want, -eW.dot(want)); if (eW.lengthSq() < 1e-6) eW.set(0, 1, 0).addScaledVector(want, -want.y); eW.normalize();
+  const a0 = new T.Vector3().fromArray(G.a).normalize(), e0 = new T.Vector3().fromArray(G.e);
+  e0.addScaledVector(a0, -e0.dot(a0)).normalize();
+  const M1 = new T.Matrix4().makeBasis(a0, e0, new T.Vector3().crossVectors(a0, e0));
+  const M2 = new T.Matrix4().makeBasis(want, eW, new T.Vector3().crossVectors(want, eW));
+  const qw = _q[2].setFromRotationMatrix(M2.multiply(M1.transpose())), pq = osso.parent.getWorldQuaternion(_q[3]).invert();
+  osso.quaternion.slerp(pq.multiply(qw), st.pw);
 }
 // Due mani: in guardia e durante un attacco la mano sinistra va sul manico, sotto la destra (IK a due ossa del braccio:
 // spalla-gomito-polso, poi il pugno sinistro girato lungo il manico). Il passaggio è graduale (st.p2)
