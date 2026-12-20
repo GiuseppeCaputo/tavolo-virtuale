@@ -350,6 +350,16 @@ function attaccaScudo(st, h) {
 // graduale (st.pw)
 const _q = [], _v = [];
 const TAGLIO = Math.PI / 2;
+// rotazione nel mondo di un osso dalle rotazioni locali (creatura × catena delle ossa), senza la scala: le varianti
+// (assassino, goblin…) allargano o stringono braccia e busto in modo diverso sui tre assi, e la rotazione ricavata dalla
+// matrice del mondo, che con quelle scale è storta, cambiava con la direzione in cui la creatura guarda: girandola, il polso
+// e l'arma si mettevano a ruotare
+function qOsso(st, o, q = new st.T.Quaternion()) {
+  const L = []; for (let n = o; n && n !== st.holder; n = n.parent) L.push(n);
+  st.holder.getWorldQuaternion(q);
+  for (let i = L.length - 1; i >= 0; i--) q.multiply(L[i].quaternion);
+  return q;
+}
 function polso(st, dt) {
   const g = st.cur === 'Guardia', vuole = st.lato && (g || st.cur === 'Idle' || st.cur === 'Walk') ? 1 : 0;
   if (vuole) st.pg = g;
@@ -359,7 +369,7 @@ function polso(st, dt) {
   const T = st.T; if (!_q.length) { _q.push(new T.Quaternion(), new T.Quaternion(), new T.Quaternion(), new T.Quaternion()); _v.push(new T.Vector3(), new T.Vector3()); }
   const G = st.pugni[st.lato], osso = st.ossa[st.lato === 'L' ? 'lefthand' : 'righthand']; if (!G || !osso) return;
   st.holder.updateWorldMatrix(true, true);
-  const hw = osso.getWorldQuaternion(_q[0]);
+  const hw = qOsso(st, osso, _q[0]);
   const want = (st.lato === 'L' ? _v[1].set(0, 1, st.pg ? .3 : .15) : st.pg ? _v[1].set(-.3, .6, .75) : st.asta ? _v[1].set(0, .95, .3) : _v[1].set(0, -.55, .85)).normalize().applyQuaternion(st.holder.getWorldQuaternion(_q[1]));
   // orientamento completo del pugno, non solo l'asse: l'asse dell'arma su «want» e il dorso della mano (G.e) fermo,
   // preso dall'animazione la prima volta e poi tenuto (nello spazio della creatura). Prima si girava solo l'asse con la
@@ -373,7 +383,7 @@ function polso(st, dt) {
   e0.addScaledVector(a0, -e0.dot(a0)).normalize();
   const M1 = new T.Matrix4().makeBasis(a0, e0, new T.Vector3().crossVectors(a0, e0));
   const M2 = new T.Matrix4().makeBasis(want, eW, new T.Vector3().crossVectors(want, eW));
-  const qw = _q[2].setFromRotationMatrix(M2.multiply(M1.transpose())), pq = osso.parent.getWorldQuaternion(_q[3]).invert();
+  const qw = _q[2].setFromRotationMatrix(M2.multiply(M1.transpose())), pq = qOsso(st, osso.parent, _q[3]).invert();
   osso.quaternion.slerp(pq.multiply(qw), st.pw);
 }
 // Due mani: in guardia e durante un attacco la mano sinistra va sul manico, sotto la destra (IK a due ossa del braccio:
@@ -388,7 +398,8 @@ function dueManiPeso(st, dt) {
   st.p2 = (st.p2 || 0) + (vuole - (st.p2 || 0)) * Math.min(1, dt * 8);
 }
 // porta il polso dell'osso c (braccio a-b-c) sul punto t (mondo), con peso w (analitico, due passate)
-function ik(T, a, b, c, t, w) {
+function ik(st, a, b, c, t, w) {
+  const T = st.T;
   const pa = new T.Vector3(), pb = new T.Vector3(), pc = new T.Vector3(), q = new T.Quaternion(), cl = x => Math.min(1, Math.max(-1, x));
   for (let it = 0; it < 2; it++) {
     a.getWorldPosition(pa); b.getWorldPosition(pb); c.getWorldPosition(pc);
@@ -400,7 +411,7 @@ function ik(T, a, b, c, t, w) {
     const d2 = Math.acos(cl(ac.dot(at)));
     const ax0 = new T.Vector3().crossVectors(ac, ab); if (ax0.lengthSq() < 1e-8) return; ax0.normalize();
     const ax1 = new T.Vector3().crossVectors(ac, at), ok1 = ax1.lengthSq() > 1e-10; ax1.normalize();
-    const agi = a.getWorldQuaternion(new T.Quaternion()).invert(), bgi = b.getWorldQuaternion(new T.Quaternion()).invert();
+    const agi = qOsso(st, a).invert(), bgi = qOsso(st, b).invert();
     const l0 = ax0.clone().applyQuaternion(agi), l0b = ax0.clone().applyQuaternion(bgi), l1 = ax1.clone().applyQuaternion(agi);
     a.quaternion.multiply(q.setFromAxisAngle(l0, d0 * w));
     b.quaternion.multiply(q.setFromAxisAngle(l0b, d1 * w));
@@ -420,9 +431,9 @@ function asta(st, dt) {
   st.holder.updateWorldMatrix(true, true);
   const pR = mr.localToWorld(new T.Vector3().fromArray(GR.p)), pL = ml.localToWorld(new T.Vector3().fromArray(GL.p));
   const want = pL.sub(pR).normalize(), gira = (osso, G) => {
-    const hw = osso.getWorldQuaternion(new T.Quaternion()), aw = new T.Vector3().fromArray(G.a).applyQuaternion(hw).normalize();
+    const hw = qOsso(st, osso), aw = new T.Vector3().fromArray(G.a).applyQuaternion(hw).normalize();
     // il foro del pugno è una linea: si gira del meno possibile (anche al contrario)
-    const q = new T.Quaternion().setFromUnitVectors(aw, aw.dot(want) < 0 && G === GL ? want.clone().negate() : want), pq = osso.parent.getWorldQuaternion(new T.Quaternion()).invert();
+    const q = new T.Quaternion().setFromUnitVectors(aw, aw.dot(want) < 0 && G === GL ? want.clone().negate() : want), pq = qOsso(st, osso.parent).invert();
     osso.quaternion.slerp(pq.multiply(q).multiply(hw), st.pm);
   };
   gira(mr, GR); gira(ml, GL);
@@ -433,7 +444,7 @@ function dueMani(st) {
   if (!GR || !GL || !mr || !a || !b || !c) return;
   st.holder.updateWorldMatrix(true, true);
   const ref = new T.Vector3(); st.holder.getWorldScale(ref); const m = ref.x;
-  const hq = mr.getWorldQuaternion(new T.Quaternion()), asse = new T.Vector3().fromArray(GR.a).applyQuaternion(hq).normalize();
+  const hq = qOsso(st, mr), asse = new T.Vector3().fromArray(GR.a).applyQuaternion(hq).normalize();
   const pR = mr.localToWorld(new T.Vector3().fromArray(GR.p));
   // il punto del manico più vicino a dove l'animazione tiene già la mano sinistra (così il braccio si sposta il meno
   // possibile), sotto la destra, verso il pomolo: tra 7 cm e la lunghezza della presa
@@ -443,13 +454,13 @@ function dueMani(st) {
   const presa = pR.clone().addScaledVector(asse, tt);
   // il pugno girato lungo il manico (stesso verso del destro): prima la rotazione voluta, poi dove finisce il centro del
   // pugno con quella rotazione; il polso va messo in modo che il pugno (non il polso) stia sul manico
-  const hw = c.getWorldQuaternion(new T.Quaternion()), aw = new T.Vector3().fromArray(GL.a).applyQuaternion(hw).normalize();
+  const hw = qOsso(st, c), aw = new T.Vector3().fromArray(GL.a).applyQuaternion(hw).normalize();
   const qd = new T.Quaternion().setFromUnitVectors(aw, asse).multiply(hw);
   const off = pL.sub(c.getWorldPosition(new T.Vector3())).applyQuaternion(hw.clone().invert()).applyQuaternion(qd);
   // la mano sinistra dei modelli non si chiude bene a pugno: spostata di 3 cm di lato le dita avvolgono il manico
   off.addScaledVector(new T.Vector3().crossVectors(asse, new T.Vector3().fromArray(GL.e).applyQuaternion(qd)).normalize(), -.03 * m);
-  ik(T, a, b, c, presa.sub(off), st.p2);
-  const pq = c.parent.getWorldQuaternion(new T.Quaternion()).invert();
+  ik(st, a, b, c, presa.sub(off), st.p2);
+  const pq = qOsso(st, c.parent).invert();
   c.quaternion.slerp(pq.multiply(qd), st.p2);
 }
 function play(st, name, fade = .25) {
