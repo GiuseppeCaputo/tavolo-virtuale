@@ -351,8 +351,7 @@ function attaccaScudo(st, h) {
 const _q = [], _v = [];
 const TAGLIO = Math.PI / 2;
 function polso(st, dt) {
-  // anche nella guardia a due mani: la posa presa dall'attacco teneva l'arma in giù, tra le gambe
-  const g = st.cur === 'Guardia' || st.cur === 'Guardia2M', vuole = st.lato && (g || st.cur === 'Idle' || st.cur === 'Walk') ? 1 : 0;
+  const g = st.cur === 'Guardia', vuole = st.lato && (g || st.cur === 'Idle' || st.cur === 'Walk') ? 1 : 0;
   if (vuole) st.pg = g;
   st.pw += (vuole - st.pw) * Math.min(1, dt * 6);
   if (st.pw < .01 || !st.lato) return;
@@ -369,6 +368,7 @@ function polso(st, dt) {
 // spalla-gomito-polso, poi il pugno sinistro girato lungo il manico). Il passaggio è graduale (st.p2)
 // con le animazioni a due mani (Guardia2M, Att2Mani…) le mani sono già unite: la sinistra si aggiusta sul manico.
 // (Sulla guardia a una mano no: il braccio largo faceva passare il manico dentro il corpo)
+const GUARDIA_2M = false;
 export const aDueMani = st => !!(st && st.due && st.lato === 'R' && st.act.Guardia2M);
 function dueManiPeso(st, dt) {
   const vuole = aDueMani(st) && st.pugni && /^(Guardia2M|Att2Mani)/.test(st.cur || '') ? 1 : 0;
@@ -442,7 +442,9 @@ export function azione(st, nome) {
 // st.want = dove guarda da ferma: l'ultima direzione di marcia, o quella scelta da chi la «impersona» (giraVerso)
 // guard = è nell'ordine di iniziativa: da ferma sta in guardia (con l'arma o a mani nude)
 export function tickCreatura(st, dt, moving, dir, down, faceYaw, guard) {
-  const g = guard && (st.arma ? st.act.Guardia : st.act.GuardiaNuda) ? (st.arma ? (aDueMani(st) ? 'Guardia2M' : 'Guardia') : 'GuardiaNuda') : 'Idle';
+  // guardia a due mani solo con una posa fatta apposta (GUARDIA_2M): quella ricavata dall'attacco faceva passare l'arma tra
+  // le gambe e il braccio nel corpo; intanto in guardia l'arma si tiene come le altre, gli attacchi restano a due mani
+  const g = guard && (st.arma ? st.act.Guardia : st.act.GuardiaNuda) ? (st.arma ? (GUARDIA_2M && aDueMani(st) ? 'Guardia2M' : 'Guardia') : 'GuardiaNuda') : 'Idle';
   if (st.az > 0) st.az -= Math.min(dt, .1) * st.mix.timeScale;   // un'azione in corso (azione): finisce prima lei
   if (st.az > 0) { /* resta com'è */ }
   else if (down) play(st, 'Death', .2);
