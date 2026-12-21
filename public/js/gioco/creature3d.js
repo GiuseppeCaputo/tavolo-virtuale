@@ -354,12 +354,14 @@ const TAGLIO = Math.PI / 2;
 // (assassino, goblin…) allargano o stringono braccia e busto in modo diverso sui tre assi, e la rotazione ricavata dalla
 // matrice del mondo, che con quelle scale è storta, cambiava con la direzione in cui la creatura guarda: girandola, il polso
 // e l'arma si mettevano a ruotare
+const _cat = [];
 function qOsso(st, o, q = new st.T.Quaternion()) {
-  const L = []; for (let n = o; n && n !== st.holder; n = n.parent) L.push(n);
-  st.holder.getWorldQuaternion(q);
-  for (let i = L.length - 1; i >= 0; i--) q.multiply(L[i].quaternion);
+  let k = 0; for (let n = o; n && n !== st.holder; n = n.parent) _cat[k++] = n;
+  q.copy(st.qH);
+  while (k--) q.multiply(_cat[k].quaternion);
   return q;
 }
+const _m = [];
 function polso(st, dt) {
   const g = st.cur === 'Guardia', vuole = st.lato && (g || st.cur === 'Idle' || st.cur === 'Walk') ? 1 : 0;
   if (vuole) st.pg = g;
@@ -368,21 +370,22 @@ function polso(st, dt) {
   if (st.pw < .01 || !st.lato) return;
   const T = st.T; if (!_q.length) { _q.push(new T.Quaternion(), new T.Quaternion(), new T.Quaternion(), new T.Quaternion()); _v.push(new T.Vector3(), new T.Vector3()); }
   const G = st.pugni[st.lato], osso = st.ossa[st.lato === 'L' ? 'lefthand' : 'righthand']; if (!G || !osso) return;
-  st.holder.updateWorldMatrix(true, true);
   const hw = qOsso(st, osso, _q[0]);
   const want = (st.lato === 'L' ? _v[1].set(0, 1, st.pg ? .3 : .15) : st.pg ? _v[1].set(-.3, .6, .75) : st.asta ? _v[1].set(0, .95, .3) : _v[1].set(0, -.55, .85)).normalize().applyQuaternion(st.holder.getWorldQuaternion(_q[1]));
   // orientamento completo del pugno, non solo l'asse: l'asse dell'arma su «want» e il dorso della mano (G.e) fermo,
   // preso dall'animazione la prima volta e poi tenuto (nello spazio della creatura). Prima si girava solo l'asse con la
   // rotazione più corta: quando l'animazione teneva il pugno quasi al contrario, quella rotazione cambiava di colpo da
   // un fotogramma all'altro e il polso (con l'arma) si metteva a ruotare
-  const H = st.holder.getWorldQuaternion(_q[1]), Hi = H.clone().invert();
-  if (!st.pe || st.peLato !== st.lato) { st.pe = new T.Vector3().fromArray(G.e).applyQuaternion(hw).applyQuaternion(Hi); st.peLato = st.lato; }
-  const eW = st.pe.clone().applyQuaternion(H);
+  const H = st.qH;
+  if (!st.pe || st.peLato !== st.lato) { st.pe = new T.Vector3().fromArray(G.e).applyQuaternion(hw).applyQuaternion(_q[1].copy(H).invert()); st.peLato = st.lato; }
+  if (!_m.length) _m.push(new T.Matrix4(), new T.Matrix4(), new T.Vector3(), new T.Vector3(), new T.Vector3(), new T.Vector3(), new T.Vector3());
+  const [M1, M2, eW, a0, e0, c0, c1] = _m;
+  eW.copy(st.pe).applyQuaternion(H);
   eW.addScaledVector(want, -eW.dot(want)); if (eW.lengthSq() < 1e-6) eW.set(0, 1, 0).addScaledVector(want, -want.y); eW.normalize();
-  const a0 = new T.Vector3().fromArray(G.a).normalize(), e0 = new T.Vector3().fromArray(G.e);
+  a0.fromArray(G.a).normalize(); e0.fromArray(G.e);
   e0.addScaledVector(a0, -e0.dot(a0)).normalize();
-  const M1 = new T.Matrix4().makeBasis(a0, e0, new T.Vector3().crossVectors(a0, e0));
-  const M2 = new T.Matrix4().makeBasis(want, eW, new T.Vector3().crossVectors(want, eW));
+  M1.makeBasis(a0, e0, c0.crossVectors(a0, e0));
+  M2.makeBasis(want, eW, c1.crossVectors(want, eW));
   const qw = _q[2].setFromRotationMatrix(M2.multiply(M1.transpose())), pq = qOsso(st, osso.parent, _q[3]).invert();
   osso.quaternion.slerp(pq.multiply(qw), st.pw);
 }
@@ -512,6 +515,9 @@ export function tickCreatura(st, dt, moving, dir, down, faceYaw, guard) {
   togliGobba(st);
   st.mix.update(Math.min(dt, .1));
   if (st.V) formaVariante(st);
+  // rotazione della creatura nel mondo, per qOsso (solo la creatura: lo scheletro non serve aggiornarlo per le rotazioni)
+  if (!st.qH) st.qH = new st.T.Quaternion();
+  st.holder.updateWorldMatrix(true, false); st.holder.getWorldQuaternion(st.qH);
   dueManiPeso(st, Math.min(dt, .1));
   polso(st, Math.min(dt, .1));
   if (st.pugni) { asta(st, Math.min(dt, .1)); dueMani(st); }
