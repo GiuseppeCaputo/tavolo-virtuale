@@ -24,6 +24,8 @@ export async function roll(formula, label, secret, opt) {
     if (r && r.stub) shown.add(r.stub);
     // il risultato si mostra appena risponde il server, senza aspettare che arrivi dal database
     if (r && r.id && r.total !== undefined && !shown.has(r.id)) { shown.add(r.id); rollPopup(r); }
+    // 1 naturale col d20: le proposte del mio personaggio (Fortuna dell'halfling…: plancia.js)
+    if (r && r.crit === 'min' && hooks.unoMio && /d20/.test(formula)) hooks.unoMio({ formula: String(formula), label: String(label || ''), secret: !!secret });
     return r;
   } catch (er) { wait.remove(); toast(er.message, true); return null; }
   finally { busy--; }

@@ -553,11 +553,15 @@ function usoPriv(f, i) {
 // partono già impostati (si possono cambiare); per gli altri si sceglie qui
 function mattPriv(f, i) {
   const s = W.s, p = 'featList.' + i + '.mt.', pre = MT.presetSrd(s, f);
-  if (!f.mt) f.mt = pre ? { q: pre.q, turno: !!pre.turno, mischia: !!pre.mischia, ira: !!pre.ira, dadi: pre.dadi || '', tipo: pre.tipo || '', ts: pre.ts || '', cd: '', cdAb: 'sag', cond: pre.cond || '', ok: pre.ok || '', srd: 1 } : { q: '' };
+  if (!f.mt) f.mt = pre ? { q: pre.q, turno: !!pre.turno, mischia: !!pre.mischia, ira: !!pre.ira, dadi: '', tipo: pre.tipo || '', ts: pre.ts || '', cd: '', cdAb: 'sag', cond: pre.cond || '', ok: pre.ok || '', srd: 1 } : { q: '' };
   const m = f.mt, AB = R.ABIL.map(a => [a[0], a[1]]);
   return '<div class="shUso shMt"><span class="lbl">Proponi in partita</span>' + inp(p + 'q', { type: 'select', rerender: true, opts: MT.MOMENTI }) +
-    (m.q ? '<label class="shChk">' + inp(p + 'turno', { type: 'check' }) + ' Una volta per turno</label><label class="shChk">' + inp(p + 'mischia', { type: 'check' }) + ' Solo in mischia</label><label class="shChk">' + inp(p + 'ira', { type: 'check' }) + ' Solo in Ira</label></div>' +
-      '<div class="shRowF shMt">' + field('Danni extra', inp(p + 'dadi', { max: 20, ph: '1d8', w: '70px' }), 'sm') + field('Tipo', inp(p + 'tipo', { type: 'select', opts: [['', '—']].concat(MT.TIPI.map(t => [t, t])) }), 'sm') +
+    (m.q && m.q !== 'colpo' ? '<label class="shChk">' + inp(p + 'ira', { type: 'check' }) + ' Solo in Ira</label></div>' +
+      '<div class="shRowF shMt">' + (m.q === 'zero' ? field('Resti a PF', inp(p + 'pf', { type: 'num', w: '60px', ph: pre && pre.pf || '1' }), 'sm') : '') +
+      (m.q !== 'uno' ? field(m.q === 'zero' ? 'oppure recuperi' : 'Recuperi PF', inp(p + 'dadi', { max: 20, ph: '1d10', w: '70px' }), 'sm') : '<span class="small muted">Con «Ritira» si tira di nuovo lo stesso d20 e si tiene il nuovo risultato.</span>') + '</div>' +
+      '<div class="shRowF shMt">' + field(m.q === 'turno' ? 'Promemoria' : 'Nota', inp(p + 'ok', { max: 240, ph: m.q === 'turno' ? 'Cosa ricordarti a inizio turno' : '(facoltativa)' })) + '</div>' :
+    m.q ? '<label class="shChk">' + inp(p + 'turno', { type: 'check' }) + ' Una volta per turno</label><label class="shChk">' + inp(p + 'mischia', { type: 'check' }) + ' Solo in mischia</label><label class="shChk">' + inp(p + 'ira', { type: 'check' }) + ' Solo in Ira</label></div>' +
+      '<div class="shRowF shMt">' + field('Danni extra', inp(p + 'dadi', { max: 20, ph: pre && pre.dadi || '1d8', w: '70px' }), 'sm') + field('Tipo', inp(p + 'tipo', { type: 'select', opts: [['', '—']].concat(MT.TIPI.map(t => [t, t])) }), 'sm') +
       field('Tiro salvezza', inp(p + 'ts', { type: 'select', rerender: true, opts: [['', 'Nessuno']].concat(AB) }), 'sm') +
       (m.ts ? field('CD', inp(p + 'cdAb', { type: 'select', opts: AB.map(([k, n]) => [k, '8 + comp. + ' + n.slice(0, 3)]) }), 'sm') + field('o fissa', inp(p + 'cd', { type: 'num', w: '50px', ph: String(MT.cdFissa(s, Object.assign({}, m, { cd: '' }))) }), 'sm') +
         field('Se fallisce', inp(p + 'cond', { type: 'select', opts: [['', 'Nessuna condizione']].concat(MT.CONDIZIONI) }), 'sm') : '') + '</div>' +
@@ -570,7 +574,7 @@ function feats() {
   const list = s.featList.map((f, i) => E()
     ? '<div class="shWeap form"><div class="shRowF">' + field('Nome', inp('featList.' + i + '.n', { max: 60 })) + field('Origine', inp('featList.' + i + '.src', { max: 30, ph: 'Barbaro 3, Nano, talento…', w: '150px' }), 'sm') +
       '<button class="btn shDel" data-del="featList.' + i + '" title="Togli">✕</button></div>' + inp('featList.' + i + '.d', { type: 'area', rows: 2, ph: 'Cosa fa' }) + usoPriv(f, i) + '</div>'
-    : '<details class="shFeat"><summary>' + esc(f.n || 'Privilegio') + (R.usoDi(f).uso ? '<em class="shUsoT ' + R.usoDi(f).uso + '">' + USO_N[R.usoDi(f).uso] + '</em>' : '') + '<span>' + esc(f.src || '') + '</span></summary><p>' + esc(f.d || '') + '</p>' + (MT.mattDi(s, f) ? '<p class="small shMtR">' + ic('armi') + ' In partita, dopo un tuo colpo, l\'app lo propone: ' + esc(MT.riassunto(s, MT.mattDi(s, f)) || 'senza effetti da tirare') + '</p>' : '') + '</details>').join('');
+    : '<details class="shFeat"><summary>' + esc(f.n || 'Privilegio') + (R.usoDi(f).uso ? '<em class="shUsoT ' + R.usoDi(f).uso + '">' + USO_N[R.usoDi(f).uso] + '</em>' : '') + '<span>' + esc(f.src || '') + '</span></summary><p>' + esc(f.d || '') + '</p>' + (MT.mattDi(s, f) ? '<p class="small shMtR">' + ic('armi') + ' In partita l\'app lo propone (' + esc(((MT.MOMENTI.find(x => x[0] === MT.mattDi(s, f).q) || [])[1] || '').toLowerCase()) + '): ' + esc(MT.riassunto(s, MT.mattDi(s, f)) || 'senza effetti da tirare') + '</p>' : '') + '</details>').join('');
   return panelHead('Privilegi, tratti e talenti') + (list || '<p class="small muted">Niente ancora. ' + (E() ? '' : 'Aggiungili da ' + ic('modifica') + ' Modifica.') + '</p>') +
     (E() ? '<button class="btn small" data-add="featList">+ Privilegio o talento</button>' : '') +
     '<div class="shSub">Competenze e lingue</div>' + (E()

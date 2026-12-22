@@ -6,11 +6,15 @@
 //  - privilegi dell'SRD che l'app conosce (SRD qui sotto);
 //  - incantesimi preparati che «si lanciano subito dopo aver colpito» (le punizioni);
 //  - privilegi e talenti scritti a mano, con i mattoncini scelti nella scheda (campo mt del privilegio).
-// Momenti per ora: «colpo» = un tuo attacco è andato a segno. Le proposte non bloccano il gioco.
+// Momenti: «colpo» = un tuo attacco è andato a segno; «zero» = scendi a 0 PF; «uno» = fai 1 naturale con un d20;
+// «turno» = inizia il tuo turno. Le proposte non bloccano il gioco.
+// Al Master va solo ciò che tocca un'altra creatura (colpo); gli altri momenti agiscono sul tuo personaggio.
 import * as R from './regole.js';
 import { CONDS } from './condregole.js';
 
-export const MOMENTI = [['', 'No: solo nella barra (o passivo)'], ['colpo', 'Dopo un tuo colpo a segno']];
+export const MOMENTI = [['', 'No: solo nella barra (o passivo)'], ['colpo', 'Dopo un tuo colpo a segno'], ['zero', 'Quando scendi a 0 PF'],
+  ['uno', 'Quando fai 1 naturale col d20'], ['turno', 'All\'inizio del tuo turno']];
+export const TITOLO = { colpo: 'Hai colpito <b></b>{c}: puoi usare', zero: 'Sei sceso a 0 PF: puoi usare', uno: 'Hai fatto 1 col d20 ({l}): puoi usare', turno: 'Inizia il tuo turno: ricorda' };
 export const TIPI = ['acido', 'contundenti', 'freddo', 'forza', 'fulmine', 'fuoco', 'necrotici', 'perforanti', 'psichici', 'radiosi', 'taglienti', 'tuono', 'veleno'];
 export const CONDIZIONI = CONDS.filter(c => c[0] !== 'indebolimento').map(c => [c[0], c[1]]);
 const num = v => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
@@ -25,6 +29,11 @@ const SRD = {
   'Colpi benedetti': s => ({ q: 'colpo', turno: true, dadi: (R.ha(s, 'Colpi benedetti migliorati') ? '2d8' : '1d8'), tipo: 'radiosi', nome: 'Colpo divino', sotto: 'se hai scelto Colpo divino · radiosi o necrotici' }),
   'Furia elementale': s => ({ q: 'colpo', turno: true, dadi: (R.ha(s, 'Furia elementale migliorata') ? '2d8' : '1d8'), tipo: 'fuoco', nome: 'Colpo primordiale', sotto: 'se hai scelto Colpo primordiale · freddo, fuoco, fulmine o tuono' }),
   'Preda del cacciatore': () => ({ q: 'colpo', turno: true, dadi: '1d8', tipo: '', nome: 'Colosso', sotto: 'se hai scelto Colosso · il bersaglio non ha tutti i PF' }),
+  // a 0 PF: orco (una volta per riposo lungo, carica automatica) e barbaro in Ira (TS Costituzione, la CD sale di 5 a ogni uso)
+  'Resistenza implacabile': () => ({ q: 'zero', pf: '1', costo: 'Resistenza implacabile', sotto: 'resti a 1 PF invece di 0' }),
+  'Ira implacabile': s => ({ q: 'zero', ira: true, tsMio: 'cos', cdMio: 10, pf: String(2 * R.classLevel(s, 'Barbaro')), sotto: 'TS Costituzione: se lo superi resti a ' + 2 * R.classLevel(s, 'Barbaro') + ' PF' }),
+  // halfling: ritira l'1 di un tiro col d20 (prova, attacco o TS)
+  'Fortuna': () => ({ q: 'uno', sotto: 'ritira il d20 e tieni il nuovo risultato' }),
 };
 // il preset dell'SRD di un privilegio (null se non ce n'è uno)
 export const presetSrd = (s, f) => { const p = SRD[String((f && f.n) || '').trim()]; return p ? p(s) : null; };
@@ -33,15 +42,22 @@ export function mattDi(s, f) {
   const pre = presetSrd(s, f);
   if (!(f && f.mt && f.mt.q !== undefined)) return pre;
   if (!f.mt.q) return null;
-  const base = f.mt.srd && pre ? { nome: pre.nome, costo: pre.costo } : {};
-  return Object.assign(base, f.mt, { costo: f.costo || base.costo || '', uso: f.uso || '' });
+  // privilegio dell'SRD già impostato: il preset resta la base (TS dell'Ira implacabile, PF dal livello…), i campi
+  // scritti nella scheda la cambiano (quelli vuoti no)
+  const base = f.mt.srd && pre ? Object.assign({}, pre) : {}; delete base.sotto;
+  Object.keys(f.mt).forEach(k => { const v = f.mt[k]; if (v !== '' && v !== undefined && v !== null) base[k] = v; });
+  return Object.assign(base, { costo: f.costo || base.costo || '', uso: f.uso || '' });
 }
 // riga di riassunto (scheda e proposta)
 export function riassunto(s, m) {
   if (!m) return '';
   const p = [];
-  if (m.dadi) p.push('+' + m.dadi + (m.tipo ? ' ' + m.tipo : ''));
-  if (m.ts) p.push('TS ' + (R.ABIL_NAME[m.ts] || m.ts) + ' CD ' + cdFissa(s, m));
+  if (m.q === 'uno') p.push('ritira il d20');
+  if (m.dadi && m.q !== 'colpo' && m.q) p.push('recuperi ' + m.dadi + ' PF');
+  else if (m.dadi) p.push('+' + m.dadi + (m.tipo ? ' ' + m.tipo : ''));
+  if (m.pf) p.push('resti a ' + m.pf + ' PF');
+  if (m.ts && m.q === 'colpo') p.push('TS ' + (R.ABIL_NAME[m.ts] || m.ts) + ' CD ' + cdFissa(s, m));
+  if (m.ok && m.q === 'turno') p.push(m.ok);
   if (m.cond) p.push('se fallisce: ' + ((CONDS.find(c => c[0] === m.cond) || [])[1] || m.cond));
   if (m.turno) p.push('una volta per turno');
   if (m.mischia) p.push('solo in mischia');
@@ -73,7 +89,9 @@ export function proposte(s, momento, ctx) {
     if (m.ira && !R.attivo(s, 'ira')) return;
     const r = carica(s, m.costo); if (m.costo && (!r || R.resLeft(s, r) <= 0)) return;
     if (m.uso && m.uso !== 'gr' && !ctx.ecoLibera(m.uso)) return;
-    out.push({ key, i, n: m.nome || f.n, sotto: (m.sotto || riassunto(s, m)) + (r ? ' · costa 1 di ' + r.n + ' (ne restano ' + R.resLeft(s, r) + ')' : ''), opz: [{ k: 'usa', label: 'Usa' }] });
+    const cdMio = m.tsMio ? m.cdMio + 5 * ((ctx.usiSess || {})[key] || 0) : 0;
+    const opz = momento === 'uno' ? [{ k: 'ritira', label: 'Ritira' }] : m.tsMio ? [{ k: 'ts', label: 'Tira il TS' }] : momento === 'turno' && !m.dadi && !r ? [{ k: 'ok', label: 'Ok' }] : [{ k: 'usa', label: 'Usa' }];
+    out.push({ key, i, n: m.nome || f.n, cdMio, sotto: (m.tsMio ? 'CD ' + cdMio + ' · ' : '') + (m.sotto || riassunto(s, m)) + (r ? ' · costa 1 di ' + r.n + ' (ne restano ' + R.resLeft(s, r) + ')' : ''), opz });
   });
   if (momento === 'colpo' && mischia && ctx.ecoLibera('bo')) {
     (s.spell && s.spell.list || []).forEach((sp, i) => {
@@ -107,3 +125,6 @@ export function costo(s, p, k) {
   const m = mattDi(s, s.featList[p.i]);
   return { carica: carica(s, m.costo), eco: m.uso && m.uso !== 'gr' ? m.uso : '' };
 }
+
+// i mattoncini di una proposta che agisce sul tuo personaggio (zero, uno, turno)
+export const mattProposta = (s, p) => p.i !== undefined ? mattDi(s, s.featList[p.i]) : null;

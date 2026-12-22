@@ -56,7 +56,7 @@ with sync_playwright() as p:
     assert 'Punizione divina' in pr and 'Colpo stordente' in pr and "Rami dell'albero" in pr and 'CD 15' in pr
     B.locator('#propCarta').screenshot(path=OUT+'mattoncini_proposte.png'); B.screenshot(path=OUT+'mattoncini_giocatore.png')
     # Punizione divina con uno slot di 2°: 3d8 radiosi senza TS, slot e azione bonus spesi
-    B.click('#propCarta [data-pk=s2]'); B.wait_for_timeout(1500)
+    B.click('#propCarta [data-pk=s2]'); B.wait_for_timeout(1500); print('toast:', B.evaluate("[...document.querySelectorAll('.toast,#toasts *')].map(x=>x.textContent).join(' | ')"), errs)
     x=aree()[-1]; print('al Master:',{k:x.get(k) for k in ['nome','ab','cd','dmg','tipo','bersagli','cond']}); assert x['nome']=='Punizione divina' and x['dmg']=='3d8' and x['ab']=='' and x['tipo']=='radiosi' and x['bersagli']==['gob']
     sl=A.evaluate("t=>JSON.parse(localStorage.fakeDb)['tables/'+t+'/sheets/pg'].spell.slots",tid); print('slot:',sl[:2]); assert sl[1]['u']==1
     pr=B.inner_text('#propCarta'); assert 'Punizione divina' not in pr and 'Colpo stordente' in pr, 'la punizione non si ripete, il resto resta'

@@ -298,6 +298,7 @@ export const RES_PRESETS = [
   { k: 'recarc', cls: 'Mago', n: 'Recupero arcano', from: 1, rest: 'long', max: () => 1 },
   { k: 'astmag', cls: 'Warlock', n: 'Astuzia magica', from: 2, rest: 'long', max: () => 1 },
   { k: 'pietra', sp: 'Nano', n: 'Conoscenza della pietra', rest: 'long', max: (l, s) => prof(s) },
+  { k: 'implac', sp: 'Orco', n: 'Resistenza implacabile', rest: 'long', max: () => 1 },
 ];
 const preset = r => r && r.auto ? RES_PRESETS.find(p => p.k === r.auto) : null;
 const presetLevel = (s, p) => p.cls ? classLevel(s, p.cls) : level(s);
