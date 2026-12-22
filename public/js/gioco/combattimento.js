@@ -28,6 +28,8 @@ export function iniGiaTirata(id) {
   const p = C.pub, e = p && p.on && (p.entries || []).find(x => (x.toks || []).includes(id));
   return !!(e && e.set);
 }
+// la scheda (anche nella pagina del personaggio, senza mappa) la chiede da qui: non può importare questo modulo
+hooks.iniGiaTirata = iniGiaTirata;
 export function turnoDi(id) {
   const p = C.pub, e = p && p.on && p.turn && (p.entries || []).find(x => x.id === p.turn);
   return !!e && (e.toks || []).includes(id);
