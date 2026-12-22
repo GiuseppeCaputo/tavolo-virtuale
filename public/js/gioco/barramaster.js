@@ -360,7 +360,10 @@ let aSub = null;
 function ascoltaAree() {
   if (aSub || !isGm()) return;
   aSub = onSnapshot(query(collection(db, 'tables', tid, 'aree'), where('stato', '==', 'attesa')), sn => {
-    G.coda = sn.docs.map(d => Object.assign({ id: d.id }, d.data())).sort((a, b) => (a.ts || 0) - (b.ts || 0));
+    const tutte = sn.docs.map(d => Object.assign({ id: d.id }, d.data())).sort((a, b) => (a.ts || 0) - (b.ts || 0));
+    // le reazioni a un attacco (Scudo, Schivata prodigiosa…) non hanno carta: compaiono su quella dell'attacco (attacchi.js)
+    G.reaz = tutte.filter(g => g.reaz); G.coda = tutte.filter(g => !g.reaz);
+    if (hooks.attRender) hooks.attRender();
     if (G.carta && G.carta.doc && !G.coda.some(g => g.id === G.carta.doc)) { G.carta = null; cartaTs(); }   // annullata dal giocatore
     prossima();
   }, () => {});
@@ -372,6 +375,8 @@ function prossima() {
     righe: (g.bersagli || []).filter(id => S.tokens.some(o => o.id === id)).map(id => ({ id, nome: (S.tokens.find(o => o.id === id) || {}).name || '?', fuori: false })), danni: 0 };
   cartaTs();
 }
+hooks.reazioniDi = id => (G.reaz || []).filter(g => g.reaz === id);
+hooks.chiudiReaz = id => (G.reaz || []).filter(g => g.reaz === id).forEach(g => updateDoc(doc(db, 'tables', tid, 'aree', g.id), { stato: 'fatto' }).catch(() => {}));
 const chiudiDoc = (c, stato) => { if (c && c.doc) updateDoc(doc(db, 'tables', tid, 'aree', c.doc), { stato }).catch(() => {}); };
 // la carta del Master: chi supera e chi no (clic sulla riga per cambiarlo), i danni per ognuno, l'effetto da ricordare
 function cartaTs() {

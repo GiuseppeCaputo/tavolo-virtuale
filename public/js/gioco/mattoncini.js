@@ -7,14 +7,20 @@
 //  - incantesimi preparati che «si lanciano subito dopo aver colpito» (le punizioni);
 //  - privilegi e talenti scritti a mano, con i mattoncini scelti nella scheda (campo mt del privilegio).
 // Momenti: «colpo» = un tuo attacco è andato a segno; «zero» = scendi a 0 PF; «uno» = fai 1 naturale con un d20;
-// «turno» = inizia il tuo turno. Le proposte non bloccano il gioco.
+// «turno» = inizia il tuo turno; «attaccato» = un attacco contro di te aspetta il Master (Scudo, Schivata prodigiosa,
+// Devia attacchi: la reazione arriva sulla carta del Master); «ferito» = un attacco ti ha colpito (Intimorire infernale,
+// Ritorsione: verso chi ti ha colpito). Le proposte non bloccano il gioco.
 // Al Master va solo ciò che tocca un'altra creatura (colpo); gli altri momenti agiscono sul tuo personaggio.
 import * as R from './regole.js';
 import { CONDS } from './condregole.js';
 
 export const MOMENTI = [['', 'No: solo nella barra (o passivo)'], ['colpo', 'Dopo un tuo colpo a segno'], ['zero', 'Quando scendi a 0 PF'],
-  ['uno', 'Quando fai 1 naturale col d20'], ['turno', 'All\'inizio del tuo turno']];
-export const TITOLO = { colpo: 'Hai colpito <b></b>{c}: puoi usare', zero: 'Sei sceso a 0 PF: puoi usare', uno: 'Hai fatto 1 col d20 ({l}): puoi usare', turno: 'Inizia il tuo turno: ricorda' };
+  ['uno', 'Quando fai 1 naturale col d20'], ['turno', 'All\'inizio del tuo turno'], ['attaccato', 'Quando ti attaccano (prima dell\'esito)'],
+  ['ferito', 'Quando un attacco ti ha colpito']];
+export const TITOLO = { colpo: 'Hai colpito <b></b>{c}: puoi usare', zero: 'Sei sceso a 0 PF: puoi usare', uno: 'Hai fatto 1 col d20 ({l}): puoi usare', turno: 'Inizia il tuo turno: ricorda',
+  attaccato: '<b></b> ti attacca{c}: puoi reagire', ferito: '<b></b> ti ha colpito: puoi reagire' };
+// momenti in cui la proposta va al Master su un'altra creatura (carta delle aree): il bersaglio colpito o chi ti ha colpito
+export const VERSO_ALTRI = { colpo: 1, ferito: 1 };
 export const TIPI = ['acido', 'contundenti', 'freddo', 'forza', 'fulmine', 'fuoco', 'necrotici', 'perforanti', 'psichici', 'radiosi', 'taglienti', 'tuono', 'veleno'];
 export const CONDIZIONI = CONDS.filter(c => c[0] !== 'indebolimento').map(c => [c[0], c[1]]);
 const num = v => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
@@ -34,6 +40,10 @@ const SRD = {
   'Ira implacabile': s => ({ q: 'zero', ira: true, tsMio: 'cos', cdMio: 10, pf: String(2 * R.classLevel(s, 'Barbaro')), sotto: 'TS Costituzione: se lo superi resti a ' + 2 * R.classLevel(s, 'Barbaro') + ' PF' }),
   // halfling: ritira l'1 di un tiro col d20 (prova, attacco o TS)
   'Fortuna': () => ({ q: 'uno', sotto: 'ritira il d20 e tieni il nuovo risultato' }),
+  // reazioni quando ti attaccano: la nota arriva sulla carta del Master, che decide
+  'Schivata prodigiosa': () => ({ q: 'attaccato', uso: 're', meta: true, sotto: 'se ti colpisce, dimezzi i danni · reazione' }),
+  'Devia attacchi': s => { const f = '1d10+' + (R.mod(s, 'des') + R.classLevel(s, 'Monaco')); return { q: 'attaccato', uso: 're', rid: f, sotto: 'se ti colpisce, riduci i danni di ' + f + ' · reazione' }; },
+  'Ritorsione': () => ({ q: 'ferito', uso: 're', sotto: 'attacco in mischia contro chi ti ha colpito · reazione (tiralo dalla barra)' }),
 };
 // il preset dell'SRD di un privilegio (null se non ce n'è uno)
 export const presetSrd = (s, f) => { const p = SRD[String((f && f.n) || '').trim()]; return p ? p(s) : null; };
@@ -46,17 +56,20 @@ export function mattDi(s, f) {
   // scritti nella scheda la cambiano (quelli vuoti no)
   const base = f.mt.srd && pre ? Object.assign({}, pre) : {}; delete base.sotto;
   Object.keys(f.mt).forEach(k => { const v = f.mt[k]; if (v !== '' && v !== undefined && v !== null) base[k] = v; });
-  return Object.assign(base, { costo: f.costo || base.costo || '', uso: f.uso || '' });
+  return Object.assign(base, { costo: f.costo || base.costo || '', uso: f.uso || base.uso || '' });
 }
 // riga di riassunto (scheda e proposta)
 export function riassunto(s, m) {
   if (!m) return '';
   const p = [];
   if (m.q === 'uno') p.push('ritira il d20');
-  if (m.dadi && m.q !== 'colpo' && m.q) p.push('recuperi ' + m.dadi + ' PF');
+  if (m.dadi && !VERSO_ALTRI[m.q] && m.q) p.push('recuperi ' + m.dadi + ' PF');
   else if (m.dadi) p.push('+' + m.dadi + (m.tipo ? ' ' + m.tipo : ''));
   if (m.pf) p.push('resti a ' + m.pf + ' PF');
-  if (m.ts && m.q === 'colpo') p.push('TS ' + (R.ABIL_NAME[m.ts] || m.ts) + ' CD ' + cdFissa(s, m));
+  if (m.meta && m.q === 'attaccato') p.push('danni a metà');
+  if (m.rid) p.push('danni −' + m.rid);
+  if (m.caB) p.push('+' + m.caB + ' CA');
+  if (m.ts && VERSO_ALTRI[m.q]) p.push('TS ' + (R.ABIL_NAME[m.ts] || m.ts) + ' CD ' + cdFissa(s, m));
   if (m.ok && m.q === 'turno') p.push(m.ok);
   if (m.cond) p.push('se fallisce: ' + ((CONDS.find(c => c[0] === m.cond) || [])[1] || m.cond));
   if (m.turno) p.push('una volta per turno');
@@ -71,6 +84,8 @@ export const cdFissa = (s, m) => (m.cd !== undefined && m.cd !== '' && !isNaN(Nu
 const carica = (s, n) => n ? (s.res || []).find(r => String(r.n || '').trim().toLowerCase() === String(n).trim().toLowerCase()) || null : null;
 // le punizioni: incantesimi preparati che si lanciano subito dopo aver colpito
 const PUNIZ = /^Si lancia subito dopo aver colpito/i;
+// incantesimi di reazione per momento: Scudo quando ti colpiscono, Intimorire infernale quando subisci danni
+const REAZ = { attaccato: /^Si lancia quando è colpito da un tiro per colpire/i, ferito: /^Si lancia quando subisce danni/i };
 export const tipoTesto = d => { const m = String(d || '').toLowerCase().match(/danni (acido|contundenti|freddo|da forza|da fulmine|da fuoco|necrotici|perforanti|psichici|radiosi|taglienti|da tuono|da veleno)/); return m ? m[1].replace(/^da /, '') : ''; };
 
 /* ---------- le proposte di un momento ----------
@@ -80,7 +95,7 @@ export const tipoTesto = d => { const m = String(d || '').toLowerCase().match(/d
 export function proposte(s, momento, ctx) {
   const out = [];
   if (!s) return out;
-  const mischia = !['arco', 'magia'].includes(ctx.kind);
+  const mischia = momento !== 'colpo' || !['arco', 'magia'].includes(ctx.kind);
   (s.featList || []).forEach((f, i) => {
     const m = mattDi(s, f); if (!m || m.q !== momento) return;
     const key = 'f' + i + ':' + f.n;
@@ -93,6 +108,14 @@ export function proposte(s, momento, ctx) {
     const opz = momento === 'uno' ? [{ k: 'ritira', label: 'Ritira' }] : m.tsMio ? [{ k: 'ts', label: 'Tira il TS' }] : momento === 'turno' && !m.dadi && !r ? [{ k: 'ok', label: 'Ok' }] : [{ k: 'usa', label: 'Usa' }];
     out.push({ key, i, n: m.nome || f.n, cdMio, sotto: (m.tsMio ? 'CD ' + cdMio + ' · ' : '') + (m.sotto || riassunto(s, m)) + (r ? ' · costa 1 di ' + r.n + ' (ne restano ' + R.resLeft(s, r) + ')' : ''), opz });
   });
+  if (REAZ[momento] && ctx.ecoLibera('re')) {
+    (s.spell && s.spell.list || []).forEach((sp, i) => {
+      if (!num(sp.lv) || !REAZ[momento].test(String(sp.d || '')) || !(sp.prep || R.ha(s, sp.n))) return;
+      const opz = ctx.opzSlot(sp).filter(o => o.left > 0).slice(0, 4).map(o => ({ k: o.k, label: o.label.replace('Slot ', '') }));
+      const ca = String(sp.d || '').match(/\+(\d+) alla CA/i);
+      if (opz.length) out.push({ key: 's' + i + ':' + sp.n, sp: i, reaz: true, n: sp.n, caB: ca ? Number(ca[1]) : 0, sotto: (ca ? '+' + ca[1] + ' alla CA fino al tuo prossimo turno' : sp.f ? sp.f + ' ' + tipoTesto(sp.d) + (sp.kind === 'save' ? ', TS ' + (R.ABIL_NAME[sp.sab] || '') : '') : '') + ' · reazione', opz });
+    });
+  }
   if (momento === 'colpo' && mischia && ctx.ecoLibera('bo')) {
     (s.spell && s.spell.list || []).forEach((sp, i) => {
       if (!num(sp.lv) || !PUNIZ.test(String(sp.d || '')) || !sp.prep) return;
@@ -115,13 +138,13 @@ export function effetto(s, p, k, ctx, formula) {
       dmg: f, tipo, meta: false, effetto: resto.slice(0, 240) };
   }
   const f = s.featList[p.i], m = mattDi(s, f);
-  let dmg = m.dadi || ''; if (dmg && ctx.cri) dmg = raddoppia(dmg);
+  let dmg = VERSO_ALTRI[m.q] ? m.dadi || '' : ''; if (dmg && ctx.cri) dmg = raddoppia(dmg);
   return { nome: (m.nome || f.n).slice(0, 60), ab: m.ts || '', abN: m.ts ? R.ABIL_NAME[m.ts] || '' : '', cd: m.ts ? cdFissa(s, m) : 0,
     dmg: dmg.slice(0, 40), tipo: m.tipo || '', meta: false, effetto: String(m.ok || '').slice(0, 240), cond: m.cond || '' };
 }
 // costo da spendere per la proposta: { carica, slot (k di opzSlot), eco }
 export function costo(s, p, k) {
-  if (p.sp !== undefined) return { slot: k, eco: 'bo' };
+  if (p.sp !== undefined) return { slot: k, eco: p.reaz ? 're' : 'bo' };
   const m = mattDi(s, s.featList[p.i]);
   return { carica: carica(s, m.costo), eco: m.uso && m.uso !== 'gr' ? m.uso : '' };
 }

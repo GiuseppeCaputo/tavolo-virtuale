@@ -553,10 +553,14 @@ function usoPriv(f, i) {
 // partono già impostati (si possono cambiare); per gli altri si sceglie qui
 function mattPriv(f, i) {
   const s = W.s, p = 'featList.' + i + '.mt.', pre = MT.presetSrd(s, f);
-  if (!f.mt) f.mt = pre ? { q: pre.q, turno: !!pre.turno, mischia: !!pre.mischia, ira: !!pre.ira, dadi: '', tipo: pre.tipo || '', ts: pre.ts || '', cd: '', cdAb: 'sag', cond: pre.cond || '', ok: pre.ok || '', srd: 1 } : { q: '' };
+  if (!f.mt) f.mt = pre ? { q: pre.q, turno: !!pre.turno, mischia: !!pre.mischia, ira: !!pre.ira, meta: !!pre.meta, dadi: '', tipo: pre.tipo || '', ts: pre.ts || '', cd: '', cdAb: 'sag', cond: pre.cond || '', ok: pre.ok || '', srd: 1 } : { q: '' };
   const m = f.mt, AB = R.ABIL.map(a => [a[0], a[1]]);
   return '<div class="shUso shMt"><span class="lbl">Proponi in partita</span>' + inp(p + 'q', { type: 'select', rerender: true, opts: MT.MOMENTI }) +
-    (m.q && m.q !== 'colpo' ? '<label class="shChk">' + inp(p + 'ira', { type: 'check' }) + ' Solo in Ira</label></div>' +
+    (m.q === 'attaccato' ? '<label class="shChk">' + inp(p + 'ira', { type: 'check' }) + ' Solo in Ira</label></div>' +
+      '<div class="shRowF shMt"><label class="shChk">' + inp(p + 'meta', { type: 'check' }) + ' Danni a metà</label>' + field('Danni in meno', inp(p + 'rid', { max: 20, ph: pre && pre.rid || '1d10+3', w: '80px' }), 'sm') +
+      field('+ CA', inp(p + 'caB', { type: 'num', w: '50px', ph: '0' }), 'sm') + '</div>' +
+      '<div class="shRowF shMt">' + field('Da ricordare al Master', inp(p + 'ok', { max: 240, ph: '(facoltativo)' })) + '</div>' :
+    m.q && !MT.VERSO_ALTRI[m.q] ? '<label class="shChk">' + inp(p + 'ira', { type: 'check' }) + ' Solo in Ira</label></div>' +
       '<div class="shRowF shMt">' + (m.q === 'zero' ? field('Resti a PF', inp(p + 'pf', { type: 'num', w: '60px', ph: pre && pre.pf || '1' }), 'sm') : '') +
       (m.q !== 'uno' ? field(m.q === 'zero' ? 'oppure recuperi' : 'Recuperi PF', inp(p + 'dadi', { max: 20, ph: '1d10', w: '70px' }), 'sm') : '<span class="small muted">Con «Ritira» si tira di nuovo lo stesso d20 e si tiene il nuovo risultato.</span>') + '</div>' +
       '<div class="shRowF shMt">' + field(m.q === 'turno' ? 'Promemoria' : 'Nota', inp(p + 'ok', { max: 240, ph: m.q === 'turno' ? 'Cosa ricordarti a inizio turno' : '(facoltativa)' })) + '</div>' :

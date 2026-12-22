@@ -497,6 +497,11 @@ test('Compendio: oggetti del Master e oggetti in consegna ai giocatori', async (
   await assertSucceeds(setDoc(doc(db('p1'), T + '/aree/c1'), colpo));
   await assertSucceeds(setDoc(doc(db('p1'), T + '/aree/c2'), Object.assign({}, colpo, { nome: 'Punizione divina', ab: '', abN: '', cd: 0, dmg: '2d8', tipo: 'radiosi', cond: 'spaventato' })));
   await assertFails(setDoc(doc(db('p1'), T + '/aree/c3'), Object.assign({}, colpo, { cond: 'morto' })));
+  // reazione a un attacco: nota per la carta del Master (+CA, danni a metà, danni in meno), limiti sui numeri
+  const reaz = { by: 'p1', da: 'elfa', nome: 'Devia attacchi', ab: '', abN: '', cd: 0, dmg: '', tipo: '', meta: false, bersagli: [], stato: 'attesa', ts: 3, effetto: 'danni −9', reaz: 'att1', caB: 0, rid: 9 };
+  await assertSucceeds(setDoc(doc(db('p1'), T + '/aree/r1'), reaz));
+  await assertFails(setDoc(doc(db('p1'), T + '/aree/r2'), Object.assign({}, reaz, { rid: 5000 })));
+  await assertFails(setDoc(doc(db('p1'), T + '/aree/r3'), Object.assign({}, reaz, { caB: 99 })));
   await assertFails(setDoc(doc(db('gm'), T + '/doni/g1'), Object.assign({}, dono, { by: 'p1' })));   // a nome suo
   await assertSucceeds(setDoc(doc(db('gm'), T + '/doni/g1'), dono));
   await assertSucceeds(getDocs(query(collection(db('p1'), T + '/doni'), where('to', '==', 'p1'))));

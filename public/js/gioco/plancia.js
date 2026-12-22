@@ -929,6 +929,10 @@ function proponi(momento, extra) {
   P.prop = Object.assign({}, extra, { momento, key: k, lista, ctx, ts: Date.now() }); drawProp();
 }
 hooks.colpoMio = a => { const t = tok(); if (t && a.da === t.id) proponi('colpo', { a, ctx: { kind: a.kind || '', cri: !!a.cri } }); };
+// attacchi contro di me (attacchi.js): prima dell'esito le reazioni difensive, dopo il colpo quelle verso chi mi ha colpito
+hooks.attaccatoMio = a => { const t = tok(); if (t && a.a === t.id) proponi('attaccato', { a }); };
+hooks.feritoMio = a => { const t = tok(); if (t && a.a === t.id && a.danni > 0) proponi('ferito', { a }); };
+hooks.attaccoChiuso = id => { if (P.prop && P.prop.momento === 'attaccato' && P.prop.a && P.prop.a.id === id) { P.prop = null; drawProp(); } };
 // 1 naturale con un d20 tirato da me (dadi.js): Fortuna dell'halfling e simili
 hooks.unoMio = r => { if (!P.noUno) proponi('uno', { r }); };
 // 0 PF e inizio del mio turno: si guardano a ogni disegno della barra
@@ -947,10 +951,10 @@ function drawProp() {
   if (p && (p.key !== turnoKey() || Date.now() - p.ts > 90000)) P.prop = null;
   if (!P.prop) { if (box) { box.hidden = true; box.innerHTML = ''; } return; }
   if (!box) { box = document.createElement('div'); box.id = 'propCarta'; document.body.appendChild(box); box.addEventListener('click', clicProp); }
-  const b = p.a ? S.tokens.find(x => x.id === p.a.a) : null;
+  const b = p.a ? S.tokens.find(x => x.id === (p.momento === 'colpo' ? p.a.a : p.a.da)) : null;
   box.hidden = false;
-  const tit = esc(MT.TITOLO[p.momento]).replace('&lt;b&gt;&lt;/b&gt;', '<b></b>').replace('{c}', p.a && p.a.cri ? ' <em>· critico</em>' : '').replace('{l}', esc(p.r ? p.r.label || p.r.formula || '' : ''));
-  box.innerHTML = '<div class="propT">' + ic(p.momento === 'colpo' ? 'armi' : p.momento === 'zero' ? 'cura' : p.momento === 'uno' ? 'dadi' : 'clessidra') + ' <span>' + tit + '</span><button class="cbIcon" data-px title="Chiudi">✕</button></div>' +
+  const tit = esc(MT.TITOLO[p.momento]).replace('&lt;b&gt;&lt;/b&gt;', '<b></b>').replace('{c}', p.momento === 'attaccato' ? (p.a.tot !== undefined ? ' <em>· ' + esc(String(p.a.tot)) + ' al tiro</em>' : '') : p.a && p.a.cri ? ' <em>· critico</em>' : '').replace('{l}', esc(p.r ? p.r.label || p.r.formula || '' : ''));
+  box.innerHTML = '<div class="propT">' + ic(p.momento === 'colpo' || p.momento === 'ferito' ? 'armi' : p.momento === 'attaccato' ? 'scudo' : p.momento === 'zero' ? 'cura' : p.momento === 'uno' ? 'dadi' : 'clessidra') + ' <span>' + tit + '</span><button class="cbIcon" data-px title="Chiudi">✕</button></div>' +
     p.lista.map((x, i) => '<div class="propR"><div><b>' + esc(x.n) + '</b><small>' + esc(x.sotto) + '</small></div><span>' + x.opz.map(o => '<button class="btn small" data-pi="' + i + '" data-pk="' + esc(o.k) + '">' + esc(o.label) + '</button>').join('') + '</span></div>').join('');
   const nb = box.querySelector('.propT b'); if (nb) nb.textContent = b ? b.name || 'la creatura' : 'la creatura';
 }
@@ -959,13 +963,14 @@ async function clicProp(e) {
   if (e.target.closest('[data-px]')) { P.prop = null; return drawProp(); }
   const bt = e.target.closest('[data-pi]'); if (!bt) return;
   const x = p.lista[Number(bt.dataset.pi)], k = bt.dataset.pk, s = P.s, t = tok(); if (!x || !s || !t) return;
-  if (p.momento !== 'colpo') return usaSuDiMe(p, x, k);
+  if (p.momento === 'attaccato') return reagisci(p, x, k);
+  if (!MT.VERSO_ALTRI[p.momento]) return usaSuDiMe(p, x, k);
   const c = MT.costo(s, x, k);
   if (c.eco && !libera(c.eco)) return;
   if (c.carica && R.resLeft(s, c.carica) <= 0) return toast('Nessun utilizzo di «' + c.carica.n + '» rimasto', true);
   const ef = MT.effetto(s, x, k, p.ctx, (sp, lv) => spellFormula(sp, lv, false, s));
   try {
-    const d = Object.assign({ by: S.user.uid, da: t.id, bersagli: [p.a.a], stato: 'attesa', ts: Date.now() }, ef); if (!d.cond) delete d.cond;
+    const d = Object.assign({ by: S.user.uid, da: t.id, bersagli: [p.momento === 'ferito' ? p.a.da : p.a.a], stato: 'attesa', ts: Date.now() }, ef); if (!d.cond) delete d.cond;
     await setDoc(doc(collection(db, 'tables', tid, 'aree')), d);
   } catch (er) { return toast(errMsg(er), true); }
   // speso solo quando la proposta è partita
@@ -977,9 +982,31 @@ async function clicProp(e) {
   if (hooks.chat) hooks.chat((s.nome || t.name || 'Il personaggio') + ' usa ' + ef.nome);
   toast(ef.nome + ': al Master per i danni' + (ef.ab ? ' e il tiro salvezza' : ''));
   // la stessa proposta non si ripete: le altre restano (una punizione e Colpo stordente insieme si possono)
-  p.lista = MT.proposte(s, 'colpo', p.ctx).filter(y => y.key !== x.key && !(x.sp !== undefined && y.sp !== undefined));
+  p.lista = MT.proposte(s, p.momento, p.ctx).filter(y => y.key !== x.key && !(x.sp !== undefined && y.sp !== undefined));
   if (!p.lista.length) P.prop = null;
   drawProp(); draw();
+}
+// reazione a un attacco in attesa (Scudo, Schivata prodigiosa, Devia attacchi…): si spende la reazione (e lo slot o la
+// carica) e sulla carta del Master compare la nota (raccolta «aree» con reaz = id dell'attacco): lui decide
+async function reagisci(p, x, k) {
+  const s = P.s, t = tok(), c = MT.costo(s, x, k), m = MT.mattProposta(s, x) || {};
+  if (c.eco && !libera(c.eco)) return;
+  if (c.carica && R.resLeft(s, c.carica) <= 0) return toast('Nessun utilizzo di «' + c.carica.n + '» rimasto', true);
+  let rid = 0;
+  if (m.rid) { const r = await roll(m.rid, x.n + ': danni in meno'); if (!r) return; rid = Math.max(0, Math.min(999, r.total)); }
+  const caB = x.caB || num(m.caB), meta = !!m.meta;
+  const nota = [caB ? '+' + caB + ' alla CA' : '', meta ? 'danni a metà se colpisce' : '', rid ? 'danni −' + rid + ' se colpisce' : '', m.ok || ''].filter(Boolean).join(' · ') || 'reazione';
+  try {
+    await setDoc(doc(collection(db, 'tables', tid, 'aree')), { by: S.user.uid, da: t.id, nome: String(x.n).slice(0, 60), ab: '', abN: '', cd: 0, dmg: '', tipo: '', meta, bersagli: [],
+      stato: 'attesa', ts: Date.now(), effetto: nota.slice(0, 240), reaz: p.a.id, caB: Math.min(20, caB), rid });
+  } catch (er) { return toast(errMsg(er), true); }
+  if (c.carica) c.carica.u = num(c.carica.u) + 1;
+  if (c.slot) { const sp = s.spell.list[x.sp], o = castOpts(sp).find(y => y.k === c.slot); if (c.slot === 'f') sp.fu = 1; else if (c.slot === 'p') s.spell.pact.u = num(s.spell.pact.u) + 1; else if (o) s.spell.slots[o.lv - 1].u = num(s.spell.slots[o.lv - 1].u) + 1; }
+  save({ res: s.res, 'spell.list': s.spell.list, 'spell.slots': s.spell.slots, 'spell.pact': s.spell.pact });
+  if (c.eco) usaEco(c.eco);
+  if (hooks.chat) hooks.chat((s.nome || t.name || 'Il personaggio') + ' reagisce: ' + x.n + ' (' + nota + ')');
+  toast(x.n + ': al Master');
+  P.prop = null; drawProp(); draw();      // una sola reazione
 }
 // zero, uno, turno: agiscono sul mio personaggio (PF, ritiro del d20, cura, promemoria); al Master arriva la chat
 async function usaSuDiMe(p, x, k) {

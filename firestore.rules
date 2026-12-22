@@ -457,7 +457,10 @@ service cloud.firestore {
       match /aree/{a} {
         allow read: if signedIn() && isMember(tid);
         allow create: if signedIn() && isMember(tid) && request.resource.data.by == me() && request.resource.data.stato == 'attesa'
-          && request.resource.data.keys().hasOnly(['by', 'da', 'nome', 'ab', 'abN', 'cd', 'dmg', 'tipo', 'meta', 'bersagli', 'stato', 'ts', 'effetto', 'cond'])
+          && request.resource.data.keys().hasOnly(['by', 'da', 'nome', 'ab', 'abN', 'cd', 'dmg', 'tipo', 'meta', 'bersagli', 'stato', 'ts', 'effetto', 'cond', 'reaz', 'caB', 'rid'])
+          && (!('reaz' in request.resource.data) || (request.resource.data.reaz is string && request.resource.data.reaz.size() <= 40))
+          && (!('caB' in request.resource.data) || (request.resource.data.caB is int && request.resource.data.caB >= 0 && request.resource.data.caB <= 20))
+          && (!('rid' in request.resource.data) || (request.resource.data.rid is int && request.resource.data.rid >= 0 && request.resource.data.rid <= 999))
           && (!('cond' in request.resource.data) || request.resource.data.cond in ['afferrato', 'prono', 'spinto', 'accecato', 'affascinato', 'assordato', 'avvelenato', 'incapacitato', 'invisibile', 'paralizzato', 'pietrificato', 'privo', 'spaventato', 'stordito', 'trattenuto'])
           && request.resource.data.nome is string && request.resource.data.nome.size() <= 60
           && request.resource.data.bersagli is list && request.resource.data.bersagli.size() <= 40

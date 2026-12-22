@@ -154,6 +154,16 @@ export function startAttacchi() {
     if (A.primo) { A.list.forEach(a => { if (a.stato !== 'attesa') A.giocati.add(a.id); }); A.primo = false; }
     // Doppio fendente: il mio attacco colpito → secondo attacco (plancia.js)
     A.list.forEach(a => { if (a.stato === 'colpito' && a.mast === 'Doppio fendente' && a.by === S.user.uid && !A.giocati.has(a.id) && !(A.fendenti || (A.fendenti = new Set())).has(a.id)) { A.fendenti.add(a.id); if (hooks.fendente) hooks.fendente(a); } });
+    // mattoncini: attacchi contro una mia pedina → reazioni (prima dell'esito) e reazioni dopo il colpo (plancia.js)
+    const mia = id => { const t = tok(id); return !!(t && t.owner === S.user.uid); };
+    if (!A.visti) A.visti = new Set(A.list.map(a => a.id + a.stato));
+    A.list.forEach(a => {
+      const k = a.id + a.stato; if (A.visti.has(k) || isGm() || !mia(a.a)) { A.visti.add(k); return; }
+      A.visti.add(k);
+      if (a.stato === 'attesa' && hooks.attaccatoMio) hooks.attaccatoMio(a);
+      else if (a.stato === 'colpito' && hooks.feritoMio) setTimeout(() => hooks.feritoMio(a), 1500);
+      if (a.stato !== 'attesa' && hooks.attaccoChiuso) hooks.attaccoChiuso(a.id);
+    });
     // mattoncini: il mio colpo a segno → le proposte (punizioni, Colpo stordente…: plancia.js)
     A.list.forEach(a => { if (a.stato === 'colpito' && a.by === S.user.uid && !isGm() && !A.giocati.has(a.id) && !(A.colpi || (A.colpi = new Set())).has(a.id)) { A.colpi.add(a.id); if (hooks.colpoMio) setTimeout(() => hooks.colpoMio(a), 1200); } });
     A.list.forEach(a => { if (a.stato === 'attesa' && !A.girati.has(a.id)) { A.girati.add(a.id); delete A.ca[a.a]; giraContro(a.da, a.a); } });
@@ -199,14 +209,14 @@ function render() {
   box.innerHTML = prov + att.map(a => {
     if (!isGm()) return '<div class="attCarta mia" data-id="' + a.id + '">' + ic('armi') + ' <b>' + esc(a.arma) + '</b> su ' + esc(nome(a.a)) + ': <b>' + esc(a.tot) + '</b>' +
       '<span class="small"> · in attesa del Master…</span> <button class="btn small" data-k="x">Annulla</button></div>';
-    const r = tiroDi(a), t = tok(a.a), ca = caDi(t), cri = r && r.crit === 'max', uno = r && r.crit === 'min';
+    const r = tiroDi(a), t = tok(a.a), rz = reazioni(a), ca = caDi(t) ? caDi(t) + rz.caB : 0, cri = r && r.crit === 'max', uno = r && r.crit === 'min';
     const sug = r && ca ? (cri || (!uno && r.tot >= ca) ? 'si' : 'no') : '';
     const mod = A.mod === a.id, f = A.fase[a.id];
     if (f) return cartaDanni(a, f, mod);
     return '<div class="attCarta" data-id="' + a.id + '"><div class="attT">' + ic('armi') + ' ' + esc(nome(a.da)) + ' attacca ' + esc(nome(a.a)) + '</div>' +
       '<div class="attR">' + esc(a.arma) + ': ' + (r ? '🎲 <b>' + esc(r.d20) + '</b> ' + (r.bon < 0 ? '− ' + Math.abs(r.bon) : '+ ' + r.bon) + ' = <b class="attTot">' + esc(r.tot) + '</b>' : '…') +
         (ca ? ' contro CA ' + ca : '') + (a.adv ? ' <span class="small">· ' + (a.adv > 0 ? 'vantaggio' : 'svantaggio') + '</span>' : '') + (cri ? ' <span class="attCri">· 20 naturale!</span>' : uno ? ' <span class="small">· 1 naturale</span>' : '') + '</div>' +
-      (a.dmg ? '<div class="small muted">Danni: ' + esc(cri ? raddoppia(a.dmg) : a.dmg) + (a.tipo ? ' ' + esc(a.tipo) : '') + '</div>' : '') +
+      (a.dmg ? '<div class="small muted">Danni: ' + esc(cri ? raddoppia(a.dmg) : a.dmg) + (a.tipo ? ' ' + esc(a.tipo) : '') + '</div>' : '') + rz.html +
       '<div class="attB"><button class="btn small ok' + (sug === 'si' ? ' sug' : '') + '" data-k="si">' + (cri ? 'Critico' : 'Colpito') + '</button>' +
         '<button class="btn small no' + (sug === 'no' ? ' sug' : '') + '" data-k="no">Mancato</button>' +
         '<button class="btn small' + (mod ? ' on' : '') + '" data-k="mod">Modifica</button><button class="cbIcon" data-k="x" title="Annulla l\'attacco">✕</button></div>' +
@@ -233,6 +243,7 @@ document.addEventListener('click', e => {
     return decidi(a, true, v, f ? f.cri : !!(cc && cc.checked));
   }
   if (k === 'aggr' && f) return ritira(a, f);
+  if (k === 'danR' && f) { const t = tok(a.a), d = difese(t, a.tipo); return decidi(a, true, reazioni(a).val(VALORE[d.sug || 'uno'](f.tot)), f.cri); }
   if (k === 'si') return tiraDanni(a);
   if (k === 'no') decidi(a, false);
 });
@@ -254,13 +265,23 @@ export function difese(t, tipo) {
 }
 export const VALORE = { uno: n => n, mezzo: n => Math.floor(n / 2), doppio: n => n * 2, zero: () => 0 };
 // seconda carta: i danni tirati, da confermare (resistenze, danni in più scritti a mano…); poi l'attacco va in scena
+// reazioni del bersaglio (plancia.js → raccolta «aree» con reaz): +CA (Scudo), danni a metà (Schivata prodigiosa),
+// danni in meno (Devia attacchi). Il Master le vede sulla carta e decide; «con la reazione» fa il conto
+function reazioni(a) {
+  const l = hooks.reazioniDi ? hooks.reazioniDi(a.id) : [];
+  const caB = l.reduce((t, g) => t + (Number(g.caB) || 0), 0), meta = l.some(g => g.meta), rid = l.reduce((t, g) => t + (Number(g.rid) || 0), 0);
+  const html = l.map(g => '<div class="small attReaz">' + ic('scudo') + ' ' + esc(nome(g.da)) + ' reagisce: <b>' + esc(g.nome) + '</b> · ' + esc(g.effetto || '') + '</div>').join('');
+  return { l, caB, meta, rid, html, val: n => Math.max(0, (meta ? Math.floor(n / 2) : n) - rid) };
+}
+hooks.attRender = () => render();
 function cartaDanni(a, f, mod) {
-  const t = tok(a.a), d = difese(t, a.tipo), sug = d.sug || 'uno', n = f.tot;
+  const t = tok(a.a), d = difese(t, a.tipo), rz = reazioni(a), sug = rz.l.length && (rz.meta || rz.rid) ? '' : d.sug || 'uno', n = f.tot;
   const bt = (k, lab) => '<button class="btn small' + (k === sug ? ' sug' : '') + '" data-k="dan" data-v="' + k + '">' + lab + ' <b>' + VALORE[k](n) + '</b></button>';
   return '<div class="attCarta" data-id="' + a.id + '"><div class="attT">' + ic('armi') + ' ' + esc(nome(a.da)) + ' colpisce ' + esc(nome(a.a)) + (f.cri ? ' <span class="attCri">· critico</span>' : '') + '</div>' +
     '<div class="attR">Danni: ' + esc(f.formula) + ' → <b>' + n + '</b> ' + esc(a.tipo || '') + '</div>' +
     d.righe.map(([k, v, si]) => '<div class="small' + (si ? ' attDif' : ' muted') + '">' + k + ': ' + esc(v) + '</div>').join('') +
     (f.alt !== undefined ? '<div class="small muted">Aggressore selvaggio: ritirati, ' + f.prima + ' e ' + f.alt + ' → tiene ' + n + '</div>' : '') +
+    rz.html + (rz.meta || rz.rid ? '<div class="attB"><button class="btn small sug" data-k="danR" title="Danni dopo la reazione del bersaglio">Con la reazione <b>' + rz.val(VALORE[d.sug || 'uno'](n)) + '</b></button></div>' : '') +
     (aggrOk(a) && f.formula !== '—' ? '<div class="attB"><button class="btn small" data-k="aggr" title="Talento Aggressore selvaggio: una volta per turno si tirano di nuovo i dadi dei danni dell\'arma e si tiene il risultato migliore">Aggressore selvaggio: ritira</button></div>' : '') +
     '<div class="attB attB2">' + bt('uno', 'Applica') + bt('mezzo', '½') + bt('doppio', '×2') + bt('zero', 'Immune') + '</div>' +
     '<div class="attB"><button class="btn small' + (mod ? ' on' : '') + '" data-k="mod">Modifica</button><button class="btn small" data-k="indietro">Indietro</button><button class="cbIcon" data-k="x" title="Annulla l\'attacco">✕</button></div>' +
@@ -277,6 +298,7 @@ async function decidi(a, colpito, fissi, criFisso) {
     A.applica[a.id] = colpito ? danni : 0; A.cri = Object.assign(A.cri || {}, { [a.id]: cri });
     setTimeout(() => applica(a.id), 9000);                // se la scena non parte (altra scena, pagina nascosta…)
     await updateDoc(ref(a.id), colpito ? { stato: 'colpito', danni, cri } : { stato: 'mancato' });
+    if (hooks.chiudiReaz) hooks.chiudiReaz(a.id);       // le reazioni a questo attacco sono state usate
     // padronanza dell'arma e effetti usati (Fiaccare, Vessazione): lotta.js
     if (hooks.attaccoDeciso) hooks.attaccoDeciso(a);
     if (hooks.padronanza) setTimeout(() => hooks.padronanza(a, colpito, danni), colpito ? 1500 : 300);
