@@ -25,7 +25,8 @@ import { turnoKey, turnoToks } from './combattimento.js';
 import { loadBest, findMon } from './bestiario.js';
 import { avviaMuovi, fineMuovi, MV } from './movimento.js';
 import { isDown } from './pedine.js';
-import { condTs } from './condizioni.js';
+import { condTs, CONDS } from './condizioni.js';
+const COND_N = Object.fromEntries(CONDS.map(c => [c[0], c[1]]));
 import { itemPic } from './oggettiimg.js';
 import { azioniDi, tsMostro, velocita, MODI } from './azionimostri.js';
 import { avviaAttacco, inAttesa, difese, VALORE } from './attacchi.js';
@@ -331,6 +332,8 @@ async function tiraRighe(ids, x) {
   const righe = [];
   for (const id of ids) {
     const b = S.tokens.find(o => o.id === id); if (!b) continue;
+    // danni extra senza tiro salvezza (punizioni, Colpo divino… dai mattoncini): li prende tutti
+    if (!x.ab) { righe.push({ id, nome: b.name || 'Creatura', tot: '—', ok: false, senzaTs: true }); continue; }
     // i personaggi dei giocatori il TS lo tirano loro: nella carta il Master segna superato o fallito
     // condizioni: paralizzato, pietrificato, stordito, privo di sensi falliscono da soli i TS di Forza e Destrezza;
     // trattenuto ha svantaggio ai TS di Destrezza
@@ -378,10 +381,10 @@ function cartaTs() {
   box.hidden = false;
   if (c.fase === 'proposta') {
     const dentro = c.righe.filter(r => !r.fuori).length;
-    box.innerHTML = '<div class="attCarta"><div class="attT">' + svg('magia', 16, '#ff9a4a') + ' <b></b> lancia ' + esc(c.az.n) + '</div>' +
-      '<div class="small muted">TS ' + esc(c.x.abN) + ' CD ' + c.x.cd + (c.x.dmg ? ' · danni ' + esc(c.x.dmg) + ' ' + esc(c.x.tipo || '') + (c.x.meta ? ' (metà a chi supera)' : '') : '') + '</div>' +
+    box.innerHTML = '<div class="attCarta"><div class="attT">' + svg('magia', 16, '#ff9a4a') + ' <b></b> ' + (c.x.ab ? 'lancia ' : 'usa ') + esc(c.az.n) + '</div>' +
+      '<div class="small muted">' + (c.x.ab ? 'TS ' + esc(c.x.abN) + ' CD ' + c.x.cd : 'Senza tiro salvezza') + (c.x.cond && COND_N[c.x.cond] ? ' · se fallisce: ' + COND_N[c.x.cond] : '') + (c.x.dmg ? ' · danni ' + esc(c.x.dmg) + ' ' + esc(c.x.tipo || '') + (c.x.meta ? ' (metà a chi supera)' : '') : '') + '</div>' +
       '<div class="tsChips" style="margin:6px 0">' + (c.righe.length ? c.righe.map((r, i) => '<button class="tsChip' + (r.fuori ? ' fuori' : '') + '" data-fuori="' + i + '" title="' + (r.fuori ? 'Rimetti' : 'Togli') + '">' + esc(r.nome) + ' <span>' + (r.fuori ? '↺' : '✕') + '</span></button>').join('') : '<span class="small muted">Nessuno nell\'area</span>') + '</div>' +
-      '<div class="attB"><button class="btn small ok" data-c="tira"' + (dentro ? '' : ' disabled') + '>Tira i TS e i danni (' + dentro + ')</button><button class="btn small" data-c="no">Annulla l\'incantesimo</button></div></div>';
+      '<div class="attB"><button class="btn small ok" data-c="tira"' + (dentro ? '' : ' disabled') + '>' + (c.x.ab ? 'Tira i TS' + (c.x.dmg ? ' e i danni' : '') : 'Tira i danni') + ' (' + dentro + ')</button><button class="btn small" data-c="no">Annulla</button></div></div>';
     box.querySelector('.attT b').textContent = c.chi;
     return;
   }
@@ -389,12 +392,12 @@ function cartaTs() {
     const base = !c.x.dmg || r.ok === null ? 0 : r.ok ? (c.x.meta ? Math.floor(c.danni / 2) : 0) : c.danni;
     r.val = VALORE[difese(S.tokens.find(o => o.id === r.id), c.x.tipo).sug || 'uno'](base);
   });
-  box.innerHTML = '<div class="attCarta"><div class="attT">' + svg('fuoco', 16, '#ff9a4a') + ' ' + esc(c.az.n) + ' · TS ' + esc(c.x.abN) + ' CD ' + c.x.cd + '</div>' +
-    (c.x.dmg ? '<div class="small muted">Danni ' + esc(c.x.dmg) + ' = <b>' + c.danni + '</b> ' + esc(c.x.tipo) + (c.x.meta ? ' · metà a chi supera' : ' · niente a chi supera') + '</div>' : '') +
+  box.innerHTML = '<div class="attCarta"><div class="attT">' + svg('fuoco', 16, '#ff9a4a') + ' ' + esc(c.az.n) + (c.x.ab ? ' · TS ' + esc(c.x.abN) + ' CD ' + c.x.cd : '') + '</div>' +
+    (c.x.dmg ? '<div class="small muted">Danni ' + esc(c.x.dmg) + ' = <b>' + c.danni + '</b> ' + esc(c.x.tipo) + (!c.x.ab ? '' : c.x.meta ? ' · metà a chi supera' : ' · niente a chi supera') + '</div>' : '') +
     '<table class="tsT">' + c.righe.map((r, i) => r.pg && r.ok === null
       ? '<tr class="pg"><td>' + esc(r.nome) + '</td><td colspan="2" class="small muted">tira il giocatore (CD ' + c.x.cd + ')' + (r.tot ? ', con ' + esc(r.tot) : '') + '</td><td><button class="btn small ok" data-pg="' + i + ':1">Superato</button> <button class="btn small no" data-pg="' + i + ':0">Fallito</button></td></tr>'
-      : '<tr data-r="' + i + '" title="Clic per cambiare superato / fallito"><td>' + esc(r.nome) + '</td><td><b>' + (r.pg && !r.tot ? '🎲' : esc(String(r.tot))) + '</b></td><td class="' + (r.ok ? 'ok' : 'no') + '">' + (r.ok ? 'superato' : 'fallito') + '</td><td>' + (c.x.dmg ? '−' + r.val + ' PF' : '') + '</td></tr>').join('') + '</table>' +
-    (c.x.effetto && c.x.effetto.length > 2 ? '<div class="small muted">Se fallisce: ' + esc(c.x.effetto) + '</div>' : '') +
+      : (r.senzaTs ? '<tr><td>' + esc(r.nome) + '</td><td></td><td class="no">colpito</td>' : '<tr data-r="' + i + '" title="Clic per cambiare superato / fallito"><td>' + esc(r.nome) + '</td><td><b>' + (r.pg && !r.tot ? '🎲' : esc(String(r.tot))) + '</b></td><td class="' + (r.ok ? 'ok' : 'no') + '">' + (r.ok ? 'superato' : 'fallito' + (c.x.cond && COND_N[c.x.cond] ? ' → ' + COND_N[c.x.cond] : '')) + '</td>') + '<td>' + (c.x.dmg ? '−' + r.val + ' PF' : '') + '</td></tr>').join('') + '</table>' +
+    (c.x.effetto && c.x.effetto.length > 2 ? '<div class="small muted">' + (/^se /i.test(c.x.effetto) ? '' : c.x.ab ? 'Se fallisce: ' : 'Effetto: ') + esc(c.x.effetto) + '</div>' : '') +
     '<div class="attB">' + (c.x.dmg || c.x.cond ? '<button class="btn small ok" data-c="applica"' + (c.righe.some(r => r.ok === null) ? ' disabled title="Segna prima i tiri dei giocatori"' : '') + '>' + (c.x.dmg ? 'Applica i danni' : 'Applica') + '</button>' : '<button class="btn small ok" data-c="chiudi">Fatto</button>') + '<button class="cbIcon" data-c="x" title="Chiudi senza applicare">✕</button></div></div>';
 }
 async function clicCarta(e) {

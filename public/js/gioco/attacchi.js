@@ -15,7 +15,7 @@ import { attacco3D, mira3D, giraContro, SPADA_CUR } from './colpi3d.js';
 import { sheetRef, fill } from './scheda.js';
 import { acValue } from './regole.js';
 import { findMon, loadBest } from './bestiario.js';
-import { combatOn, turnoDi } from './combattimento.js';
+import { combatOn, turnoDi, turnoKey } from './combattimento.js';
 import { armaDi } from './creature3d.js';
 import { nameHidden, isDown } from './pedine.js';
 import { fineMuovi } from './movimento.js';
@@ -154,6 +154,8 @@ export function startAttacchi() {
     if (A.primo) { A.list.forEach(a => { if (a.stato !== 'attesa') A.giocati.add(a.id); }); A.primo = false; }
     // Doppio fendente: il mio attacco colpito → secondo attacco (plancia.js)
     A.list.forEach(a => { if (a.stato === 'colpito' && a.mast === 'Doppio fendente' && a.by === S.user.uid && !A.giocati.has(a.id) && !(A.fendenti || (A.fendenti = new Set())).has(a.id)) { A.fendenti.add(a.id); if (hooks.fendente) hooks.fendente(a); } });
+    // mattoncini: il mio colpo a segno → le proposte (punizioni, Colpo stordente…: plancia.js)
+    A.list.forEach(a => { if (a.stato === 'colpito' && a.by === S.user.uid && !isGm() && !A.giocati.has(a.id) && !(A.colpi || (A.colpi = new Set())).has(a.id)) { A.colpi.add(a.id); if (hooks.colpoMio) setTimeout(() => hooks.colpoMio(a), 1200); } });
     A.list.forEach(a => { if (a.stato === 'attesa' && !A.girati.has(a.id)) { A.girati.add(a.id); delete A.ca[a.a]; giraContro(a.da, a.a); } });
     render(); gioca(); pulisci(); emit('attacchi');
   }, () => {});
@@ -230,6 +232,7 @@ document.addEventListener('click', e => {
     const cc = c.querySelector('.attCriC');
     return decidi(a, true, v, f ? f.cri : !!(cc && cc.checked));
   }
+  if (k === 'aggr' && f) return ritira(a, f);
   if (k === 'si') return tiraDanni(a);
   if (k === 'no') decidi(a, false);
 });
@@ -257,6 +260,8 @@ function cartaDanni(a, f, mod) {
   return '<div class="attCarta" data-id="' + a.id + '"><div class="attT">' + ic('armi') + ' ' + esc(nome(a.da)) + ' colpisce ' + esc(nome(a.a)) + (f.cri ? ' <span class="attCri">· critico</span>' : '') + '</div>' +
     '<div class="attR">Danni: ' + esc(f.formula) + ' → <b>' + n + '</b> ' + esc(a.tipo || '') + '</div>' +
     d.righe.map(([k, v, si]) => '<div class="small' + (si ? ' attDif' : ' muted') + '">' + k + ': ' + esc(v) + '</div>').join('') +
+    (f.alt !== undefined ? '<div class="small muted">Aggressore selvaggio: ritirati, ' + f.prima + ' e ' + f.alt + ' → tiene ' + n + '</div>' : '') +
+    (aggrOk(a) && f.formula !== '—' ? '<div class="attB"><button class="btn small" data-k="aggr" title="Talento Aggressore selvaggio: una volta per turno si tirano di nuovo i dadi dei danni dell\'arma e si tiene il risultato migliore">Aggressore selvaggio: ritira</button></div>' : '') +
     '<div class="attB attB2">' + bt('uno', 'Applica') + bt('mezzo', '½') + bt('doppio', '×2') + bt('zero', 'Immune') + '</div>' +
     '<div class="attB"><button class="btn small' + (mod ? ' on' : '') + '" data-k="mod">Modifica</button><button class="btn small" data-k="indietro">Indietro</button><button class="cbIcon" data-k="x" title="Annulla l\'attacco">✕</button></div>' +
     (mod ? '<div class="attMod"><input type="number" min="0" max="9999" class="attDan" placeholder="Danni" aria-label="Danni" value="' + n + '">' +
@@ -277,6 +282,16 @@ async function decidi(a, colpito, fissi, criFisso) {
     if (hooks.padronanza) setTimeout(() => hooks.padronanza(a, colpito, danni), colpito ? 1500 : 300);
   } catch (er) { toast(errMsg(er), true); delete A.applica[a.id]; }
   finally { A.occupati.delete(a.id); }
+}
+// Aggressore selvaggio (talento d'origine): chi attacca ha il talento (st.ag sulla pedina), un'arma, una volta per turno
+const aggrOk = a => { const t = tok(a.da); return !!(t && t.st && t.st.ag) && a.kind !== 'magia' && (A.aggr || {})[a.da] !== (combatOn() ? turnoKey() : 'fuori:' + a.id); };
+async function ritira(a, f) {
+  if (!aggrOk(a) || A.occupati.has(a.id)) return;
+  A.aggr = Object.assign(A.aggr || {}, { [a.da]: combatOn() ? turnoKey() : 'fuori:' + a.id });
+  const rr = hooks.roll ? await hooks.roll(f.formula, (a.arma + ': Aggressore selvaggio').slice(0, 40), !!a.gm) : null;
+  if (!rr) return;
+  f.prima = f.tot; f.alt = Math.max(0, rr.total); f.tot = Math.max(f.prima, f.alt);
+  render();
 }
 // Colpito: si tirano i danni (dadi raddoppiati sul critico) e si passa alla carta dei danni
 async function tiraDanni(a) {

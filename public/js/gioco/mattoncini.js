@@ -1,0 +1,109 @@
+// Mattoncini: privilegi, talenti e incantesimi che l'app PROPONE nel momento giusto, senza applicarli da sola.
+// Ogni proposta dice cosa costa (una carica, uno slot, l'azione bonus) e cosa fa (danni extra, un tiro salvezza con la
+// CD, la condizione per chi lo fallisce). Se il giocatore conferma, al Master arriva la stessa carta degli incantesimi
+// ad area (raccolta «aree», barramaster.js): lui tira, decide e applica.
+// Le proposte vengono da tre fonti:
+//  - privilegi dell'SRD che l'app conosce (SRD qui sotto);
+//  - incantesimi preparati che «si lanciano subito dopo aver colpito» (le punizioni);
+//  - privilegi e talenti scritti a mano, con i mattoncini scelti nella scheda (campo mt del privilegio).
+// Momenti per ora: «colpo» = un tuo attacco è andato a segno. Le proposte non bloccano il gioco.
+import * as R from './regole.js';
+import { CONDS } from './condregole.js';
+
+export const MOMENTI = [['', 'No: solo nella barra (o passivo)'], ['colpo', 'Dopo un tuo colpo a segno']];
+export const TIPI = ['acido', 'contundenti', 'freddo', 'forza', 'fulmine', 'fuoco', 'necrotici', 'perforanti', 'psichici', 'radiosi', 'taglienti', 'tuono', 'veleno'];
+export const CONDIZIONI = CONDS.filter(c => c[0] !== 'indebolimento').map(c => [c[0], c[1]]);
+const num = v => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+const cdDi = (s, ab) => 8 + R.prof(s) + R.mod(s, ab);
+
+// privilegi dell'SRD 5.2.1 che si propongono dopo un colpo (s = scheda). Le scelte della sottoclasse o del livello
+// (Colpo divino o Incantesimi potenti…) l'app non le conosce: la proposta lo dice nel nome
+const SRD = {
+  'Colpo stordente': s => ({ q: 'colpo', turno: true, mischia: true, costo: 'Punti focus', ts: 'cos', cd: cdDi(s, 'sag'), cond: 'stordito',
+    ok: 'Se supera: velocità dimezzata e il prossimo attacco contro di lui ha vantaggio, fino all\'inizio del tuo prossimo turno.',
+    sotto: 'TS Costituzione CD ' + cdDi(s, 'sag') + ' o Stordito fino al tuo prossimo turno' }),
+  'Colpi benedetti': s => ({ q: 'colpo', turno: true, dadi: (R.ha(s, 'Colpi benedetti migliorati') ? '2d8' : '1d8'), tipo: 'radiosi', nome: 'Colpo divino', sotto: 'se hai scelto Colpo divino · radiosi o necrotici' }),
+  'Furia elementale': s => ({ q: 'colpo', turno: true, dadi: (R.ha(s, 'Furia elementale migliorata') ? '2d8' : '1d8'), tipo: 'fuoco', nome: 'Colpo primordiale', sotto: 'se hai scelto Colpo primordiale · freddo, fuoco, fulmine o tuono' }),
+  'Preda del cacciatore': () => ({ q: 'colpo', turno: true, dadi: '1d8', tipo: '', nome: 'Colosso', sotto: 'se hai scelto Colosso · il bersaglio non ha tutti i PF' }),
+};
+// il preset dell'SRD di un privilegio (null se non ce n'è uno)
+export const presetSrd = (s, f) => { const p = SRD[String((f && f.n) || '').trim()]; return p ? p(s) : null; };
+// i mattoncini di un privilegio: quelli scritti nella scheda vincono sul preset dell'SRD
+export function mattDi(s, f) {
+  const pre = presetSrd(s, f);
+  if (!(f && f.mt && f.mt.q !== undefined)) return pre;
+  if (!f.mt.q) return null;
+  const base = f.mt.srd && pre ? { nome: pre.nome, costo: pre.costo } : {};
+  return Object.assign(base, f.mt, { costo: f.costo || base.costo || '', uso: f.uso || '' });
+}
+// riga di riassunto (scheda e proposta)
+export function riassunto(s, m) {
+  if (!m) return '';
+  const p = [];
+  if (m.dadi) p.push('+' + m.dadi + (m.tipo ? ' ' + m.tipo : ''));
+  if (m.ts) p.push('TS ' + (R.ABIL_NAME[m.ts] || m.ts) + ' CD ' + cdFissa(s, m));
+  if (m.cond) p.push('se fallisce: ' + ((CONDS.find(c => c[0] === m.cond) || [])[1] || m.cond));
+  if (m.turno) p.push('una volta per turno');
+  if (m.mischia) p.push('solo in mischia');
+  if (m.ira) p.push('solo in Ira');
+  return p.join(' · ');
+}
+// CD: un numero scritto, oppure 8 + competenza + la caratteristica scelta
+export const cdFissa = (s, m) => (m.cd !== undefined && m.cd !== '' && !isNaN(Number(m.cd)) ? num(m.cd) : cdDi(s, m.cdAb || 'sag'));
+
+// carica con quel nome (Punti focus…)
+const carica = (s, n) => n ? (s.res || []).find(r => String(r.n || '').trim().toLowerCase() === String(n).trim().toLowerCase()) || null : null;
+// le punizioni: incantesimi preparati che si lanciano subito dopo aver colpito
+const PUNIZ = /^Si lancia subito dopo aver colpito/i;
+export const tipoTesto = d => { const m = String(d || '').toLowerCase().match(/danni (acido|contundenti|freddo|da forza|da fulmine|da fuoco|necrotici|perforanti|psichici|radiosi|taglienti|da tuono|da veleno)/); return m ? m[1].replace(/^da /, '') : ''; };
+
+/* ---------- le proposte di un momento ----------
+   ctx: { kind (tipo di colpo: arco, magia, fendente…), cri (critico), turno (chiave del turno), usati (Set di chiavi
+   già usate in questo turno), opzSlot(sp) → [{ k, lv, label, left }], ecoLibera(k) → bool }
+   → [{ key, n, sotto, opz: [{ k, label }] }] */
+export function proposte(s, momento, ctx) {
+  const out = [];
+  if (!s) return out;
+  const mischia = !['arco', 'magia'].includes(ctx.kind);
+  (s.featList || []).forEach((f, i) => {
+    const m = mattDi(s, f); if (!m || m.q !== momento) return;
+    const key = 'f' + i + ':' + f.n;
+    if (m.turno && ctx.usati.has(key)) return;
+    if (m.mischia && !mischia) return;
+    if (m.ira && !R.attivo(s, 'ira')) return;
+    const r = carica(s, m.costo); if (m.costo && (!r || R.resLeft(s, r) <= 0)) return;
+    if (m.uso && m.uso !== 'gr' && !ctx.ecoLibera(m.uso)) return;
+    out.push({ key, i, n: m.nome || f.n, sotto: (m.sotto || riassunto(s, m)) + (r ? ' · costa 1 di ' + r.n + ' (ne restano ' + R.resLeft(s, r) + ')' : ''), opz: [{ k: 'usa', label: 'Usa' }] });
+  });
+  if (momento === 'colpo' && mischia && ctx.ecoLibera('bo')) {
+    (s.spell && s.spell.list || []).forEach((sp, i) => {
+      if (!num(sp.lv) || !PUNIZ.test(String(sp.d || '')) || !sp.prep) return;
+      const opz = ctx.opzSlot(sp).filter(o => o.left > 0).slice(0, 4).map(o => ({ k: o.k, label: o.label.replace('Slot ', '') }));
+      if (opz.length) out.push({ key: 's' + i + ':' + sp.n, sp: i, n: sp.n, sotto: '+' + sp.f + ' ' + tipoTesto(sp.d) + (sp.up ? ', +' + sp.up + ' per livello in più' : '') + ' · azione bonus', opz });
+    });
+  }
+  return out;
+}
+
+// cosa mandare al Master per una proposta scelta (documento della raccolta «aree», senza by/da/ts/stato).
+// formula(sp, lv) = danni dell'incantesimo allo slot scelto (incantesimi.js)
+export function effetto(s, p, k, ctx, formula) {
+  const raddoppia = f => String(f || '').replace(/(\d*)d(\d+)/g, (x, n, d) => (2 * (Number(n) || 1)) + 'd' + d);
+  if (p.sp !== undefined) {
+    const sp = s.spell.list[p.sp], o = ctx.opzSlot(sp).find(x => x.k === k), lv = o ? o.lv : num(sp.lv);
+    let f = formula(sp, lv); if (ctx.cri) f = raddoppia(f);
+    const tipo = tipoTesto(sp.d), resto = String(sp.d || '').split('\n').slice(1).join(' ');
+    return { nome: sp.n, ab: sp.kind === 'save' ? sp.sab : '', abN: sp.kind === 'save' ? R.ABIL_NAME[sp.sab] || '' : '', cd: sp.kind === 'save' ? R.spellDC(s) : 0,
+      dmg: f, tipo, meta: false, effetto: resto.slice(0, 240) };
+  }
+  const f = s.featList[p.i], m = mattDi(s, f);
+  let dmg = m.dadi || ''; if (dmg && ctx.cri) dmg = raddoppia(dmg);
+  return { nome: (m.nome || f.n).slice(0, 60), ab: m.ts || '', abN: m.ts ? R.ABIL_NAME[m.ts] || '' : '', cd: m.ts ? cdFissa(s, m) : 0,
+    dmg: dmg.slice(0, 40), tipo: m.tipo || '', meta: false, effetto: String(m.ok || '').slice(0, 240), cond: m.cond || '' };
+}
+// costo da spendere per la proposta: { carica, slot (k di opzSlot), eco }
+export function costo(s, p, k) {
+  if (p.sp !== undefined) return { slot: k, eco: 'bo' };
+  const m = mattDi(s, s.featList[p.i]);
+  return { carica: carica(s, m.costo), eco: m.uso && m.uso !== 'gr' ? m.uso : '' };
+}

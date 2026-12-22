@@ -134,6 +134,7 @@ export function datiPedina(s) {
   const rx = resistenze(s).concat(String(s.dres || '').toLowerCase().split(/[,;]\s*|\s+e\s+/).map(x => x.trim()).filter(Boolean));
   const st = {}; statiDisponibili(s).forEach(x => { if (attivo(s, x.k)) st[x.k] = true; });
   ['difendi', 'disimpegno'].forEach(k => { if (attivo(s, k)) st[k] = true; });   // azioni di tutti con effetto fino al turno dopo
+  if (ha(s, 'Aggressore selvaggio')) st.ag = true;     // il Master può ritirare i danni una volta per turno (attacchi.js)
   return { rx: [...new Set(rx)].slice(0, 14), st };
 }
 export const unisci = (...v) => { const p = v.some(x => x > 0), m = v.some(x => x < 0); return p && m ? 0 : p ? 1 : m ? -1 : 0; };

@@ -492,6 +492,11 @@ test('Compendio: oggetti del Master e oggetti in consegna ai giocatori', async (
   await assertFails(setDoc(doc(db('p1'), T + '/aree/a3'), Object.assign({}, area, { stato: 'fatto' })));
   await assertFails(updateDoc(doc(db('p1'), T + '/aree/a1'), { stato: 'fatto' }));
   await assertSucceeds(updateDoc(doc(db('gm'), T + '/aree/a1'), { stato: 'fatto' }));
+  // mattoncini dopo un colpo: danni extra senza TS, oppure TS con una delle condizioni (non parole a caso)
+  const colpo = { by: 'p1', da: 'elfa', nome: 'Colpo stordente', ab: 'cos', abN: 'Costituzione', cd: 15, dmg: '', tipo: '', meta: false, bersagli: ['g1'], stato: 'attesa', ts: 2, cond: 'stordito', effetto: 'Se supera: velocità dimezzata.' };
+  await assertSucceeds(setDoc(doc(db('p1'), T + '/aree/c1'), colpo));
+  await assertSucceeds(setDoc(doc(db('p1'), T + '/aree/c2'), Object.assign({}, colpo, { nome: 'Punizione divina', ab: '', abN: '', cd: 0, dmg: '2d8', tipo: 'radiosi', cond: 'spaventato' })));
+  await assertFails(setDoc(doc(db('p1'), T + '/aree/c3'), Object.assign({}, colpo, { cond: 'morto' })));
   await assertFails(setDoc(doc(db('gm'), T + '/doni/g1'), Object.assign({}, dono, { by: 'p1' })));   // a nome suo
   await assertSucceeds(setDoc(doc(db('gm'), T + '/doni/g1'), dono));
   await assertSucceeds(getDocs(query(collection(db('p1'), T + '/doni'), where('to', '==', 'p1'))));

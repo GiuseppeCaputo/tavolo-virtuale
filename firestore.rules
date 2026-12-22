@@ -458,7 +458,7 @@ service cloud.firestore {
         allow read: if signedIn() && isMember(tid);
         allow create: if signedIn() && isMember(tid) && request.resource.data.by == me() && request.resource.data.stato == 'attesa'
           && request.resource.data.keys().hasOnly(['by', 'da', 'nome', 'ab', 'abN', 'cd', 'dmg', 'tipo', 'meta', 'bersagli', 'stato', 'ts', 'effetto', 'cond'])
-          && (!('cond' in request.resource.data) || request.resource.data.cond in ['afferrato', 'prono', 'spinto'])
+          && (!('cond' in request.resource.data) || request.resource.data.cond in ['afferrato', 'prono', 'spinto', 'accecato', 'affascinato', 'assordato', 'avvelenato', 'incapacitato', 'invisibile', 'paralizzato', 'pietrificato', 'privo', 'spaventato', 'stordito', 'trattenuto'])
           && request.resource.data.nome is string && request.resource.data.nome.size() <= 60
           && request.resource.data.bersagli is list && request.resource.data.bersagli.size() <= 40
           && request.resource.data.cd is int && request.resource.data.cd >= 0 && request.resource.data.cd <= 40

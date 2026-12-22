@@ -4,7 +4,8 @@
 // Mischia e Distanza cliccabili, barra rapida personalizzabile, cariche e slot, riposi, zaino a griglia con il peso.
 // I dati sono quelli della scheda del personaggio (stesso documento: nel tavolo o nell'account): la plancia li legge
 // e cambia solo ciò che si usa giocando (PF, cariche, slot, quantità) e le sue scelte (campo hud della scheda).
-import { ICONE } from '../icone.js';
+import { ICONE, ic } from '../icone.js';
+import * as MT from './mattoncini.js';
 import { db, doc, setDoc, onSnapshot, updateDoc, serverTimestamp, collection } from '../firebase.js';
 import { avviaArea } from './areamira.js';
 import { formaIncantesimo } from './azionimostri.js';
@@ -47,7 +48,7 @@ function watch() {
     if (t) {
       P.ref = sheetRef(t);
       loadEquip();                                   // serve per riconoscere le armi dello zaino (trascinamento)
-      P.unsub = onSnapshot(P.ref, sn => { P.s = sn.exists() ? fill(sn.data(), tok() || {}) : null; draw(); armaInMano(); }, () => { P.s = null; draw(); });
+      P.unsub = onSnapshot(P.ref, sn => { P.s = sn.exists() ? fill(sn.data(), tok() || {}) : null; draw(); armaInMano(); if (P.s && tok() && tok().owner === S.user.uid) sincPedina(P.s); }, () => { P.s = null; draw(); });
     }
   }
   draw();
@@ -915,6 +916,56 @@ hooks.fendente = a => {
   P.fendente = { i, key: turnoKey(), primo: a.a }; drawBar();
   toast('Doppio fendente: puoi attaccare un\'altra creatura entro 1,5 m da quella colpita (icona nella barra)');
 };
+// mattoncini (mattoncini.js): dopo un mio colpo a segno, un riquadro con ciò che posso usare (punizioni, Colpo
+// stordente, privilegi scritti a mano…). Non blocca niente: sparisce col turno o con ✕. Confermando, si spende il
+// costo e al Master arriva la carta (raccolta «aree»): danni extra, TS e condizione li decide lui
+const ecoLibera = k => { const t = tok(); if (K.incapacitato(t) && combatOn()) return false; return !combatOn() || !t || (k !== 're' && !mioTurno(t.id)) || !eco()[k]; };
+hooks.colpoMio = a => {
+  const s = P.s, t = tok(); if (!s || !t || a.da !== t.id) return;
+  const k = turnoKey(); if (!P.usatiMt || P.usatiMt.key !== k) P.usatiMt = { key: k, set: new Set() };
+  const ctx = { kind: a.kind || '', cri: !!a.cri, usati: P.usatiMt.set, opzSlot: castOpts, ecoLibera };
+  const lista = MT.proposte(s, 'colpo', ctx);
+  if (!lista.length) return;
+  P.prop = { a, key: k, lista, ctx, ts: Date.now() }; drawProp();
+};
+function drawProp() {
+  let box = $('propCarta');
+  const p = P.prop;
+  if (p && (p.key !== turnoKey() || Date.now() - p.ts > 90000)) P.prop = null;
+  if (!P.prop) { if (box) { box.hidden = true; box.innerHTML = ''; } return; }
+  if (!box) { box = document.createElement('div'); box.id = 'propCarta'; document.body.appendChild(box); box.addEventListener('click', clicProp); }
+  const b = S.tokens.find(x => x.id === p.a.a);
+  box.hidden = false;
+  box.innerHTML = '<div class="propT">' + ic('armi') + ' <span>Hai colpito <b></b>' + (p.a.cri ? ' <em>· critico</em>' : '') + ': puoi usare</span><button class="cbIcon" data-px title="Chiudi">✕</button></div>' +
+    p.lista.map((x, i) => '<div class="propR"><div><b>' + esc(x.n) + '</b><small>' + esc(x.sotto) + '</small></div><span>' + x.opz.map(o => '<button class="btn small" data-pi="' + i + '" data-pk="' + esc(o.k) + '">' + esc(o.label) + '</button>').join('') + '</span></div>').join('');
+  box.querySelector('.propT b').textContent = b ? b.name || 'la creatura' : 'la creatura';
+}
+async function clicProp(e) {
+  const p = P.prop; if (!p) return;
+  if (e.target.closest('[data-px]')) { P.prop = null; return drawProp(); }
+  const bt = e.target.closest('[data-pi]'); if (!bt) return;
+  const x = p.lista[Number(bt.dataset.pi)], k = bt.dataset.pk, s = P.s, t = tok(); if (!x || !s || !t) return;
+  const c = MT.costo(s, x, k);
+  if (c.eco && !libera(c.eco)) return;
+  if (c.carica && R.resLeft(s, c.carica) <= 0) return toast('Nessun utilizzo di «' + c.carica.n + '» rimasto', true);
+  const ef = MT.effetto(s, x, k, p.ctx, (sp, lv) => spellFormula(sp, lv, false, s));
+  try {
+    const d = Object.assign({ by: S.user.uid, da: t.id, bersagli: [p.a.a], stato: 'attesa', ts: Date.now() }, ef); if (!d.cond) delete d.cond;
+    await setDoc(doc(collection(db, 'tables', tid, 'aree')), d);
+  } catch (er) { return toast(errMsg(er), true); }
+  // speso solo quando la proposta è partita
+  if (c.carica) c.carica.u = num(c.carica.u) + 1;
+  if (c.slot) { const sp = s.spell.list[x.sp], o = castOpts(sp).find(y => y.k === c.slot); if (c.slot === 'f') sp.fu = 1; else if (c.slot === 'p') s.spell.pact.u = num(s.spell.pact.u) + 1; else if (o) s.spell.slots[o.lv - 1].u = num(s.spell.slots[o.lv - 1].u) + 1; }
+  save({ res: s.res, 'spell.list': s.spell.list, 'spell.slots': s.spell.slots, 'spell.pact': s.spell.pact });
+  if (c.eco) usaEco(c.eco);
+  p.ctx.usati.add(x.key);
+  if (hooks.chat) hooks.chat((s.nome || t.name || 'Il personaggio') + ' usa ' + ef.nome);
+  toast(ef.nome + ': al Master per i danni' + (ef.ab ? ' e il tiro salvezza' : ''));
+  // la stessa proposta non si ripete: le altre restano (una punizione e Colpo stordente insieme si possono)
+  p.lista = MT.proposte(s, 'colpo', p.ctx).filter(y => y.key !== x.key && !(x.sp !== undefined && y.sp !== undefined));
+  if (!p.lista.length) P.prop = null;
+  drawProp(); draw();
+}
 function doppioFendente() {
   const s = P.s, t = tok(), f = P.fendente; if (!s || !t || !f || f.key !== turnoKey()) { P.fendente = null; return drawBar(); }
   const w = Object.assign({}, s.atk[f.i], { addMod: false }); P.fendente = null; drawBar();
@@ -1116,6 +1167,7 @@ document.addEventListener('pointerup', trascinaSu);
 function drawBar() {
   if (!bar) { bar = document.createElement('div'); bar.id = 'hudBar'; document.body.appendChild(bar); bar.addEventListener('click', onAct); bar.addEventListener('pointerdown', trascinaGiu); bar.addEventListener('contextmenu', onAlt); bar.addEventListener('mouseover', tipOn); bar.addEventListener('mouseout', tipOff); }
   const on_ = barOn(); bar.hidden = !on_;
+  if (P.prop) drawProp();
   if (document.body.classList.contains('hudOn') !== on_) { document.body.classList.toggle('hudOn', on_); emit('hudCambiata'); }   // combattimento.js: fila o finestra
   if (!on_) { bar.innerHTML = ''; return; }
   if (!tabVisibile(P.tab)) P.tab = 'tutto';
