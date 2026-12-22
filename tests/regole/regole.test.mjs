@@ -529,3 +529,9 @@ test('creazione guidata: specie, background e talenti scritti a mano restano del
   await assertSucceeds(deleteDoc(doc(db('p1'), 'users/p1/origini/f')));
   await assertFails(deleteDoc(doc(db('p2'), 'users/p1/origini/a')));
 });
+
+test('regole del tavolo: le sceglie solo il Master, anche le automazioni dei privilegi', async () => {
+  await assertSucceeds(setDoc(doc(db('gm'), T + '/regole/auto'), { conc: true, proposte: false, reazioni: false, bersagli: true, passivi: false }));
+  await assertFails(setDoc(doc(db('p1'), T + '/regole/auto'), { proposte: true }));
+  await assertFails(setDoc(doc(db('gm'), T + '/regole/auto'), { altro: true }));
+});

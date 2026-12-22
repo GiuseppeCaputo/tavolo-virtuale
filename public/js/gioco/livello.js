@@ -60,7 +60,8 @@ const subMano = () => !!subNome() && !subSrd();
 const livelliSub = () => [...new Set(dati().sub.priv.map(p => p.lv))];
 const subOraMano = () => subMano() && livelliSub().includes(bersaglio().a);
 const asiOra = () => { const b = bersaglio(), d = dati(); return d.asi.includes(b.a) || b.a === 19; };
-const stileOra = () => dati().stile.includes(bersaglio().a);
+// anche il Campione al 7° (Stile di combattimento aggiuntivo, privilegio della sottoclasse)
+const stileOra = () => dati().stile.includes(bersaglio().a) || privNuovi().some(p => p.n === 'Stile di combattimento aggiuntivo');
 const maestriaOra = () => num(dati().maestria[bersaglio().a]);
 const padrOra = () => { const p = dati().padr, a = bersaglio().a, da = bersaglio().da; const n = l => Object.keys(p).filter(k => Number(k) <= l).reduce((m, k) => Math.max(m, p[k]), 0); return n(a) - n(da); };
 const subOra = () => bersaglio().a === 3 && !bersaglio().cl.sub;
@@ -250,7 +251,7 @@ function pPriv() {
   }
   if (terraOra()) out.push('<div class="crBox"><p><b>Tipo di terra</b> (decide gli incantesimi del Circolo)</p><p>' + Object.keys(d.sub.terre).map(t => chip('terra', t, G.terra === t, t, Object.entries(d.sub.terre[t]).map(([l, x]) => l + '°: ' + x.join(', ')).join(' · '))).join('') + '</p></div>');
   if (b.n === 'Bardo' && b.a === 3 && subNome() === 'Collegio della Sapienza') out.push('<div class="crBox"><p><b>Competenze bonus</b>: 3 abilità a scelta</p><p>' + R.SKILLS.filter(x => !num(W.s.sk[x[0]])).map(x => chip('mcSk', x[0], G.mcSk.includes(x[0]), x[1])).join('') + '</p></div>');
-  if (stileOra()) out.push('<div class="crBox"><p><b>Stile di combattimento</b></p><div class="crGrid">' + D.liv.talenti.filter(t => t.cat === 'Stile di combattimento').map(t => radio('stile', t.n, G.stile, t.n, esc(t.d.slice(0, 160)))).join('') + '</div></div>');
+  if (stileOra()) out.push('<div class="crBox"><p><b>Stile di combattimento</b></p><div class="crGrid">' + D.liv.talenti.filter(t => t.cat === 'Stile di combattimento' && !W.s.featList.some(f => f.n === t.n || f.n === 'Stile di combattimento: ' + t.n)).map(t => radio('stile', t.n, G.stile, t.n, esc(t.d.slice(0, 160)))).join('') + '</div></div>');
   if (maestriaOra()) out.push('<div class="crBox"><p><b>Maestria</b>: competenza raddoppiata in ' + maestriaOra() + ' abilità</p><p>' + R.SKILLS.filter(x => num(W.s.sk[x[0]]) === 1).map(x => chip('maestria', x[0], G.maestria.includes(x[0]), x[1])).join('') + '</p></div>');
   if (padrOra() > 0) out.push('<div class="crBox"><p><b>Padronanza d\'armi</b>: ' + padrOra() + ' arma/e in più</p><p>' + D.armi.filter(a => b.n !== 'Barbaro' || a.tipo === 'mischia').map(a => chip('padr', a.n, G.padr.includes(a.n), a.n + ' (' + a.mast + ')')).join('') + '</p></div>');
   const mano = subOraMano() || (subOra() && G.subMano.trim() && !G.sub);

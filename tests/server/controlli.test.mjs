@@ -4,6 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { tira, muovi, attacca } from '../../functions/controlli.js';
+import { rollFormula } from '../../functions/logica.js';
 
 function nuovoDb() {
   const D = {};
@@ -64,6 +65,14 @@ test('tiri di dado', async () => {
   await errore(() => tira(db, 'p1', { tid: 'T', formula: '100d6+100d6+100d6' }, rnd), 'invalid-argument');
   await errore(() => tira(db, 'x', { tid: 'T', formula: '1d20' }, rnd), 'permission-denied');
   await errore(() => tira(db, undefined, { tid: 'T', formula: '1d20' }, rnd), 'unauthenticated');
+});
+
+test('dadi con un minimo (Combattere con armi possenti, Dote affidabile)', () => {
+  const uno = () => 1, r = rollFormula('2d6m3+2', uno);
+  assert.equal(r.total, 8); assert.deepEqual(r.parts[0].dice.map(d => [d.r, d.v]), [[1, 3], [1, 3]]);
+  const d = rollFormula('1d20m10+4', uno); assert.equal(d.total, 14); assert.equal(d.crit, 'min', 'il d20 vero resta 1');
+  assert.equal(rollFormula('1d6m3', () => 5).total, 5);
+  assert.equal(rollFormula('1d4m9', uno).total, 4, 'il minimo non supera le facce');
 });
 
 test('spostamenti dei giocatori', async () => {

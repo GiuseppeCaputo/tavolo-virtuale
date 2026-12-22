@@ -66,7 +66,7 @@ function armaInMano() {
     const r = armaDaNomi([at(h.rng)]);
     a3 = !r ? armaDaNomi([h.eq.mano2]) : R.dueMani(s.atk[h.rng]) || /^(arco|balestra)/.test(r) ? r : armaDaNomi([at(h.rng), h.eq.mano2]);
   } else a3 = armaDaNomi([at(h.mel), h.eq.mano2, at(h.rng)]);
-  if (a3 && !a3.includes('+') && R.secondaMano(s) && !/scudo/i.test(R.secondaMano(s))) a3 += '+una';   // la seconda mano tiene altro: a una mano
+  if (a3 && !a3.includes('+') && !/^(arco|balestra)/.test(a3) && R.secondaMano(s) && !/scudo/i.test(R.secondaMano(s))) a3 += '+una';   // la seconda mano tiene altro: a una mano
   setArmaAuto(t.id, a3);
   // modello 3D della pagina del personaggio sulla sua pedina (solo per i personaggi dell'account)
   if (t.char) setModelloPg(t.id, s.m3url || '', s.m3h);
@@ -103,7 +103,8 @@ function armaSeconda(s, h) {
   const n = h.eq && h.eq.mano2; if (!n || /scudo/i.test(n)) return null;
   const it = s.inv.items.find(x => low(x.n) === low(n)), wp = weaponOf(it || { n }); if (!wp) return null;
   const w = s.atk.find(x => low(x.n) === low(n)) || Object.assign(fromWeapon(wp), { n });
-  return Object.assign({}, w, { addMod: false, dmg2: '' });
+  // Combattere con due armi: il modificatore torna nei danni della seconda arma
+  return Object.assign({}, w, { addMod: auto('passivi') && R.ha(s, 'Combattere con due armi'), dmg2: '' });
 }
 // portata e gittata di un'arma per il controllo del bersaglio (attacchi.js): solo per le armi che si conoscono (catalogo,
 // o proprietà scritte nella nota); gli attacchi scritti a mano senza proprietà non si controllano.
@@ -360,19 +361,41 @@ async function cast(i, k, ec) {
       dmg: spellFormula(sp, lv, false, s), tipo: tipoIncantesimo(sp) }, gittataIncantesimo(sp));
     if (hooks.attacca(t.id, info, false, consuma)) { if (adv) { P.adv = 0; } P.menu = null; draw(); return; }
   }
+  // un incantesimo con tiro salvezza su uno o più bersagli senza area (Comando, Blocca persone, Raggio di gelo…): si sceglie
+  // il bersaglio sulla mappa (gittata controllata) e va al Master come le aree: lui tira il TS (o lo fa tirare al
+  // giocatore), i danni, e mette la condizione a chi fallisce. Esc: niente di speso, si fa a voce
+  if (sp.kind === 'save' && t && hooks.attacca && auto('bersagli')) {
+    const info = Object.assign({ arma: String(sp.n || 'Incantesimo').slice(0, 40), kind: 'magia' }, gittataIncantesimo(sp));
+    if (scegliBersaglio(t.id, info, id => { consuma(); draw(); incantesimoTs(t, sp, lv, id); }, true)) { P.menu = null; draw(); return; }
+  }
   consuma();
   P.menu = { kind: 'dmg', i, lv }; draw();
   if (sp.kind === 'atk') { const adv = unisci(P.adv || 0, R.attivo(s, 'stregInn') ? 1 : 0); P.adv = 0; draw(); await roll(R.d20(R.spellAtk(s), adv, exh(t)), (sp.n || 'Incantesimo') + ': attacco'); }
   else if (sp.kind === 'save') toast((sp.n || 'Incantesimo') + ': TS su ' + (R.ABIL_NAME[sp.sab] || '?') + ', CD ' + R.spellDC(s));
   else toast((sp.n || 'Incantesimo') + ' lanciato');
 }
+// la condizione che l'incantesimo dà a chi fallisce il TS (la prima nominata nella frase del fallimento), '' se nessuna
+function condIncantesimo(sp) {
+  const m = String(sp.d || '').match(/(?:altrimenti|in caso di fallimento,?)\s+(?:il bersaglio\s+|la creatura\s+)?(?:rimane|è|diventa|cade|resta|ottiene la condizione)\s+(\w+)/i); if (!m) return '';
+  const w = m[1].toLowerCase(), c = K.CONDS.find(x => x[0] !== 'indebolimento' && w.startsWith(x[1].toLowerCase().slice(0, -1).split(' ')[0]));
+  return c ? c[0] : '';
+}
+function incantesimoTs(t, sp, lv, id) {
+  const s = P.s, tipo = (String(sp.d || '').match(/danni (?:da )?(\w+)/i) || [])[1] || '', cd = R.spellDC(s), abN = R.ABIL_NAME[sp.sab] || 'Saggezza';
+  const dmg = sp.f ? spellFormula(sp, lv, false, s) : '', cond = condIncantesimo(sp);
+  const effetto = (String(sp.d || '').match(/(?:in caso di (?:tiro salvezza )?fallit|se lo fallisce|se fallisce)[^.]*\./i) || [''])[0].slice(0, 240);
+  const d = { by: S.user.uid, da: t.id, nome: String(sp.n || 'Incantesimo').slice(0, 60), ab: sp.sab || 'sag', abN, cd, dmg: String(dmg).slice(0, 40), tipo: tipo.toLowerCase(),
+    meta: /met[àa] dei danni/i.test(sp.d || ''), bersagli: [id], stato: 'attesa', ts: Date.now(), effetto };
+  if (cond) d.cond = cond;
+  setDoc(doc(collection(db, 'tables', tid, 'aree')), d).then(() => toast(sp.n + ': TS ' + abN + ' CD ' + cd + ' · decide il Master')).catch(er => toast(errMsg(er), true));
+}
 function areaIncantesimo(t, sp, fa, lv) {
   const s = P.s, tipo = (String(sp.d || '').match(/danni (?:da )?(\w+)/i) || [])[1] || '', cd = R.spellDC(s), abN = R.ABIL_NAME[sp.sab] || 'Destrezza';
   const dmg = sp.f ? spellFormula(sp, lv, false, s) : '';
   avviaArea(t, fa, tipo, sp.n + ' · TS ' + abN + ' CD ' + cd, ids => {
     const effetto = (String(sp.d || '').match(/(?:in caso di fallimento|se lo fallisce)[^.]*\./i) || [''])[0].slice(0, 240);
-    setDoc(doc(collection(db, 'tables', tid, 'aree')), { by: S.user.uid, da: t.id, nome: String(sp.n || 'Incantesimo').slice(0, 60), ab: sp.sab || 'des', abN, cd,
-      dmg: String(dmg).slice(0, 40), tipo: tipo.toLowerCase(), meta: /met[àa] dei danni/i.test(sp.d || ''), bersagli: ids.slice(0, 40), stato: 'attesa', ts: Date.now(), effetto })
+    setDoc(doc(collection(db, 'tables', tid, 'aree')), Object.assign({ by: S.user.uid, da: t.id, nome: String(sp.n || 'Incantesimo').slice(0, 60), ab: sp.sab || 'des', abN, cd,
+      dmg: String(dmg).slice(0, 40), tipo: tipo.toLowerCase(), meta: /met[àa] dei danni/i.test(sp.d || ''), bersagli: ids.slice(0, 40), stato: 'attesa', ts: Date.now(), effetto }, condIncantesimo(sp) ? { cond: condIncantesimo(sp) } : {}))
       .then(() => toast(sp.n + ': ' + (ids.length ? ids.length + (ids.length > 1 ? ' bersagli' : ' bersaglio') : 'nessuno nell\'area') + ' · decide il Master'))
       .catch(er => toast(errMsg(er), true));
   });
@@ -451,7 +474,7 @@ function rollKey(key) {
     const v = unisci(adv, R.saveAdv(s, a) ? 1 : 0, c.dis ? -1 : 0);
     return roll(R.d20(R.saveBonus(s, a), v, x), 'TS ' + R.ABIL_NAME[a] + (v > 0 ? ' (vantaggio)' : v < 0 ? ' (svantaggio)' : ''));
   }
-  if (k === 'sk') { const arm = a === 'furtivita' && stealthDis(s), sa = (R.SKILLS.find(z => z[0] === a) || [])[2]; return roll(R.d20(R.skillBonus(s, a), unisci(adv, arm ? -1 : 0, R.checkAdv(s, sa, a) ? 1 : 0, K.condProva(t) ? -1 : 0), x), (R.SKILLS.find(z => z[0] === a) || [])[1] + (arm ? ' (armatura)' : '')); }
+  if (k === 'sk') { const arm = a === 'furtivita' && stealthDis(s), sa = (R.SKILLS.find(z => z[0] === a) || [])[2]; return roll(R.d20(R.skillBonus(s, a), unisci(adv, arm ? -1 : 0, R.checkAdv(s, sa, a) ? 1 : 0, K.condProva(t) ? -1 : 0), x, R.minProva(s, a)), (R.SKILLS.find(z => z[0] === a) || [])[1] + (arm ? ' (armatura)' : '')); }
   if (k === 'ini' && t && !isGm() && iniGiaTirata(t.id)) return toast('Hai già tirato l\'iniziativa per questo combattimento', true);
   if (k === 'ini') { const ci = K.condIni(t); return roll(R.d20(R.initBonus(s), unisci(adv, R.initAdv(s) || ci.adv ? 1 : 0, ci.dis ? -1 : 0), x), 'Iniziativa', t ? { ini: t.id } : undefined); }
   if (k === 'sdmg') { const sp = s.spell.list[a], lv = Number(key.split(':')[2]) || num(sp.lv); return roll(spellFormula(sp, lv, false, s), (sp.n || 'Incantesimo') + (sp.heal ? ': cura' : ': danni')); }
@@ -922,6 +945,7 @@ hooks.fendente = a => {
 const ecoLibera = k => { const t = tok(); if (K.incapacitato(t) && combatOn()) return false; return !combatOn() || !t || (k !== 're' && !mioTurno(t.id)) || !eco()[k]; };
 function proponi(momento, extra) {
   const s = P.s, t = tok(); if (!s || !t || t.owner !== S.user.uid) return;
+  if (!auto(momento === 'attaccato' || momento === 'ferito' ? 'reazioni' : 'proposte')) return;     // spente dal Master
   const k = turnoKey(); if (!P.usatiMt || P.usatiMt.key !== k) P.usatiMt = { key: k, set: new Set() };
   const ctx = Object.assign({ kind: '', cri: false, usati: P.usatiMt.set, opzSlot: castOpts, ecoLibera, usiSess: P.usiSess || (P.usiSess = {}) }, extra.ctx || {});
   const lista = MT.proposte(s, momento, ctx);
@@ -938,9 +962,15 @@ hooks.unoMio = r => { if (!P.noUno) proponi('uno', { r }); };
 // 0 PF e inizio del mio turno: si guardano a ogni disegno della barra
 function momentiPedina() {
   const t = tok(); if (!t || !P.s) return;
+  // resistenze e stati sulla pedina: se un'altra scrittura li ha riportati indietro, si rimettono (solo se diversi)
+  if (t.owner === S.user.uid && !P.sincT) { P.sincT = setTimeout(() => { P.sincT = 0; if (P.s) sincPedina(P.s); }, 1500); }
   const hp = num(t.hp);
-  if (P.hpPrima && P.hpPrima.id === t.id && P.hpPrima.hp > 0 && hp <= 0) proponi('zero', {});
-  P.hpPrima = { id: t.id, hp };
+  if (P.hpMt && P.hpMt.id === t.id && P.hpMt.hp > 0 && hp <= 0) proponi('zero', {});
+  P.hpMt = { id: t.id, hp };
+  // iniziativa tirata (o messa dal Master): i recuperi «quando tiri l'iniziativa»
+  const ini = combatOn() && iniGiaTirata(t.id);
+  if (ini && P.iniPrima === false) proponi('iniziativa', {});
+  P.iniPrima = ini;
   const k = combatOn() && mioTurno(t.id) ? turnoKey() : '';
   if (k && P.turnoVisto !== undefined && P.turnoVisto !== k) proponi('turno', {});
   P.turnoVisto = k;
@@ -954,7 +984,7 @@ function drawProp() {
   const b = p.a ? S.tokens.find(x => x.id === (p.momento === 'colpo' ? p.a.a : p.a.da)) : null;
   box.hidden = false;
   const tit = esc(MT.TITOLO[p.momento]).replace('&lt;b&gt;&lt;/b&gt;', '<b></b>').replace('{c}', p.momento === 'attaccato' ? (p.a.tot !== undefined ? ' <em>· ' + esc(String(p.a.tot)) + ' al tiro</em>' : '') : p.a && p.a.cri ? ' <em>· critico</em>' : '').replace('{l}', esc(p.r ? p.r.label || p.r.formula || '' : ''));
-  box.innerHTML = '<div class="propT">' + ic(p.momento === 'colpo' || p.momento === 'ferito' ? 'armi' : p.momento === 'attaccato' ? 'scudo' : p.momento === 'zero' ? 'cura' : p.momento === 'uno' ? 'dadi' : 'clessidra') + ' <span>' + tit + '</span><button class="cbIcon" data-px title="Chiudi">✕</button></div>' +
+  box.innerHTML = '<div class="propT">' + ic(p.momento === 'iniziativa' ? 'combattimento' : p.momento === 'colpo' || p.momento === 'ferito' ? 'armi' : p.momento === 'attaccato' ? 'scudo' : p.momento === 'zero' ? 'cura' : p.momento === 'uno' ? 'dadi' : 'clessidra') + ' <span>' + tit + '</span><button class="cbIcon" data-px title="Chiudi">✕</button></div>' +
     p.lista.map((x, i) => '<div class="propR"><div><b>' + esc(x.n) + '</b><small>' + esc(x.sotto) + '</small></div><span>' + x.opz.map(o => '<button class="btn small" data-pi="' + i + '" data-pk="' + esc(o.k) + '">' + esc(o.label) + '</button>').join('') + '</span></div>').join('');
   const nb = box.querySelector('.propT b'); if (nb) nb.textContent = b ? b.name || 'la creatura' : 'la creatura';
 }
@@ -1030,9 +1060,14 @@ async function usaSuDiMe(p, x, k) {
     else toast(nome + ': non superato (CD ' + x.cdMio + ')', true);
     return draw();
   }
+  if (m.ricN) {
+    const rc = MT.caricaDi(s, m.ricN);
+    if (rc) { const mx = R.resMax(s, rc), fino = num(m.ricFino); rc.u = fino ? Math.min(num(rc.u), Math.max(0, mx - fino)) : 0; save({ res: s.res }); }
+    if (hooks.chat) hooks.chat(chi + ' usa ' + nome + ': recupera ' + m.ricN);
+  }
   if (m.pf) { setHp(num(m.pf)); if (hooks.chat) hooks.chat(chi + ' usa ' + nome + ': resta a ' + num(m.pf) + ' PF'); }
   if (m.dadi && p.momento !== 'colpo') { const r = await roll(m.dadi, nome + ': cura'); if (r) setHp(num(tok().hp) + Math.max(0, r.total)); }
-  if (k === 'ok' || (!m.pf && !m.dadi)) { if (hooks.chat) hooks.chat(chi + ': ' + nome + (m.ok ? ' — ' + m.ok : '')); }
+  if (k === 'ok' || (!m.pf && !m.dadi && !m.ricN)) { if (hooks.chat) hooks.chat(chi + ': ' + nome + (m.ok ? ' — ' + m.ok : '')); }
   draw();
 }
 function doppioFendente() {

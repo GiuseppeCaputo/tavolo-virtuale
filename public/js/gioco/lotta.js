@@ -75,6 +75,8 @@ hooks.esitoLotta = (cond, srcId, id, cd) => {
   const src = tok(srcId), b = tok(id); if (!b) return;
   if (cond === 'afferrato') { change(id, { conds: Object.assign({}, b.conds || {}, { afferrato: 1 }), af: srcId, ef: conEf(b, 'afc', cd) }); return toast(nome(id) + ' è afferrato da ' + nome(srcId)); }
   if (cond === 'prono') { change(id, { conds: Object.assign({}, b.conds || {}, { prono: 1 }) }); return toast(nome(id) + ' cade prono'); }
+  // immunità del personaggio (Aura di coraggio, Ira incontenibile…: st.ic sulla pedina)
+  if (b.st && String(b.st.ic || '').split(',').includes(cond)) return toast(nome(id) + ' è immune: niente ' + cond);
   // le altre condizioni (Stordito da Colpo stordente, Spaventato… dai mattoncini): si mettono e restano finché qualcuno non le toglie
   if (CONDS.some(c => c[0] === cond)) { change(id, { conds: Object.assign({}, b.conds || {}, { [cond]: 1 }) }); return toast(nome(id) + ': ' + CONDS.find(c => c[0] === cond)[1].toLowerCase()); }
   if (cond === 'spinto' && src) { if (spingi(src, b, 1)) toast(nome(id) + ' spinto via di 1,5 m'); else toast(nome(id) + ': niente spazio per spingerlo', true); }

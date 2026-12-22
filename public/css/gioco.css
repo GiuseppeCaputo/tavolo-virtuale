@@ -1580,3 +1580,4 @@ body.miraArea #viewport,body.miraArea #c3d{cursor:crosshair}
 #shWin .shMtR .ic svg{width:13px;height:13px;fill:currentColor;vertical-align:-2px}
 #shWin .shMt select{max-width:230px}
 #attCarte .attReaz{color:#9fd3ff;margin-top:3px} #attCarte .attReaz .ic svg{width:13px;height:13px;fill:currentColor;vertical-align:-2px}
+#regoleBox .regTutte{display:flex;gap:6px;margin:8px 0 2px;padding-top:8px;border-top:1px solid rgba(201,188,166,.15)}

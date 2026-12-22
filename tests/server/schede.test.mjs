@@ -142,3 +142,28 @@ test('Due mani e Versatile: la seconda mano decide (regole 2024)', () => {
   assert.equal(R.dmgFormula(s, spada), '1d10+3');
   assert.equal(R.dueMani(spadone), true); assert.equal(R.dueMani(spada), false);
 });
+
+test('passivi automatici: competenze nei TS, Dote affidabile, armi possenti, due armi, Factotum, condizioni', () => {
+  const f = (...n) => n.map(x => ({ n: x, src: 'prova', d: '' }));
+  // Mente sfuggente (ladro 15): competenza in Sag e Car; Esperto di sopravvivenza disciplinato (monaco 14): in tutti
+  const l = pg({ classes: [{ n: 'Ladro', lv: 15 }], ab: { sag: 12, car: 10 }, featList: f('Mente sfuggente', 'Dote affidabile'), sk: { furtivita: 1 } });
+  assert.equal(R.saveBonus(l, 'sag'), 1 + 5); assert.equal(R.saveBonus(l, 'car'), 0 + 5); assert.equal(R.saveBonus(l, 'for'), 0);
+  const m = pg({ classes: [{ n: 'Monaco', lv: 14 }], ab: { int: 10 }, featList: f('Esperto di sopravvivenza disciplinato') });
+  assert.equal(R.saveBonus(m, 'int'), 5);
+  // Dote affidabile: il d20 vale almeno 10 solo nelle prove con competenza
+  assert.equal(R.minProva(l, 'furtivita'), 10); assert.equal(R.minProva(l, 'atletica'), 0);
+  assert.equal(R.d20(7, 0, 0, 10), '1d20m10+7'); assert.equal(R.d20(7, 1, 0, 10), '2d20kh1m10+7'); assert.equal(R.d20(3, 0, 0), '1d20+3');
+  // Combattere con armi possenti: i dadi dell'arma a due mani (o versatile a due mani) valgono almeno 3, non quelli in più
+  const g = pg({ classes: [{ n: 'Guerriero', lv: 3 }], ab: { for: 16 }, featList: f('Combattere con armi possenti'), hud: { eq: {} } });
+  assert.equal(R.dmgFormula(g, { n: 'Spadone', dmg: '2d6', note: 'Pesante, Due mani', ab: 'for' }), '2d6m3+3');
+  assert.equal(R.dmgFormula(g, { n: 'Spada lunga', dmg: '1d8', dmg2: '1d10', note: 'Versatile', ab: 'for' }), '1d10m3+3');
+  assert.equal(R.dmgFormula(g, { n: 'Spadone', dmg: '2d6', note: 'Pesante, Due mani', ab: 'for' }, true), '4d6m3+3', 'critico: dadi raddoppiati');
+  assert.equal(R.dmgFormula(pg({ classes: [{ n: 'Guerriero', lv: 3 }], ab: { for: 16 }, featList: f('Combattere con armi possenti'), ac: { shield: true } }), { n: 'Spada lunga', dmg: '1d8', dmg2: '1d10', note: 'Versatile', ab: 'for' }), '1d8+3', 'con lo scudo la versatile è a una mano');
+  // Factotum: metà competenza anche senza la casella della scheda
+  const b = pg({ classes: [{ n: 'Bardo', lv: 5 }], ab: { car: 16 }, featList: f('Factotum') });
+  assert.equal(R.skillBonus(b, 'storia'), 0 + 1);
+  // vantaggio e immunità contro le condizioni (per il Master, sulla pedina)
+  const e = pg({ classes: [{ n: 'Paladino', lv: 10 }], featList: f('Retaggio fatato', 'Aura di coraggio') });
+  assert.deepEqual(R.vantCond(e), ['affascinato']); assert.deepEqual(R.immCond(e), ['spaventato']);
+  const st = R.datiPedina(e).st; assert.equal(st.vc, 'affascinato'); assert.equal(st.ic, 'spaventato');
+});

@@ -2,7 +2,8 @@
 // La usano le funzioni del server; le prove la eseguono anche nel browser.
 import { FOOT3D } from './catalogo3d.js';
 
-// Formula: termini separati da + o −, ognuno "NdM" (anche con khN / klN) oppure un numero.
+// Formula: termini separati da + o −, ognuno "NdM" (anche con khN / klN, e mN = ogni dado vale almeno N: Combattere con
+// armi possenti 1d12m3, Dote affidabile 1d20m10) oppure un numero. Il dado tirato resta quello vero (r), v = quanto conta.
 // rnd(n) deve restituire un intero casuale da 1 a n.
 export function rollFormula(f, rnd) {
   const src = String(f).replace(/\s+/g, '').toLowerCase().replace(/−/g, '-');
@@ -10,19 +11,20 @@ export function rollFormula(f, rnd) {
   const parts = [], re = /([+-]?)([^+-]+)/g; let m, total = 0, crit = '', nDice = 0;
   while ((m = re.exec(src))) {
     const sign = m[1] === '-' ? -1 : 1, term = m[2];
-    const dm = term.match(/^(\d*)d(\d+)(k[hl]\d+)?$/);
+    const dm = term.match(/^(\d*)d(\d+)(k[hl]\d+)?(m\d+)?$/);
     if (dm) {
       const n = Math.max(1, Math.min(100, Number(dm[1] || 1))), sides = Number(dm[2]);
       if (sides < 2 || sides > 1000) throw new Error('Dado non valido: d' + sides);
       if ((nDice += n) > 200) throw new Error('Troppi dadi in un solo tiro');
       const dice = Array.from({ length: n }, () => ({ r: rnd(sides), k: true }));
+      if (dm[4]) { const mn = Math.min(sides, Number(dm[4].slice(1))); dice.forEach(d => { if (d.r < mn) d.v = mn; }); }
       if (dm[3]) {
         const keep = Math.max(1, Math.min(n, Number(dm[3].slice(2)))), high = dm[3][1] === 'h';
         const order = dice.map((d, i) => i).sort((a, b) => high ? dice[b].r - dice[a].r : dice[a].r - dice[b].r);
         dice.forEach(d => d.k = false); order.slice(0, keep).forEach(i => dice[i].k = true);
       }
       const kept = dice.filter(d => d.k);
-      total += sign * kept.reduce((a, d) => a + d.r, 0); parts.push({ sign, dice });
+      total += sign * kept.reduce((a, d) => a + (d.v || d.r), 0); parts.push({ sign, dice });
       if (sides === 20 && kept.length === 1) crit = kept[0].r === 20 ? 'max' : kept[0].r === 1 ? 'min' : crit;
     } else if (/^\d+$/.test(term)) { const v = Math.min(9999, Number(term)); total += sign * v; parts.push({ sign, value: v }); }
     else throw new Error('Formula non valida: ' + term);

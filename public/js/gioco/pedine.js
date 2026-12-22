@@ -140,7 +140,8 @@ function pubForm(t) {
   // dati; vessa: { src, n }; afc: CD per liberarsi)
   if (typeof t.af === 'string' && t.af) o.af = t.af.slice(0, 40);
   if (t.ef && typeof t.ef === 'object' && Object.keys(t.ef).length) o.ef = t.ef;
-  if (t.st && typeof t.st === 'object') o.st = Object.fromEntries(Object.entries(t.st).filter(([k, v]) => /^\w{1,12}$/.test(k) && v === true).slice(0, 8));
+  // (vc, ic: condizioni con vantaggio ai TS e immunità, testo «affascinato,spaventato»)
+  if (t.st && typeof t.st === 'object') o.st = Object.fromEntries(Object.entries(t.st).filter(([k, v]) => /^\w{1,12}$/.test(k) && (v === true || (typeof v === 'string' && /^[a-z,]{1,80}$/.test(v)))).slice(0, 12));
   if (isPlayer(t.owner) && t.maxHp > 0) {
     if (t.hpHide) o.hpHide = true; else { o.hp = t.hp ?? 0; o.maxHp = t.maxHp; }
   }

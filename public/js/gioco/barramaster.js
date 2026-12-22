@@ -339,7 +339,9 @@ async function tiraRighe(ids, x) {
     // trattenuto ha svantaggio ai TS di Destrezza
     const cs = condTs(b, String(x.ab).split('|')[0]);
     if (cs.fail) { righe.push({ id, nome: b.name || (b.mon ? 'Creatura' : 'Personaggio'), tot: 'fallito (' + cs.fail + ')', ok: false, pg: !b.mon }); continue; }
-    if (!b.mon) { righe.push({ id, nome: b.name || 'Personaggio', tot: cs.dis ? 'svantaggio (' + cs.dis + ')' : '', ok: null, pg: true }); continue; }
+    // vantaggio o immunità contro la condizione dell'effetto (tratti della specie, privilegi: st.vc / st.ic sulla pedina)
+    const vc = x.cond && b.st && String(b.st.vc || '').split(',').includes(x.cond), ic = x.cond && b.st && String(b.st.ic || '').split(',').includes(x.cond);
+    if (!b.mon) { righe.push({ id, nome: b.name || 'Personaggio', tot: ic ? 'immune a ' + x.cond : [cs.dis ? 'svantaggio (' + cs.dis + ')' : '', vc ? 'vantaggio (contro ' + x.cond + ')' : ''].filter(Boolean).join(', '), ok: null, pg: true }); continue; }
     const bon = bonusTs(b, x.ab);
     const r = await roll((cs.dis ? '2d20kl1' : '1d20') + (bon ? (bon > 0 ? '+' : '') + bon : ''), (b.name || 'Creatura') + ': TS ' + x.abN, !!b.mon);
     if (!r || r.total === undefined) continue;

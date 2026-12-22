@@ -20,6 +20,7 @@ import { armaDi } from './creature3d.js';
 import { nameHidden, isDown } from './pedine.js';
 import { fineMuovi } from './movimento.js';
 import { condAttacco, somma, resisteTutto } from './condizioni.js';
+import { auto } from './regoleauto.js';
 
 const A = { list: [], primo: true, giocati: new Set(), occupati: new Set(), mod: '', applica: {}, coda: Promise.resolve(), mira: null, fase: {}, ca: {}, girati: new Set() };
 const ref = id => doc(db, 'tables', tid, 'attacchi', id);
@@ -74,8 +75,9 @@ export function avviaAttacco(da, info, forza, partito) {
   return true;
 }
 // scegliere un bersaglio a portata per un'azione che non è un attacco (Afferrare, Spingere): cb(id) col bersaglio
-export function scegliBersaglio(da, info, cb) {
-  if (!avviaAttacco(da, Object.assign({ kind: 'pugni' }, info))) return false;
+// fuori: anche fuori dal combattimento (incantesimi con TS su un bersaglio)
+export function scegliBersaglio(da, info, cb, fuori) {
+  if (!avviaAttacco(da, Object.assign({ kind: 'pugni' }, info, fuori && !combatOn() ? { reaz: true } : {}), fuori && !combatOn())) return false;
   if (A.mira) A.mira.cb = cb;
   return true;
 }
@@ -306,7 +308,7 @@ async function decidi(a, colpito, fissi, criFisso) {
   finally { A.occupati.delete(a.id); }
 }
 // Aggressore selvaggio (talento d'origine): chi attacca ha il talento (st.ag sulla pedina), un'arma, una volta per turno
-const aggrOk = a => { const t = tok(a.da); return !!(t && t.st && t.st.ag) && a.kind !== 'magia' && (A.aggr || {})[a.da] !== (combatOn() ? turnoKey() : 'fuori:' + a.id); };
+const aggrOk = a => { const t = tok(a.da); return auto('proposte') && !!(t && t.st && t.st.ag) && a.kind !== 'magia' && (A.aggr || {})[a.da] !== (combatOn() ? turnoKey() : 'fuori:' + a.id); };
 async function ritira(a, f) {
   if (!aggrOk(a) || A.occupati.has(a.id)) return;
   A.aggr = Object.assign(A.aggr || {}, { [a.da]: combatOn() ? turnoKey() : 'fuori:' + a.id });

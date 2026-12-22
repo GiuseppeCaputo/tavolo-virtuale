@@ -146,7 +146,7 @@ service cloud.firestore {
             && (!('conds' in request.resource.data) || (request.resource.data.conds is map && request.resource.data.conds.size() <= 15))
             // resistenze ai danni (rx) e stati attivi (st: ira, irruento…) dalla scheda, per il Master che applica i danni
             && (!('rx' in request.resource.data) || (request.resource.data.rx is list && request.resource.data.rx.size() <= 14))
-            && (!('st' in request.resource.data) || (request.resource.data.st is map && request.resource.data.st.size() <= 8))));
+            && (!('st' in request.resource.data) || (request.resource.data.st is map && request.resource.data.st.size() <= 12))));
       }
       match /tokenPriv/{k} {
         allow read: if signedIn() && (isGm(tid) || resource.data.owner == me());
@@ -438,7 +438,7 @@ service cloud.firestore {
       // regole automatiche facoltative (regoleauto.js): le legge chi gioca, le sceglie il Master
       match /regole/{d} {
         allow read: if signedIn() && isMember(tid);
-        allow write: if signedIn() && isGm(tid) && d == 'auto' && request.resource.data.keys().hasOnly(['conc', 'morte', 'durate', 'azioni', 'padronanze', 'lotta', 'opportunita']);
+        allow write: if signedIn() && isGm(tid) && d == 'auto' && request.resource.data.keys().hasOnly(['conc', 'morte', 'durate', 'azioni', 'padronanze', 'lotta', 'opportunita', 'proposte', 'reazioni', 'bersagli', 'passivi']);
       }
       match /attacchi/{a} {
         allow read: if signedIn() && isMember(tid);

@@ -61,14 +61,16 @@ export const prof = s => 2 + Math.floor((level(s) - 1) / 4);
 
 // tiri salvezza: modificatore + competenza + altri bonus
 // competenza nei tiri salvezza: quella segnata nella scheda; se non ne è segnata nessuna, quella della prima classe
-export const svProf = (s, a) => Object.values(s.sv || {}).some(Boolean) ? !!(s.sv || {})[a] : !!((classInfo((classes(s)[0] || {}).n) || {}).sv || []).includes(a);
+const svProfScheda = (s, a) => Object.values(s.sv || {}).some(Boolean) ? !!(s.sv || {})[a] : !!((classInfo((classes(s)[0] || {}).n) || {}).sv || []).includes(a);
+// più privilegi che danno competenza: Mente sfuggente (ladro 15: Sag e Car), Esperto di sopravvivenza disciplinato (monaco 14: tutti)
+export const svProf = (s, a) => svProfScheda(s, a) || (ha(s, 'Mente sfuggente') && (a === 'sag' || a === 'car')) || ha(s, 'Esperto di sopravvivenza disciplinato');
 export const saveBonus = (s, a) => mod(s, a) + (svProf(s, a) ? prof(s) : 0) + num((s.svx || {})[a]) + auraProt(s);   // + Aura di protezione del paladino
 // abilità: 1 = competenza, 2 = maestria (doppia); Factotum (bardo) = metà competenza per difetto
 // alle prove di abilità senza competenza
 export function skillBonus(s, k) {
   const sk = SKILLS.find(x => x[0] === k); if (!sk) return 0;
   const p = num((s.sk || {})[k]), pb = prof(s);
-  return mod(s, sk[2]) + (p === 2 ? 2 * pb : p === 1 ? pb : s.jack ? Math.floor(pb / 2) : 0) + num((s.skx || {})[k]);
+  return mod(s, sk[2]) + (p === 2 ? 2 * pb : p === 1 ? pb : s.jack || ha(s, 'Factotum') ? Math.floor(pb / 2) : 0) + num((s.skx || {})[k]);
 }
 // iniziativa (prova di Destrezza): Destrezza + competenza con il talento Allerta + altri bonus
 export const initBonus = s => mod(s, 'des') + ((s.ini || {}).alert ? prof(s) : 0) + num((s.ini || {}).x);
@@ -135,6 +137,8 @@ export function datiPedina(s) {
   const st = {}; statiDisponibili(s).forEach(x => { if (attivo(s, x.k)) st[x.k] = true; });
   ['difendi', 'disimpegno'].forEach(k => { if (attivo(s, k)) st[k] = true; });   // azioni di tutti con effetto fino al turno dopo
   if (ha(s, 'Aggressore selvaggio')) st.ag = true;     // il Master può ritirare i danni una volta per turno (attacchi.js)
+  const vc = vantCond(s), ic = immCond(s);              // vantaggio e immunità contro le condizioni (carta del Master)
+  if (vc.length) st.vc = vc.join(','); if (ic.length) st.ic = ic.join(',');
   return { rx: [...new Set(rx)].slice(0, 14), st };
 }
 export const unisci = (...v) => { const p = v.some(x => x > 0), m = v.some(x => x < 0); return p && m ? 0 : p ? 1 : m ? -1 : 0; };
@@ -164,6 +168,22 @@ export function effettiAttivi(s) {
 }
 export const initAdv = s => !!(s.ini || {}).adv || haPriv(s, /^(Istinto ferino|Atleta straordinario)$/i);
 export const VANT_TS = [[/^Percezione del pericolo$/i, ['des'], 'Percezione del pericolo (non se incapacitato)'], [/^Astuzia gnomesca$/i, ['int', 'sag', 'car'], 'Astuzia gnomesca']];
+// interruttori del tavolo che toccano i calcoli (regoleauto.js li aggiorna): passivi = armi possenti, due armi,
+// Dote affidabile, vantaggi e immunità contro le condizioni
+export const OPZ = { passivi: true };
+// Dote affidabile (ladro 7): nelle prove con competenza il d20 vale almeno 10
+export const minProva = (s, k) => OPZ.passivi && ha(s, 'Dote affidabile') && num((s.sk || {})[k]) >= 1 ? 10 : 0;
+// contro le condizioni: vantaggio ai TS (tratti di specie) e immunità (privilegi), sulla pedina per il Master (st.vc, st.ic)
+const VANT_COND = [['Retaggio fatato', 'affascinato'], ['Coraggioso', 'spaventato'], ['Resilienza nanica', 'avvelenato']];
+export const vantCond = s => !OPZ.passivi ? [] : VANT_COND.filter(([n]) => ha(s, n)).map(([, c]) => c);
+export function immCond(s) {
+  const o = []; if (!OPZ.passivi) return o;
+  if (ha(s, 'Ira incontenibile') && attivo(s, 'ira')) o.push('affascinato', 'spaventato');
+  if (ha(s, 'Aura di coraggio')) o.push('spaventato');
+  if (ha(s, 'Aura di devozione')) o.push('affascinato');
+  if (ha(s, 'Interdizione della Natura')) o.push('avvelenato');
+  return [...new Set(o)];
+}
 export const saveAdv = (s, a) => { if (a === 'for' && attivo(s, 'ira')) return 'Ira'; if (a === 'des' && attivo(s, 'difendi')) return 'Difendi'; const v = VANT_TS.find(([re, ab]) => ab.includes(a) && haPriv(s, re)); return v ? v[2] : ''; };
 // percezione passiva: 10 + Percezione (+5 con vantaggio, −5 con svantaggio: nel campo «altri bonus»)
 export const passive = s => 10 + skillBonus(s, 'percezione') + num(s.passX);
@@ -225,6 +245,8 @@ export const manoOccupata = (s, w) => (dueMani(w) && occupata(s, w)) || '';
 export const twoHanded = (s, w) => !!(w.dmg2 && !occupata(s, w));
 export function dmgFormula(s, w, crit) {
   let d = String((twoHanded(s, w) ? w.dmg2 : w.dmg) || '').replace(/\s+/g, '').toLowerCase();
+  // Combattere con armi possenti: arma da mischia a due mani o versatile usata a due mani, i dadi dell'arma valgono almeno 3
+  if (OPZ.passivi && ha(s, 'Combattere con armi possenti') && !munizioni(w) && (dueMani(w) || twoHanded(s, w))) d = d.replace(/^(\d*d\d+)(?!m)/, '$1m3');
   // Arti marziali: il dado del monaco se è più grande di quello dell'arma (colpo senz'armi: 1 → dado del monaco)
   const am = artiMarziali(s);
   if (am && daMonaco(w)) { const m = d.match(/^(\d*)d(\d+)/); if (!m || Number(m[2]) < am) d = m ? d.replace(/^(\d*)d(\d+)/, '1d' + am) : '1d' + am; }
@@ -271,8 +293,9 @@ export const slotMax = (s, i) => (s.spell || {}).slotAuto === false ? num(((s.sp
 export const pactMax = s => (s.spell || {}).slotAuto === false ? { n: num(((s.spell || {}).pact || {}).m), lv: num(((s.spell || {}).pact || {}).lv) } : pactSlots(s);
 
 // tiro di d20 con vantaggio/svantaggio e Indebolimento (−2 per livello ai tiri di d20)
-export function d20(bonus, adv, exh) {
-  const die = adv > 0 ? '2d20kh1' : adv < 0 ? '2d20kl1' : '1d20';
+// min: il d20 vale almeno quel numero (Dote affidabile: 10 nelle prove con competenza)
+export function d20(bonus, adv, exh, min) {
+  const die = (adv > 0 ? '2d20kh1' : adv < 0 ? '2d20kl1' : '1d20') + (min > 1 ? 'm' + Math.min(20, min) : '');
   return joinFormula(die, bonus - 2 * (exh || 0));
 }
 export const EXH_SPEED = 1.5;   // −1,5 m di velocità per livello di Indebolimento
@@ -299,6 +322,8 @@ export const RES_PRESETS = [
   { k: 'astmag', cls: 'Warlock', n: 'Astuzia magica', from: 2, rest: 'long', max: () => 1 },
   { k: 'pietra', sp: 'Nano', n: 'Conoscenza della pietra', rest: 'long', max: (l, s) => prof(s) },
   { k: 'implac', sp: 'Orco', n: 'Resistenza implacabile', rest: 'long', max: () => 1 },
+  { k: 'metab', cls: 'Monaco', n: 'Metabolismo straordinario', from: 2, rest: 'long', max: () => 1 },
+  { k: 'irapers', cls: 'Barbaro', n: 'Ira persistente', from: 15, rest: 'long', max: () => 1 },
 ];
 const preset = r => r && r.auto ? RES_PRESETS.find(p => p.k === r.auto) : null;
 const presetLevel = (s, p) => p.cls ? classLevel(s, p.cls) : level(s);
