@@ -1581,3 +1581,35 @@ body.miraArea #viewport,body.miraArea #c3d{cursor:crosshair}
 #shWin .shMt select{max-width:230px}
 #attCarte .attReaz{color:#9fd3ff;margin-top:3px} #attCarte .attReaz .ic svg{width:13px;height:13px;fill:currentColor;vertical-align:-2px}
 #regoleBox .regTutte{display:flex;gap:6px;margin:8px 0 2px;padding-top:8px;border-top:1px solid rgba(201,188,166,.15)}
+/* zona del combattimento (plancia.js, drawZona): tra la plancia e il pannello di destra */
+#combZona{position:fixed;z-index:124;display:flex;flex-direction:column;gap:6px;max-height:calc(100vh - 140px);overflow-y:auto;color:var(--text);font-size:13px;pointer-events:none}
+#combZona[hidden],#combZona [hidden]{display:none!important}
+#combZona>*{pointer-events:auto}
+#combZona .czT{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--gold);font-weight:600;padding:0 2px;text-shadow:0 1px 3px #000}
+#combZona .czCarte{display:flex;flex-direction:column;gap:6px}
+#combZona .czCarte:empty,#combZona .czProp:empty{display:none}
+#combZona .czC{background:var(--panel);border:1px solid rgba(201,188,166,.3);border-radius:10px;padding:7px 9px;box-shadow:0 6px 18px #0009;animation:propIn .25s ease-out}
+#combZona .czC.urg{border:2px solid #ffcf5a}
+#combZona .czC b{display:block;font-weight:600}
+#combZona .czC.urg b{color:#ffcf5a}
+#combZona .czC small{display:block;color:#a8987e;font-size:12px;line-height:1.3;margin:2px 0 6px}
+#combZona .czC span{display:flex;gap:6px}
+#combZona #propCarta{position:static;transform:none;width:auto;bottom:auto;left:auto}
+#combZona .czCr{background:var(--panel);border:1px solid rgba(201,188,166,.25);border-radius:10px;box-shadow:0 6px 18px #0009}
+#combZona .czCrB{all:unset;cursor:pointer;display:block;width:100%;box-sizing:border-box;padding:6px 9px;color:#d9c9a8;font-size:12px}
+#combZona .czCrB:focus-visible,#combZona .czCrT:focus-visible{outline:2px solid var(--gold)}
+#combZona .czCrL{border-top:1px solid rgba(201,188,166,.15);padding:4px 9px 6px;max-height:180px;overflow-y:auto}
+#combZona .czCrL p{margin:3px 0;font-size:12px;line-height:1.35;color:#d9c9a8}
+#combZona .czCrL p i{font-style:normal;color:#a8987e}
+#combZona .czCrL p.vuota{color:#a8987e}
+#combZona .czCrT{all:unset;cursor:pointer;font-size:11px;color:var(--gold);text-decoration:underline;margin-top:4px;display:inline-block}
+/* avviso prima di muoversi: attacchi di opportunità (plancia.js, hooks.primaDiMuovere) */
+#movAvviso{position:fixed;inset:0;z-index:300;background:#0008;display:flex;align-items:center;justify-content:center}
+#movAvviso[hidden]{display:none}
+#movAvviso .mvaC{background:var(--panel);border:1px solid var(--gold);border-radius:12px;padding:14px 16px;width:min(360px,calc(100vw - 32px));color:var(--text);box-shadow:0 10px 30px #000c}
+#movAvviso .mvaT{margin:0 0 6px;font-weight:600;font-size:15px;display:flex;align-items:center;gap:6px;color:#ffcf5a}
+#movAvviso .mvaT svg{width:18px;height:18px;fill:currentColor}
+#movAvviso .mvaD{margin:0 0 12px;font-size:13px;color:#d9c9a8;line-height:1.45}
+#movAvviso .mvaB{display:flex;flex-direction:column;gap:6px}
+#movAvviso .mvaB .btn{width:100%;justify-content:center}
+#movAvviso .mvaB small{opacity:.75}

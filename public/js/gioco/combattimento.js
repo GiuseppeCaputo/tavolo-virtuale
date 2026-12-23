@@ -352,6 +352,8 @@ export const turnoKey = () => { const p = C.pub; return p && p.on ? p.round + '|
 export const mioTurno = id => !!(C.pub && C.pub.started) && turnoDi(id);
 hooks.fineTurno = () => endTurn();
 hooks.passaTurno = () => step(1);                            // il Master passa al prossimo (barra del Master)
+// round e nome di chi ha il turno, come li vedono i giocatori (la cronaca della plancia)
+export const turnoInfo = () => { const p = C.pub, e = p && p.on && p.turn && (p.entries || []).find(x => x.id === p.turn); return p && p.on ? { round: p.round || 1, nome: e ? e.name || '' : '' } : null; };
 // le pedine di chi ha il turno adesso (una creatura o un gruppo)
 // (per il Master dal combattimento suo, quello completo; per i giocatori da quello pubblicato)
 export const turnoToks = () => {

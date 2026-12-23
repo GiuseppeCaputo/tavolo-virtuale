@@ -16,12 +16,13 @@ import { spellFormula, tipoIncantesimo, gittataIncantesimo, controllaIncantesimo
 import { stealthDis, strengthShort, weaponOf, isRangedWeapon, fromWeapon, loadEquip } from './equipaggiamento.js';
 import { itemIcon, itemPic, rarCls } from './oggettiimg.js';
 import { armaDaNomi } from './creature3d.js';
-import { setArmaAuto, setModelloPg } from './pedine.js';
-import { turnoKey, mioTurno, combatOn, iniGiaTirata } from './combattimento.js';
-import { scegliBersaglio } from './attacchi.js';
+import { setArmaAuto, setModelloPg, daSalvare } from './pedine.js';
+import { turnoKey, mioTurno, combatOn, iniGiaTirata, turnoInfo } from './combattimento.js';
+import { scegliBersaglio, ultimiAttacchi } from './attacchi.js';
 import * as K from './condizioni.js';
 import { auto } from './regoleauto.js';
 import { avviaMuovi, fineMuovi, MV } from './movimento.js';
+import { provocherebbe } from './opportunita.js';
 
 const box = $('plancia');
 const P = { id: null, key: '', ref: null, unsub: null, s: null, pers: false, menu: null, ctx: null, bg: {}, drag: null, adv: 0, tab: 'tutto', eco: { key: '', az: false, bo: false, re: false, mv: 0 } };
@@ -916,10 +917,132 @@ hooks.portataMischia = id => {
   const h = hud(), w = h.mel !== undefined && h.mel !== null ? s.atk[h.mel] : null;
   return w ? raggio(w, false).portata || 1.5 : 1.5;   // senz'armi: colpo senz'armi a 1,5 m
 };
+/* ---------- zona del combattimento: in basso a destra, tra la plancia e il pannello ----------
+   In alto «Da decidere»: l'attacco di opportunità, il TS di concentrazione e il riquadro dei privilegi (propCarta).
+   Le schede restano finché non decidi (o passa il turno). Sotto la cronaca: chiusa su una riga, aperta mostra
+   il round in corso (o tutto il combattimento). Se lo spazio a destra è troppo stretto, si mette sopra la plancia. */
+const CR = { righe: [], visti: new Set(), pronto: false, aperta: false, tutto: false, turno: '' };
+const nomeDi = id => (S.tokens.find(x => x.id === id) || {}).name || 'una creatura';   // nomi nascosti dal Master: vuoti
+const maiusc = t => t.charAt(0).toUpperCase() + t.slice(1);
+function addCronaca(txt) {
+  const ti = turnoInfo(); CR.righe.push({ txt, round: ti ? ti.round : 0 });
+  if (CR.righe.length > 300) CR.righe.shift();
+  drawZona();
+}
+function zona() {
+  let z = $('combZona');
+  if (!z) {
+    z = document.createElement('div'); z.id = 'combZona'; z.hidden = true;
+    z.innerHTML = '<div class="czT">Da decidere</div><div class="czCarte"></div><div class="czProp"></div><div class="czCr"></div>';
+    document.body.appendChild(z); z.addEventListener('click', clicZona);
+  }
+  return z;
+}
+function posZona(z) {
+  const hb = bar && !bar.hidden ? bar.getBoundingClientRect() : null, sd = $('side'), sr = sd && sd.offsetWidth ? sd.getBoundingClientRect() : null;
+  const bordo = sr && sr.left > 0 ? sr.left : innerWidth;
+  const sinistra = hb ? hb.right + 12 : 12, largo = bordo - 12 - sinistra;
+  if (hb && largo >= 210) {
+    Object.assign(z.style, { left: sinistra + 'px', right: 'auto', width: Math.min(300, largo) + 'px', bottom: Math.max(8, innerHeight - hb.bottom) + 'px', transform: '' });
+    z.classList.remove('sopra');
+  } else {      // niente spazio a destra: sopra la plancia, al centro
+    Object.assign(z.style, { left: '50%', right: 'auto', width: 'min(420px, calc(100vw - 24px))', bottom: (hb ? innerHeight - hb.top + 8 : 128) + 'px', transform: 'translateX(-50%)' });
+    z.classList.add('sopra');
+  }
+}
+function drawZona() {
+  const z = zona(), t = tok(), s = P.s, cb = combatOn() && !!t;
+  if (isGm() || !bar || bar.hidden) { z.hidden = true; return; }
+  if (P.opp && Date.now() - P.opp.ts >= 15000) P.opp = null;
+  const carte = [];
+  if (P.opp && t) carte.push('<div class="czC urg"><b>' + esc(maiusc(nomeDi(P.opp.a))) + ' esce dalla tua portata</b><small>Attacco di opportunità · Reazione</small>' +
+    '<span><button class="btn small pri" data-z="opp">Attacca</button><button class="btn small" data-z="oppno">No</button></span></div>');
+  if (P.concTS && s && s.conc) carte.push('<div class="czC"><b>TS di concentrazione</b><small>Costituzione · CD ' + P.concTS.cd + ' · ' + esc(s.conc) + (s.concAdv ? ' · con vantaggio' : '') + '</small>' +
+    '<span><button class="btn small pri" data-z="concts">Tira</button></span></div>');
+  const prop = !!P.prop;
+  z.querySelector('.czCarte').innerHTML = carte.join('');
+  z.querySelector('.czT').hidden = !carte.length && !prop;
+  // cronaca: solo in combattimento
+  const ti = turnoInfo(), cr = z.querySelector('.czCr');
+  if (cb && ti) {
+    const righe = CR.tutto ? CR.righe : CR.righe.filter(r => r.round === ti.round);
+    cr.innerHTML = '<button class="czCrB" data-z="cronaca" aria-expanded="' + CR.aperta + '">' + (CR.aperta ? '▾' : '▸') + ' Cronaca · round ' + ti.round + (righe.length ? ' (' + righe.length + ')' : '') + '</button>' +
+      (CR.aperta ? '<div class="czCrL">' + (righe.length ? righe.slice(-40).map(r => '<p>' + (CR.tutto ? '<i>R' + r.round + '</i> ' : '') + esc(r.txt) + '</p>').join('') : '<p class="vuota">Ancora niente in questo round</p>') +
+        '<button class="czCrT" data-z="tutto">' + (CR.tutto ? 'Solo questo round' : 'Vedi tutto il combattimento') + '</button></div>' : '');
+    cr.hidden = false;
+  } else { cr.innerHTML = ''; cr.hidden = true; }
+  z.hidden = !carte.length && !prop && cr.hidden;
+  if (!z.hidden) posZona(z);
+}
+function clicZona(e) {
+  const b = e.target.closest('[data-z]'); if (!b) return;
+  const k = b.dataset.z;
+  if (k === 'opp') return opportunita();
+  if (k === 'oppno') { P.opp = null; drawBar(); return; }
+  if (k === 'concts') return tiraConc();
+  if (k === 'cronaca') CR.aperta = !CR.aperta;
+  if (k === 'tutto') CR.tutto = !CR.tutto;
+  drawZona();
+}
+// cronaca: gli attacchi decisi (dal momento in cui apri il tavolo) e i cambi di turno
+on('attacchi', () => {
+  if (isGm()) return;
+  ultimiAttacchi().slice().reverse().forEach(a => {
+    if (CR.visti.has(a.id)) return;
+    if (a.stato !== 'colpito' && a.stato !== 'mancato') { if (!CR.pronto && a.stato !== 'attesa') CR.visti.add(a.id); return; }
+    CR.visti.add(a.id);
+    if (!CR.pronto) return;
+    addCronaca(maiusc(nomeDi(a.da)) + ' attacca ' + nomeDi(a.a) + (a.arma ? ' (' + a.arma + ')' : '') + ': ' + (a.stato === 'colpito' ? (a.cri ? 'critico' : 'colpito') + (Number(a.danni) > 0 ? ', ' + a.danni + ' danni' : '') : 'mancato'));
+  });
+  CR.pronto = true;
+});
+on('turno', () => {
+  if (isGm()) return;
+  const ti = turnoInfo(), k = ti ? ti.round + '|' + ti.nome : '';
+  if (!ti) { CR.turno = ''; drawZona(); return; }
+  if (k !== CR.turno) { CR.turno = k; if (ti.nome) addCronaca('Turno di ' + ti.nome); }
+});
+addEventListener('resize', () => { const z = $('combZona'); if (z && !z.hidden) posZona(z); });
+
+// prima di muovermi (pedine.js, moveTo): se esco dalla portata di uno o più nemici, il movimento si ferma e chiedo.
+// Solo per la mia pedina, in combattimento e nel mio turno. «Usa Disimpegno» spende l'azione (o l'azione bonus con
+// Azione scaltra) e poi muove; «Annulla» lascia la pedina dov'era senza spendere movimento.
+hooks.primaDiMuovere = (t, a, via) => new Promise(res => {
+  if (isGm() || !t || t.owner !== S.user.uid || !combatOn() || !mioTurno(t.id)) return res(true);
+  const chi = provocherebbe(t, a, via);
+  if (!chi.length) return res(true);
+  const s = P.s, ek = s && R.ha(s, 'Azione scaltra') && eco().az ? 'bo' : 'az';
+  const puoDis = !!s && t.id === P.id && !eco()[ek] && !K.incapacitato(t);
+  let box = $('movAvviso');
+  if (!box) { box = document.createElement('div'); box.id = 'movAvviso'; document.body.appendChild(box); }
+  const nomi = chi.map(r => '<b>' + esc(r.name || 'una creatura') + '</b>');
+  box.innerHTML = '<div class="mvaC" role="alertdialog" aria-labelledby="mvaT"><p id="mvaT" class="mvaT">' + ic('mischia') + ' Provochi ' + (chi.length > 1 ? chi.length + ' attacchi' : 'un attacco') + ' di opportunità</p>' +
+    '<p class="mvaD">Uscendo dalla portata di ' + (nomi.length > 1 ? nomi.slice(0, -1).join(', ') + ' e ' + nomi[nomi.length - 1] : nomi[0]) + (chi.length > 1 ? ', che possono' : ', che può') + ' usare la Reazione per attaccarti.</p>' +
+    '<div class="mvaB"><button class="btn" data-mv="si">Muoviti comunque</button>' +
+    (puoDis ? '<button class="btn" data-mv="dis">Usa Disimpegno e muoviti <small>(' + (ek === 'bo' ? 'azione bonus' : 'azione') + ')</small></button>' : '') +
+    '<button class="btn pri" data-mv="no">Annulla</button></div></div>';
+  box.hidden = false;
+  const chiudi = v => { box.hidden = true; box.innerHTML = ''; document.removeEventListener('keydown', esc_); res(v); };
+  const esc_ = e => { if (e.key === 'Escape') chiudi(false); };
+  document.addEventListener('keydown', esc_);
+  box.onclick = async e => {
+    const b = e.target.closest('[data-mv]'); if (!b) { if (e.target === box) chiudi(false); return; }
+    const k = b.dataset.mv;
+    if (k === 'no') return chiudi(false);
+    if (k === 'si') { addCronaca('Ti muovi e provochi un attacco di opportunità da ' + chi.map(r => r.name || 'una creatura').join(', ')); return chiudi(true); }
+    azioneStd('disimpegno');
+    // aspetta che il Disimpegno sia salvato sulla pedina (chi guarda il percorso lo legge da lì), al massimo 4 secondi
+    for (let i = 0; i < 40 && (!((tok() || {}).st || {}).disimpegno || daSalvare(t.id)); i++) await new Promise(r => setTimeout(r, 100));
+    await new Promise(r => setTimeout(r, 300));
+    chiudi(true);
+  };
+  const def = box.querySelector('[data-mv="no"]'); if (def) def.focus();
+});
 hooks.opportunita = (rid, bid) => {
   const t = tok(); if (!t || t.id !== rid || eco().re || K.incapacitato(t)) return;
+  if (P.opp && P.opp.a === bid && Date.now() - P.opp.ts < 15000) return;     // già arrivato (dal mio schermo o dal Master)
   P.opp = { a: bid, ts: Date.now() }; drawBar();
-  toast((S.tokens.find(x => x.id === bid) || {}).name + ' esce dalla tua portata: attacco di opportunità (Reazione)?');
+  addCronaca(maiusc(nomeDi(bid)) + ' esce dalla tua portata');
   setTimeout(() => { if (P.opp && Date.now() - P.opp.ts >= 15000) { P.opp = null; drawBar(); } }, 15100);
 };
 function opportunita() {
@@ -930,6 +1053,7 @@ function opportunita() {
   if (!libera('re')) return;
   const info = Object.assign({ arma: String(w.n || 'Attacco').slice(0, 40), bon: R.atkBonus(s, w) - 2 * exh(t), adv: P.adv || 0, dmg: R.dmgFormula(s, w), tipo: w.type || '', cr: R.critMin(s), reaz: true }, infoMast(s, w));
   if (hooks.attacca(t.id, info, true, () => usaEco('re')) && hooks.mira) hooks.mira(o.a);
+  addCronaca('Attacco di opportunità contro ' + nomeDi(o.a));
 }
 // Doppio fendente: dopo un colpo, un secondo attacco con la stessa arma contro un'altra creatura vicina, senza
 // modificatore ai danni (una volta per turno, non costa azioni)
@@ -979,14 +1103,15 @@ function drawProp() {
   let box = $('propCarta');
   const p = P.prop;
   if (p && (p.key !== turnoKey() || Date.now() - p.ts > 90000)) P.prop = null;
-  if (!P.prop) { if (box) { box.hidden = true; box.innerHTML = ''; } return; }
-  if (!box) { box = document.createElement('div'); box.id = 'propCarta'; document.body.appendChild(box); box.addEventListener('click', clicProp); }
+  if (!P.prop) { if (box) { box.hidden = true; box.innerHTML = ''; } drawZona(); return; }
+  if (!box) { box = document.createElement('div'); box.id = 'propCarta'; zona().querySelector('.czProp').appendChild(box); box.addEventListener('click', clicProp); }
   const b = p.a ? S.tokens.find(x => x.id === (p.momento === 'colpo' ? p.a.a : p.a.da)) : null;
   box.hidden = false;
   const tit = esc(MT.TITOLO[p.momento]).replace('&lt;b&gt;&lt;/b&gt;', '<b></b>').replace('{c}', p.momento === 'attaccato' ? (p.a.tot !== undefined ? ' <em>· ' + esc(String(p.a.tot)) + ' al tiro</em>' : '') : p.a && p.a.cri ? ' <em>· critico</em>' : '').replace('{l}', esc(p.r ? p.r.label || p.r.formula || '' : ''));
   box.innerHTML = '<div class="propT">' + ic(p.momento === 'iniziativa' ? 'combattimento' : p.momento === 'colpo' || p.momento === 'ferito' ? 'armi' : p.momento === 'attaccato' ? 'scudo' : p.momento === 'zero' ? 'cura' : p.momento === 'uno' ? 'dadi' : 'clessidra') + ' <span>' + tit + '</span><button class="cbIcon" data-px title="Chiudi">✕</button></div>' +
     p.lista.map((x, i) => '<div class="propR"><div><b>' + esc(x.n) + '</b><small>' + esc(x.sotto) + '</small></div><span>' + x.opz.map(o => '<button class="btn small" data-pi="' + i + '" data-pk="' + esc(o.k) + '">' + esc(o.label) + '</button>').join('') + '</span></div>').join('');
   const nb = box.querySelector('.propT b'); if (nb) nb.textContent = b ? b.name || 'la creatura' : 'la creatura';
+  drawZona();
 }
 async function clicProp(e) {
   const p = P.prop; if (!p) return;
@@ -1274,6 +1399,7 @@ function drawBar() {
   momentiPedina();
   if (P.prop) drawProp();
   if (document.body.classList.contains('hudOn') !== on_) { document.body.classList.toggle('hudOn', on_); emit('hudCambiata'); }   // combattimento.js: fila o finestra
+  drawZona();
   if (!on_) { bar.innerHTML = ''; return; }
   if (!tabVisibile(P.tab)) P.tab = 'tutto';
   const s = P.s, t = tok(), cb = combatOn(), mio = cb && mioTurno(t.id), e = eco(), vel = velocita(s, t), resta = Math.max(0, vel - e.mv);
@@ -1284,7 +1410,7 @@ function drawBar() {
   const pip = (k, cls, lab) => '<button class="hbE' + (e[k] ? ' used' : '') + '" data-act="eco:' + k + '" title="' + lab + (e[k] ? ' (usata: clic per ridarla)' : '') + '"><i class="' + cls + '"></i>' + lab + '</button>';
   const risorse = cb ? '<div class="hbRes">' + pip('az', 'az', 'Azione' + (R.numAttacchi(s) > 1 && e.att && !e.az ? ' ' + e.att + '/' + R.numAttacchi(s) : '')) + pip('bo', 'bo', 'Bonus') + pip('re', 're', 'Reazione') +
     '<span class="hbMv" title="Movimento rimasto in questo turno">' + svg('passi', 15) + '<u><b style="width:' + (vel ? Math.min(100, resta / vel * 100) : 0) + '%"></b></u>' + resta.toLocaleString('it-IT') + ' m</span></div>' : '';
-  const opp = P.opp && Date.now() - P.opp.ts < 15000 ? [{ ic: 'mischia', col: '#ffcf5a', rc: ' concTs', n: 'Attacco di opportunità', act: 'opp', eco: 're', tip: [['Contro', (S.tokens.find(x => x.id === P.opp.a) || {}).name || '?']], g: 'Reazione: un attacco in mischia contro chi è uscito dalla tua portata' }] : [];
+  const opp = [];     // l'attacco di opportunità sta nella zona del combattimento (drawZona)
   let lista = opp.concat(P.concTS && s.conc ? [{ ic: 'concentrazione', col: '#ffcf5a', rc: ' concTs', n: 'TS concentrazione', act: 'concts', q: 'CD ' + P.concTS.cd, tip: [['Concentrazione', s.conc], ['Tiro', 'Costituzione, CD ' + P.concTS.cd + (s.concAdv ? ', con vantaggio' : '')]], g: 'Hai subito danni: clic per tirare. Se fallisci la concentrazione finisce da sola' }] : []).concat(grigie(s, P.tab === 'tutto' ? personalizza(s, t, icone(s, t, 'tutto')) : icone(s, t, P.tab), cb, mio, e)).filter(o => !P.edit || (o.act !== 'opp' && o.act !== 'concts')), n = Math.max(24, Math.ceil(lista.length / 12) * 12);
   const ed = P.edit && P.tab === 'tutto';
   const badge = o => !ed ? '' : '<span class="hbEd' + (o.hid ? ' vedi' : '') + '" data-ed="' + (o.pin ? 'stacca' : 'nascondi') + '" data-k="' + esc(chiave(o)) + '" title="' + (o.pin ? 'Togli da Tutto' : o.hid ? 'Mostra di nuovo' : 'Nascondi (in modifica lo ritrovi grigio, 👁 lo riporta)') + '">' + (o.pin ? '📌' : o.hid ? '👁' : '⊘') + '</span>';

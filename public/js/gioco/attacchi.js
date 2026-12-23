@@ -149,6 +149,8 @@ document.body.style.setProperty('--curMira', SPADA_CUR);      // puntatore della
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && A.mira) { e.stopPropagation(); fineMira(); } }, true);
 
 /* ---------- 2. ascolto ---------- */
+export const ultimiAttacchi = () => A.list;   // la cronaca della plancia
+
 export function startAttacchi() {
   onSnapshot(query(collection(db, 'tables', tid, 'attacchi'), orderBy('ts', 'desc'), limit(20)), s => {
     A.list = s.docs.map(d => Object.assign({ id: d.id }, d.data()));

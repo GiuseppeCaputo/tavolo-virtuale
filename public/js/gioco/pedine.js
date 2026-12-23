@@ -317,6 +317,8 @@ export function cambiaPf(id, hp, crit) {
   if (frase) toast(frase, /morto|morte/.test(frase));
   return change(id, Object.assign({ hp: Math.max(0, hp) }, extra));
 }
+// modifiche fatte qui e non ancora salvate (change aspetta 400 ms): plancia.js aspetta il Disimpegno prima di muovere
+export const daSalvare = id => !!local[id];
 export function change(id, f, auto) {
   if (!anyTok(id)) return;
   local[id] = Object.assign({}, local[id], f);
@@ -378,6 +380,12 @@ export async function moveTo(t, x, y, solo, via, daMuovi) {
       });
       return b.commit();
     });
+  }
+  // giocatori: se il percorso esce dalla portata di un nemico, prima l'avviso degli attacchi di opportunità (plancia.js)
+  if (hooks.primaDiMuovere) {
+    const cur = S.tokens.find(o => o.id === t.id);
+    const ok = await hooks.primaDiMuovere(cur && Object.assign({}, cur, { x: from.x, y: from.y }), [from.x + dx, from.y + dy], via);
+    if (!ok) { merge(); renderTokens(); const er = new Error(''); er.annullato = true; throw er; }
   }
   const mv = {};
   list.forEach(m => { const p = stored(m), pp = ppOf(p); mv[m.id] = moving[m.id] = { x: p.x + dx, y: p.y + dy, t: Date.now(), pp: Array.isArray(pp) ? pp : [] }; });
@@ -584,7 +592,7 @@ async function dragEnd(e) {
   }
   // Firestore mostra subito la modifica qui e la invia agli altri; se viene rifiutata, torna indietro da sola
   try { await moveTo(t || { id: d.id }, x, y, d.solo, via); }
-  catch (er) { toast(er.message || errMsg(er), true); }
+  catch (er) { if (!er.annullato) toast(er.message || errMsg(er), true); }
 }
 // freccia di movimento (visibile solo a chi trascina), anche spezzata nelle tappe del percorso: su ogni tappa un pallino
 // con i metri fatti fin lì, a metà dell'ultimo tratto il totale. Regola 2024: ogni casella costa 1,5 m, anche in diagonale

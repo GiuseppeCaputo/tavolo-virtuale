@@ -150,7 +150,7 @@ export function scegli(x, y) {
   if (!c) { toast(MV.f.dist.has(x + ',' + y) ? 'La casella è occupata' : MV.salto ? 'Il balzo non arriva lì (o c\'è un muro in mezzo)' : 'Lì non ci arrivi con il movimento che ti resta', true); return false; }
   const t = MV.t, via = MV.salto ? [] : angoli(c, [t.x, t.y]), m = MV.salto ? MV.salto.costo : c.length * 1.5, fatto = MV.fatto;
   fineMuovi();
-  moveTo(t, x, y, true, via, true).then(() => { if (fatto) fatto(m); }).catch(er => toast(er.message || 'Spostamento non salvato, riprova', true));
+  moveTo(t, x, y, true, via, true).then(() => { if (fatto) fatto(m); }).catch(er => { if (!er.annullato) toast(er.message || 'Spostamento non salvato, riprova', true); });
   return true;
 }
 

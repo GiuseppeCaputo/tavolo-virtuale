@@ -4,7 +4,8 @@
 //  - il giocatore: un'icona lampeggiante nella barra (plancia.js, hooks.opportunita) con l'arma in Mischia;
 //  - il Master: un riquadro con le creature che possono attaccare (il primo attacco in mischia del bestiario).
 // Il percorso si legge dal campo pp della pedina (tappe) o in linea retta da dove era a dove è.
-import { $, S, isGm, esc, hooks, on, toast } from './stato.js';
+import { $, S, tid, isGm, esc, hooks, on, toast } from './stato.js';
+import { db, doc, setDoc, collection, onSnapshot, query, orderBy, limit } from '../firebase.js';
 import { combatOn, turnoDi } from './combattimento.js';
 import { findMon } from './bestiario.js';
 import { azioniDi } from './azionimostri.js';
@@ -38,10 +39,10 @@ function portataDi(r) {
   }
   return hooks.portataMischia ? hooks.portataMischia(r.id) : 1.5;
 }
-// chi può fare un attacco di opportunità contro t, che si è mosso da «da»
-function reagiscono(t, da) {
+// chi può fare un attacco di opportunità contro t, che passa per le caselle «cel» (da dove era a dove arriva)
+function reagisconoCaselle(t, cel) {
   if (!combatOn() || !turnoDi(t.id) || (t.st && t.st.disimpegno) || t.hidden) return [];
-  const cel = caselle(t, da), sz = t.size || 1;
+  const sz = t.size || 1;
   return S.tokens.filter(r => {
     if (r.id === t.id || r.hidden || isDown(r) || incapacitato(r) || giocatore(r) === giocatore(t)) return false;
     const por = portataDi(r); if (!por) return false;
@@ -50,6 +51,14 @@ function reagiscono(t, da) {
     for (const [x, y] of cel) { const d = dist(x, y, sz, r); if (d <= por) dentro = true; else if (dentro) return true; }
     return false;
   });
+}
+const reagiscono = (t, da) => reagisconoCaselle(t, caselle(t, da));
+// prima di muoversi (pedine.js e movimento.js, solo i giocatori): chi lo attaccherebbe facendo quel percorso.
+// via = tappe intermedie [[x, y], …]
+export function provocherebbe(t, a, via) {
+  if (!auto('opportunita') || !t) return [];
+  const pp = [t.x, t.y].concat(...(via || []).map(([x, y]) => [x, y]), [a[0], a[1]]);
+  return reagisconoCaselle(t, caselle(Object.assign({}, t, { pp }), [t.x, t.y]));
 }
 
 function controlla() {
@@ -62,9 +71,31 @@ function controlla() {
   nuovi.forEach(([t, p]) => reagiscono(t, p).forEach(r => {
     if (!isGm() && r.owner === S.user.uid && hooks.opportunita) hooks.opportunita(r.id, t.id);
     else if (isGm() && !giocatore(r)) proponi(r, t);
+    else if (isGm()) avvisa(r, t);
   }));
 }
 on('pedine', controlla);
+// Il Master vede tutte le pedine: quando un mostro esce dalla portata di un personaggio lo dice anche lui al giocatore
+// (raccolta «opp»), così l'avviso arriva anche se dalla parte del giocatore il mostro è sparito nella nebbia o al buio
+function avvisa(r, t) {
+  setDoc(doc(collection(db, 'tables', tid, 'opp')), { r: r.id, t: t.id, ts: Date.now() }).catch(() => {});
+}
+const giaVisti = new Set();
+let ascolto = false;
+on('pedine', () => {
+  if (ascolto || isGm() || !tid || !S.user) return;
+  ascolto = true;
+  let primo = true;     // quelli che c'erano già entrando non contano
+  onSnapshot(query(collection(db, 'tables', tid, 'opp'), orderBy('ts', 'desc'), limit(10)), s => {
+    s.docs.forEach(d => {
+      if (giaVisti.has(d.id)) return; giaVisti.add(d.id);
+      const o = d.data(), r = S.tokens.find(x => x.id === o.r);
+      if (primo || !r || r.owner !== S.user.uid || !auto('opportunita')) return;
+      if (hooks.opportunita) hooks.opportunita(o.r, o.t);
+    });
+    primo = false;
+  }, () => {});
+});
 
 /* ---------- il Master: riquadro con le creature che possono attaccare ---------- */
 const coda = [];

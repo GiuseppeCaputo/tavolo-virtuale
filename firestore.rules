@@ -452,6 +452,15 @@ service cloud.firestore {
         allow delete: if signedIn() && isGm(tid);
       }
 
+      // Attacchi di opportunità contro i mostri (opportunita.js): il Master, che vede tutte le pedine, avvisa il giocatore
+      // quando un mostro esce dalla portata del suo personaggio. Lo scrive solo il Master, lo leggono i membri.
+      match /opp/{o} {
+        allow read: if signedIn() && isMember(tid);
+        allow create: if signedIn() && isGm(tid) && request.resource.data.keys().hasOnly(['r', 't', 'ts'])
+          && request.resource.data.r is string && request.resource.data.r.size() <= 40
+          && request.resource.data.t is string && request.resource.data.t.size() <= 40 && request.resource.data.ts is int;
+        allow delete: if signedIn() && isGm(tid);
+      }
       // Incantesimi ad area dei giocatori (plancia.js → barramaster.js): il giocatore manda la proposta (incantesimo,
       // TS, CD, danni, bersagli dentro l'area), il Master ha l'ultima parola (toglie bersagli, tira, applica o annulla)
       match /aree/{a} {

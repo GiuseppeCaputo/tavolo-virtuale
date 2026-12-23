@@ -535,3 +535,13 @@ test('regole del tavolo: le sceglie solo il Master, anche le automazioni dei pri
   await assertFails(setDoc(doc(db('p1'), T + '/regole/auto'), { proposte: true }));
   await assertFails(setDoc(doc(db('gm'), T + '/regole/auto'), { altro: true }));
 });
+
+test('avvisi degli attacchi di opportunità: li scrive solo il Master, li leggono i membri', async () => {
+  await assertSucceeds(setDoc(doc(db('gm'), T + '/opp/o1'), { r: 'pg1', t: 'gob', ts: 1 }));
+  await assertSucceeds(getDoc(doc(db('p1'), T + '/opp/o1')));
+  await assertFails(getDoc(doc(db('x'), T + '/opp/o1')));
+  await assertFails(setDoc(doc(db('p1'), T + '/opp/o2'), { r: 'pg1', t: 'gob', ts: 1 }));
+  await assertFails(setDoc(doc(db('gm'), T + '/opp/o3'), { r: 'pg1', t: 'gob', ts: 1, altro: 1 }));
+  await assertFails(deleteDoc(doc(db('p1'), T + '/opp/o1')));
+  await assertSucceeds(deleteDoc(doc(db('gm'), T + '/opp/o1')));
+});
