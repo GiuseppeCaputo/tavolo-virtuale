@@ -84,10 +84,6 @@ with sync_playwright() as p:
     A.evaluate("t=>import('/js/firebase.js').then(f=>f.setDoc(f.doc(f.db,'tables',t,'opp','x1'),{r:'pg',t:'gob',ts:Date.now()}))",tid); B.wait_for_timeout(1500)
     rel=B.evaluate("!!document.querySelector('#combZona [data-z=opp]')"); print('avviso dal Master:',rel); assert rel
     B.evaluate("document.querySelector('#combZona [data-z=oppno]').click()"); B.wait_for_timeout(500); assert not B.evaluate("!!document.querySelector('#combZona [data-z=opp]')")
-    # cronaca: un attacco deciso compare nella riga del round
-    A.evaluate("([t,u])=>import('/js/firebase.js').then(f=>f.setDoc(f.doc(f.db,'tables',t,'attacchi','cr1'),{da:'gob',a:'pg',arma:'Scimitarra',stato:'colpito',danni:6,ts:Date.now(),by:u}))",[tid,A.evaluate("import('/js/gioco/stato.js').then(s=>s.S.user.uid)")]); B.wait_for_timeout(1500)
-    B.evaluate("document.querySelector('#combZona [data-z=cronaca]').click()"); B.wait_for_timeout(500)
-    cr=B.evaluate("document.querySelector('#combZona .czCr').innerText"); print('cronaca:',cr.replace('\n',' | ')); assert 'Una creatura attacca Brakkar (Scimitarra): colpito, 6 danni' in cr and 'Turno di' in cr
-    B.screenshot(path=OUT+'opp_cronaca.png')
+    assert not B.evaluate("!!document.querySelector('#combZona .czCr')")     # niente cronaca
     print('errori', errs)
     b.close()

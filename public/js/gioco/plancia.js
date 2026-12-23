@@ -17,8 +17,8 @@ import { stealthDis, strengthShort, weaponOf, isRangedWeapon, fromWeapon, loadEq
 import { itemIcon, itemPic, rarCls } from './oggettiimg.js';
 import { armaDaNomi } from './creature3d.js';
 import { setArmaAuto, setModelloPg, daSalvare } from './pedine.js';
-import { turnoKey, mioTurno, combatOn, iniGiaTirata, turnoInfo } from './combattimento.js';
-import { scegliBersaglio, ultimiAttacchi } from './attacchi.js';
+import { turnoKey, mioTurno, combatOn, iniGiaTirata } from './combattimento.js';
+import { scegliBersaglio } from './attacchi.js';
 import * as K from './condizioni.js';
 import { auto } from './regoleauto.js';
 import { avviaMuovi, fineMuovi, MV } from './movimento.js';
@@ -919,21 +919,14 @@ hooks.portataMischia = id => {
 };
 /* ---------- zona del combattimento: in basso a destra, tra la plancia e il pannello ----------
    In alto «Da decidere»: l'attacco di opportunità, il TS di concentrazione e il riquadro dei privilegi (propCarta).
-   Le schede restano finché non decidi (o passa il turno). Sotto la cronaca: chiusa su una riga, aperta mostra
-   il round in corso (o tutto il combattimento). Se lo spazio a destra è troppo stretto, si mette sopra la plancia. */
-const CR = { righe: [], visti: new Set(), pronto: false, aperta: false, tutto: false, turno: '' };
+   Le schede restano finché non decidi (o passa il turno). Se lo spazio a destra è troppo stretto, si mette sopra la plancia. */
 const nomeDi = id => (S.tokens.find(x => x.id === id) || {}).name || 'una creatura';   // nomi nascosti dal Master: vuoti
 const maiusc = t => t.charAt(0).toUpperCase() + t.slice(1);
-function addCronaca(txt) {
-  const ti = turnoInfo(); CR.righe.push({ txt, round: ti ? ti.round : 0 });
-  if (CR.righe.length > 300) CR.righe.shift();
-  drawZona();
-}
 function zona() {
   let z = $('combZona');
   if (!z) {
     z = document.createElement('div'); z.id = 'combZona'; z.hidden = true;
-    z.innerHTML = '<div class="czT">Da decidere</div><div class="czCarte"></div><div class="czProp"></div><div class="czCr"></div>';
+    z.innerHTML = '<div class="czT">Da decidere</div><div class="czCarte"></div><div class="czProp"></div>';
     document.body.appendChild(z); z.addEventListener('click', clicZona);
   }
   return z;
@@ -951,7 +944,7 @@ function posZona(z) {
   }
 }
 function drawZona() {
-  const z = zona(), t = tok(), s = P.s, cb = combatOn() && !!t;
+  const z = zona(), t = tok(), s = P.s;
   if (isGm() || !bar || bar.hidden) { z.hidden = true; return; }
   if (P.opp && Date.now() - P.opp.ts >= 15000) P.opp = null;
   const carte = [];
@@ -962,16 +955,7 @@ function drawZona() {
   const prop = !!P.prop;
   z.querySelector('.czCarte').innerHTML = carte.join('');
   z.querySelector('.czT').hidden = !carte.length && !prop;
-  // cronaca: solo in combattimento
-  const ti = turnoInfo(), cr = z.querySelector('.czCr');
-  if (cb && ti) {
-    const righe = CR.tutto ? CR.righe : CR.righe.filter(r => r.round === ti.round);
-    cr.innerHTML = '<button class="czCrB" data-z="cronaca" aria-expanded="' + CR.aperta + '">' + (CR.aperta ? '▾' : '▸') + ' Cronaca · round ' + ti.round + (righe.length ? ' (' + righe.length + ')' : '') + '</button>' +
-      (CR.aperta ? '<div class="czCrL">' + (righe.length ? righe.slice(-40).map(r => '<p>' + (CR.tutto ? '<i>R' + r.round + '</i> ' : '') + esc(r.txt) + '</p>').join('') : '<p class="vuota">Ancora niente in questo round</p>') +
-        '<button class="czCrT" data-z="tutto">' + (CR.tutto ? 'Solo questo round' : 'Vedi tutto il combattimento') + '</button></div>' : '');
-    cr.hidden = false;
-  } else { cr.innerHTML = ''; cr.hidden = true; }
-  z.hidden = !carte.length && !prop && cr.hidden;
+  z.hidden = !carte.length && !prop;
   if (!z.hidden) posZona(z);
 }
 function clicZona(e) {
@@ -980,28 +964,7 @@ function clicZona(e) {
   if (k === 'opp') return opportunita();
   if (k === 'oppno') { P.opp = null; drawBar(); return; }
   if (k === 'concts') return tiraConc();
-  if (k === 'cronaca') CR.aperta = !CR.aperta;
-  if (k === 'tutto') CR.tutto = !CR.tutto;
-  drawZona();
 }
-// cronaca: gli attacchi decisi (dal momento in cui apri il tavolo) e i cambi di turno
-on('attacchi', () => {
-  if (isGm()) return;
-  ultimiAttacchi().slice().reverse().forEach(a => {
-    if (CR.visti.has(a.id)) return;
-    if (a.stato !== 'colpito' && a.stato !== 'mancato') { if (!CR.pronto && a.stato !== 'attesa') CR.visti.add(a.id); return; }
-    CR.visti.add(a.id);
-    if (!CR.pronto) return;
-    addCronaca(maiusc(nomeDi(a.da)) + ' attacca ' + nomeDi(a.a) + (a.arma ? ' (' + a.arma + ')' : '') + ': ' + (a.stato === 'colpito' ? (a.cri ? 'critico' : 'colpito') + (Number(a.danni) > 0 ? ', ' + a.danni + ' danni' : '') : 'mancato'));
-  });
-  CR.pronto = true;
-});
-on('turno', () => {
-  if (isGm()) return;
-  const ti = turnoInfo(), k = ti ? ti.round + '|' + ti.nome : '';
-  if (!ti) { CR.turno = ''; drawZona(); return; }
-  if (k !== CR.turno) { CR.turno = k; if (ti.nome) addCronaca('Turno di ' + ti.nome); }
-});
 addEventListener('resize', () => { const z = $('combZona'); if (z && !z.hidden) posZona(z); });
 
 // prima di muovermi (pedine.js, moveTo): se esco dalla portata di uno o più nemici, il movimento si ferma e chiedo.
@@ -1029,7 +992,7 @@ hooks.primaDiMuovere = (t, a, via) => new Promise(res => {
     const b = e.target.closest('[data-mv]'); if (!b) { if (e.target === box) chiudi(false); return; }
     const k = b.dataset.mv;
     if (k === 'no') return chiudi(false);
-    if (k === 'si') { addCronaca('Ti muovi e provochi un attacco di opportunità da ' + chi.map(r => r.name || 'una creatura').join(', ')); return chiudi(true); }
+    if (k === 'si') return chiudi(true);
     azioneStd('disimpegno');
     // aspetta che il Disimpegno sia salvato sulla pedina (chi guarda il percorso lo legge da lì), al massimo 4 secondi
     for (let i = 0; i < 40 && (!((tok() || {}).st || {}).disimpegno || daSalvare(t.id)); i++) await new Promise(r => setTimeout(r, 100));
@@ -1042,7 +1005,6 @@ hooks.opportunita = (rid, bid) => {
   const t = tok(); if (!t || t.id !== rid || eco().re || K.incapacitato(t)) return;
   if (P.opp && P.opp.a === bid && Date.now() - P.opp.ts < 15000) return;     // già arrivato (dal mio schermo o dal Master)
   P.opp = { a: bid, ts: Date.now() }; drawBar();
-  addCronaca(maiusc(nomeDi(bid)) + ' esce dalla tua portata');
   setTimeout(() => { if (P.opp && Date.now() - P.opp.ts >= 15000) { P.opp = null; drawBar(); } }, 15100);
 };
 function opportunita() {
@@ -1053,7 +1015,6 @@ function opportunita() {
   if (!libera('re')) return;
   const info = Object.assign({ arma: String(w.n || 'Attacco').slice(0, 40), bon: R.atkBonus(s, w) - 2 * exh(t), adv: P.adv || 0, dmg: R.dmgFormula(s, w), tipo: w.type || '', cr: R.critMin(s), reaz: true }, infoMast(s, w));
   if (hooks.attacca(t.id, info, true, () => usaEco('re')) && hooks.mira) hooks.mira(o.a);
-  addCronaca('Attacco di opportunità contro ' + nomeDi(o.a));
 }
 // Doppio fendente: dopo un colpo, un secondo attacco con la stessa arma contro un'altra creatura vicina, senza
 // modificatore ai danni (una volta per turno, non costa azioni)
