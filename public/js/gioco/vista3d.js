@@ -883,51 +883,63 @@ hooks.areaHit3d = (ids, color) => {
 // mano libera: nastro colorato appena sopra il pavimento · cono e linea: sagoma a terra col bordo ·
 // sfera: cupola trasparente · cilindro: cilindro alto 3 m · cubo: cubo trasparente
 function buildDraws3d() {
-  const T = v3.T, g = grid(), k = k3(), now = Date.now();
-  const list = (S.draws || []).filter(d => !(d.kind === 'area' && d.shape === 'emanazione') && !(d.exp && d.exp < now));
+  const g = grid(), now = Date.now();
+  // l'anteprima di chi mira un'area (__mira) ha il suo gruppo (mira3d): qui non c'entra, così non si ricostruisce tutto
+  const list = (S.draws || []).filter(d => d.id !== '__mira' && !(d.kind === 'area' && d.shape === 'emanazione') && !(d.exp && d.exp < now));
   const key = JSON.stringify([list.map(d => d.exp ? d : d.id), g.size, g.ox, g.oy]);   // i temporanei cambiano mentre li disegnano
   if (v3.drawKey === key) return;
   v3.drawKey = key;
-  if (!v3.drawGrp) { v3.drawGrp = new T.Group(); v3.scene.add(v3.drawGrp); }
-  v3.drawGrp.children.slice().forEach(o => { v3.drawGrp.remove(o); o.traverse(m => { if (m.geometry) m.geometry.dispose(); if (m.material) m.material.dispose(); }); });
-  list.forEach(d => {
-    const f = fxOf(d), col = new T.Color(d.color || '#ccc'), vcol = new T.Color(f ? f.bg : d.color || '#ccc');
-    const mat = o => new T.MeshBasicMaterial(Object.assign({ color: col, transparent: true, depthWrite: false, side: T.DoubleSide }, o));
-    const vmat = o => new T.MeshBasicMaterial(Object.assign({ color: vcol, transparent: true, depthWrite: false, side: T.DoubleSide }, o));
-    const grp = new T.Group();
-    if (d.kind === 'free') {
-      const pts = []; for (let i = 0; i < d.pts.length; i += 2) pts.push(new T.Vector3(d.pts[i] * k, .05, d.pts[i + 1] * k));
-      if (pts.length < 2) return;
-      const curve = new T.CatmullRomCurve3(pts, false, 'centripetal');
-      grp.add(new T.Mesh(new T.TubeGeometry(curve, Math.min(600, pts.length * 4), .045, 6, false), mat({ opacity: .95, depthWrite: true })));
+  if (!v3.drawGrp) { v3.drawGrp = new v3.T.Group(); v3.scene.add(v3.drawGrp); }
+  svuota(v3.drawGrp);
+  list.forEach(d => { const grp = meshDisegno(d); if (grp) v3.drawGrp.add(grp); });
+}
+const svuota = grp => grp.children.slice().forEach(o => { grp.remove(o); o.traverse(m => { if (m.geometry) m.geometry.dispose(); if (m.material) m.material.dispose(); }); });
+// mentre si mira un'area (areamira.js) la figura segue il mouse: si rifà solo lei, senza effetti (fuoco, gelo…)
+hooks.mira3d = d => {
+  if (!v3.on || !v3.T) return;
+  if (!v3.miraGrp) { v3.miraGrp = new v3.T.Group(); v3.scene.add(v3.miraGrp); }
+  svuota(v3.miraGrp);
+  if (d && !(d.kind === 'area' && d.shape === 'emanazione')) { const grp = meshDisegno(Object.assign({}, d, { fx: '' })); if (grp) v3.miraGrp.add(grp); }
+};
+// un disegno o un'area in 3D (null se non c'è niente da disegnare)
+function meshDisegno(d) {
+  const T = v3.T, g = grid(), k = k3();
+  const f = fxOf(d), col = new T.Color(d.color || '#ccc'), vcol = new T.Color(f ? f.bg : d.color || '#ccc');
+  const mat = o => new T.MeshBasicMaterial(Object.assign({ color: col, transparent: true, depthWrite: false, side: T.DoubleSide }, o));
+  const vmat = o => new T.MeshBasicMaterial(Object.assign({ color: vcol, transparent: true, depthWrite: false, side: T.DoubleSide }, o));
+  const grp = new T.Group();
+  if (d.kind === 'free') {
+    const pts = []; for (let i = 0; i < d.pts.length; i += 2) pts.push(new T.Vector3(d.pts[i] * k, .05, d.pts[i + 1] * k));
+    if (pts.length < 2) return null;
+    const curve = new T.CatmullRomCurve3(pts, false, 'centripetal');
+    grp.add(new T.Mesh(new T.TubeGeometry(curve, Math.min(600, pts.length * 4), .045, 6, false), mat({ opacity: .95, depthWrite: true })));
+  } else {
+    const a = areaGeom(d), L = d.size / 1.5 * g.size * k;
+    if (a.circle) {
+      const r = a.r * k, cx = a.cx * k, cz = a.cy * k;
+      const disc = new T.Mesh(new T.CircleGeometry(r, 64), f ? fxMat(d, 2 * r / cellK()) : mat({ opacity: .18 })); disc.rotation.x = -Math.PI / 2; disc.position.set(cx, .015, cz); if (f) disc.renderOrder = 3;
+      const ring = new T.Mesh(new T.RingGeometry(Math.max(0, r - .06), r, 96), mat({ opacity: .85 })); ring.rotation.x = -Math.PI / 2; ring.position.set(cx, .02, cz);
+      if (f) { grp.add(disc, ring); const p = fxPart(d, a); if (p) grp.add(p); return grp; }
+      const vol = d.shape === 'cilindro'
+        ? new T.Mesh(new T.CylinderGeometry(r, r, 3, 64, 1, true), vmat({ opacity: f ? f.op * .35 : .16 }))
+        : new T.Mesh(new T.SphereGeometry(r, 48, 24, 0, Math.PI * 2, 0, Math.PI / 2), vmat({ opacity: f ? f.op * .3 : .14 }));
+      vol.position.set(cx, d.shape === 'cilindro' ? 1.5 : 0, cz);
+      grp.add(disc, ring, vol);
     } else {
-      const a = areaGeom(d), L = d.size / 1.5 * g.size * k;
-      if (a.circle) {
-        const r = a.r * k, cx = a.cx * k, cz = a.cy * k;
-        const disc = new T.Mesh(new T.CircleGeometry(r, 64), f ? fxMat(d, 2 * r / cellK()) : mat({ opacity: .18 })); disc.rotation.x = -Math.PI / 2; disc.position.set(cx, .015, cz); if (f) disc.renderOrder = 3;
-        const ring = new T.Mesh(new T.RingGeometry(Math.max(0, r - .06), r, 96), mat({ opacity: .85 })); ring.rotation.x = -Math.PI / 2; ring.position.set(cx, .02, cz);
-        if (f) { grp.add(disc, ring); const p = fxPart(d, a); if (p) grp.add(p); v3.drawGrp.add(grp); return; }
-        const vol = d.shape === 'cilindro'
-          ? new T.Mesh(new T.CylinderGeometry(r, r, 3, 64, 1, true), vmat({ opacity: f ? f.op * .35 : .16 }))
-          : new T.Mesh(new T.SphereGeometry(r, 48, 24, 0, Math.PI * 2, 0, Math.PI / 2), vmat({ opacity: f ? f.op * .3 : .14 }));
-        vol.position.set(cx, d.shape === 'cilindro' ? 1.5 : 0, cz);
-        grp.add(disc, ring, vol);
-      } else {
-        const sh = new T.Shape(a.pts.map(p => new T.Vector2(p[0] * k, p[1] * k)));
-        const flat = new T.Mesh(new T.ShapeGeometry(sh), f ? fxMat(d, 1 / cellK(), true) : mat({ opacity: d.shape === 'cubo' ? .1 : .26 }));
-        flat.rotation.x = Math.PI / 2; flat.position.y = .02; if (f) flat.renderOrder = 3;            // la forma è in (x, y della mappa) → (x, z)
-        const edge = new T.LineLoop(new T.BufferGeometry().setFromPoints(a.pts.map(p => new T.Vector3(p[0] * k, .03, p[1] * k))), new T.LineBasicMaterial({ color: col }));
-        grp.add(flat, edge);
-        if (f) { const p = fxPart(d, a); if (p) grp.add(p); }
-        else if (d.shape === 'cubo') {                                       // il cubo è alto quanto è largo
-          const cxm = a.pts.reduce((s2, p) => s2 + p[0], 0) / 4 * k, czm = a.pts.reduce((s2, p) => s2 + p[1], 0) / 4 * k;
-          const box = new T.Mesh(new T.BoxGeometry(L, L, L), vmat({ opacity: f ? f.op * .3 : .12 })); box.position.set(cxm, L / 2, czm); box.rotation.y = -d.ang;
-          grp.add(box);
-        }
+      const sh = new T.Shape(a.pts.map(p => new T.Vector2(p[0] * k, p[1] * k)));
+      const flat = new T.Mesh(new T.ShapeGeometry(sh), f ? fxMat(d, 1 / cellK(), true) : mat({ opacity: d.shape === 'cubo' ? .1 : .26 }));
+      flat.rotation.x = Math.PI / 2; flat.position.y = .02; if (f) flat.renderOrder = 3;            // la forma è in (x, y della mappa) → (x, z)
+      const edge = new T.LineLoop(new T.BufferGeometry().setFromPoints(a.pts.map(p => new T.Vector3(p[0] * k, .03, p[1] * k))), new T.LineBasicMaterial({ color: col }));
+      grp.add(flat, edge);
+      if (f) { const p = fxPart(d, a); if (p) grp.add(p); }
+      else if (d.shape === 'cubo') {                                       // il cubo è alto quanto è largo
+        const cxm = a.pts.reduce((s2, p) => s2 + p[0], 0) / 4 * k, czm = a.pts.reduce((s2, p) => s2 + p[1], 0) / 4 * k;
+        const box = new T.Mesh(new T.BoxGeometry(L, L, L), vmat({ opacity: f ? f.op * .3 : .12 })); box.position.set(cxm, L / 2, czm); box.rotation.y = -d.ang;
+        grp.add(box);
       }
     }
-    v3.drawGrp.add(grp);
-  });
+  }
+  return grp;
 }
 
 /* ---------- 3D: selezione delle pedine (Master), ping a pressione prolungata ---------- */

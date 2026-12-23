@@ -452,6 +452,14 @@ service cloud.firestore {
         allow delete: if signedIn() && isGm(tid);
       }
 
+      // Danni delle aree e dei tiri salvezza (barramaster.js, «Applica»): il Master li scrive, tutti vedono i numeri che salgono
+      match /esiti/{e} {
+        allow read: if signedIn() && isMember(tid);
+        allow create: if signedIn() && isGm(tid) && request.resource.data.keys().hasOnly(['ts', 'tipo', 'righe'])
+          && request.resource.data.ts is int && request.resource.data.tipo is string && request.resource.data.tipo.size() <= 30
+          && request.resource.data.righe is list && request.resource.data.righe.size() <= 40;
+        allow delete: if signedIn() && isGm(tid);
+      }
       // Attacchi di opportunità contro i mostri (opportunita.js): il Master, che vede tutte le pedine, avvisa il giocatore
       // quando un mostro esce dalla portata del suo personaggio. Lo scrive solo il Master, lo leggono i membri.
       match /opp/{o} {

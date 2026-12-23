@@ -11,7 +11,7 @@ import { ic } from '../icone.js';
 import { db, doc, collection, onSnapshot, query, orderBy, limit, updateDoc, writeBatch, getDoc, chiama } from '../firebase.js';
 import { $, S, tid, isGm, toast, errMsg, esc, hooks, emit } from './stato.js';
 import { v3 } from './modelli3d.js';
-import { attacco3D, mira3D, giraContro, SPADA_CUR } from './colpi3d.js';
+import { attacco3D, mira3D, giraContro, SPADA_CUR, numero3D } from './colpi3d.js';
 import { sheetRef, fill } from './scheda.js';
 import { acValue } from './regole.js';
 import { findMon, loadBest } from './bestiario.js';
@@ -150,6 +150,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && A.mira) { 
 
 /* ---------- 2. ascolto ---------- */
 export function startAttacchi() {
+  ascoltaEsiti();
   onSnapshot(query(collection(db, 'tables', tid, 'attacchi'), orderBy('ts', 'desc'), limit(20)), s => {
     A.list = s.docs.map(d => Object.assign({ id: d.id }, d.data()));
     // all'apertura del tavolo gli attacchi già decisi non si rivedono
@@ -374,6 +375,28 @@ async function scena(a) {
   if (a.scene !== S.scene || document.hidden) return impatto();
   if (v3.on) { if (await attacco3D(a, e, impatto)) return; }
   else await attacco2D(a, e, impatto);
+}
+
+// danni delle aree e dei tiri salvezza (barramaster.js, «Applica»): i numeri salgono sopra ogni pedina, come negli attacchi.
+// Chi ha superato e non prende danni: «Superato». Quelli che c'erano già aprendo il tavolo non si rivedono.
+function ascoltaEsiti() {
+  let primo = true; const visti = new Set();
+  onSnapshot(query(collection(db, 'tables', tid, 'esiti'), orderBy('ts', 'desc'), limit(5)), s => {
+    s.docs.forEach(d => {
+      if (visti.has(d.id)) return; visti.add(d.id);
+      if (primo || document.hidden) return;
+      const e = d.data(), tipo = esc(e.tipo || '');
+      (e.righe || []).forEach((r, i) => setTimeout(() => {
+        const [html, cls] = r.v > 0 ? ['−' + r.v + (tipo ? '<small>' + tipo + '</small>' : ''), 'dan'] : r.ok ? ['Superato', 'man'] : ['', ''];
+        if (!html) return;
+        if (v3.on && numero3D(r.id, html, cls)) return;
+        const el = tokEl(r.id); if (!el) return;
+        if (r.v > 0) el.animate([{ filter: 'none' }, { filter: 'brightness(1.6) sepia(1) saturate(6) hue-rotate(-30deg) drop-shadow(0 0 10px #ff3a1a)', offset: .15 }, { filter: 'none' }], { duration: 500 });
+        scritta2D(el, html, cls);
+      }, i * 90));      // uno dopo l'altro, appena sfalsati
+    });
+    primo = false;
+  }, () => {});
 }
 
 /* ---------- in 2D: affondo verso il bersaglio, lampo, numeri ---------- */

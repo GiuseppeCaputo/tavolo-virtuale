@@ -180,6 +180,14 @@ const gira = (A, B) => { if (A.cr) A.cr.want = Math.atan2(B.pos[0] - A.pos[0], B
    impatto(): chiamata nel momento del colpo (il Master toglie lì i PF). Restituisce una promessa che finisce col colpo. */
 // la pedina con cui guardo (prima persona) non ha una sagoma: al suo posto un punto alla sua casella
 function finto(id) { const p = v3.posDi && v3.posDi(id); return p ? { pos: p, cr: null, io: true } : null; }
+// numero sopra una pedina in 3D (danni delle aree, attacchi.js): false se la pedina non si vede
+export function numero3D(id, html, cls, dur) {
+  const B = v3.standees[id] || (id === v3.viewer ? finto(id) : null);
+  if (!v3.on || !B || !B.pos) return false;
+  const U = B.cr ? B.cr.h / 1.75 : 1;
+  scritta(() => testa(B, U), html, cls, dur);
+  return true;
+}
 export async function attacco3D(a, e, impatto) {
   const A = v3.standees[a.da] || (a.da === v3.viewer ? finto(a.da) : null), B = v3.standees[a.a] || (a.a === v3.viewer ? finto(a.a) : null);
   if (!v3.on || !A || !B || !A.pos || !B.pos) { if (impatto) impatto(); return false; }

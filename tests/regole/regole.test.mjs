@@ -545,3 +545,11 @@ test('avvisi degli attacchi di opportunità: li scrive solo il Master, li leggon
   await assertFails(deleteDoc(doc(db('p1'), T + '/opp/o1')));
   await assertSucceeds(deleteDoc(doc(db('gm'), T + '/opp/o1')));
 });
+
+test('numeri dei danni delle aree: li scrive solo il Master, li leggono i membri', async () => {
+  await assertSucceeds(setDoc(doc(db('gm'), T + '/esiti/e1'), { ts: 1, tipo: 'Fuoco', righe: [{ id: 'gob', v: 12, ok: false }] }));
+  await assertSucceeds(getDoc(doc(db('p1'), T + '/esiti/e1')));
+  await assertFails(getDoc(doc(db('x'), T + '/esiti/e1')));
+  await assertFails(setDoc(doc(db('p1'), T + '/esiti/e2'), { ts: 1, tipo: 'Fuoco', righe: [] }));
+  await assertFails(setDoc(doc(db('gm'), T + '/esiti/e3'), { ts: 1, tipo: 'Fuoco', righe: [], altro: 1 }));
+});

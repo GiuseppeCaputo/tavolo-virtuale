@@ -256,6 +256,8 @@ async function disegna() {
   const pr = problemi(p);
   // ridisegnando lo stesso passo (una scelta, un talento, una caratteristica) le colonne restano dove erano
   const sc = G.ultimoPasso === p ? ['.crMain', '.crRiep', '.crPassi', '.crCols'].map(c => { const el = box.querySelector(c); return el ? el.scrollTop : 0; }) : null;
+  // anche gli elenchi degli incantesimi (ognuno con la sua barra): restano sull'incantesimo appena scelto
+  const scL = G.ultimoPasso === p ? [...box.querySelectorAll('[data-gr] .crScelL, [data-gr] .crScelD')].map(el => [el.closest('[data-gr]').dataset.gr + '|' + el.className, el.scrollTop]) : [];
   G.ultimoPasso = p;
   box.innerHTML = '<div class="crIn"><div class="crHead"><b>Nuovo personaggio' + (G.nome ? ' · ' + esc(G.nome) : '') + '</b><span class="muted small">Passo ' + (p + 1) + ' di 8</span><button class="crPrinc' + (princ ? ' on' : '') + '" data-princ title="Spiegazioni, consigli e parole spiegate per chi è alle prime armi">Per chi inizia: ' + (princ ? 'sì' : 'no') + '</button><button class="cbIcon" data-x title="Chiudi (la bozza resta)">✕</button></div>' +
     '<div class="crBar">' + PASSI.map((_, i) => '<i class="' + (i === p ? 'on' : passoFatto(i) ? 'ok' : '') + '"></i>').join('') + '</div>' +
@@ -266,6 +268,7 @@ async function disegna() {
     '<div class="crFoot"><button class="btn" data-prec' + (p ? '' : ' hidden') + '>Indietro</button><span class="shGrow"></span>' +
     (p < 7 ? '<button class="btn pri" data-succ>Avanti</button>' : '<button class="btn pri" data-crea>Crea il personaggio</button>') + '</div></div>';
   if (sc) ['.crMain', '.crRiep', '.crPassi', '.crCols'].forEach((c, i) => { const el = box.querySelector(c); if (el) el.scrollTop = sc[i]; });
+  scL.forEach(([k, v]) => { const [g, cls] = k.split('|'), el = box.querySelector('[data-gr="' + g + '"] .' + cls.split(' ')[0]); if (el) el.scrollTop = v; });
 }
 const etichetta = i => { const v = [G.classe, G.bg, G.specie][i]; return v ? '<span class="muted">: ' + esc(v) + '</span>' : ''; };
 function riepilogo(s) {

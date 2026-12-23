@@ -1605,3 +1605,6 @@ body.miraArea #viewport,body.miraArea #c3d{cursor:crosshair}
 #movAvviso .mvaB{display:flex;flex-direction:column;gap:6px}
 #movAvviso .mvaB .btn{width:100%;justify-content:center}
 #movAvviso .mvaB small{opacity:.75}
+/* sali di livello: ogni elenco di incantesimi nella sua barra di scorrimento (livello.js, pInc) */
+#lvWin .lvIncL{max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:6px;display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start;margin-bottom:10px}
+@media (max-width:700px){#lvWin .lvIncL{max-height:200px}}

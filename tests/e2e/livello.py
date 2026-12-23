@@ -70,6 +70,13 @@ with sync_playwright() as p:
     B.click('#shWin [data-livello]'); w(1200); B.click('#lvWin .lvMc summary'); w(); B.click('#lvWin input[name=cls][value="nuova:Mago"]'); w()
     avanti(); avanti(); avanti()
     assert 'Incantesimi' in B.inner_text('#lvWin .crMain h3'), B.inner_text('#lvWin .crMain h3')
+    # ogni elenco ha la sua barra di scorrimento e resta dove era dopo una scelta
+    alto=B.evaluate("[...document.querySelectorAll('#lvWin .lvIncL')].map(e=>[e.scrollHeight>e.clientHeight,e.clientHeight])"); print('elenchi:',alto); assert any(x[0] for x in alto)
+    B.evaluate("document.querySelector('#lvWin .lvIncL[data-gr=prep]').scrollTop=9999"); w(200)
+    sc0=B.evaluate("document.querySelector('#lvWin .lvIncL[data-gr=prep]').scrollTop")
+    B.locator('#lvWin [data-chip=prep]').last.click(); w(300)
+    sc1=B.evaluate("document.querySelector('#lvWin .lvIncL[data-gr=prep]').scrollTop"); print('scorrimento:',sc0,'→',sc1); assert sc0>20 and abs(sc1-sc0)<5
+    B.locator('#lvWin [data-chip=prep]').last.click(); w(300)
     for g,n in [('tr',3),('prep',4)]:
         for i in range(n): B.locator('#lvWin [data-chip=%s]:not(.on)'%g).nth(0).click(); w(200)
     avanti(); B.click('#lvWin [data-sali]'); w(1200)

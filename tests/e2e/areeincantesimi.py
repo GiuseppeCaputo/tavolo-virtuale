@@ -56,7 +56,10 @@ with sync_playwright() as p:
     for k in range(3):
         if A.locator('#tsCarta [data-pg]').count(): A.click('#tsCarta [data-pg$=":0"]'); A.wait_for_timeout(300)
     hp0=A.evaluate("import('/js/gioco/stato.js').then(s=>s.S.tokens.find(t=>t.id==='orco').hp)")
-    A.click('#tsCarta [data-c=applica]'); A.wait_for_timeout(1500)
+    for pg in (A,B): pg.evaluate(SPIA)
+    A.click('#tsCarta [data-c=applica]'); B.wait_for_timeout(500); B.screenshot(path=OUT+'area_numeri.png'); A.wait_for_timeout(1000)
+    fx=B.evaluate("window.__fx"); print('numeri del giocatore:',fx); assert any('−8' in x for x in fx)
+    fxA=A.evaluate("window.__fx"); print('numeri del Master:',fxA); assert any('−8' in x for x in fxA)
     hp1=A.evaluate("import('/js/gioco/stato.js').then(s=>s.S.tokens.find(t=>t.id==='orco').hp)"); print('PF orco:',hp0,'→',hp1); assert hp1==hp0-8
     st=A.evaluate("Object.entries(JSON.parse(localStorage.fakeDb)).filter(([k])=>k.includes('/aree/')).map(([k,v])=>v.stato)"); print('stato:',st); assert st[-1]=='fatto'
     print('errori',errs); assert not errs

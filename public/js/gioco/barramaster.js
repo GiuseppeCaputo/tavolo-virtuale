@@ -19,7 +19,7 @@
 // Compare solo al Master, nel turno di una creatura (dal combattimento suo, combatGm). Con un gruppo (più goblin nello
 // stesso turno) vale la pedina selezionata del gruppo, altrimenti la prima ancora in piedi.
 import { $, S, tid, isGm, hooks, on, toast, esc, phone } from './stato.js';
-import { db, collection, query, where, onSnapshot, doc, updateDoc } from '../firebase.js';
+import { db, collection, query, where, onSnapshot, doc, updateDoc, setDoc } from '../firebase.js';
 import { ICONE } from '../icone.js';
 import { turnoKey, turnoToks } from './combattimento.js';
 import { loadBest, findMon } from './bestiario.js';
@@ -426,6 +426,11 @@ async function clicCarta(e) {
   // lotta (Afferrare, Spingere): chi fallisce viene afferrato, buttato a terra o spinto (lotta.js)
   if (k.dataset.c === 'applica' && c.x && c.x.cond && hooks.esitoLotta) c.righe.forEach(x => { if (x.ok === false && !x.fuori) hooks.esitoLotta(c.x.cond, c.x.da, x.id, c.x.cd); });
   if (k.dataset.c === 'applica') c.righe.forEach(x => { const b = S.tokens.find(o => o.id === x.id); if (b && x.val && typeof b.hp === 'number' && hooks.changeTok) (hooks.cambiaPf || ((i, hp) => hooks.changeTok(i, { hp: Math.max(0, hp) })))(b.id, b.hp - x.val); });
+  // i numeri che salgono sopra le pedine, per tutti (attacchi.js, raccolta «esiti»)
+  if (k.dataset.c === 'applica' && c.x && (c.x.dmg || c.x.ab)) {
+    const righe = c.righe.filter(x => !x.fuori && (x.senzaTs || (x.ok !== null && x.ok !== undefined))).slice(0, 40).map(x => ({ id: x.id, v: Math.max(0, Math.round(Number(x.val) || 0)), ok: !x.senzaTs && !!x.ok }));
+    if (righe.length) setDoc(doc(collection(db, 'tables', tid, 'esiti')), { ts: Date.now(), tipo: String(c.x.tipo || '').slice(0, 30), righe }).catch(() => {});
+  }
   chiudiDoc(c, k.dataset.c === 'x' ? 'annullato' : 'fatto');
   G.carta = null; cartaTs(); prossima();
 }

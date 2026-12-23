@@ -8,7 +8,7 @@
 // Mentre si mira l'area è un disegno solo locale (id «__mira», con scadenza: niente lampo da area nuova).
 import { $, S, grid, sp, toast, hooks } from './stato.js';
 import { toWorld } from './camera.js';
-import { areaGeom, setDrawsData } from './disegni.js';
+import { areaGeom, setDrawsData, setMira } from './disegni.js';
 import { tokensIn, FX } from './effetti.js';
 import { db, doc, collection, setDoc, deleteDoc } from '../firebase.js';
 
@@ -39,7 +39,9 @@ export function fineArea() {
   togliAnteprima();
 }
 function togliAnteprima() {
-  if ((S.draws || []).some(d => d.id === '__mira')) setDrawsData(S.draws.filter(d => d.id !== '__mira'));
+  if (AM.ema) setDrawsData((S.draws || []).filter(d => d.id !== '__mira'));
+  else setMira(null);
+  AM.ema = false;
 }
 // la figura per un punto della mappa (pixel)
 function figura(p) {
@@ -62,7 +64,9 @@ function figura(p) {
 function aggiorna(p) {
   const d = figura(p); if (!d) return;
   AM.d = d;
-  setDrawsData((S.draws || []).filter(x => x.id !== '__mira').concat([d]));
+  // l'emanazione non si muove (una volta sola, anche in 3D sulla creatura); le altre seguono il mouse: anteprima leggera
+  if (d.shape === 'emanazione') { AM.ema = true; setDrawsData((S.draws || []).filter(x => x.id !== '__mira').concat([d])); }
+  else setMira(d);
 }
 // il punto della mappa sotto il mouse: in 3D dal pavimento (vista3d.js), in 2D dalla camera
 const punto = e => (S.mode3d ? (hooks.punto3D && hooks.punto3D(e)) : toWorld(e));

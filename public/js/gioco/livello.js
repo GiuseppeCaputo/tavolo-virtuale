@@ -205,6 +205,9 @@ function disegna() {
   const ps = passi(); G.passo = Math.min(G.passo, ps.length - 1);
   const id = ps[G.passo], b = bersaglio(), pr = id === 'riep' ? [] : problemi(id);
   const corpo = { classe: pClasse, pf: pPf, priv: pPriv, asi: pAsi, inc: pInc, riep: pRiep }[id]();
+  // ridisegnando lo stesso passo (una scelta) le colonne e gli elenchi degli incantesimi restano dove erano
+  const sc = G.ultimoPasso === id ? [...box.querySelectorAll('.crMain, .crRiep, .lvIncL')].map(el => [el.className.split(' ')[0] + '|' + (el.dataset.gr || ''), el.scrollTop]) : [];
+  G.ultimoPasso = id;
   box.innerHTML = '<div class="crIn"><div class="crHead"><b>Sali di livello · ' + esc(W.s.nome || '') + ' → ' + esc(b.n) + ' ' + b.a + '</b><span class="muted small">Passo ' + (G.passo + 1) + ' di ' + ps.length + '</span><button class="cbIcon" data-x title="Chiudi senza cambiare niente">✕</button></div>' +
     '<div class="crBar">' + ps.map((p, i) => '<i class="' + (i === G.passo ? 'on' : i < G.passo && !problemi(p).length ? 'ok' : '') + '"></i>').join('') + '</div>' +
     '<div class="crCols"><nav class="crPassi">' + ps.map((p, i) => '<button data-passo="' + i + '" class="' + (i === G.passo ? 'on' : i < G.passo && !problemi(p).length ? 'ok' : '') + '">' + (i === G.passo ? '→ ' : i < G.passo && !problemi(p).length ? '✓ ' : '') + NOMI.passo[p] + '</button>').join('') + '</nav>' +
@@ -212,6 +215,7 @@ function disegna() {
     '<aside class="crRiep">' + riepilogo() + '</aside></div>' +
     '<div class="crFoot"><button class="btn" data-prec' + (G.passo ? '' : ' hidden') + '>Indietro</button><span class="shGrow"></span>' +
     (id !== 'riep' ? '<button class="btn pri" data-succ>Avanti</button>' : '<button class="btn pri" data-sali>Sali al livello ' + (R.level(W.s) + 1) + '</button>') + '</div></div>';
+  sc.forEach(([k, v]) => { const [c, g] = k.split('|'), el = box.querySelector('.' + c + (g ? '[data-gr="' + g + '"]' : '')); if (el) el.scrollTop = v; });
 }
 function riepilogo() {
   const prima = W.s; let dopo = null; try { dopo = applica(clone(W.s)); } catch (e) { dopo = null; }
@@ -277,8 +281,8 @@ function pAsi() {
 }
 function pInc() {
   const d = dati(), x = nuoviInc(), cons = d.cons || {}, out = [];
-  const lista = (g, sel, lvMin, lvMax, n) => '<p><b>' + (lvMax === 0 ? 'Trucchetti' : g === 'libro' ? 'Libro degli incantesimi' : g === 'arc' ? 'Arcanum mistico' : 'Incantesimi da preparare') + '</b>: scegli ' + n + (lvMax ? ' (fino al ' + lvMax + '° livello)' : '') + ' — ' + (Array.isArray(sel) ? sel.length : sel ? 1 : 0) + ' scelti</p><p>' +
-    daLista(d.lista, lvMin, lvMax).filter(c => (g !== 'libro' || !G.prep.includes(c.n)) && (g !== 'prep' || !G.libro.includes(c.n))).map(c => chip(g, c.n, Array.isArray(sel) ? sel.includes(c.n) : sel === c.n, c.n + (c.lv ? ' ' + c.lv + '°' : '') + ((cons.inc || []).concat(cons.tr || []).includes(c.n) ? ' ★' : ''), (c.t ? c.t + ' · ' : '') + String(c.d || '').slice(0, 200))).join('') + '</p>';
+  const lista = (g, sel, lvMin, lvMax, n) => '<p><b>' + (lvMax === 0 ? 'Trucchetti' : g === 'libro' ? 'Libro degli incantesimi' : g === 'arc' ? 'Arcanum mistico' : 'Incantesimi da preparare') + '</b>: scegli ' + n + (lvMax ? ' (fino al ' + lvMax + '° livello)' : '') + ' — ' + (Array.isArray(sel) ? sel.length : sel ? 1 : 0) + ' scelti</p><div class="lvIncL" data-gr="' + g + '">' +
+    daLista(d.lista, lvMin, lvMax).filter(c => (g !== 'libro' || !G.prep.includes(c.n)) && (g !== 'prep' || !G.libro.includes(c.n))).map(c => chip(g, c.n, Array.isArray(sel) ? sel.includes(c.n) : sel === c.n, c.n + (c.lv ? ' ' + c.lv + '°' : '') + ((cons.inc || []).concat(cons.tr || []).includes(c.n) ? ' ★' : ''), (c.t ? c.t + ' · ' : '') + String(c.d || '').slice(0, 200))).join('') + '</div>';
   if (x.tr) out.push(lista('tr', G.tr, 0, 0, x.tr));
   if (x.prep) out.push(lista('prep', G.prep, 1, x.max, x.prep));
   if (x.libro) out.push(lista('libro', G.libro, 1, x.max, x.libro));

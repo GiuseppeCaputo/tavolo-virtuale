@@ -82,10 +82,20 @@ with sync_playwright() as p:
     B.click('#crWin [data-perme=trucchetti]'); w(400); B.click('#crWin [data-perme=prep]'); w(400)
     tr=B.locator('#crWin [data-gr=trucchetti] li.on .crNome').all_text_contents(); pr=B.locator('#crWin [data-gr=prep] li.on .crNome').all_text_contents(); print('scelti per me:',tr,pr)
     assert len(tr)==3 and len(pr)==4 and any('Dardo incantato' in x for x in pr) and all('★' in x for x in pr)
-    for i in range(2): B.locator('#crWin [data-gr=libro] li:not(.on) .crTick').nth(0).click(); w(200)
+    # scelta multipla: in fondo all'elenco, scelgo il primo dei due e la barra resta lì
+    B.evaluate("document.querySelector('#crWin [data-gr=libro] .crScelL').scrollTop=9999"); w(200)
+    l0=B.evaluate("document.querySelector('#crWin [data-gr=libro] .crScelL').scrollTop")
+    B.locator('#crWin [data-gr=libro] li:not(.on) .crTick').last.click(); w(300)
+    l1=B.evaluate("document.querySelector('#crWin [data-gr=libro] .crScelL').scrollTop"); print('libro, scorrimento:',l0,'→',l1); assert l0>50 and abs(l1-l0)<5
+    B.locator('#crWin [data-gr=libro] li:not(.on) .crTick').nth(0).click(); w(200)
     B.click('#crWin [data-chip=iniAb][data-v=int]'); w()
     for i in range(2): B.locator('#crWin [data-gr=iniTr] li:not(.on) .crTick').nth(5).click(); w(200)
-    B.locator('#crWin [data-gr=iniInc] .crTick').nth(10).click(); w()
+    # l'elenco resta dove era: scorro in fondo, scelgo, la barra non torna su
+    B.evaluate("document.querySelector('#crWin [data-gr=iniInc] .crScelL').scrollTop=9999"); w(200)
+    sc0=B.evaluate("document.querySelector('#crWin [data-gr=iniInc] .crScelL').scrollTop")
+    B.locator('#crWin [data-gr=iniInc] .crTick').last.click(); w()
+    sc1=B.evaluate("document.querySelector('#crWin [data-gr=iniInc] .crScelL') ? document.querySelector('#crWin [data-gr=iniInc] .crScelL').scrollTop : -1")
+    print('scorrimento elenco:',sc0,'→',sc1); assert sc0>50 and (sc1==-1 or abs(sc1-sc0)<5)
     # la sezione piena si chiude da sola; riaprendola, toccando un nome si legge l'incantesimo accanto
     B.click('#crWin [data-gr=trucchetti] > summary'); w(300)
     B.locator('#crWin [data-gr=trucchetti] .crNome').first.click(); w(500)

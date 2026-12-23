@@ -188,6 +188,13 @@ export function markAreaTokens() {
     if (hooks.areaMarks3d) hooks.areaMarks3d(hit);
   }, 0);
 }
+// anteprima di chi mira un'area (areamira.js): cambia a ogni movimento del mouse, quindi niente evento «disegni»
+// (rifarebbe luci, nebbia e tutta la vista 3D a ogni fotogramma): solo i disegni 2D, gli anelli e la figura 3D
+export function setMira(d) {
+  S.draws = (S.draws || []).filter(x => x.id !== '__mira').concat(d ? [d] : []);
+  renderDraws(); markAreaTokens();
+  if (hooks.mira3d) hooks.mira3d(d);
+}
 export function setDrawsData(list) { S.draws = list.sort((a, b) => (a.ts || 0) - (b.ts || 0)); renderDraws(); newAreas(); markAreaTokens(); emit('disegni'); }
 
 /* ---------- disegnare ---------- */
