@@ -38,6 +38,10 @@ with sync_playwright() as p:
     bb=[B.locator(x).bounding_box() for x in ['#shWin [data-verifica]','#shWin [data-livello]','#shWin .shLvl']]; print('allineati:',[(round(x['y']),round(x['height'])) for x in bb])
     assert max(abs(x['y']-bb[2]['y']) for x in bb)<=2 and max(abs(x['height']-bb[2]['height']) for x in bb)<=2, 'Verifica, Sali di livello e Livello sulla stessa riga'
     B.locator('#shWin .shHero').screenshot(path='/tmp/hero.png')
+    # 📄 PDF: scarica la scheda compilabile
+    with B.expect_download() as dl: B.click('#shWin [data-pdf]')
+    d=dl.value; print('PDF scaricato:',d.suggested_filename); assert d.suggested_filename.endswith('.pdf')
+    B.locator('#shWin .shHero').screenshot(path=OUT+'scheda_pdf_pulsante.png')
     B.click('#shWin [data-livello]'); w(1500); assert B.is_visible('#lvWin'), 'si apre Sali di livello'
     assert 'Guerriero 3' in B.inner_text('#lvWin .crHead')
     avanti(); B.click('#lvWin input[name=pfMode][value=tiro]'); w(); avanti(); assert 'Tira' in B.inner_text('#toast'), 'senza tiro non si va avanti'

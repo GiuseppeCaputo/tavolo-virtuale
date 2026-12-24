@@ -347,6 +347,12 @@ export function render() {
   wireCatalog(win); wireEquip(win);
   win.querySelectorAll('[data-guida]').forEach(b => b.onclick = () => import('./creazione.js').then(m => m.apriCreazione()));
   win.querySelectorAll('[data-livello]').forEach(b => b.onclick = () => import('./livello.js').then(m => m.apriLivello()));
+  win.querySelectorAll('[data-pdf]').forEach(b => b.onclick = async () => {
+    b.disabled = true; const t0 = b.textContent; b.textContent = '…';
+    try { await (await import('./schedapdf.js')).esportaPdf(W.s, tok()); }
+    catch (er) { toast('PDF non creato: ' + (er.message || er), true); }
+    b.disabled = false; b.textContent = t0;
+  });
   win.querySelectorAll('[data-verifica]').forEach(b => b.onclick = () => import('./verifica.js').then(m => m.apriVerifica()));
 }
 // tema solo della scheda: come il sito, chiaro o scuro
@@ -368,7 +374,9 @@ const puoGuidare = t => W.solo || t.owner === S.user.uid || isGm();
 // scheda vuota: in alto l'invito alla procedura guidata; compilata: Verifica e Sali di livello stanno accanto al livello
 const guidaBanner = t => !puoGuidare(t) || (W.s.classes || []).some(c => String(c.n || '').trim()) ? ''
   : '<div class="shGuida"><span>Scheda vuota: ti guido passo per passo, senza errori.</span><button class="btn pri" data-guida>Crea con la procedura guidata</button></div>';
-const guidaBottoni = t => !puoGuidare(t) || !(W.s.classes || []).some(c => String(c.n || '').trim()) ? '' : '<div class="shHeroBtn">' +
+// «PDF»: la scheda in PDF compilabile (schedapdf.js), per chiunque la possa vedere
+const PDF_BTN = '<button class="btn small" data-pdf title="Scarica la scheda in PDF compilabile (A4)">📄 PDF</button>';
+const guidaBottoni = t => !puoGuidare(t) || !(W.s.classes || []).some(c => String(c.n || '').trim()) ? '<div class="shHeroBtn">' + PDF_BTN + '</div>' : '<div class="shHeroBtn">' + PDF_BTN +
   (E() ? '<button class="btn small" data-guida>Rifai da capo</button>' : '') + '<button class="btn small" data-verifica>✓ Verifica</button>' +
   (R.level(W.s) < 20 ? '<button class="btn small pri" data-livello>⬆ Sali di livello</button>' : '') + '</div>';
 function hero(t) {
