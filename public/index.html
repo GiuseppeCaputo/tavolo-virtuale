@@ -4,6 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tavolo virtuale</title>
+<link rel="icon" type="image/png" sizes="32x32" href="img/icona-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="img/icona-16.png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#16130f">
+<meta property="og:title" content="Tavolo virtuale">
+<meta property="og:description" content="Gioca di ruolo online con i tuoi amici: mappe, pedine e dadi condivisi.">
+<meta property="og:image" content="https://tavolo-virtuale.web.app/img/anteprima.jpg">
+<meta property="og:type" content="website">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- caratteri: non bloccano la prima schermata (finché arrivano si usa quello di sistema) -->
@@ -25,7 +34,7 @@
 </head>
 <body>
 <header id="top">
-  <div class="brand"><i class="ic" data-ic="combattimento"></i> Tavolo virtuale</div>
+  <div class="brand"><img class="brandLogo" src="img/emblema-256.webp" alt="" width="32" height="32"> Tavolo virtuale</div>
   <button class="btn small" id="themeBtn" style="margin-left:auto;margin-right:10px"></button>
   <div id="userBox" hidden>
     <span id="userName"></span>
@@ -42,7 +51,7 @@
   <!-- ACCESSO / REGISTRAZIONE -->
   <section id="vAuth" class="view" hidden>
     <div class="card narrow">
-      <h1>Benvenuto al tavolo</h1>
+      <img class="authLogo" src="img/logo-intero.webp" alt="Tavolo virtuale" width="560" height="506">
       <p class="muted">Gioca di ruolo online con i tuoi amici: mappe, pedine e dadi condivisi.</p>
       <div id="inviteHint" class="note" hidden></div>
       <div class="tabs">

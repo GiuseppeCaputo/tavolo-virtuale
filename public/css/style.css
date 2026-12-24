@@ -91,3 +91,8 @@ footer details.privacy summary{display:inline;cursor:pointer;text-decoration:und
 footer details.privacy[open]{display:block;max-width:640px;margin:8px auto 0;text-align:left}
 footer details.privacy p{margin:6px 0}
 a.btn{color:inherit;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+/* logo (img/): accanto al nome in alto e grande nella pagina d'accesso */
+.brand{display:flex;align-items:center;gap:8px}
+.brandLogo{width:32px;height:32px;border-radius:7px;flex:none}
+.authLogo{display:block;width:240px;height:auto;margin:0 auto 6px}
+@media (max-width:500px){.authLogo{width:190px}}
