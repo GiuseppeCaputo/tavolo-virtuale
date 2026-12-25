@@ -6,7 +6,7 @@
 // il bersaglio (poi il Master può ancora togliere o aggiungere), e l'area resta sulla mappa per tutti qualche secondo,
 // con l'effetto del tipo di danno (fuoco, gelo, fulmine…). Esc o tasto destro: annulla.
 // Mentre si mira l'area è un disegno solo locale (id «__mira», con scadenza: niente lampo da area nuova).
-import { $, S, grid, sp, toast, hooks } from './stato.js';
+import { $, S, grid, sp, toast, hooks, on } from './stato.js';
 import { toWorld } from './camera.js';
 import { areaGeom, setDrawsData, setMira } from './disegni.js';
 import { tokensIn, FX } from './effetti.js';
@@ -31,6 +31,7 @@ export function avviaArea(t, f, tipo, nomeAz, fatto) {
   b.querySelector('button').onclick = fineArea;
   if (f.shape === 'emanazione') aggiorna(null);
 }
+on('fineCombattimento', () => { if (AM.on) fineArea(); });
 export function fineArea() {
   if (!AM.on) return;
   AM.on = false; cancelAnimationFrame(AM.raf);

@@ -46,6 +46,7 @@ function watch() {
   const key = t ? t.id + '|' + (t.char ? t.char.u + '/' + t.char.c : '') : '';
   if (key !== P.key) {
     stop(); P.key = key; P.id = t ? t.id : null;
+    if (t && hooks.pgAttivo) hooks.pgAttivo(t.id);     // vista 3D: la telecamera passa al personaggio scelto
     if (t) {
       P.ref = sheetRef(t);
       loadEquip();                                   // serve per riconoscere le armi dello zaino (trascinamento)
@@ -1000,6 +1001,12 @@ hooks.primaDiMuovere = (t, a, via) => new Promise(res => {
     chiudi(true);
   };
   const def = box.querySelector('[data-mv="no"]'); if (def) def.focus();
+});
+// fine del combattimento: via le carte da decidere (attacco di opportunità, reazioni, privilegi) e l'avviso di movimento
+on('fineCombattimento', () => {
+  P.opp = null; P.prop = null;
+  const mv = $('movAvviso'); if (mv && !mv.hidden) { const b = mv.querySelector('[data-mv="no"]'); if (b) b.click(); }
+  drawProp(); drawBar();
 });
 hooks.opportunita = (rid, bid) => {
   const t = tok(); if (!t || t.id !== rid || eco().re || K.incapacitato(t)) return;

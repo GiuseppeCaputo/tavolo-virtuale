@@ -1,7 +1,7 @@
 // Dadi: formule (1d20+5, 4d6kh3, 2d20kl1…), storico condiviso e riquadro del risultato in basso.
 // I tiri li fa il server (functions/controlli.js): il browser manda solo la formula.
 import { ic } from '../icone.js';
-import { db, doc, writeBatch, chiama } from '../firebase.js';
+import { db, doc, writeBatch, chiama, collection, getDocs } from '../firebase.js';
 import { $, S, tid, on, emit, toast, errMsg, esc, confirmInline, memberName, userColor, hooks } from './stato.js';
 
 // Il tiro lo fa il server (funzione «tira»): nessuno può truccare il risultato dal proprio browser.
@@ -86,19 +86,24 @@ diceUI();
 $('clearRolls').onclick = async e => {
   if (!confirmInline(e.currentTarget)) return;
   // tutto: tiri pubblici (anche i vecchi segnaposto), segreti del Master e dei giocatori
-  const refs = pubRolls.map(r => doc(db, 'tables', tid, 'rolls', r.id)).concat(gmRolls.map(r => doc(db, 'tables', tid, 'gmRolls', r.id)));
+  // anche quelli più vecchi degli ultimi 40 che si vedono (solo il Master svuota: li legge tutti)
+  let refs = [];
+  try { refs = (await Promise.all(['rolls', 'gmRolls'].map(c => getDocs(collection(db, 'tables', tid, c))))).flatMap(q => q.docs.map(d => d.ref)); }
+  catch { refs = pubRolls.map(r => doc(db, 'tables', tid, 'rolls', r.id)).concat(gmRolls.map(r => doc(db, 'tables', tid, 'gmRolls', r.id))); }
   try { for (let i = 0; i < refs.length; i += 400) { const b = writeBatch(db); refs.slice(i, i + 400).forEach(r => b.delete(r)); await b.commit(); } } catch (er) { toast(errMsg(er), true); }
 };
 
 /* ---------- storico e riquadro ---------- */
 export const detText = r => (r.parts || []).map((pt, i) => (i > 0 || pt.sign < 0 ? (pt.sign < 0 ? ' − ' : ' + ') : '') +
   (pt.dice ? '[' + pt.dice.map(x => x.k ? (x.v ? x.r + '→' + x.v : x.r) : '(' + x.r + ')').join(', ') + ']' : pt.value)).join('');
-let seenRolls = null;
+let seenRolls = null, ultimoTs = 0;
 function renderRolls() {
   const box = $('rolls'), rolls = S.rolls;
-  // i tiri già presenti all'apertura finiscono solo nello storico; il riquadro compare per quelli nuovi
-  const fresh = seenRolls ? rolls.filter(r => !seenRolls.has(r.id) && !shown.has(r.id)) : [];
-  if (S.rollsLoaded) seenRolls = new Set(rolls.map(r => r.id));
+  // i tiri già presenti all'apertura finiscono solo nello storico; il riquadro compare per quelli nuovi.
+  // Nuovo = mai visto e più recente di tutti quelli visti: svuotando lo storico rientrano nell'elenco (che mostra gli
+  // ultimi 40) i tiri più vecchi, e prima comparivano al centro come se fossero stati appena tirati
+  const fresh = seenRolls ? rolls.filter(r => !seenRolls.has(r.id) && !shown.has(r.id) && (r.ts || 0) > ultimoTs) : [];
+  if (S.rollsLoaded) { seenRolls = new Set(rolls.map(r => r.id)); rolls.forEach(r => { if ((r.ts || 0) > ultimoTs) ultimoTs = r.ts || 0; }); }
   fresh.slice(0, 4).reverse().forEach(r => {
     shown.add(r.id);
     rollPopup(r);

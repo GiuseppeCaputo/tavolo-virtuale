@@ -493,6 +493,13 @@ function viewerOptions() {
 const MODO_KEY = 'tv_vista3d_' + tid;
 function salvaModo() { try { localStorage.setItem(MODO_KEY, v3.alto ? 'alto' : 'prima'); } catch (e) { /* niente */ } }
 function modoSalvato() { try { return localStorage.getItem(MODO_KEY) !== 'prima'; } catch (e) { return true; } }
+// il giocatore con più personaggi passa a un altro (plancia.js): la telecamera lo segue, con la stessa visuale
+hooks.pgAttivo = id => {
+  if (!v3.on || isGm() || v3.viewer === id) return;
+  const t = S.tokens.find(x => x.id === id);
+  if (!t || t.owner !== S.user.uid) return;
+  v3.viewer = id; resetViewer(false); viewerOptions();
+};
 function resetViewer(first) {
   if (first) {
     const own = S.tokens.find(t => t.owner === S.user.uid);

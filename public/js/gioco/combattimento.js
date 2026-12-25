@@ -304,6 +304,10 @@ function onPub() {
 }
 // pedine di turno (anello in 2D e 3D); S.combatToks = tutte quelle nell'ordine (in 3D stanno in guardia)
 function turnTokens() {
+  // fine del combattimento: chi sta mirando, muovendo o decidendo qualcosa del combattimento smette (fineCombattimento)
+  const ora = combatOn();
+  if (C.eraOn && !ora) emit('fineCombattimento');
+  C.eraOn = ora;
   const src = isGm() ? C.gm : (C.pub && C.pub.on ? C.pub : null);
   S.combatToks = new Set(src && src.entries ? src.entries.flatMap(e => e.toks || []) : []);
   let ids = [];

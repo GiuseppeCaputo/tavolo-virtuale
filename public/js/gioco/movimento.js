@@ -2,7 +2,7 @@
 // restano; passandoci sopra si vede il percorso più breve (gira attorno a muri, porte chiuse, oggetti che bloccano e
 // pedine nemiche; tra gli alleati si passa) con i metri, e un clic lo conferma: la pedina cammina lungo il percorso.
 // Ogni passo, anche in diagonale, vale 1,5 m (regole 2024). In 2D e in 3D (vista3d.js usa hooks.muovi3D).
-import { $, S, grid, hooks, toast, svgEl } from './stato.js';
+import { $, S, grid, hooks, toast, svgEl, on } from './stato.js';
 import { toWorld } from './camera.js';
 import { stepField, stepBlocked } from './percorso.js';
 import { onProp } from './oggetti.js';
@@ -125,6 +125,7 @@ export function avviaMuovi(t, metriRimasti, fatto, opz) {
   if (hooks.muovi3D) hooks.muovi3D(MV);
   return true;
 }
+on('fineCombattimento', () => fineMuovi());
 export function fineMuovi() {
   if (!MV.on) return;
   MV.on = false; MV.cur = null; MV.salto = null;

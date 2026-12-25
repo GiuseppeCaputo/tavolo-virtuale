@@ -9,7 +9,7 @@
 // Dati: tables/{t}/attacchi/{id} (li crea il server; il Master scrive solo stato, danni e cri).
 import { ic } from '../icone.js';
 import { db, doc, collection, onSnapshot, query, orderBy, limit, updateDoc, writeBatch, getDoc, chiama } from '../firebase.js';
-import { $, S, tid, isGm, toast, errMsg, esc, hooks, emit } from './stato.js';
+import { $, S, tid, isGm, toast, errMsg, esc, hooks, emit, on } from './stato.js';
 import { v3 } from './modelli3d.js';
 import { attacco3D, mira3D, giraContro, SPADA_CUR, numero3D } from './colpi3d.js';
 import { sheetRef, fill } from './scheda.js';
@@ -81,6 +81,11 @@ export function scegliBersaglio(da, info, cb, fuori) {
   if (A.mira) A.mira.cb = cb;
   return true;
 }
+// fine del combattimento: niente più mira, e il Master chiude gli attacchi ancora da decidere
+on('fineCombattimento', () => {
+  if (A.mira) fineMira();
+  if (isGm()) A.list.filter(a => a.stato === 'attesa').forEach(a => updateDoc(ref(a.id), { stato: 'annullato' }).catch(() => {}));
+});
 function fineMira() {
   A.mira = null; const b = $('attMira'); if (b) b.hidden = true; document.body.classList.remove('mira');
   document.querySelectorAll('#tokens .token.attaccante').forEach(x => x.classList.remove('attaccante'));
