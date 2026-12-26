@@ -50,13 +50,20 @@ with sync_playwright() as p:
     print('prima:',luce()); assert luce() is None
     eq('Torcia')
     l=luce(); print('torcia:',l); assert l=={'b':6,'d':6,'k':'torcia'}
+    lm=lambda: A.evaluate("t=>(JSON.parse(localStorage.fakeDb)['tables/'+t+'/tokens/pg'].st||{}).lm||''",tid)
+    print('in mano:',lm()); assert lm()=='torcia'
+    # Spegni: la torcia resta in mano, la luce no; Accendi la riaccende
+    B.evaluate("window.__tab && window.__tab('tutto')"); B.wait_for_timeout(300)
+    t0=B.inner_text('#hudBar [data-act=accendi]') if B.locator('#hudBar [data-act=accendi]').count() else B.get_attribute('#hudBar [data-act=accendi]','aria-label')
+    B.click('#hudBar [data-act=accendi]'); B.wait_for_timeout(1500); print('spenta:',luce(),lm()); assert luce() is None and lm()=='torcia'
+    B.click('#hudBar [data-act=accendi]'); B.wait_for_timeout(1500); print('riaccesa:',luce()); assert luce()=={'b':6,'d':6,'k':'torcia'}
     eq('Lanterna schermabile'); l=luce(); print('lanterna:',l); assert l['k']=='lanterna' and l['b']==9
     # il pulsante dello schermo nella barra
     B.evaluate("window.__tab && window.__tab('tutto')"); B.wait_for_timeout(300)
     assert B.locator('#hudBar [data-act=schermo]').count()==1
     B.click('#hudBar [data-act=schermo]'); B.wait_for_timeout(1500); l=luce(); print('schermata:',l); assert l.get('sch') and l['b']==0 and l['d']==1.5
     B.click('#hudBar [data-act=schermo]'); B.wait_for_timeout(1500); l=luce(); print('di nuovo aperta:',l); assert not l.get('sch') and l['b']==9
-    eq(''); print('tolta:',luce()); assert luce() is None
+    eq(''); print('tolta:',luce(),repr(lm())); assert luce() is None and lm()==''
     # una luce del Master (incantesimo Luce) non la tocca il giocatore che cambia la 2ª mano
     A.evaluate("t=>import('/js/firebase.js').then(f=>f.updateDoc(f.doc(f.db,'tables',t,'tokens','pg'),{luce:{b:6,d:6,k:'luce'}}))",tid); A.wait_for_timeout(1000)
     eq('Torcia'); eq(''); l=luce(); print('luce del Master:',l); assert l=={'b':6,'d':6,'k':'luce'}

@@ -27,7 +27,7 @@ with sync_playwright() as p:
       return Promise.all([K('tor','Torcia',4,4,'bandito',{ar:'spada+scudo',luce:{b:6,d:6,k:'torcia'}}),K('lan','Lanterna',6,4,'bandito',{ar:'ascia+scudo',luce:{b:9,d:9,k:'lanterna'}}),
         K('lns','Schermata',8,4,'bandito',{ar:'scimitarra',luce:{b:0,d:1.5,k:'lanterna',sch:true}}),K('can','Candela',10,4,'bandito_capo',{ar:'pugnale',luce:{b:1.5,d:1.5,k:'candela'}}),
         K('alo','Luce',12,4,'assassino',{ar:'spada',luce:{b:6,d:6,k:'luce'}}),
-        K('len','Lente',14,4,'bandito',{ar:'pugnale',luce:{b:18,d:18,k:'lente'}}),K('lam','Lampada',16,4,'bandito',{ar:'',luce:{b:4.5,d:9,k:'lampada'}}),
+        K('len','Lente',14,4,'bandito',{ar:'pugnale',luce:{b:18,d:18,k:'lente'}}),K('spe','Spenta',18,4,'bandito',{ar:'spada+scudo',st:{lm:'torcia'}}),K('lam','Lampada',16,4,'bandito',{ar:'',luce:{b:4.5,d:9,k:'lampada'}}),
         f.setDoc(f.doc(f.db,'tables',t,'scenes',s.S.scene,'board','main'),{dinamica:true,luce:'buia'},{merge:true})]);
     })""", tid)
     A.wait_for_timeout(800); A.reload(); A.wait_for_timeout(1500)
@@ -41,6 +41,8 @@ with sync_playwright() as p:
     assert st['lan'][0]=='ascia+scudo' and st['lan'][2]=='Group' and not st['lan'][3], st['lan']        # alla cintura (holder)
     assert 'LeftHand' in st['lns'][2] and st['lns'][1].startswith('lanterna:s'), st['lns']
     assert 'LeftHand' in st['can'][2] and st['alo'][4], (st['can'], st['alo'])
+    print('spenta:',st['spe']); assert st['spe'][0]=='spada' and st['spe'][1].startswith('torcia:x') and 'LeftHand' in st['spe'][2]
+    assert A.evaluate("import('/js/gioco/modelli3d.js').then(m=>!m.v3.standees.spe.cr.luceP)")
     # la torcia resta dritta: l'asse della torcia nel mondo punta in su
     su=A.evaluate("""import('/js/gioco/modelli3d.js').then(m=>{const c=m.v3.standees.tor.cr, h=c.luceH; h.updateWorldMatrix(true,false); const e=h.matrixWorld.elements; const y=[e[4],e[5],e[6]], n=Math.hypot(...y); return Math.round(y[1]/n*100)/100;})""")
     print('torcia dritta (y dell\'asse):',su); assert su>.95
@@ -54,6 +56,9 @@ with sync_playwright() as p:
     for nome,x in [('luci_vicino_torcia',6.95),('luci_vicino_lanterna',12.95),('luci_vicino_candela',15.95),('luci_vicino_lente',21.95),('luci_vicino_lampada',24.95)]:
         A.evaluate("x=>import('/js/gioco/modelli3d.js').then(m=>{ Object.assign(m.v3.free,{x,y:1.45,z:7.75}); m.v3.yaw=0; m.v3.pitch=-.12; })",x); A.wait_for_timeout(1000)
         A.screenshot(path=OUT+nome+'.png', clip={'x':250,'y':160,'width':500,'height':450})
+    # dall'alto, come nella visuale del giocatore
+    A.evaluate("import('/js/gioco/modelli3d.js').then(m=>{ Object.assign(m.v3.free,{x:7.6,y:3.0,z:7.9}); m.v3.yaw=.35; m.v3.pitch=-1.0; })"); A.wait_for_timeout(1000)
+    A.screenshot(path=OUT+'luci_alto_torcia.png', clip={'x':250,'y':120,'width':500,'height':520})
     # togliendo la luce: niente in mano, torna lo scudo
     A.evaluate("t=>import('/js/firebase.js').then(f=>f.updateDoc(f.doc(f.db,'tables',t,'tokens','tor'),{luce:null}))",tid); A.wait_for_timeout(2500)
     st=A.evaluate(STL); print('senza luce:',st['tor']); assert st['tor'][0]=='spada+scudo' and not st['tor'][2]

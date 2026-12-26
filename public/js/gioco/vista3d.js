@@ -22,9 +22,15 @@ import { tickFlames } from './fiamme3d.js';
 import { tickVivi } from './vivi3d.js';
 import { modelloDi, creaCreatura, tickCreatura, colpita, liberaCreatura, giraVerso, armaCreatura, armaDi, luceCreatura } from './creature3d.js';
 // luce della pedina in 3D (luci.js, campo luce.k): in mano (torcia, candela, lanterna) o alone sull'arma (incantesimi)
-const luceDi = t => { const l = t && t.luce, k = l && l.k; return !k ? '' : /^(torcia|candela|lente|lampada)$/.test(k) ? k : k === 'lanterna' ? 'lanterna' + (l.sch ? ':s' : '') : /^(luce|fiamma|giorno)$/.test(k) ? 'alone:' + k : ''; };
+const MANO = /^(torcia|candela|lente|lampada|lanterna)$/;
+const luceDi = t => {
+  const l = t && t.luce, k = l && l.k, lm = t && t.st && typeof t.st.lm === 'string' && MANO.test(t.st.lm) ? t.st.lm : '';
+  if (k && MANO.test(k)) return k + (k === 'lanterna' && l.sch ? ':s' : '');    // accesa (dall'oggetto in mano o dal Master)
+  if (lm) return lm + ':x';                                                      // in mano ma spenta
+  return k && /^(luce|fiamma|giorno)$/.test(k) ? 'alone:' + k : '';
+};
 // torcia e candela occupano la mano sinistra: niente scudo né seconda arma in mano (lo scudo non conta, attacchi.js)
-const armaCon = t => { const a = armaDi(t); return /^(torcia|candela)$/.test(luceDi(t)) ? (a === 'scudo' ? '' : a.replace(/\+(scudo|una)$/, '')) : a; };
+const armaCon = t => { const a = armaDi(t); return /^(torcia|candela)(:|$)/.test(luceDi(t)) ? (a === 'scudo' ? '' : a.replace(/\+(scudo|una)$/, '')) : a; };
 const armaELuce = (cr, t) => armaCreatura(cr, armaCon(t)).then(() => luceCreatura(cr, luceDi(t)));
 import { tieni, reaz, SPADA_CUR } from './colpi3d.js';
 import { canMove, moveTo, isDown, tokColor, setFacing, viaDi, soloConMuovi, AVVISO_MUOVI } from './pedine.js';

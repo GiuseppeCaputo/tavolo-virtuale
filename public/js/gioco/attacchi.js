@@ -195,7 +195,7 @@ function caDi(t) {
       if (!d.exists()) return;
       const s = d.data(); fill(s, t); const a = s.ac || {}, nuova = (a.mode || 'manual') === 'manual' && (Number(a.manual) || 10) === 10 && !Number(a.x) && !a.shield;
       // torcia o candela in mano (luci.js): la mano dello scudo è occupata, lo scudo non conta
-      const mano = /^(torcia|candela)$/.test(((S.tokens.find(x => x.id === t.id) || t).luce || {}).k || '');
+      const tt = S.tokens.find(x => x.id === t.id) || t, mano = /^(torcia|candela)$/.test((tt.luce || {}).k || '') || /^(torcia|candela)$/.test((tt.st || {}).lm || '');
       A.ca[t.id] = nuova ? 0 : acValue(mano && a.shield ? Object.assign({}, s, { ac: Object.assign({}, a, { shield: false }) }) : s) || 0; render();
     }).catch(() => {});
   }

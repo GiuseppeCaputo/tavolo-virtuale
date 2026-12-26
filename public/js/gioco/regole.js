@@ -132,6 +132,9 @@ export function statiDisponibili(s) {
   return o;
 }
 // ciò che il Master deve sapere della pedina: resistenze (Ira, specie, campo della scheda) e stati attivi
+// luci da tenere in mano: dal nome dell'oggetto (plancia «2ª mano») al tipo di luce (luci.js, 3D)
+export const LUCE_OGG = [[/lanterna a lente|lanterna cieca/i, 'lente'], [/lantern/i, 'lanterna'], [/torc/i, 'torcia'], [/candel/i, 'candela'], [/lampad/i, 'lampada']];
+export const luceDaNome = n => { const hit = LUCE_OGG.find(([rx]) => rx.test(String(n || ''))); return hit ? hit[1] : ''; };
 export function datiPedina(s) {
   const rx = resistenze(s).concat(String(s.dres || '').toLowerCase().split(/[,;]\s*|\s+e\s+/).map(x => x.trim()).filter(Boolean));
   const st = {}; statiDisponibili(s).forEach(x => { if (attivo(s, x.k)) st[x.k] = true; });
@@ -139,6 +142,8 @@ export function datiPedina(s) {
   if (ha(s, 'Aggressore selvaggio')) st.ag = true;     // il Master può ritirare i danni una volta per turno (attacchi.js)
   const vc = vantCond(s), ic = immCond(s);              // vantaggio e immunità contro le condizioni (carta del Master)
   if (vc.length) st.vc = vc.join(','); if (ic.length) st.ic = ic.join(',');
+  // luce in mano (anche spenta): in 3D il personaggio la impugna; accesa o no lo dice la luce della pedina
+  const lm = luceDaNome(((s.hud || {}).eq || {}).mano2); if (lm) st.lm = lm;
   return { rx: [...new Set(rx)].slice(0, 14), st };
 }
 export const unisci = (...v) => { const p = v.some(x => x > 0), m = v.some(x => x < 0); return p && m ? 0 : p ? 1 : m ? -1 : 0; };

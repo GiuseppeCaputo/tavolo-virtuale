@@ -12,7 +12,7 @@ const mat = (T, c, o = {}) => new T.MeshStandardMaterial(Object.assign({ color: 
 
 let META = null;
 const glb = {};
-export async function makeLuceMano(T, k, schermata) {
+export async function makeLuceMano(T, k, schermata, spenta) {
   try {
     const { l, clone } = await import('./modelli3d.js').then(m => m.loaderGltf());
     if (!META) META = fetch('modelli/luci/luci.json').then(r => r.json());
@@ -23,14 +23,14 @@ export async function makeLuceMano(T, k, schermata) {
     m.traverse(o => { if (o.isMesh) { o.castShadow = false; o.frustumCulled = false; } });
     grp.add(m);
     p.position.fromArray(meta.f); grp.add(p);
-    if (meta.s && !schermata) { const fl = makeFlame(T, meta.f[0], meta.f[1], meta.f[2], meta.s, Math.random()); grp.add(fl); }
+    if (meta.s && !schermata && !spenta) { const fl = makeFlame(T, meta.f[0], meta.f[1], meta.f[2], meta.s, Math.random()); grp.add(fl); }
     // le lanterne accese: un bagliore caldo attorno al vetro (dentro il vetro dipinto la fiamma non si vedrebbe)
-    if ((k === 'lanterna' || k === 'lente') && !schermata) {
+    if ((k === 'lanterna' || k === 'lente') && !schermata && !spenta) {
       const s = makeAlone(T, 'fiamma'); s.material.depthTest = false; s.material.opacity = .55; s.scale.setScalar(k === 'lente' ? .22 : .2);
       s.position.fromArray(meta.f); grp.add(s);
     }
     return { grp, p };
-  } catch (e) { return semplice(T, k, schermata); }
+  } catch (e) { return semplice(T, k, schermata || spenta); }
 }
 function semplice(T, k, schermata) {
   const grp = new T.Group(), p = new T.Object3D();

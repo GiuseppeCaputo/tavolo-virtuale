@@ -341,7 +341,7 @@ export async function luceCreatura(st, v) {
     st.luceH = h; st.luceP = h; st.alone = s;
     return;
   }
-  const m = await makeLuceMano(T, k, opt === 's');
+  const m = await makeLuceMano(T, k, opt === 's', opt === 'x');
   if (st.luceV !== key || st.morta) return;
   const h = new T.Group(); h.add(m.grp);
   const occupata = /(\+scudo|\+una)$|^scudo$/.test(st.arma || '') || st.lato === 'L' || st.due > 0;
@@ -349,13 +349,13 @@ export async function luceCreatura(st, v) {
     st.holder.add(h); h.position.set(st.h * .11, st.h * .5, st.h * .02);
   } else {
     const G = st.pugni.L, osso = st.ossa.lefthand; if (!G || !osso) return;
-    osso.add(h); h.position.fromArray(G.p); st.luceSu = true; st.luceMano = true;
-    // appena avanti rispetto al pugno (h resta girato come la creatura)
-    m.grp.position.set(k === 'torcia' ? -.06 : 0, 0, .03);   // la torcia dentro la mano (verso il pollice)
+    // nel palmo: a metà fra il polso e il punto del pugno chiuso (con la mano aperta quel punto cade sulle dita, e
+    // la torcia restava staccata, sopra la mano)
+    osso.add(h); h.position.fromArray(G.p).multiplyScalar(.55); st.luceSu = true; st.luceMano = true;
   }
   scala(h);
   h.traverse(o => { o.userData.tokId = st.tokId; });
-  st.luceH = h; st.luceP = m.p;
+  st.luceH = h; st.luceP = opt === 'x' ? null : m.p;     // spenta: nessuna luce da seguire
 }
 // chi tiene una luce in mano alza il braccio sinistro e la porta avanti, poco sotto la spalla: in piedi, camminando, in
 // guardia e mentre attacca con la destra (sopra l'animazione, come la presa a due mani). Entra ed esce in un attimo
