@@ -53,8 +53,8 @@ with sync_playwright() as p:
     B.click('#shWin [data-tab=spells] >> nth=0'); B.wait_for_timeout(400)
     B.click('#shWin [data-cast="1"]'); B.wait_for_timeout(500)
     assert B.evaluate("document.body.classList.contains('mira')"), 'dalla scheda si sceglie il bersaglio'
+    assert not B.is_visible('#shWin'), 'la scheda si chiude per mirare sulla mappa'
     B.keyboard.press('Escape'); B.wait_for_timeout(300); assert (not B.evaluate("document.body.classList.contains('mira')"))
-    B.click('#shX'); B.wait_for_timeout(400)
     # Dardo di fuoco (36 m) sull'orco: parte l'attacco (svantaggio: goblin a 1,5 m), Azione spesa
     lancia('Dardo di fuoco'); assert B.evaluate("document.body.classList.contains('mira')")
     B.evaluate("import('/js/gioco/stato.js').then(s=>s.hooks.mira('orco'))"); B.wait_for_timeout(2500)

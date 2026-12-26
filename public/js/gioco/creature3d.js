@@ -359,8 +359,9 @@ export async function luceCreatura(st, v) {
 }
 // chi tiene una luce in mano alza il braccio sinistro e la porta avanti, poco sotto la spalla: in piedi, camminando, in
 // guardia e mentre attacca con la destra (sopra l'animazione, come la presa a due mani). Entra ed esce in un attimo
+export const OPZ3D = { braccio: true };    // diag3d.js: si può spegnere per provare
 function braccioLuce(st, dt) {
-  const vuole = st.luceMano && st.cur !== 'Death' ? 1 : 0;
+  const vuole = OPZ3D.braccio && st.luceMano && st.cur !== 'Death' ? 1 : 0;
   st.pl = (st.pl || 0) + (vuole - (st.pl || 0)) * Math.min(1, dt * 6);
   const T = st.T, O = st.ossa, a = O.leftarm, b = O.leftforearm, c = O.lefthand;
   if (st.pl < .01 || !a || !b || !c || !st.qH) return;

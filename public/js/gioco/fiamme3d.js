@@ -66,6 +66,7 @@ export function makeFlame(T, x, y, z, s, seed, wide) {
   g.setAttribute('aSeed', new T.BufferAttribute(new Float32Array(4).fill(seed === undefined ? Math.random() : seed), 1));
   const m = new T.Mesh(g, material(T));
   m.position.set(x, y - s * .06, z); m.scale.setScalar(s); m.renderOrder = 5; m.frustumCulled = false;
+  m.userData.fiamma = true;     // diag3d.js: si possono nascondere tutte
   return m;
 }
 // tempo delle fiamme (dal ciclo di disegno); con le animazioni spente non avanza

@@ -357,6 +357,14 @@ function castOpts(sp) {
   const pm = R.pactMax(s); if (pm.n && pm.lv >= l) out.push({ k: 'p', lv: pm.lv, left: pm.n - num(s.spell.pact.u), label: 'Patto ' + pm.lv + '°' });
   return out;
 }
+// «Lancia» nella scheda completa (incantesimi.js): se la scheda è della pedina della plancia, si lancia da qui
+hooks.lanciaDallaScheda = async (id, i, k) => {
+  if (isGm() || !P.s || P.id !== id) return false;
+  const sp = P.s.spell.list[i]; if (!sp) return false;
+  const ek = /bonus/i.test(sp.t || '') ? 'bo' : /reazione/i.test(sp.t || '') ? 're' : 'az';
+  if (libera(ek)) await cast(i, k, () => usaEco(ek));
+  return true;
+};
 async function cast(i, k, ec) {
   const s = P.s, sp = s.spell.list[i], t = tok(); if (!sp) return;
   const o = castOpts(sp).find(x => x.k === k); if (!o || o.left <= 0) return toast('Nessuno slot libero', true);
@@ -564,6 +572,11 @@ function body(t, s) {
   o += '<div class="plSub">' + esc([s.specie, cls].filter(Boolean).join(' · ')) + '</div>';
   o += '<div class="plHpRow"><button class="btn small" data-act="hp:-1">−1</button><input type="number" class="plHpIn" value="' + num(t.hp) + '" aria-label="PF attuali"><button class="btn small" data-act="hp:1">+1</button><button class="btn small" data-act="thp">' + (num(s.thp) ? '+' + num(s.thp) + ' temp' : '+ temp') + '</button></div>';
   if (P.menu && P.menu.kind === 'thp') o += '<div class="plMenuInline"><input type="number" min="0" class="plThpIn" value="' + (num(s.thp) || '') + '" placeholder="PF temporanei"><button class="btn small" data-act="thpOk">OK</button></div>';
+  // nel mio turno, senza plancia: «Muovi» con le caselle raggiungibili e il percorso tratteggiato (movimento.js)
+  if (!barOn() && combatOn() && mioTurno(t.id)) {
+    const resta = Math.max(0, velocita(s, t) - eco().mv), m = String(Math.round(resta * 10) / 10).replace('.', ',');
+    o += '<div class="plMv"><button class="btn small' + (MV.on ? '' : ' pri') + '" data-act="muovi"' + (!MV.on && resta < 1.5 ? ' disabled' : '') + '>' + ic('passi') + (MV.on ? ' Fine movimento' : ' Muovi') + '</button><span class="small">' + m + ' m di movimento rimasti</span></div>';
+  }
   // figura con le caselle
   if (h.fig !== 'off') {
     const img = s.m3img || s.img || t.img || '';      // con un modello 3D, la sua foto al posto dell'immagine
@@ -603,7 +616,15 @@ function body(t, s) {
   if (!bar) o += '<div class="plHead"><span class="plH">Barra rapida</span><button class="plPersBtn" data-act="pers">Personalizza</button></div><div class="plQuick">' +
     (h.fav.map(k => [k, favInfo(k)]).filter(x => x[1]).map(([k, f]) => '<button class="plQ' + (f.hot ? ' hot' : '') + (f.rc || '') + (f.pips && !f.pips[0] ? ' spent' : '') + '" data-act="fav:' + k + '" title="' + esc(f.n + ' · ' + f.sub) + '" aria-label="' + esc(f.n + ' ' + f.sub) + '">' + (f.pic || svg(f.ic, 22)) +
       (f.pips ? '<span class="pp">' + Array.from({ length: Math.min(6, f.pips[1]) }, (_, j) => '<i class="plDm' + (j < f.pips[0] ? '' : ' u') + '"></i>').join('') + '</span>' : '<span class="b">' + esc(f.sub) + '</span>') + '</button>').join('')) + '</div>';
-  if (!bar && P.menu && P.menu.kind === 'fav') o += menuHTML();
+  if (!bar && P.menu && P.menu.kind === 'fav' && !P.menu.inc) o += menuHTML();
+  // incantesimi pronti (trucchetti e preparati), senza doverli mettere nella barra rapida: con nome, livello e slot
+  if (!bar) {
+    const sps = s.spell.list.map((sp, i) => [sp, i]).filter(([sp, i]) => sp.n && (!num(sp.lv) || sp.prep || sp.free) && !h.fav.includes('spell:' + i));
+    if (sps.length) o += '<div class="plHead"><span class="plH">Incantesimi</span></div><div class="plInc">' + sps.map(([sp, i]) => {
+      const lv = num(sp.lv), vuoto = lv && !castOpts(sp).some(x => x.left > 0), on_ = P.menu && P.menu.inc && P.menu.key === 'spell:' + i;
+      return '<button class="plIncB' + (on_ ? ' on' : '') + '" data-act="inc:' + i + '"' + (vuoto ? ' title="Nessuno slot rimasto"' : '') + '><span class="n">' + esc(sp.n) + '</span><span class="lv' + (vuoto ? ' u' : '') + '">' + (lv ? lv + '°' : 'trucchetto') + (/concentrazione/i.test(sp.d || '') || sp.conc ? ' · C' : '') + '</span></button>' + (on_ ? menuHTML() : '');
+    }).join('') + '</div>';
+  }
   if (!bar && P.menu && P.menu.kind === 'dmg') { const sp = s.spell.list[P.menu.i], f = sp && spellFormula(sp, P.menu.lv, false, s); if (f) o += '<div class="plMenuInline"><button class="btn small pri" data-act="roll:sdmg:' + P.menu.i + ':' + P.menu.lv + '">' + (sp.heal ? 'Cura ' : 'Danni ') + esc(f) + '</button><button class="btn small" data-act="close">Chiudi</button></div>'; }
   // cariche e slot
   if (h.resOn) {
@@ -894,6 +915,7 @@ function muovi(s, t) {
     eco().mv += m; drawBar();
     const ora = S.tokens.find(x => x.id === t.id), sc = P.s;
     if (ora && sc && combatOn() && mioTurno(ora.id) && velocita(sc, ora) - eco().mv >= 1.5) { muovi(sc, ora); drawBar(); }
+    if (!barOn()) draw();
   });
 }
 // Attacco extra: l'azione Attacco comprende più attacchi (2, 3 o 4); l'Azione è spesa dopo l'ultimo
@@ -964,7 +986,12 @@ function posZona(z) {
 }
 function drawZona() {
   const z = zona(), t = tok(), s = P.s;
-  if (isGm() || !bar || bar.hidden) { z.hidden = true; return; }
+  if (isGm() || !bar) { z.hidden = true; return; }
+  // senza la plancia in basso (e sul telefono) le stesse carte stanno in cima al pannello di destra, sopra la plancia
+  const pan = bar.hidden, dove = pan ? box.parentNode : document.body;
+  if (pan && !t) { z.hidden = true; return; }
+  if (z.parentNode !== dove || (pan && z.nextSibling !== box)) { if (pan) dove.insertBefore(z, box); else dove.appendChild(z); z.removeAttribute('style'); }
+  z.classList.toggle('pan', pan);
   if (P.opp && Date.now() - P.opp.ts >= 15000) P.opp = null;
   const carte = [];
   if (P.opp && t) carte.push('<div class="czC urg"><b>' + esc(maiusc(nomeDi(P.opp.a))) + ' esce dalla tua portata</b><small>Attacco di opportunità · Reazione</small>' +
@@ -975,8 +1002,13 @@ function drawZona() {
   z.querySelector('.czCarte').innerHTML = carte.join('');
   z.querySelector('.czT').hidden = !carte.length && !prop;
   z.hidden = !carte.length && !prop;
-  if (!z.hidden) posZona(z);
+  if (!z.hidden && !pan) posZona(z);
+  // nel pannello una carta nuova si fa notare (sul telefono il pannello può essere chiuso)
+  const firma = carte.length + (prop ? 1 : 0) + (P.opp ? 'o' + P.opp.ts : '') + (P.concTS ? 'c' : '');
+  if (pan && firma !== zonaFirma && P.opp && t) toast(maiusc(nomeDi(P.opp.a)) + ' esce dalla tua portata: attacco di opportunità nel pannello');
+  zonaFirma = firma;
 }
+let zonaFirma = '';
 function clicZona(e) {
   const b = e.target.closest('[data-z]'); if (!b) return;
   const k = b.dataset.z;
@@ -984,7 +1016,7 @@ function clicZona(e) {
   if (k === 'oppno') { P.opp = null; drawBar(); return; }
   if (k === 'concts') return tiraConc();
 }
-addEventListener('resize', () => { const z = $('combZona'); if (z && !z.hidden) posZona(z); });
+addEventListener('resize', () => { const z = $('combZona'); if (z && !z.hidden && !z.classList.contains('pan')) posZona(z); });
 
 // prima di muovermi (pedine.js, moveTo): se esco dalla portata di uno o più nemici, il movimento si ferma e chiedo.
 // Solo per la mia pedina, in combattimento e nel mio turno. «Usa Disimpegno» spende l'azione (o l'azione bonus con
@@ -1482,7 +1514,7 @@ function onAct(e) {
     if (k === 'eco') { const ee = eco(); ee[a] = !ee[a]; if (a === 'az' && !ee.az) ee.att = 0; return drawBar(); }
     // un'altra azione (attacco, incantesimo, oggetto, prova, fine turno…) chiude «Muovi»; cambiare scheda della barra no
     if (MV.on && k !== 'muovi' && k !== 'tab' && k !== 'eco') { fineMuovi(); drawBar(); }
-    if (k === 'muovi') { if (MV.on) { fineMuovi(); return drawBar(); } if (s && t) muovi(s, t); return drawBar(); }
+    if (k === 'muovi') { if (MV.on) fineMuovi(); else if (s && t) muovi(s, t); drawBar(); if (!barOn()) draw(); return; }
     if (k === 'difendi') { if (auto('azioni')) return azioneStd('difendi'); if (!libera('az')) return; usaEco('az'); return toast('Difendi (Schivata): fino al tuo prossimo turno chi ti attacca ha svantaggio'); }
     if (k === 'std') return azioneStd(a);
     if (k === 'lotta') return lotta(a);
@@ -1542,6 +1574,7 @@ function onAct(e) {
     if (k === 'pers') { P.pers = !P.pers; P.menu = null; return draw(); }
     if (k === 'slot') { P.menu = P.menu && P.menu.slot === a ? null : { kind: 'slot', slot: a }; return draw(); }
     if (k === 'item') { if (P.ctx) closeCtx(); return; }                  // il menu si apre col tasto destro
+    if (k === 'inc') { const key = 'spell:' + a; P.menu = P.menu && P.menu.key === key ? null : { kind: 'fav', key, inc: true }; return draw(); }
     if (k === 'fav') {
       const key = b.dataset.act.slice(4), [fk, fa] = key.split(':');
       if (fk === 'atk' || fk === 'spell') { P.menu = P.menu && P.menu.key === key ? null : { kind: 'fav', key }; return draw(); }

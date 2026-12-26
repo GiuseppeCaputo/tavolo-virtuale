@@ -122,7 +122,7 @@ export function flickerLights3D(t) {
   if (!v3.pts) return;
   const now = performance.now();
   // la luce di chi la tiene in mano (torcia, lanterna, candela) o sull'arma segue la fiamma, non il centro della pedina
-  v3.pts.forEach((p, i) => {
+  if (!(v3.diag && v3.diag.noSegui)) v3.pts.forEach((p, i) => {
     const id = (v3.slots || [])[i]; if (!id || id[0] !== 't') return;
     const s = v3.standees && v3.standees[id.slice(1)], c = s && s.cr;
     if (!c || !c.luceP || !c.luceP.parent) return;

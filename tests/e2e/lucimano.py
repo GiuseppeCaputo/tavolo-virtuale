@@ -59,6 +59,13 @@ with sync_playwright() as p:
     # dall'alto, come nella visuale del giocatore
     A.evaluate("import('/js/gioco/modelli3d.js').then(m=>{ Object.assign(m.v3.free,{x:7.6,y:3.0,z:7.9}); m.v3.yaw=.35; m.v3.pitch=-1.0; })"); A.wait_for_timeout(1000)
     A.screenshot(path=OUT+'luci_alto_torcia.png', clip={'x':250,'y':120,'width':500,'height':520})
+    # riquadro delle prestazioni (Ctrl+Alt+P)
+    A.keyboard.press('Control+Alt+p'); A.wait_for_timeout(2500)
+    dg=A.inner_text('#diag3d'); print('prestazioni:',dg.replace('\n',' | ')); assert 'fotogrammi/s' in dg and 'luce in mano' in dg
+    A.locator('#diag3d').screenshot(path=OUT+'diag3d.png')
+    A.click('#diag3d input[data-d=noBraccio]'); A.wait_for_timeout(500)
+    assert not A.evaluate("import('/js/gioco/creature3d.js').then(m=>m.OPZ3D.braccio)")
+    A.click('#diag3d input[data-d=noBraccio]'); A.keyboard.press('Control+Alt+p'); A.wait_for_timeout(300); assert A.locator('#diag3d').count()==0
     # togliendo la luce: niente in mano, torna lo scudo
     A.evaluate("t=>import('/js/firebase.js').then(f=>f.updateDoc(f.doc(f.db,'tables',t,'tokens','tor'),{luce:null}))",tid); A.wait_for_timeout(2500)
     st=A.evaluate(STL); print('senza luce:',st['tor']); assert st['tor'][0]=='spada+scudo' and not st['tor'][2]

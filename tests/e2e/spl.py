@@ -73,8 +73,18 @@ with sync_playwright() as p:
     sel=B.locator('#shWin .shLvSel[data-i="2"]'); sel.select_option('s2'); B.wait_for_timeout(300)
     print('danni al 2°:',B.inner_text('#shWin [data-roll^="spell:2:"]'))
     B.locator('#shWin [data-cast="2"]').dispatch_event('click'); B.wait_for_timeout(1500)
+    # sulla mappa «Lancia» di un incantesimo d'attacco apre la mira e chiude la scheda: Esc e si riapre
+    print('dalla scheda, mira e scheda chiusa:', B.evaluate("document.body.classList.contains('mira')"), not B.is_visible('#shWin'))
+    B.keyboard.press('Escape'); B.wait_for_timeout(300)
+    if not B.is_visible('#shWin'):
+        B.click('#shBtn'); B.wait_for_timeout(1000); B.click('#shWin [data-tab=spells] >> nth=0'); B.wait_for_timeout(300)
     B.locator('#shWin [data-roll^="spell:2:"]').dispatch_event('click'); B.wait_for_timeout(1500)
-    B.locator('#shWin [data-cast="4"]').dispatch_event('click'); B.wait_for_timeout(600); print('toast palla:',B.inner_text('#toast'))
+    B.locator('#shWin [data-cast="4"]').dispatch_event('click'); B.wait_for_timeout(900)
+    # Palla di fuoco dalla scheda: mira dell'area sulla mappa, come dalla plancia (la scheda si chiude)
+    print('palla dalla scheda: mira area', 'miraArea' in B.evaluate("document.body.className"), '| scheda chiusa', not B.is_visible('#shWin'))
+    B.keyboard.press('Escape'); B.wait_for_timeout(300)
+    if not B.is_visible('#shWin'):
+        B.click('#shBtn'); B.wait_for_timeout(1000); B.click('#shWin [data-tab=spells] >> nth=0'); B.wait_for_timeout(300)
     B.locator('#shWin [data-cast="0"]').dispatch_event('click'); B.wait_for_timeout(600)
     B.locator('#shWin [data-roll^="spell:1:"]').dispatch_event('click'); B.wait_for_timeout(1500)
     B.locator('#shWin [data-roll^="spell:3:"]').dispatch_event('click'); B.wait_for_timeout(1500)

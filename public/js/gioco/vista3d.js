@@ -20,6 +20,7 @@ import { MV, passaSopra, scegli, puntiPercorso, tracciato, caselleRaggiunte } fr
 import { initLights3D, applyLights3D, flickerLights3D } from './luci3d.js';
 import { tickFlames } from './fiamme3d.js';
 import { tickVivi } from './vivi3d.js';
+import { inizioFotogramma, fineFotogramma, contaUpdate } from './diag3d.js';
 import { modelloDi, creaCreatura, tickCreatura, colpita, liberaCreatura, giraVerso, armaCreatura, armaDi, luceCreatura } from './creature3d.js';
 // luce della pedina in 3D (luci.js, campo luce.k): in mano (torcia, candela, lanterna) o alone sull'arma (incantesimi)
 const MANO = /^(torcia|candela|lente|lampada|lanterna)$/;
@@ -120,6 +121,15 @@ function init3D(T) {
   r.domElement.id = 'c3d';
   vp.appendChild(r.domElement);
   v3.renderer = r;
+  // chi disegna davvero: se il browser non usa la scheda video (accelerazione spenta o scheda esclusa dopo un errore)
+  // il 3D lo fa il processore, va a scatti e lo porta al 100%: lo diciamo subito, con cosa fare
+  try {
+    const gl = r.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info');
+    v3.gpu = String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER) || '');
+    if (/swiftshader|llvmpipe|software|basic render|microsoft basic/i.test(v3.gpu)) {
+      toast('Il browser sta disegnando il 3D senza la scheda video (' + v3.gpu.replace(/\s*\(.*$/, '').slice(0, 40) + '): andrà a scatti. In Chrome: Impostazioni → Sistema → attiva «Usa l\'accelerazione grafica», poi riavvia il browser', true);
+    }
+  } catch { v3.gpu = ''; }
   const sc = new T.Scene();
   sc.background = new T.Color(0x0d0c0a);
   sc.fog = new T.Fog(0x0d0c0a, 18, 70);
@@ -533,6 +543,7 @@ function resetViewer(first) {
 }
 
 function update3D() {
+  contaUpdate();
   if (!v3.on) return;
   const step = (name, fn) => {
     try { fn(); }
@@ -554,6 +565,7 @@ function update3D() {
 
 function loop3D(now) {
   if (!v3.on) return;
+  const d0 = inizioFotogramma(now);
   const dt = Math.min(0.1, (now - v3.lastT) / 1000); v3.lastT = now;
   if (now - (v3.lightT || 0) > 500) { v3.lightT = now; applyLights3D(false); }   // le luci vere seguono la telecamera (solo se si è spostata)
   const cam = v3.camera, g = grid(), k = k3();
@@ -656,6 +668,7 @@ function loop3D(now) {
     v3.hl.edge.material.opacity = .7 + .3 * pulse;
   }
   v3.renderer.render(v3.scene, cam);
+  fineFotogramma(d0);
   requestAnimationFrame(loop3D);
 }
 

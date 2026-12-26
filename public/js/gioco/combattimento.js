@@ -30,7 +30,10 @@ export function iniGiaTirata(id) {
 }
 // la scheda (anche nella pagina del personaggio, senza mappa) la chiede da qui: non può importare questo modulo
 hooks.iniGiaTirata = iniGiaTirata;
+// Il Master legge lo stato completo: in quello pubblico il turno di una creatura è vuoto (per non svelare i
+// mostri nascosti), e senza di lui gli attacchi di opportunità contro i mostri non partirebbero mai.
 export function turnoDi(id) {
+  if (isGm() && C.gm) { const g = C.gm, e = g.turn && (g.entries || []).find(x => x.id === g.turn); return !!e && (e.toks || []).includes(id); }
   const p = C.pub, e = p && p.on && p.turn && (p.entries || []).find(x => x.id === p.turn);
   return !!e && (e.toks || []).includes(id);
 }
