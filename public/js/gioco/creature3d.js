@@ -312,6 +312,73 @@ export async function armaCreatura(st, v) {
   // dove va la mano sinistra sul manico, sotto la destra (metri per un umano): un po' più giù della presa spostata
   st.due = def && (DUE_MANI.has(main) || (VERSATILI.has(main) && !extra)) ? Math.max(.13, (def[3] || 0) * .85 + (st.asta ? .28 : .1)) * f : 0;
 }
+// Luce in mano (vista3d.js): «torcia», «candela», «lanterna» (con «:s» schermata) o «alone:luce|fiamma|giorno».
+// Torcia e candela nella mano sinistra (vista3d.js toglie scudo o seconda arma, e niente presa a due mani); la lanterna
+// nella sinistra se è libera, altrimenti appesa alla cintura. Restano dritte qualunque cosa faccia la mano (luceSu).
+// L'alone brilla sull'arma (o sulla mano destra, se non ne ha). st.luceP = dove sta la fiamma (luci3d.js)
+export async function luceCreatura(st, v) {
+  if (!st || !st.pugni) return;
+  const key = v + '|' + st.arma + '|' + (st.due ? 1 : 0);
+  if (st.luceV === key) return;
+  st.luceV = key;
+  if (st.luceH && st.luceH.parent) st.luceH.parent.remove(st.luceH);
+  st.luceH = st.luceP = st.alone = null; st.luceSu = st.luceMano = false;
+  if (!v) return;
+  const { makeLuceMano, makeAlone } = await import('./lucimano3d.js');
+  if (st.luceV !== key || st.morta) return;
+  const T = st.T, f = Math.max(.6, Math.min(1.4, st.h / 1.75)), [k, opt] = v.split(':');
+  const ref = new T.Vector3(); st.holder.getWorldScale(ref);
+  const scala = h => { const ws = new T.Vector3(); h.parent.getWorldScale(ws); h.scale.setScalar(f * ref.x / ws.x); };
+  if (k === 'alone') {
+    const s = makeAlone(T, opt), h = new T.Group(); h.add(s);
+    const arma = st.armi.find(a => a.parent && a.parent !== st.ossa.leftforearm);
+    if (arma) {                                           // al centro dell'arma
+      arma.add(h); arma.updateWorldMatrix(true, true);
+      const c = new T.Box3().setFromObject(arma.children[0]).getCenter(new T.Vector3());
+      h.position.copy(arma.worldToLocal(c)); s.scale.setScalar(.55);
+    } else if (st.ossa.righthand) { st.ossa.righthand.add(h); s.scale.setScalar(.45); }
+    if (h.parent) scala(h);
+    st.luceH = h; st.luceP = h; st.alone = s;
+    return;
+  }
+  const m = await makeLuceMano(T, k, opt === 's');
+  if (st.luceV !== key || st.morta) return;
+  const h = new T.Group(); h.add(m.grp);
+  const occupata = /(\+scudo|\+una)$|^scudo$/.test(st.arma || '') || st.lato === 'L' || st.due > 0;
+  if (k === 'lanterna' && occupata) {                      // appesa alla cintura, sul fianco sinistro
+    st.holder.add(h); h.position.set(st.h * .11, st.h * .5, st.h * .02);
+  } else {
+    const G = st.pugni.L, osso = st.ossa.lefthand; if (!G || !osso) return;
+    osso.add(h); h.position.fromArray(G.p); st.luceSu = true; st.luceMano = true;
+    // appena avanti rispetto al pugno (h resta girato come la creatura)
+    m.grp.position.set(k === 'torcia' ? -.06 : 0, 0, .03);   // la torcia dentro la mano (verso il pollice)
+  }
+  scala(h);
+  h.traverse(o => { o.userData.tokId = st.tokId; });
+  st.luceH = h; st.luceP = m.p;
+}
+// chi tiene una luce in mano alza il braccio sinistro e la porta avanti, poco sotto la spalla: in piedi, camminando, in
+// guardia e mentre attacca con la destra (sopra l'animazione, come la presa a due mani). Entra ed esce in un attimo
+function braccioLuce(st, dt) {
+  const vuole = st.luceMano && st.cur !== 'Death' ? 1 : 0;
+  st.pl = (st.pl || 0) + (vuole - (st.pl || 0)) * Math.min(1, dt * 6);
+  const T = st.T, O = st.ossa, a = O.leftarm, b = O.leftforearm, c = O.lefthand;
+  if (st.pl < .01 || !a || !b || !c || !st.qH) return;
+  st.holder.updateWorldMatrix(true, true);
+  const ref = new T.Vector3(); st.holder.getWorldScale(ref);
+  const m = ref.x * Math.max(.6, Math.min(1.4, st.h / 1.75));
+  const avanti = new T.Vector3(0, 0, 1).applyQuaternion(st.qH), fuori = new T.Vector3(1, 0, 0).applyQuaternion(st.qH);
+  const dove = a.getWorldPosition(new T.Vector3()).addScaledVector(avanti, .3 * m).addScaledVector(fuori, .09 * m);
+  dove.y -= .16 * m;
+  ik(st, a, b, c, dove, st.pl);
+}
+// la luce in mano resta dritta (e girata come la creatura): ogni fotogramma, dopo l'animazione
+function luceDritta(st, dt) {
+  if (st.alone) { st.ta = (st.ta || 0) + dt; st.alone.material.opacity = .7 + .15 * Math.sin(st.ta * 2.3); }
+  if (!st.luceSu || !st.luceH || !st.luceH.parent || !st.qH) return;
+  const q = qOsso(st, st.luceH.parent, new st.T.Quaternion()).invert();
+  st.luceH.quaternion.copy(q.multiply(st.qH));
+}
 // nel pugno: l'impugnatura lungo l'asse del pugno, la lama dalla parte del pollice
 function attaccaMano(st, h, w, lato, su, verso) {
   const T = st.T, G = st.pugni[lato], osso = st.ossa[lato === 'L' ? 'lefthand' : 'righthand']; if (!G || !osso) return;
@@ -395,7 +462,7 @@ function polso(st, dt) {
 // (Sulla guardia a una mano no: il braccio largo faceva passare il manico dentro il corpo)
 // guardia a due mani (animazioni di Mixamo): da spadone (mani unite davanti) o da asta (lancia, tridente, alabarda)
 const guardiaDi = st => aDueMani(st) ? (st.asta && st.act.GuardiaAsta ? 'GuardiaAsta' : st.act.GuardiaSpadone ? 'GuardiaSpadone' : 'Guardia') : 'Guardia';
-export const aDueMani = st => !!(st && st.due && st.lato === 'R' && st.act.Att2Mani);
+export const aDueMani = st => !!(st && st.due && !st.luceMano && st.lato === 'R' && st.act.Att2Mani);
 function dueManiPeso(st, dt) {
   const vuole = aDueMani(st) && st.pugni && /^(GuardiaSpadone|Att2Mani)/.test(st.cur || '') ? 1 : 0;
   st.p2 = (st.p2 || 0) + (vuole - (st.p2 || 0)) * Math.min(1, dt * 8);
@@ -520,7 +587,7 @@ export function tickCreatura(st, dt, moving, dir, down, faceYaw, guard) {
   st.holder.updateWorldMatrix(true, false); st.holder.getWorldQuaternion(st.qH);
   dueManiPeso(st, Math.min(dt, .1));
   polso(st, Math.min(dt, .1));
-  if (st.pugni) { asta(st, Math.min(dt, .1)); dueMani(st); }
+  if (st.pugni) { asta(st, Math.min(dt, .1)); dueMani(st); braccioLuce(st, Math.min(dt, .1)); luceDritta(st, Math.min(dt, .1)); }
 }
 // chi guarda con gli occhi della creatura gira la visuale: la creatura si gira con lui. fy = direzione della
 // telecamera (v3.yaw, che guarda verso -Z); il modello guarda verso +Z, quindi mezzo giro in più

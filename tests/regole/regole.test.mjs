@@ -553,3 +553,12 @@ test('numeri dei danni delle aree: li scrive solo il Master, li leggono i membri
   await assertFails(setDoc(doc(db('p1'), T + '/esiti/e2'), { ts: 1, tipo: 'Fuoco', righe: [] }));
   await assertFails(setDoc(doc(db('gm'), T + '/esiti/e3'), { ts: 1, tipo: 'Fuoco', righe: [], altro: 1 }));
 });
+
+test('luce della pedina: il giocatore solo quella degli oggetti in mano, il Master qualsiasi', async () => {
+  await assertSucceeds(updateDoc(doc(db('p1'), T + '/tokens/marco'), { luce: { b: 6, d: 6, k: 'torcia' } }));
+  await assertSucceeds(updateDoc(doc(db('p1'), T + '/tokens/marco'), { luce: { b: 0, d: 1.5, k: 'lanterna', sch: true } }));
+  await assertSucceeds(updateDoc(doc(db('p1'), T + '/tokens/marco'), { luce: null }));
+  await assertFails(updateDoc(doc(db('p1'), T + '/tokens/marco'), { luce: { b: 18, d: 18, k: 'giorno' } }));
+  await assertFails(updateDoc(doc(db('p1'), T + '/tokens/marco'), { luce: { b: 60, d: 6, k: 'torcia' } }));
+  await assertSucceeds(updateDoc(doc(db('gm'), T + '/tokens/marco'), { luce: { b: 18, d: 18, k: 'giorno' } }));
+});

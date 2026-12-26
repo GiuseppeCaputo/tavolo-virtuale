@@ -78,7 +78,7 @@ with sync_playwright() as p:
     # il Master dà una torcia a Brakkar: la luce lo segue e l'Orco (a 5 caselle, nella luce fioca) si vede
     A.evaluate("import('/js/gioco/menu.js').then(m=>m.setTool('move'))")
     A.click('[data-pane=pTok]'); A.click('#tokens .token:has-text("Brakkar")'); A.wait_for_timeout(300); A.select_option('#eLight','torcia'); A.wait_for_timeout(1200)
-    t=[t for t in col(A,'tokens') if t.get('owner')][0]; print('torcia su Brakkar:',t.get('luce'),'| intorno',dark(B,6,12),'| pedine visibili',vis('x')); assert t.get('luce')=={'b':6,'d':6} and dark(B,6,12)<15 and vis('x')==2
+    t=[t for t in col(A,'tokens') if t.get('owner')][0]; print('torcia su Brakkar:',t.get('luce'),'| intorno',dark(B,6,12),'| pedine visibili',vis('x')); assert t.get('luce')=={'b':6,'d':6,'k':'torcia'} and dark(B,6,12)<15 and vis('x')==2
     A.select_option('#eLight',''); A.wait_for_timeout(1000)
     # scurovisione 18 m (12 caselle): il buio intorno a Brakkar diventa luce fioca, solo per il suo giocatore
     A.select_option('#eDark','18'); A.wait_for_timeout(1200)

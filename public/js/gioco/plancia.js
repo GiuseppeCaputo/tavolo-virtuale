@@ -23,6 +23,7 @@ import * as K from './condizioni.js';
 import { auto } from './regoleauto.js';
 import { avviaMuovi, fineMuovi, MV } from './movimento.js';
 import { provocherebbe } from './opportunita.js';
+import { LUCI } from './luci.js';
 
 const box = $('plancia');
 const P = { id: null, key: '', ref: null, unsub: null, s: null, pers: false, menu: null, ctx: null, bg: {}, drag: null, adv: 0, tab: 'tutto', eco: { key: '', az: false, bo: false, re: false, mv: 0 } };
@@ -128,7 +129,7 @@ const isRanged = w => /munizioni/i.test(String(w.note || '')) || (w.ab === 'des'
 const isThrown = w => /lancio/i.test(String(w.note || ''));
 // dove può andare un oggetto dello zaino trascinato: le armi (dal catalogo) in Mischia, 2ª mano e/o Distanza,
 // il resto riconosciuto dal nome; un oggetto che non si riconosce può andare in tutte le caselle del corpo
-const SLOT_RX = [['munizioni', /^(aghi|frecc|proiettil|quadrell|dard)|munizion/i], ['mano2', /scudo/i],
+const SLOT_RX = [['munizioni', /^(aghi|frecc|proiettil|quadrell|dard)|munizion/i], ['mano2', /scudo|torc|lantern|candel|lampad/i],
   ['testa', /elmo|cappell|corona|diadem|cerchiet|fascia|occhial|lenti|maschera|cappuccio|copricapo|turbante|tiara/i],
   ['mantello', /mantell|\bcappa\b|\bmanto\b/i], ['guanti', /guant|manopol|bracciali|bracciale|polsier/i], ['stivali', /stival|calzar|scarp|pantofol|sandal/i],
   ['amuleto', /amulet|collan|medaglion|pendent|talisman|scarabeo|periapt|ciondol|spilla/i], ['anello', /anell/i], ['cintura', /cintur|\bcinto\b/i],
@@ -164,8 +165,25 @@ function costoCambio(k, it) {
   usaEco('az'); toast('Hai usato l\'Azione per prendere ' + it.n);
   return true;
 }
+// luce in mano e armi a due mani non vanno insieme: con un'arma che si usa per forza a due mani (in mano adesso) non
+// si mette una luce nella 2ª mano, e con una luce nella 2ª mano non si prende un'arma a due mani. Le versatili sì:
+// con la luce in mano fanno i danni a una mano (R.twoHanded). Il Master può comunque dare luce a chiunque (luci.js)
+const luceNome = n => { const hit = LUCE_OGG.find(([rx]) => rx.test(String(n || ''))); return hit ? hit[1] : ''; };
+function dueManiConLuce(k, it) {
+  const s = P.s, h = hud();
+  if (k === 'mano2' && luceNome(it.n)) {
+    const w = s.atk[manoAttiva(h) === 'rng' ? h.rng : h.mel];
+    if (w && R.dueMani(w)) { toast(w.n + ' si usa a due mani: per tenere ' + it.n + ' prima prendi un\'arma a una mano', true); return true; }
+  }
+  if (WSLOT[k] && luceNome((h.eq || {}).mano2)) {
+    const wp = s.atk.find(x => low(x.n) === low(it.n)) || (weaponOf(it) && fromWeapon(weaponOf(it)));
+    if (wp && R.dueMani(wp)) { toast(it.n + ' si usa a due mani: prima togli ' + h.eq.mano2 + ' dalla 2ª mano', true); return true; }
+  }
+  return false;
+}
 function putIn(k, i) {
   const s = P.s, it = s.inv.items[i], h = hud(); if (!it) return;
+  if (dueManiConLuce(k, it)) return;
   if (!costoCambio(k, it)) return;
   if (WSLOT[k]) {
     const a = WSLOT[k][0]; let j = s.atk.findIndex(x => low(x.n) === low(it.n));
@@ -1052,8 +1070,28 @@ hooks.attaccoChiuso = id => { if (P.prop && P.prop.momento === 'attaccato' && P.
 // 1 naturale con un d20 tirato da me (dadi.js): Fortuna dell'halfling e simili
 hooks.unoMio = r => { if (!P.noUno) proponi('uno', { r }); };
 // 0 PF e inizio del mio turno: si guardano a ogni disegno della barra
+// luce in mano: torcia, lanterna, candela o lampada nella casella «2ª mano» accendono la luce della pedina (e in 3D la
+// creatura la impugna); tolte, la spengono. Solo quando la casella cambia, e senza toccare una luce diversa messa dal
+// Master (un incantesimo, una luce a misura): quella resta sua. La lanterna schermabile ha il pulsante dello schermo
+const LUCE_OGG = [[/lanterna a lente|lanterna cieca/i, 'lente'], [/lantern/i, 'lanterna'], [/torc/i, 'torcia'], [/candel/i, 'candela'], [/lampad/i, 'lampada']];
+const LUCE_MANO = new Set(LUCE_OGG.map(x => x[1]));
+const luceDaEq = s => { const m = String(((s && s.hud) || {}).eq ? s.hud.eq.mano2 || '' : ''), hit = LUCE_OGG.find(([rx]) => rx.test(m)); return hit ? hit[1] : ''; };
+function luceEquip(t) {
+  const k = luceDaEq(P.s), chi = t.id + '|' + k;
+  if (P.luceEq === undefined || P.luceEq.split('|')[0] !== t.id) { P.luceEq = chi; return; }   // appena aperta: com'è
+  if (P.luceEq === chi) return;
+  P.luceEq = chi;
+  const cur = t.luce;
+  if (cur && !(cur.k && LUCE_MANO.has(cur.k))) return;
+  if (hooks.changeTok) hooks.changeTok(t.id, { luce: k ? { b: LUCI[k][1], d: LUCI[k][2], k } : null });
+}
+function schermo() {
+  const t = tok(), l = t && t.luce; if (!l || l.k !== 'lanterna' || !hooks.changeTok) return;
+  hooks.changeTok(t.id, { luce: l.sch ? { b: LUCI.lanterna[1], d: LUCI.lanterna[2], k: 'lanterna' } : { b: 0, d: 1.5, k: 'lanterna', sch: true } });
+}
 function momentiPedina() {
   const t = tok(); if (!t || !P.s) return;
+  if (t.owner === S.user.uid) luceEquip(t);
   // resistenze e stati sulla pedina: se un'altra scrittura li ha riportati indietro, si rimettono (solo se diversi)
   if (t.owner === S.user.uid && !P.sincT) { P.sincT = setTimeout(() => { P.sincT = 0; if (P.s) sincPedina(P.s); }, 1500); }
   const hp = num(t.hp);
@@ -1379,6 +1417,8 @@ function drawBar() {
   const risorse = cb ? '<div class="hbRes">' + pip('az', 'az', 'Azione' + (R.numAttacchi(s) > 1 && e.att && !e.az ? ' ' + e.att + '/' + R.numAttacchi(s) : '')) + pip('bo', 'bo', 'Bonus') + pip('re', 're', 'Reazione') +
     '<span class="hbMv" title="Movimento rimasto in questo turno">' + svg('passi', 15) + '<u><b style="width:' + (vel ? Math.min(100, resta / vel * 100) : 0) + '%"></b></u>' + resta.toLocaleString('it-IT') + ' m</span></div>' : '';
   const opp = [];     // l'attacco di opportunità sta nella zona del combattimento (drawZona)
+  const lt = tok() && tok().luce;
+  if (lt && lt.k === 'lanterna' && luceDaEq(s) === 'lanterna') opp.push({ ic: 'luce', col: lt.sch ? '#8a7a5a' : '#ffcf5a', n: lt.sch ? 'Alza lo schermo' : 'Abbassa lo schermo', act: 'schermo', q: '', tip: [['Lanterna schermabile', lt.sch ? 'schermata: 1,5 m di luce fioca' : '9 m di luce intensa e 9 di fioca']] });
   let lista = opp.concat(P.concTS && s.conc ? [{ ic: 'concentrazione', col: '#ffcf5a', rc: ' concTs', n: 'TS concentrazione', act: 'concts', q: 'CD ' + P.concTS.cd, tip: [['Concentrazione', s.conc], ['Tiro', 'Costituzione, CD ' + P.concTS.cd + (s.concAdv ? ', con vantaggio' : '')]], g: 'Hai subito danni: clic per tirare. Se fallisci la concentrazione finisce da sola' }] : []).concat(grigie(s, P.tab === 'tutto' ? personalizza(s, t, icone(s, t, 'tutto')) : icone(s, t, P.tab), cb, mio, e)).filter(o => !P.edit || (o.act !== 'opp' && o.act !== 'concts')), n = Math.max(24, Math.ceil(lista.length / 12) * 12);
   const ed = P.edit && P.tab === 'tutto';
   const badge = o => !ed ? '' : '<span class="hbEd' + (o.hid ? ' vedi' : '') + '" data-ed="' + (o.pin ? 'stacca' : 'nascondi') + '" data-k="' + esc(chiave(o)) + '" title="' + (o.pin ? 'Togli da Tutto' : o.hid ? 'Mostra di nuovo' : 'Nascondi (in modifica lo ritrovi grigio, 👁 lo riporta)') + '">' + (o.pin ? '📌' : o.hid ? '👁' : '⊘') + '</span>';
@@ -1466,6 +1506,7 @@ function onAct(e) {
     if (k === 'roll') { const key = b.dataset.act.slice(5); if (P.menu && P.menu.kind !== 'dmg') P.menu = null; draw(); return rollKey(key); }
     if (k === 'stato') return statoAttiva(a);
     if (k === 'concts') return tiraConc();
+    if (k === 'schermo') return schermo();
     if (k === 'priv') return usaPriv(Number(a));
     if (k === 'res') { const st = R.statiDisponibili(s).find(x => x.res && x.res.test(String((s.res[a] || {}).n || ''))); if (root === bar && !st) usaEco('bo'); return useRes(Number(a)); }
     if (k === 'use') {

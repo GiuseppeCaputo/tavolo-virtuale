@@ -111,6 +111,22 @@ with sync_playwright() as p:
     assert sheet()['hud']['eq']['mano2']=='Tridente'
     drag('#plancia [data-act="slot:mano2"]', '#plancia .plInv')
     assert sheet()['hud']['eq']['mano2']=='', sheet()['hud']['eq']
+    # luce in mano: la torcia va nella 2ª mano; con la torcia in mano niente arma a due mani, e viceversa
+    sid=B.evaluate("Object.keys(JSON.parse(localStorage.fakeDb)).find(k=>/\\/sheets\\//.test(k))")
+    B.evaluate("k=>import('/js/firebase.js').then(f=>{const s=JSON.parse(localStorage.fakeDb)[k]; s.inv.items.push({n:'Torcia',q:3},{n:'Ascia bipenne',q:1}); return f.updateDoc(f.doc(f.db,...k.split('/')),{inv:s.inv})})",sid); B.wait_for_timeout(1500)
+    names=[x['n'] for x in sheet()['inv']['items']]; to=names.index('Torcia'); ab=names.index('Ascia bipenne')
+    def lit_tor(): assert B.locator('#plancia .plSlot.dropOk[data-act="slot:mano2"]').count()==1, 'la torcia va nella 2ª mano'
+    drag('#plancia [data-act="item:%d"]'%to, '#plancia [data-act="slot:mano2"]', lit_tor)
+    print('2ª mano:',sheet()['hud']['eq']['mano2']); assert sheet()['hud']['eq']['mano2']=='Torcia'
+    mel=sheet()['hud'].get('mel')
+    drag('#plancia [data-act="item:%d"]'%ab, '#plancia [data-act="slot:mischia"]')
+    print('ascia bipenne con la torcia in mano:',sheet()['hud'].get('mel'),'(prima',mel,')'); assert sheet()['hud'].get('mel')==mel
+    drag('#plancia [data-act="slot:mano2"]', '#plancia .plInv'); assert sheet()['hud']['eq']['mano2']==''
+    drag('#plancia [data-act="item:%d"]'%ab, '#plancia [data-act="slot:mischia"]')
+    w=sheet()['atk'][sheet()['hud']['mel']]['n']; print('in mischia:',w); assert w=='Ascia bipenne'
+    drag('#plancia [data-act="item:%d"]'%to, '#plancia [data-act="slot:mano2"]')
+    print('torcia con l\'ascia bipenne:',repr(sheet()['hud']['eq']['mano2'])); assert sheet()['hud']['eq']['mano2']==''
+    drag('#plancia [data-act="item:%d"]'%tri, '#plancia [data-act="slot:mischia"]')
     # menu ridotto: niente immagine né «metti in una casella»; «Togli dalla casella» se è equipaggiato
     B.click('#plancia [data-act="item:%d"]'%k, button='right'); B.wait_for_timeout(300)
     acts=B.evaluate("[...document.querySelectorAll('#plancia .plCtx [data-act]')].map(b=>b.dataset.act)"); print('menu:',acts)

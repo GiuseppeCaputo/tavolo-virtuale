@@ -104,7 +104,9 @@ export function applyLights3D(force) {
     if (!s) { p.intensity = p.userData.I = 0; if (fl) fl.intensity = fl.userData.I = 0; return; }
     const I = 2.2 + s.b * 0.8 + (s.R - s.b) * 0.25;
     p.position.set(s.x, s.y, s.z); p.distance = s.R * 1.05; p.intensity = p.userData.I = fl ? I * .8 : I;
-    p.userData.fire = s.id[0] === 'p' || s.id[0] === 't';             // fiamme (oggetti, torce delle pedine): tremolano
+    // fiamme (oggetti, torce e candele delle pedine): tremolano; lanterna e incantesimi no
+    const lk = s.id[0] === 't' ? ((S.tokens.find(x => 't' + x.id === s.id) || {}).luce || {}).k : '';
+    p.userData.fire = s.id[0] === 'p' || (s.id[0] === 't' && (!lk || lk === 'torcia' || lk === 'candela'));
     if (p.castShadow) p.shadow.camera.far = s.R * 1.1;
     if (fl) { fl.position.set(s.x, s.y, s.z); fl.distance = s.R * .75; fl.intensity = fl.userData.I = I * .3; fl.userData.fire = p.userData.fire; fl.userData.t0 = p.userData.t0; }
   });
@@ -119,6 +121,14 @@ export function applyLights3D(force) {
 export function flickerLights3D(t) {
   if (!v3.pts) return;
   const now = performance.now();
+  // la luce di chi la tiene in mano (torcia, lanterna, candela) o sull'arma segue la fiamma, non il centro della pedina
+  v3.pts.forEach((p, i) => {
+    const id = (v3.slots || [])[i]; if (!id || id[0] !== 't') return;
+    const s = v3.standees && v3.standees[id.slice(1)], c = s && s.cr;
+    if (!c || !c.luceP || !c.luceP.parent) return;
+    c.luceP.getWorldPosition(p.position);
+    const fl = v3.fills && v3.fills[i]; if (fl) fl.position.copy(p.position);
+  });
   v3.pts.concat(v3.fills || []).forEach((p, i) => {
     if (p.userData.I === undefined) return;
     const f = p.userData.t0 ? Math.min(1, (now - p.userData.t0) / 500) : 1, e = f * f * (3 - 2 * f);

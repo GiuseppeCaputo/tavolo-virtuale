@@ -20,7 +20,12 @@ import { MV, passaSopra, scegli, puntiPercorso, tracciato, caselleRaggiunte } fr
 import { initLights3D, applyLights3D, flickerLights3D } from './luci3d.js';
 import { tickFlames } from './fiamme3d.js';
 import { tickVivi } from './vivi3d.js';
-import { modelloDi, creaCreatura, tickCreatura, colpita, liberaCreatura, giraVerso, armaCreatura, armaDi } from './creature3d.js';
+import { modelloDi, creaCreatura, tickCreatura, colpita, liberaCreatura, giraVerso, armaCreatura, armaDi, luceCreatura } from './creature3d.js';
+// luce della pedina in 3D (luci.js, campo luce.k): in mano (torcia, candela, lanterna) o alone sull'arma (incantesimi)
+const luceDi = t => { const l = t && t.luce, k = l && l.k; return !k ? '' : /^(torcia|candela|lente|lampada)$/.test(k) ? k : k === 'lanterna' ? 'lanterna' + (l.sch ? ':s' : '') : /^(luce|fiamma|giorno)$/.test(k) ? 'alone:' + k : ''; };
+// torcia e candela occupano la mano sinistra: niente scudo né seconda arma in mano (lo scudo non conta, attacchi.js)
+const armaCon = t => { const a = armaDi(t); return /^(torcia|candela)$/.test(luceDi(t)) ? (a === 'scudo' ? '' : a.replace(/\+(scudo|una)$/, '')) : a; };
+const armaELuce = (cr, t) => armaCreatura(cr, armaCon(t)).then(() => luceCreatura(cr, luceDi(t)));
 import { tieni, reaz, SPADA_CUR } from './colpi3d.js';
 import { canMove, moveTo, isDown, tokColor, setFacing, viaDi, soloConMuovi, AVVISO_MUOVI } from './pedine.js';
 import { view, barRows } from './barre.js';
@@ -449,7 +454,7 @@ function syncTokens() {
           base.visible = false;                    // la base colorata resta solo per la sagoma
           const now = S.tokens.find(x => x.id === t.id);
           if (now && typeof now.fy === 'number') giraVerso(cr, now.fy);
-          cr.tokId = t.id; armaCreatura(cr, armaDi(now || t)).catch(e => console.warn('arma 3D', e));   // l'arma in mano
+          cr.tokId = t.id; armaELuce(cr, now || t).catch(e => console.warn('arma 3D', e));   // l'arma (e la luce) in mano
           if (now) standeeBars(me, now);           // il nome sopra la testa, ora che c'è il modello
         }).catch(e => console.warn('creatura 3D', mod.slice(0, 80), e));
       }
@@ -465,7 +470,7 @@ function syncTokens() {
     s.lastHp = t.hp;
     if (s.cr && typeof t.fy === 'number' && t.fy !== s.lastFy) giraVerso(s.cr, t.fy);   // chi la impersona ha girato la visuale
     s.lastFy = t.fy;
-    if (s.cr) armaCreatura(s.cr, armaDi(t)).catch(() => {});   // arma cambiata (finestra della pedina o plancia)
+    if (s.cr) armaELuce(s.cr, t).catch(() => {});   // arma o luce cambiata (finestra della pedina o plancia)
     standeeBars(s, t);
     standeeConds(s, t);
     standeeDs(s, t);

@@ -20,6 +20,7 @@ import { exploring, fogMode, isRevealed, addSeen } from './nebbia.js';
 // sorgenti già pronte (metri di luce intensa e di luce fioca in più), dal Manuale del giocatore 2024
 export const LUCI = {
   candela: ['Candela', 1.5, 1.5], torcia: ['Torcia', 6, 6], lanterna: ['Lanterna schermabile', 9, 9],
+  lente: ['Lanterna a lente', 18, 18], lampada: ['Lampada', 4.5, 9],
   luce: ['Incantesimo Luce', 6, 6], fiamma: ['Fiamma perenne', 6, 6], danzanti: ['Luci danzanti (una)', 0, 3],
   giorno: ['Luce diurna', 18, 18], fioca: ['Solo luce fioca', 0, 6],
 };
@@ -393,19 +394,27 @@ export function lightRowHTML() {
   return '<div class="row lrow"><label>Luce</label><div class="lcol">' +
     '<select id="eLight" title="Luce che la pedina porta con sé"><option value="">Nessuna luce</option>' + opts + '<option value="custom">Personalizzata…</option></select>' +
     '<div class="lsub" id="eLightC" hidden><span>Intensa</span><input type="number" id="eLB" min="0" max="36" step="1.5"> m<span>Fioca</span><input type="number" id="eLD" min="0" max="36" step="1.5"> m</div>' +
+    '<label class="lsub" id="eLSchR" hidden><input type="checkbox" id="eLSch"> Schermata (solo 1,5 m di luce fioca)</label>' +
     '<select id="eDark" title="Scurovisione: il buio è luce fioca, la luce fioca è intensa"><option value="0">Nessuna scurovisione</option><option value="18">Scurovisione 18 m</option><option value="36">Scurovisione 36 m</option><option value="custom">Scurovisione personalizzata…</option></select>' +
     '<div class="lsub" id="eDarkC" hidden><span>Scurovisione</span><input type="number" id="eDarkM" min="0" max="72" step="1.5"> m</div></div></div>';
 }
 export function bindLightRow(ed, t, set) {
   const q = s => ed.querySelector(s), l = t.luce, cl = (v, mx) => Math.max(0, Math.min(mx, Number(v) || 0));
-  const pre = l ? Object.keys(LUCI).find(k => LUCI[k][1] === l.b && LUCI[k][2] === l.d) : '';
+  const pre = l ? (l.k && LUCI[l.k] ? l.k : Object.keys(LUCI).find(k => LUCI[k][1] === l.b && LUCI[k][2] === l.d)) : '';
   q('#eLight').value = !l ? '' : (pre || 'custom');
   q('#eLightC').hidden = !(l && !pre);
   q('#eLB').value = l ? l.b : 6; q('#eLD').value = l ? l.d : 6;
   const custom = () => set({ luce: { b: cl(q('#eLB').value, 36), d: cl(q('#eLD').value, 36) } });
+  // lanterna schermabile: con lo schermo abbassato solo 1,5 m di luce fioca
+  const sch = q('#eLSch'), schRow = q('#eLSchR');
+  const lanterna = on_ => set({ luce: on_ ? { b: 0, d: 1.5, k: 'lanterna', sch: true } : { b: LUCI.lanterna[1], d: LUCI.lanterna[2], k: 'lanterna' } });
+  schRow.hidden = pre !== 'lanterna'; sch.checked = !!(l && l.sch);
+  sch.onchange = () => lanterna(sch.checked);
   q('#eLight').onchange = e => {
-    const v = e.target.value; q('#eLightC').hidden = v !== 'custom';
-    if (!v) set({ luce: null }); else if (v === 'custom') custom(); else set({ luce: { b: LUCI[v][1], d: LUCI[v][2] } });
+    const v = e.target.value; q('#eLightC').hidden = v !== 'custom'; schRow.hidden = v !== 'lanterna'; sch.checked = false;
+    if (!v) set({ luce: null }); else if (v === 'custom') custom(); else set({ luce: { b: LUCI[v][1], d: LUCI[v][2], k: v } });
+    // torcia e candela occupano una mano: se aveva lo scudo, finché la tiene lo scudo non conta (attacchi.js) e in 3D non si vede
+    if ((v === 'torcia' || v === 'candela') && (t.owner || /scudo/.test(String(t.ar || t.ara || '')))) toast((t.name || 'La pedina') + ' tiene ' + (v === 'torcia' ? 'la torcia' : 'la candela') + ' nella mano sinistra: se ha uno scudo, finché la tiene non conta per la CA');
   };
   q('#eLB').onchange = custom; q('#eLD').onchange = custom;
   const dv = Number(t.scuro) || 0, dpre = [0, 18, 36].includes(dv);

@@ -126,6 +126,10 @@ service cloud.firestore {
       // Pedine: le crea e le elimina il Master; il giocatore muove le sue e ne cambia i PF.
       // Pedine. tokens = ciò che vedono tutti; tokenPriv = dati completi (PF, barre 🙈, CA) per Master e proprietario;
       // gmTokens = pedine nascoste ai giocatori, solo per il Master.
+      function okLuceMano(l) {
+        return l == null || (l is map && l.keys().hasOnly(['b', 'd', 'k', 'sch']) && l.k in ['torcia', 'lanterna', 'lente', 'candela', 'lampada']
+          && l.b is number && l.b >= 0 && l.b <= 18 && l.d is number && l.d >= 0 && l.d <= 18);
+      }
       match /tokens/{k} {
         allow read: if signedIn() && (isGm(tid) || (isMember(tid)
           && (resource.data.scene == '*' || resource.data.scene == activeScene(tid))));
@@ -134,19 +138,22 @@ service cloud.firestore {
           && (isGm(tid) || myNewTok(tid, request.resource.data));
         allow delete: if signedIn() && (isGm(tid) || resource.data.owner == me());
         // il proprietario aggiorna ciò che gli altri vedono dei suoi PF, delle sue barre e delle sue condizioni,
-        // e l'aspetto della sua pedina (nome, colore, immagine, taglia, creatura 3D); luce e scurovisione le sceglie il Master;
+        // e l'aspetto della sua pedina (nome, colore, immagine, taglia, creatura 3D); la luce solo degli oggetti in mano (okLuceMano), la scurovisione la sceglie il Master;
         // la posizione invece la cambia solo il server (funzione «muovi»), che controlla gli ostacoli
         allow update: if signedIn() && (
           (isGm(tid) && okTokName(request.resource.data.name)) ||
           (resource.data.owner == me()
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hp', 'maxHp', 'hpHide', 'bars', 'conds', 'down', 'ds', 'name', 'color', 'img', 'imgPath', 'size', 'm3', 'fy', 'ar', 'ara', 'm3u', 'm3h', 'rx', 'st', 'af', 'ef'])
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hp', 'maxHp', 'hpHide', 'bars', 'conds', 'down', 'ds', 'name', 'color', 'img', 'imgPath', 'size', 'm3', 'fy', 'ar', 'ara', 'm3u', 'm3h', 'rx', 'st', 'af', 'ef', 'luce'])
             && okLook(request.resource.data)
             && (!('ds' in request.resource.data) || (request.resource.data.ds is map && request.resource.data.ds.keys().hasOnly(['s', 'f'])))
             && (!('bars' in request.resource.data) || (request.resource.data.bars is list && request.resource.data.bars.size() <= 6))
             && (!('conds' in request.resource.data) || (request.resource.data.conds is map && request.resource.data.conds.size() <= 15))
             // resistenze ai danni (rx) e stati attivi (st: ira, irruento…) dalla scheda, per il Master che applica i danni
             && (!('rx' in request.resource.data) || (request.resource.data.rx is list && request.resource.data.rx.size() <= 14))
-            && (!('st' in request.resource.data) || (request.resource.data.st is map && request.resource.data.st.size() <= 12))));
+            && (!('st' in request.resource.data) || (request.resource.data.st is map && request.resource.data.st.size() <= 12))
+            // luce: solo quella degli oggetti che tiene in mano (torcia, lanterna, candela, lampada, dalla 2ª mano della plancia);
+            // le altre (incantesimi, luci a misura, scurovisione) le sceglie il Master
+            && (!('luce' in request.resource.data.diff(resource.data).affectedKeys()) || okLuceMano(request.resource.data.get('luce', null)))));
       }
       match /tokenPriv/{k} {
         allow read: if signedIn() && (isGm(tid) || resource.data.owner == me());

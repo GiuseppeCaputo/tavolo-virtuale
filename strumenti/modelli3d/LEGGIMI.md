@@ -50,6 +50,11 @@ node meshy.mjs ../../public/modelli/creature/<nome>.glb <file_animate.glb> \
 - `--pugni` chiude le mani (Meshy non ha le ossa delle dita) e salva dove impugnano le armi
 
 Armi: `node armi.mjs /cartella/con/i/glb/di/Meshy` → `public/modelli/armi/` (misura reale, origine nel punto di presa).
+
+Luci da tenere in mano (torcia, lanterna schermabile, lanterna a lente, lampada, candeliere da mano):
+`node luci.mjs /cartella/con/i/glb/di/Meshy` → `public/modelli/luci/<id>.glb` e `luci.json` (dove sta la fiamma).
+I file si chiamano come li scarica Meshy senza «Meshy_AI_» e la data (Burnt_Torch.glb, …); l'elenco è in cima a
+`luci.mjs` (file, misura, rotazione, presa, fiamma). Generati spenti: la fiamma animata la aggiunge il gioco.
 Per un'arma nuova: una riga in `armi.mjs` (file, lunghezza, presa) e una in `ARMI`/`SCELTE_ARMA` di `public/js/gioco/creature3d.js`
 (più la parola da riconoscere in `RX_ARMI`).
 
