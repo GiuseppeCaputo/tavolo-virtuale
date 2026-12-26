@@ -1625,7 +1625,7 @@ body.miraArea #viewport,body.miraArea #c3d{cursor:crosshair}
 .plIncB .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .plIncB .lv{font-size:11px;color:#9fc6ff;white-space:nowrap}
 .plIncB .lv.u{color:#a8987e;text-decoration:line-through}
-.plMv{display:flex;align-items:center;gap:10px;margin:2px 0 8px}
-.plMv .btn{display:inline-flex;align-items:center;gap:5px}
-.plMv .btn.pri{color:#1c1408;font-weight:600}
-.plMv .small{color:#c9bca6}
+
+.plMuovi{margin-left:auto;display:inline-flex;align-items:center;gap:4px;background:var(--gold);border-color:var(--gold);color:#1c1408;font-weight:600}
+.plMuovi.on{background:rgba(201,162,74,.15);color:var(--gold)}
+.plMuovi:disabled{opacity:.45}

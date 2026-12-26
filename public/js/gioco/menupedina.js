@@ -30,6 +30,7 @@ async function deathRoll(t) {
   hooks.changeTok(t.id, f);
   toast('💀 ' + t.name + ' · ' + msg);
 }
+hooks.tiroMorte = deathRoll;   // la carta «Tira» a 0 PF nel proprio turno (plancia.js, zona «Da decidere»)
 const CATS = [
   { id: 'sheet', label: ic('scheda') + ' Scheda del personaggio', show: t => !t.mon, act: t => hooks.openCharSheet && hooks.openCharSheet(t.id) },
   { id: 'conds', label: ic('benda') + ' Condizioni', count: t => condList(t).length, fill: (box, t) => renderCondEd(box, t, f => hooks.changeTok(t.id, f)) },

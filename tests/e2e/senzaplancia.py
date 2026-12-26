@@ -21,7 +21,7 @@ def avvia(p, barra=False, w=1300, h=800):
     url=A.inner_text('#invUrl')
     B=ctx.new_page(); B.on('pageerror',lambda e:errs.append('B '+str(e))); routes(B); B.goto(url)
     if not barra: B.evaluate("localStorage.setItem('tv_barra','0')")
-    B.wait_for_timeout(500); reg(B,'Marco','m@t.it'); B.click('#joinBtn'); B.wait_for_timeout(700)
+    B.wait_for_timeout(500); reg(B,'Zelda','m@t.it'); B.click('#joinBtn'); B.wait_for_timeout(700)
     A.click('#playLink'); A.wait_for_timeout(1200); B.click('#playLink'); B.wait_for_timeout(1500)
     return b,A,B,errs
 def pg_guerriero(B):
@@ -70,26 +70,26 @@ def pg_mago(B, spells=('Palla di fuoco','Blocca persone','Dardo di fuoco')):
         B.click('#shWin [data-catadd="%s"]'%sp); B.wait_for_timeout(300)
     B.wait_for_timeout(1200); B.click('#shWin #shX'); B.wait_for_timeout(600)
 
-# Senza la plancia in basso (pannello di destra, come sul telefono): «Muovi» con le caselle, incantesimi pronti nel
+# Senza la plancia in basso (pannello di destra, come sul telefono): «Muovi» nella riga dei PF con le caselle, incantesimi pronti nel
 # pannello, «Lancia» della scheda con mira e carta del Master, zona «Da decidere» (attacco di opportunità, TS di
 # concentrazione) in cima al pannello.
 with sync_playwright() as p:
     b,A,B,errs=avvia(p)
     pg_mago(B); goblin(A,3); regole(A,True)
-    sposta(A,'Marco',3,4)
+    sposta(A,'Zelda',3,4)
     for i,(x,y) in enumerate([(8,4),(9,4),(4,9)]): sposta(A,'Goblin Tirapiedi %d'%(i+1),x,y)
     A.click('#cbBtn'); A.wait_for_timeout(500); A.click('#cbGo'); A.wait_for_timeout(1500)
-    for n_,v in [('Goblin Tirapiedi %d'%i,str(10-i)) for i in range(1,4)]+[('Marco','20')]:
+    for n_,v in [('Goblin Tirapiedi %d'%i,str(10-i)) for i in range(1,4)]+[('Zelda','20')]:
         A.fill('#cbWin .cbRow:has-text("%s") .cbIni'%n_,v); A.press('#cbWin .cbRow:has-text("%s") .cbIni'%n_,'Enter'); A.wait_for_timeout(400)
     A.click('#cbNext'); A.wait_for_timeout(1500)
     if not B.locator('#plancia.open').count(): B.click('#plancia [data-act=toggle]'); B.wait_for_timeout(600)
     # Muovi: caselle e percorso, poi resta il movimento che avanza
     assert B.locator('#plancia [data-act=muovi]').count()==1, 'manca Muovi nel pannello'
     B.click('#plancia [data-act=muovi]'); B.wait_for_timeout(800)
-    clic_cella(B,A,'Marco',0,-1)
-    assert pos(A,'Marco')==[3,3], pos(A,'Marco')
-    assert '7,5 m' in B.inner_text('#plancia .plMv'), B.inner_text('#plancia .plMv')
+    clic_cella(B,A,'Zelda',0,-1)
+    assert pos(A,'Zelda')==[3,3], pos(A,'Zelda')
     if 'Fine' in B.inner_text('#plancia [data-act=muovi]'): B.click('#plancia [data-act=muovi]'); B.wait_for_timeout(400)
+    assert '7,5 m' in (B.get_attribute('#plancia .plHpRow .plMuovi','title') or ''), B.get_attribute('#plancia .plHpRow .plMuovi','title')
     # incantesimi pronti nel pannello, senza Personalizza
     nomi=B.evaluate("[...document.querySelectorAll('#plancia .plIncB .n')].map(e=>e.textContent)")
     assert set(nomi)>={'Palla di fuoco','Blocca persone','Dardo di fuoco'}, nomi
@@ -112,7 +112,7 @@ with sync_playwright() as p:
     assert 'Blocca persone' in A.inner_text('#tsCarta'), A.inner_text('#tsCarta')
     A.click('#tsCarta [data-c=tira]'); A.wait_for_timeout(2500); A.click('#tsCarta [data-c=applica]'); A.wait_for_timeout(1500)
     # danni al mago concentrato: la carta del TS sta in cima al pannello
-    A.evaluate("n=>import('/js/gioco/stato.js').then(s=>{const t=s.S.tokens.find(t=>t.name===n); return s.hooks.changeTok(t.id,{hp:t.hp-6})})",'Marco'); A.wait_for_timeout(2500)
+    A.evaluate("n=>import('/js/gioco/stato.js').then(s=>{const t=s.S.tokens.find(t=>t.name===n); return s.hooks.changeTok(t.id,{hp:t.hp-6})})",'Zelda'); A.wait_for_timeout(2500)
     z=B.locator('#combZona.pan [data-z=concts]')
     assert z.count()==1 and z.is_visible(), 'manca il TS di concentrazione nel pannello'
     assert B.evaluate("document.getElementById('combZona').nextElementSibling===document.getElementById('plancia')"), 'la zona non è in cima al pannello'

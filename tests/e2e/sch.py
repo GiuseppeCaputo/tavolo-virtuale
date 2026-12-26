@@ -47,7 +47,7 @@ with sync_playwright() as p:
     print('modo:',B.inner_text('#shWin .shMode button.on'))
     def fillk(pg,k,v):
         el=pg.locator('#shWin [data-k="%s"]'%k); el.fill(str(v)); el.dispatch_event('change'); pg.wait_for_timeout(150)
-    fillk(B,'nome','Brakkar'); fillk(B,'specie','Nano'); fillk(B,'bg','Contadino')
+    fillk(B,'nome','Brakkar'); fillk(B,'specie','Nano'); fillk(B,'bg','Contadino')   # la pedina prende il nome della scheda
     fillk(B,'classes.0.n','Barbaro'); fillk(B,'classes.0.lv','7')
     for k,v in [('for',18),('des',14),('cos',16),('int',8),('sag',12),('car',10)]: fillk(B,'ab.'+k,v)
     for k,n in [('atletica',1),('percezione',1),('sopravvivenza',2)]:
@@ -58,7 +58,7 @@ with sync_playwright() as p:
     print('calcolati:',{k:comp.get(k) for k in ['pb','lvl','sv:for','sv:cos','sk:atletica','sk:sopravvivenza','pp','ini','ac','hpmax','hd:0','mod:for']})
     B.evaluate("document.querySelector('#shWin .shBody').scrollTop=0"); B.wait_for_timeout(200); B.screenshot(path=OUT+'sh_edit.png'); B.evaluate("document.querySelector('#shWin .shBody').scrollTop=500"); B.wait_for_timeout(200); B.screenshot(path=OUT+'sh_edit2.png')
     sh=col(A,'sheets'); print('db sheets:',len(sh), sh and (sh[0]['nome'],sh[0]['owner'][:4],sh[0]['classes']))
-    print('pedina maxHp:',[(t.get('maxHp'),t.get('hp')) for t in col(A,'tokens') if t.get('name')=='Marco il Nano'])
+    print('pedina maxHp:',[(t.get('maxHp'),t.get('hp')) for t in col(A,'tokens') if t.get('name')=='Brakkar'])
     print('cariche (modifica):',B.inner_text('#shWin .shBand').replace('\n',' | ')[:300])
     B.click('#shWin [data-mode=play]'); B.wait_for_timeout(400); B.evaluate("document.querySelector('#shWin .shBody').scrollTop=0"); B.wait_for_timeout(200); B.screenshot(path=OUT+'sh_play.png')
     print('banda:',B.inner_text('#shWin .shBand').replace('\n',' | '))
@@ -79,14 +79,14 @@ with sync_playwright() as p:
     B.locator('#shWin [data-hp="-1"]').dispatch_event('click'); B.wait_for_timeout(500)
     B.locator('#shWin .shHpIn').fill('40'); B.locator('#shWin .shHpIn').dispatch_event('change'); B.wait_for_timeout(800)
     B.locator('#shWin [data-roll="hd:0"]').dispatch_event('click'); B.wait_for_timeout(1800)
-    print('dopo dado vita: pf',[t.get('hp') for t in col(A,'tokens') if t.get('name')=='Marco il Nano'],'hd',B.inner_text('#shWin [data-c="hd:0"]'))
+    print('dopo dado vita: pf',[t.get('hp') for t in col(A,'tokens') if t.get('name')=='Brakkar'],'hd',B.inner_text('#shWin [data-c="hd:0"]'))
     B.locator('#shLong').dispatch_event('click'); B.locator('#shLong').dispatch_event('click'); B.wait_for_timeout(1200)
-    print('dopo riposo lungo: pf',[(t.get('hp'),t.get('maxHp')) for t in col(A,'tokens') if t.get('name')=='Marco il Nano'],'banda',B.inner_text('#shWin .shBand').replace('\n',' | '))
+    print('dopo riposo lungo: pf',[(t.get('hp'),t.get('maxHp')) for t in col(A,'tokens') if t.get('name')=='Brakkar'],'banda',B.inner_text('#shWin .shBand').replace('\n',' | '))
     # 3D: il pulsante resta
     B.click('#shWin #shX'); B.click('#view3dBtn'); B.wait_for_timeout(3000); print('3D: pulsante scheda visibile',B.is_visible('#shBtn'))
     B.click('#shBtn'); B.wait_for_timeout(800); print('3D: scheda aperta',B.is_visible('#shWin')); B.screenshot(path=OUT+'sh_3d.png'); B.click('#shWin #shX'); B.click('#view3dBtn'); B.wait_for_timeout(800); B.click('#shBtn'); B.wait_for_timeout(800)
     # il Master apre la scheda
-    A.click('#tokens .token:has-text("Marco il Nano")', button='right'); A.wait_for_timeout(300); print('menu A:',A.inner_text('#tokMenu').replace('\n',' | '))
+    A.click('#tokens .token:has-text("Brakkar")', button='right'); A.wait_for_timeout(300); print('menu A:',A.inner_text('#tokMenu').replace('\n',' | '))
     A.click('#tokMenu .tmItem[data-cat=sheet]'); A.wait_for_timeout(1200)
     print('A scheda:',A.inner_text('#shWin .shName'), A.inner_text('#shWin .shHead').replace('\n',' '))
     A.click('#shWin [data-roll="sv:for"]'); A.wait_for_timeout(1500); print('ultimo tiro A:',[(r.get('label'),r.get('formula')) for r in col(A,'rolls')][-1:])

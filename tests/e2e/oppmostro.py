@@ -23,7 +23,7 @@ def avvia(p, barra=False, w=1300, h=800):
     url=A.inner_text('#invUrl')
     B=ctx.new_page(); B.on('pageerror',lambda e:errs.append('B '+str(e))); routes(B); B.goto(url)
     if not barra: B.evaluate("localStorage.setItem('tv_barra','0')")
-    B.wait_for_timeout(500); reg(B,'Marco','m@t.it'); B.click('#joinBtn'); B.wait_for_timeout(700)
+    B.wait_for_timeout(500); reg(B,'Aldo','m@t.it'); B.click('#joinBtn'); B.wait_for_timeout(700)
     A.click('#playLink'); A.wait_for_timeout(1200); B.click('#playLink'); B.wait_for_timeout(1500)
     return b,A,B,errs
 def pg_guerriero(B):
@@ -75,19 +75,19 @@ BAR=True
 with sync_playwright() as p:
     b,A,B,errs=avvia(p,barra=BAR)
     pg_guerriero(B); goblin(A,1); regole(A,True)
-    sposta(A,'Marco',4,4); sposta(A,'Goblin Tirapiedi',5,4)
+    sposta(A,'Aldo',4,4); sposta(A,'Goblin Tirapiedi',5,4)
     A.click('#cbBtn'); A.wait_for_timeout(500); A.click('#cbGo'); A.wait_for_timeout(1500)
-    for n_,v in (('Goblin Tirapiedi','5'),('Marco','20')):
+    for n_,v in (('Goblin Tirapiedi','5'),('Aldo','20')):
         A.fill('#cbWin .cbRow:has-text("%s") .cbIni'%n_,v); A.press('#cbWin .cbRow:has-text("%s") .cbIni'%n_,'Enter'); A.wait_for_timeout(400)
     A.click('#cbNext'); A.wait_for_timeout(1500)
     # il giocatore si allontana
-    if BAR: B.click('#hudBar [data-act=muovi]'); B.wait_for_timeout(500); clic_cella(B,A,'Marco',-2,0)
-    else: trascina(B,'Marco',-2,0)
+    if BAR: B.click('#hudBar [data-act=muovi]'); B.wait_for_timeout(500); clic_cella(B,A,'Aldo',-2,0)
+    else: trascina(B,'Aldo',-2,0)
     av=B.locator('#movAvviso').count() and B.is_visible('#movAvviso')
     assert av, 'manca l\'avviso prima di muoversi'
     if av: B.click('#movAvviso [data-mv=no]'); B.wait_for_timeout(800)
     # turno del goblin che si allontana dal giocatore
-    sposta(A,'Marco',4,4)
+    sposta(A,'Aldo',4,4)
     if BAR: B.click('#hudBar [data-act=fine]')
     else: B.click('#cbWin button:has-text("Termina turno")')
     B.wait_for_timeout(1200)

@@ -24,6 +24,7 @@ import { auto } from './regoleauto.js';
 import { avviaMuovi, fineMuovi, MV } from './movimento.js';
 import { provocherebbe } from './opportunita.js';
 import { LUCI } from './luci.js';
+import { dsState, dsCount } from './tirimorte.js';
 
 const box = $('plancia');
 const P = { id: null, key: '', ref: null, unsub: null, s: null, pers: false, menu: null, ctx: null, bg: {}, drag: null, adv: 0, tab: 'tutto', eco: { key: '', az: false, bo: false, re: false, mv: 0 } };
@@ -358,8 +359,9 @@ function castOpts(sp) {
   return out;
 }
 // «Lancia» nella scheda completa (incantesimi.js): se la scheda è della pedina della plancia, si lancia da qui
-hooks.lanciaDallaScheda = async (id, i, k) => {
+hooks.lanciaDallaScheda = async (id, i, k, sch) => {
   if (isGm() || !P.s || P.id !== id) return false;
+  if (sch) P.s = sch;                      // la copia della scheda aperta è la più fresca (modifiche non ancora salvate)
   const sp = P.s.spell.list[i]; if (!sp) return false;
   const ek = /bonus/i.test(sp.t || '') ? 'bo' : /reazione/i.test(sp.t || '') ? 're' : 'az';
   if (libera(ek)) await cast(i, k, () => usaEco(ek));
@@ -400,7 +402,7 @@ async function cast(i, k, ec) {
   P.menu = { kind: 'dmg', i, lv }; draw();
   if (sp.kind === 'atk') { const adv = unisci(P.adv || 0, R.attivo(s, 'stregInn') ? 1 : 0); P.adv = 0; draw(); await roll(R.d20(R.spellAtk(s), adv, exh(t)), (sp.n || 'Incantesimo') + ': attacco'); }
   else if (sp.kind === 'save') toast((sp.n || 'Incantesimo') + ': TS su ' + (R.ABIL_NAME[sp.sab] || '?') + ', CD ' + R.spellDC(s));
-  else toast((sp.n || 'Incantesimo') + ' lanciato');
+  else toast((sp.n || 'Incantesimo') + ' lanciato' + (k === 'f' ? ' (gratis)' : k === 'p' ? ' (slot del patto, ' + lv + '°)' : lv ? ' (slot di ' + lv + '°)' : ''));
 }
 // la condizione che l'incantesimo dà a chi fallisce il TS (la prima nominata nella frase del fallimento), '' se nessuna
 function condIncantesimo(sp) {
@@ -461,6 +463,11 @@ function infoMast(s, w) {
 function dopoAttacco(s, w) {
   if (R.attivo(s, 'furtivo') && R.furtivoOk(w)) { delete s.attivi.furtivo; save({ attivi: s.attivi }); sincPedina(s); draw(); }
 }
+// «Tira l'iniziativa» nella finestra del combattimento (combattimento.js): con la scheda i suoi bonus, senza un d20
+hooks.tiraIniziativa = id => {
+  if (P.s && (!id || P.id === id)) return rollKey('ini');
+  return roll('1d20', 'Iniziativa', id ? { ini: id } : undefined);
+};
 function rollKey(key) {
   const s = P.s, t = tok(), [k, a, qual] = key.split(':'), x = exh(t), adv = P.adv || 0;
   // il vantaggio scelto vale per un tiro di d20, poi si torna a «Normale»
@@ -541,11 +548,20 @@ function allFavs() {
 }
 
 /* ---------- disegno ---------- */
+let inDraw = false, panFirma = '';
+// senza plancia, nel mio turno: «Muovi» in fondo alla riga dei PF (caselle raggiungibili e percorso tratteggiato,
+// movimento.js). Le spie e le azioni di tutti restano solo nella plancia in basso
+function muoviPan(s, t) {
+  if (barOn() || !combatOn() || !mioTurno(t.id)) return '';
+  const resta = Math.max(0, velocita(s, t) - eco().mv), m = String(Math.round(resta * 10) / 10).replace('.', ',') + ' m';
+  return '<button class="btn small plMuovi' + (MV.on ? ' on' : '') + '" data-act="muovi" title="' + (MV.on ? 'Fine movimento' : 'Muovi: ' + m + ' rimasti') + '"' + (!MV.on && resta < 1.5 ? ' disabled' : '') + '>' + ic('passi') + (MV.on ? ' Fine' : ' Muovi') + '</button>';
+}
 function draw() {
   if (!box) return;
   const t = tok();
   if (t && P.s && !isGm()) { controllaConc(t); controllaIra(t); }
-  drawBar();
+  inDraw = true; try { drawBar(); } finally { inDraw = false; }
+  if (P.s && combatOn() && t) { const e0 = eco(); panFirma = [e0.az, e0.bo, e0.re, e0.att, e0.mv, MV.on, mioTurno(t.id)].join(); }
   if (!t || isGm()) { box.hidden = true; box.innerHTML = ''; return; }
   box.hidden = false;
   const s = P.s, open = isOpen();
@@ -570,13 +586,8 @@ function body(t, s) {
   const h = hud(), cls = R.classes(s).map(c => c.n + (c.sub ? ' (' + c.sub + ')' : '')).join(' / ');
   let o = '<div class="plBody">';
   o += '<div class="plSub">' + esc([s.specie, cls].filter(Boolean).join(' · ')) + '</div>';
-  o += '<div class="plHpRow"><button class="btn small" data-act="hp:-1">−1</button><input type="number" class="plHpIn" value="' + num(t.hp) + '" aria-label="PF attuali"><button class="btn small" data-act="hp:1">+1</button><button class="btn small" data-act="thp">' + (num(s.thp) ? '+' + num(s.thp) + ' temp' : '+ temp') + '</button></div>';
+  o += '<div class="plHpRow"><button class="btn small" data-act="hp:-1">−1</button><input type="number" class="plHpIn" value="' + num(t.hp) + '" aria-label="PF attuali"><button class="btn small" data-act="hp:1">+1</button><button class="btn small" data-act="thp">' + (num(s.thp) ? '+' + num(s.thp) + ' temp' : '+ temp') + '</button>' + muoviPan(s, t) + '</div>';
   if (P.menu && P.menu.kind === 'thp') o += '<div class="plMenuInline"><input type="number" min="0" class="plThpIn" value="' + (num(s.thp) || '') + '" placeholder="PF temporanei"><button class="btn small" data-act="thpOk">OK</button></div>';
-  // nel mio turno, senza plancia: «Muovi» con le caselle raggiungibili e il percorso tratteggiato (movimento.js)
-  if (!barOn() && combatOn() && mioTurno(t.id)) {
-    const resta = Math.max(0, velocita(s, t) - eco().mv), m = String(Math.round(resta * 10) / 10).replace('.', ',');
-    o += '<div class="plMv"><button class="btn small' + (MV.on ? '' : ' pri') + '" data-act="muovi"' + (!MV.on && resta < 1.5 ? ' disabled' : '') + '>' + ic('passi') + (MV.on ? ' Fine movimento' : ' Muovi') + '</button><span class="small">' + m + ' m di movimento rimasti</span></div>';
-  }
   // figura con le caselle
   if (h.fig !== 'off') {
     const img = s.m3img || s.img || t.img || '';      // con un modello 3D, la sua foto al posto dell'immagine
@@ -998,6 +1009,10 @@ function drawZona() {
     '<span><button class="btn small pri" data-z="opp">Attacca</button><button class="btn small" data-z="oppno">No</button></span></div>');
   if (P.concTS && s && s.conc) carte.push('<div class="czC"><b>TS di concentrazione</b><small>Costituzione · CD ' + P.concTS.cd + ' · ' + esc(s.conc) + (s.concAdv ? ' · con vantaggio' : '') + '</small>' +
     '<span><button class="btn small pri" data-z="concts">Tira</button></span></div>');
+  // a 0 PF nel mio turno, con la regola accesa: il tiro contro la morte (uno per turno; stabile o morto: niente)
+  const mt = morteDaTirare(t);
+  if (mt) carte.push('<div class="czC urg"><b>Sei a 0 PF: tiro contro la morte</b><small>d20 · 10 o più è un successo' + (dsCount(t) ? ' · ' + dsCount(t) : '') + '</small>' +
+    '<span><button class="btn small pri" data-z="morte">Tira</button></span></div>');
   const prop = !!P.prop;
   z.querySelector('.czCarte').innerHTML = carte.join('');
   z.querySelector('.czT').hidden = !carte.length && !prop;
@@ -1015,6 +1030,12 @@ function clicZona(e) {
   if (k === 'opp') return opportunita();
   if (k === 'oppno') { P.opp = null; drawBar(); return; }
   if (k === 'concts') return tiraConc();
+  if (k === 'morte') { const t = tok(); if (!t || !hooks.tiroMorte) return; P.morteFatto = turnoKey(); drawBar(); return hooks.tiroMorte(t); }
+}
+function morteDaTirare(t) {
+  if (!t || isGm() || !auto('morte') || !combatOn() || !mioTurno(t.id) || num(t.hp) > 0 || t.owner !== S.user.uid) return false;
+  const st = dsState(t);
+  return st !== 'dead' && st !== 'stable' && P.morteFatto !== turnoKey();
 }
 addEventListener('resize', () => { const z = $('combZona'); if (z && !z.hidden && !z.classList.contains('pan')) posZona(z); });
 
@@ -1084,7 +1105,7 @@ hooks.fendente = a => {
 // mattoncini (mattoncini.js): dopo un mio colpo a segno, un riquadro con ciò che posso usare (punizioni, Colpo
 // stordente, privilegi scritti a mano…). Non blocca niente: sparisce col turno o con ✕. Confermando, si spende il
 // costo e al Master arriva la carta (raccolta «aree»): danni extra, TS e condizione li decide lui
-const ecoLibera = k => { const t = tok(); if (K.incapacitato(t) && combatOn()) return false; return !combatOn() || !t || (k !== 're' && !mioTurno(t.id)) || !eco()[k]; };
+const ecoLibera = k => { const t = tok(); if (K.incapacitato(t) && combatOn()) return false; return !combatOn() || !t || (k !== 're' && !mioTurno(t.id)) || !eco()[k] || !auto('economia') || !barOn(); };
 function proponi(momento, extra) {
   const s = P.s, t = tok(); if (!s || !t || t.owner !== S.user.uid) return;
   if (!auto(momento === 'attaccato' || momento === 'ferito' ? 'reazioni' : 'proposte')) return;     // spente dal Master
@@ -1287,7 +1308,8 @@ const ECO_N = { az: 'l\'Azione', bo: 'l\'azione bonus', re: 'la Reazione' };
 function libera(k) {
   const t = tok(), inc = K.incapacitato(t);
   if (inc && combatOn()) { toast(inc + ': non puoi fare azioni, azioni bonus né reazioni', true); return false; }
-  if (!combatOn() || !t || (k !== 're' && !mioTurno(t.id)) || !eco()[k]) return true;
+  // spento dal Master, o senza plancia (le spie non si vedono, non si possono ridare): si conta, non si blocca
+  if (!combatOn() || !t || (k !== 're' && !mioTurno(t.id)) || !eco()[k] || !auto('economia') || !barOn()) return true;
   toast('Hai già usato ' + ECO_N[k] + (k === 're' ? ' in questo round (torna all\'inizio del tuo turno)' : ' in questo turno') + (k === 'az' && R.numAttacchi(P.s) > 1 ? ' (' + R.numAttacchi(P.s) + ' attacchi su ' + R.numAttacchi(P.s) + ')' : '') + '. Se una regola te ne dà un\'altra, clicca sulla spia per liberarla', true);
   return false;
 }
@@ -1440,6 +1462,11 @@ document.addEventListener('pointerup', trascinaSu);
 function drawBar() {
   if (!bar) { bar = document.createElement('div'); bar.id = 'hudBar'; document.body.appendChild(bar); bar.addEventListener('click', onAct); bar.addEventListener('pointerdown', trascinaGiu); bar.addEventListener('contextmenu', onAlt); bar.addEventListener('mouseover', tipOn); bar.addEventListener('mouseout', tipOff); }
   const on_ = barOn(); bar.hidden = !on_;
+  // senza plancia il pannello mostra spie, movimento e Muovi: si ridisegna quando cambiano (non a ogni drawBar)
+  if (!on_ && !inDraw && P.s && combatOn()) {
+    const t0 = tok(), e0 = eco(), firma = [e0.az, e0.bo, e0.re, e0.att, e0.mv, MV.on, t0 && mioTurno(t0.id)].join();
+    if (firma !== panFirma) { panFirma = firma; queueMicrotask(draw); }
+  }
   momentiPedina();
   if (P.prop) drawProp();
   if (document.body.classList.contains('hudOn') !== on_) { document.body.classList.toggle('hudOn', on_); emit('hudCambiata'); }   // combattimento.js: fila o finestra
@@ -1511,7 +1538,7 @@ function onAct(e) {
     if (tipEl) tipEl.hidden = true;
     // solo nella barra in basso
     if (k === 'tab') { P.tab = a; P.menu = null; return drawBar(); }
-    if (k === 'eco') { const ee = eco(); ee[a] = !ee[a]; if (a === 'az' && !ee.az) ee.att = 0; return drawBar(); }
+    if (k === 'eco') { const ee = eco(); ee[a] = !ee[a]; if (a === 'az' && !ee.az) ee.att = 0; drawBar(); if (!barOn()) draw(); return; }
     // un'altra azione (attacco, incantesimo, oggetto, prova, fine turno…) chiude «Muovi»; cambiare scheda della barra no
     if (MV.on && k !== 'muovi' && k !== 'tab' && k !== 'eco') { fineMuovi(); drawBar(); }
     if (k === 'muovi') { if (MV.on) fineMuovi(); else if (s && t) muovi(s, t); drawBar(); if (!barOn()) draw(); return; }

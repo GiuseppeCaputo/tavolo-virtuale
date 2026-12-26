@@ -9,6 +9,7 @@ import { ic } from '../icone.js';
 import { OPZ } from './regole.js';
 
 export const AUTO = [
+  ['economia', 'clessidra', 'Conteggio delle azioni', 'blocca una seconda Azione, Azione bonus o Reazione nello stesso turno; le spie restano comunque'],
   ['conc', 'concentrazione', 'Concentrazione', 'TS quando subisci danni; finisce a 0 PF o da incapacitato'],
   ['morte', 'morto', 'Tiri contro la morte', 'danni a 0 PF, morte istantanea, cure che li azzerano'],
   ['durate', 'clessidra', 'Durate', 'Ira e Attacco irruento finiscono da soli'],
@@ -22,7 +23,7 @@ export const AUTO = [
   ['passivi', 'ok', 'Privilegi passivi', 'Combattere con armi possenti e con due armi, Dote affidabile, vantaggi e immunità contro le condizioni']
 ];
 // accese se il Master non le ha spente
-const ACCESE = new Set(['proposte', 'reazioni', 'bersagli', 'passivi']);
+const ACCESE = new Set(['economia', 'proposte', 'reazioni', 'bersagli', 'passivi']);
 let R = {};
 export const auto = k => ACCESE.has(k) ? R[k] !== false : !!R[k];
 const ref = () => doc(db, 'tables', tid, 'regole', 'auto');

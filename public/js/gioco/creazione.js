@@ -6,7 +6,7 @@
 import { db, collection, getDocs, doc, setDoc, deleteDoc } from '../firebase.js';
 import { S, toast, esc, errMsg } from './stato.js';
 import * as R from './regole.js';
-import { W, touch, render, autoPresets } from './scheda.js';
+import { W, touch, render, autoPresets, nomeSuPedina } from './scheda.js';
 import { catalogoIncantesimi, fromCatalog } from './incantesimi.js';
 import { oggettiDa, fromWeapon, loadEquip, ARM_MODE } from './equipaggiamento.js';
 import * as M from './creazionemano.js';
@@ -541,6 +541,7 @@ async function crea(b) {
   Object.keys(s).forEach(k => { if (k !== 'owner' && k !== 'v') W.s[k] = s[k]; });
   W.s.resOff = []; autoPresets();
   touch(); render();
+  nomeSuPedina();
   try { localStorage.removeItem(kBozza()); } catch (e) { /* niente */ }
   box.hidden = true; G = null;
   toast('Personaggio creato: controlla la scheda');

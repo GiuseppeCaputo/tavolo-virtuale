@@ -199,7 +199,7 @@ export async function castSpell(i) {
   }
   // sulla mappa, con la pedina del giocatore, «Lancia» fa quello che fa la plancia (plancia.js): area o bersaglio da
   // scegliere, carta del Master con i TS, attacco, azione spesa. La scheda si chiude se c'è da mirare sulla mappa.
-  if (!W.solo && hooks.lanciaDallaScheda && await hooks.lanciaDallaScheda(W.id, i, l ? o.k : 'c')) {
+  if (!W.solo && hooks.lanciaDallaScheda && await hooks.lanciaDallaScheda(W.id, i, l ? o.k : 'c', W.s)) {
     setTimeout(() => { const b = document.body.classList; if (b.contains('mira') || b.contains('miraArea')) close(); }, 60);
     return;
   }

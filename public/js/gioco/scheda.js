@@ -667,12 +667,19 @@ export function autoPresets() {
     if (!s.res.some(r => r.auto === p.k) && !s.resOff.includes(p.k)) s.res.push({ n: p.n, auto: p.k, u: 0 });
   });
 }
+// il nome della scheda va anche sulla pedina (mappa, turni, 3D): solo la pedina di chi la usa o del Master
+export function nomeSuPedina() {
+  if (W.solo) return;
+  const t = tok(), n = String((W.s && W.s.nome) || '').trim().slice(0, 40);
+  if (t && n && t.name !== n && !t.mon && (isGm() || t.owner === S.user.uid)) hooks.changeTok(t.id, { name: n });
+}
 function onEdit(el, full) {
   const k = el.dataset.k;
   let v = readInput(el);
   if (k.startsWith('ab.')) v = Math.max(1, Math.min(30, v || 10));
   if (/^classes\.\d+\.lv$/.test(k)) v = Math.max(1, Math.min(20, v || 1));
   setPath(k, v);
+  if (k === 'nome') nomeSuPedina();
   // classe dell'SRD: dado vita, e alla prima classe tiri salvezza e caratteristica da incantatore suggeriti
   const m = k.match(/^classes\.(\d+)\.n$/);
   if (m) {

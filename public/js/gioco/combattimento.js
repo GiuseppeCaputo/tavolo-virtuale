@@ -451,6 +451,8 @@ function playerHTML(p, mine) {
       '<span class="cbIniV">' + (e.ini ?? '…') + '</span></div>';
   });
   h += '</div>' + (waiting.length ? '<div class="cbWait">In attesa di iniziativa: ' + esc(waiting.join(', ')) + '</div>' : '');
+  // la mia iniziativa non c'è ancora: il pulsante per tirarla (con i bonus della scheda, plancia.js)
+  if (mine && !mine.set && !iniGiaTirata(mine.toks[0])) h += '<div class="cbFoot"><button class="btn pri cbIniBtn" data-tok="' + esc(mine.toks[0] || '') + '">' + ic('combattimento') + ' Tira l\'iniziativa</button></div>';
   if (myTurn(p, mine)) h += '<div class="cbFoot">' + endBtn(p) + '</div>';
   return h;
 }
@@ -494,7 +496,11 @@ function wire(gm) {
     centerOn(t); if (hooks.focus3D) hooks.focus3D(t.id);
     if (gm || t.owner === S.user.uid) select(t.id);        // il Master (o il giocatore con la sua) la seleziona: scheda o plancia
   });
-  if (!gm) { const eb = q('.cbEndTurn'); if (eb) eb.onclick = endTurn; return; }
+  if (!gm) {
+    const eb = q('.cbEndTurn'); if (eb) eb.onclick = endTurn;
+    const ib = q('.cbIniBtn'); if (ib) ib.onclick = () => { const id = ib.dataset.tok; if (id) select(id); ib.disabled = true; setTimeout(() => hooks.tiraIniziativa && hooks.tiraIniziativa(id), 80); };
+    return;
+  }
   if (C.mode) {
     const picked = () => [...win.querySelectorAll('.cbPick input:checked')].map(i => i.value);
     q('#cbCancel').onclick = () => { C.mode = ''; render(); };

@@ -53,7 +53,7 @@ with sync_playwright() as p:
         el=pg.locator('#shWin [data-k="nome"]'); el.fill(name); el.dispatch_event('change'); pg.wait_for_timeout(150)
         el=pg.locator('#shWin [data-k="ab.des"]'); el.fill('14'); el.dispatch_event('change'); pg.wait_for_timeout(300)
         pg.click('#shWin [data-mode=play]'); pg.wait_for_timeout(300)
-    sheet(B,'Brakkar')
+    sheet(B,'Brakkar')   # la pedina prende il nome della scheda
     print('pulsante lucchetto nella scheda:',B.inner_text('#shSec'))
     B.click('#shWin [data-roll="ini"]'); B.wait_for_timeout(1500)
     r1=[r for r in col(A,'rolls') if r.get('ini')]; print('tiro iniziativa:',[(r['label'],r['formula'],r['total'],r['ini'][:4]) for r in r1])
@@ -62,7 +62,7 @@ with sync_playwright() as p:
     gm=col(A,'combatGm')[0]
     ent={e['base']:e for e in gm['entries']}
     print('Master: voci',[(e['base'],e['ini'],e.get('bonus'),bool(e.get('roll'))) for e in gm['entries']])
-    assert ent['Marco il Nano']['ini']==r1[0]['total'] and ent['Marco il Nano']['bonus']==2
+    assert ent['Brakkar']['ini']==r1[0]['total'] and ent['Brakkar']['bonus']==2
     assert ent['Anna Elfa']['ini'] is None
     print('casella dalla scheda evidenziata:',A.locator('#cbWin .cbIni.fromSheet').count())
 
@@ -78,12 +78,12 @@ with sync_playwright() as p:
     B.click('#shWin [data-roll="ini"]'); B.wait_for_timeout(1500)
     msg=B.evaluate("document.getElementById('toast').textContent"); print('Marco ritira:',msg)
     assert 'già tirato' in msg and len([r for r in col(A,'rolls') if r.get('ini')])==n0
-    ent={e['base']:e for e in col(A,'combatGm')[0]['entries']}; assert ent['Marco il Nano']['ini']==r1[0]['total']
+    ent={e['base']:e for e in col(A,'combatGm')[0]['entries']}; assert ent['Brakkar']['ini']==r1[0]['total']
     # il Master scrive a mano: un nuovo tiro non lo cambia più
-    inp=A.locator('#cbWin .cbRow:has-text("Marco il Nano") .cbIni'); inp.fill('30'); inp.dispatch_event('change'); A.wait_for_timeout(800)
+    inp=A.locator('#cbWin .cbRow:has-text("Brakkar") .cbIni'); inp.fill('30'); inp.dispatch_event('change'); A.wait_for_timeout(800)
     ent={e['base']:e for e in col(A,'combatGm')[0]['entries']}
-    print('dopo il valore del Master:',ent['Marco il Nano']['ini'],ent['Marco il Nano'].get('manual'))
-    assert ent['Marco il Nano']['ini']==30
+    print('dopo il valore del Master:',ent['Brakkar']['ini'],ent['Brakkar'].get('manual'))
+    assert ent['Brakkar']['ini']==30
     pub=col(A,'combat')[0]; print('ordine pubblico:',[(e['name'],e['ini']) for e in pub['entries']])
     A.screenshot(path=OUT+'ini_gm.png'); C.screenshot(path=OUT+'ini_anna.png')
     print('errori',errs); b.close()
