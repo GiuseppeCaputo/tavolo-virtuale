@@ -971,13 +971,13 @@ body.noanim #drawsLayer .draw.fxIn,body.noanim #tokens .token.areaHit{animation:
 /* ---------- ⚙️ Impostazioni (impostazioni.js) ---------- */
 .setWin{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px}
 .setWin[hidden]{display:none}
-.setBox{grid-template-rows:minmax(0,1fr);background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.5);width:min(620px,100%);max-height:min(560px,100%);display:grid;grid-template-columns:170px 1fr;overflow:hidden}
+.setBox{grid-template-rows:minmax(0,1fr);background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.5);width:min(max(560px,52vw),960px,100%);height:min(max(420px,72vh),820px,100%);display:grid;grid-template-columns:170px 1fr;overflow:hidden}
 .setNav{border-right:1px solid var(--line);padding:12px 8px;display:flex;flex-direction:column;gap:2px;background:var(--panel2)}
 .setTitle{font-weight:700;padding:2px 8px 10px}
 .setNav button{all:unset;cursor:pointer;padding:7px 10px;border-radius:7px;color:var(--muted)}
 .setNav button:hover{color:var(--text)}
 .setNav button.on{background:var(--bg);color:var(--text)}
-.setBody{position:relative;padding:14px 18px;overflow-y:auto;min-height:0;max-height:min(560px,calc(100vh - 32px));scrollbar-width:thin;scrollbar-color:var(--gold) transparent}
+.setBody{position:relative;padding:14px 18px;overflow-y:auto;min-height:0;scrollbar-width:thin;scrollbar-color:var(--gold) transparent}
 .setBody::-webkit-scrollbar{width:8px}
 .setBody::-webkit-scrollbar-thumb{background:rgba(201,162,74,.55);border-radius:4px}
 .setBody h3{margin:0 0 10px}
@@ -992,7 +992,7 @@ body.noanim #drawsLayer .draw.fxIn,body.noanim #tokens .token.areaHit{animation:
 .setKeys{width:100%;border-collapse:collapse;font-size:13px}
 .setKeys td{padding:6px 4px;border-bottom:1px solid var(--line);vertical-align:top}
 .setKeys td:first-child{white-space:nowrap;color:var(--gold);padding-right:14px}
-@media (max-width:620px){.setBox{grid-template-columns:1fr;max-height:100%}.setNav{flex-direction:row;flex-wrap:wrap;border-right:0;border-bottom:1px solid var(--line)}.setTitle{width:100%;padding-bottom:4px}}
+@media (max-width:620px){.setBox{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);height:100%}.setNav{flex-direction:row;flex-wrap:wrap;border-right:0;border-bottom:1px solid var(--line)}.setTitle{width:100%;padding-bottom:4px}}
 body.noanimfx #drawsLayer .draw.fxIn{animation:none}
 /* schede a destra: piccolo spazio prima di quelle solo del Master */
 #tabs .tab.tabSep{margin-left:10px}

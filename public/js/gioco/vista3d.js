@@ -38,6 +38,7 @@ import { canMove, moveTo, isDown, tokColor, setFacing, viaDi, soloConMuovi, AVVI
 import { view, barRows } from './barre.js';
 import { pointVisible, segVisible, exploring } from './nebbia.js';
 import { condList } from './condizioni.js';
+import { aggiornaCond3d, tickCond3d } from './cond3d.js';
 import { cleanDs } from './tirimorte.js';
 
 const HOLD_MS = 600;
@@ -449,7 +450,7 @@ function syncTokens() {
       // a terra la sagoma resta sdraiata sopra la sua base, rimpicciolita per starci dentro: niente pezzi
       // sotto la base, sotto gli oggetti vicini o nelle caselle accanto
       const R = size * 1.5 * 0.42, lieK = Math.min(1, 0.92 * 2 * R / ht);
-      s = v3.standees[t.id] = { id: t.id, grp, pivot, card, look, pos: null, fall: 0, yaw: 0, ht, lieK, nm: t.name || '', imgEl: null };
+      s = v3.standees[t.id] = { id: t.id, grp, pivot, card, look, pos: null, fall: 0, yaw: 0, ht, lieK, R, nm: t.name || '', imgEl: null };
       grp.traverse(o => { o.userData.tokId = t.id; });
       if (t.img) {                                 // immagine della pedina: arriva dallo Storage (serve il CORS, come la mappa)
         const tok = Object.assign({}, t), me = s;
@@ -489,6 +490,8 @@ function syncTokens() {
     if (s.cr) armaELuce(s.cr, t).catch(() => {});   // arma o luce cambiata (finestra della pedina o plancia)
     standeeBars(s, t);
     standeeConds(s, t);
+    { const cl = condList(t), ex = cl.find(k => k.c === 'indebolimento'); s.livIndeb = ex ? ex.lvl : 0;
+      aggiornaCond3d(T, s, new Set(cl.map(k => k.c)), animOn('cond')); }   // animazioni delle condizioni (cond3d.js)
     standeeDs(s, t);
     turnRing(s, t);
     if (s.card.material.color) s.card.material.color.setHex(s.down ? 0x777777 : 0xffffff);
@@ -604,6 +607,7 @@ function loop3D(now) {
   sguardo();
   if (hooks.build3d) hooks.build3d.tick();
   if (cam.fov !== v3.fov) { cam.fov = v3.fov; cam.updateProjectionMatrix(); }
+  v3.condT = (v3.condT || 0) + Math.min(dt, .1);   // orologio delle animazioni delle condizioni
   // sagome: scivolano verso la nuova casella e si girano verso chi guarda
   Object.values(v3.standees).forEach(s => {
     let tg = s.drag || s.target;                  // trascinata dal Master: segue il puntatore
@@ -626,16 +630,20 @@ function loop3D(now) {
       const resto = cammina && s.queue.length === 1 ? Math.hypot(s.queue[0][0] - s.pos[0], s.queue[0][1] - s.pos[1]) : Infinity;
       const muove = (cammina && !(s.vel && resto < s.vel * .2)) || (!cammina && dx * dx + dz * dz > .0016);
       // gambe al passo: se lo spostamento è lunghissimo (più svelto del solito) anche la camminata accelera
-      if (s.cr.act.Walk) s.cr.act.Walk.timeScale = s.vel ? Math.max(1, Math.min(2.5, s.vel / (3 * grid().size * k3()))) : 1;
+      const rv = s.vel ? s.vel / (3 * grid().size * k3()) : 1;
+      s.cr.corri = rv > 1.7 && !!s.cr.act.Corsa;    // spostamento lungo (uno Scatto): corre, invece di camminare svelto
+      if (s.cr.act.Walk) s.cr.act.Walk.timeScale = Math.max(1, Math.min(2.5, rv));
       tickCreatura(s.cr, dt, muove, dx * dx + dz * dz > 1e-6 ? [dx, dz] : null, s.down && !(tieni[s.id] > performance.now()), Math.atan2(cam.position.x - s.pos[0], cam.position.z - s.pos[1]),
         !!(S.combatToks && S.combatToks.has(s.id)));   // nell'ordine di iniziativa: in guardia
     }
     // in piedi si gira verso chi guarda; a terra cade all'indietro e resta sdraiata sopra la base.
     // Il perno scivola verso il bordo anteriore della base e la sagoma si rimpicciolisce mentre cade,
     // così da sdraiata è centrata sulla base e non esce dal suo cerchio.
-    if (!s.down || s.fall === 0) s.yaw = Math.atan2(cam.position.x - s.pos[0], cam.position.z - s.pos[1]);
-    s.fall += ((s.down ? 1 : 0) - s.fall) * Math.min(1, dt * 5);
-    if (Math.abs(s.fall - (s.down ? 1 : 0)) < 0.002) s.fall = s.down ? 1 : 0;
+    const aTerra = s.down || (s.prono && !s.cr);    // a 0 PF, o prono senza modello (il modello ha le sue animazioni)
+    if (!aTerra || s.fall === 0) s.yaw = Math.atan2(cam.position.x - s.pos[0], cam.position.z - s.pos[1]);
+    s.fall += ((aTerra ? 1 : 0) - s.fall) * Math.min(1, dt * 5);
+    if (Math.abs(s.fall - (aTerra ? 1 : 0)) < 0.002) s.fall = aTerra ? 1 : 0;
+    if (s.condFx || (s.cr && s.cr.matC)) tickCond3d(s, v3.condT, Math.min(dt, .1), v3.T);
     const f = s.fall * s.fall * (3 - 2 * s.fall), sc = 1 + (s.lieK - 1) * f, off = f * s.ht * s.lieK / 2;
     s.pivot.rotation.set(-Math.PI / 2 * f, s.yaw, 0);
     s.pivot.position.set(Math.sin(s.yaw) * off, 0.06 + 0.012 * f, Math.cos(s.yaw) * off);

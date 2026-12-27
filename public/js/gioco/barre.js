@@ -17,16 +17,16 @@ export const hpColor = pct => pct > .5 ? '#3fb950' : pct > .25 ? '#d29922' : '#f
 const pref = (k, def) => { try { const v = localStorage.getItem(k); return v === null ? def : v === '1'; } catch (e) { return def; } };
 const setPref = (k, v) => { try { localStorage.setItem(k, v ? '1' : '0'); } catch (e) { } };
 export const view = { names: pref('tv_names', true), bars: pref('tv_bars', true), hidBars: pref('tv_hidbars', true), anim: pref('tv_anim', true),
-  animFx: pref('tv_anim_fx', true), animFire: pref('tv_anim_fire', true) };
+  animFx: pref('tv_anim_fx', true), animFire: pref('tv_anim_fire', true), animCond: pref('tv_anim_cond', true) };
 function viewUI() {
   $('tokens').classList.toggle('nonames', !view.names);
   document.body.classList.toggle('noanim', !view.anim);
   document.body.classList.toggle('noanimfx', !view.anim || !view.animFx);
-  [['namesBtn', view.names], ['bars2dBtn', view.bars], ['hidBars2dBtn', view.hidBars], ['animBtn', view.anim], ['animFxBtn', view.animFx], ['animFireBtn', view.animFire]].forEach(([id, on]) => $(id).classList.toggle('on', on));
-  ['animFxBtn', 'animFireBtn'].forEach(id => $(id).classList.toggle('dim', !view.anim));
+  [['namesBtn', view.names], ['bars2dBtn', view.bars], ['hidBars2dBtn', view.hidBars], ['animBtn', view.anim], ['animFxBtn', view.animFx], ['animFireBtn', view.animFire], ['animCondBtn', view.animCond]].forEach(([id, on]) => $(id).classList.toggle('on', on));
+  ['animFxBtn', 'animFireBtn', 'animCondBtn'].forEach(id => $(id).classList.toggle('dim', !view.anim));
 }
 [['namesBtn', 'names', 'tv_names'], ['bars2dBtn', 'bars', 'tv_bars'], ['hidBars2dBtn', 'hidBars', 'tv_hidbars'], ['animBtn', 'anim', 'tv_anim'],
-  ['animFxBtn', 'animFx', 'tv_anim_fx'], ['animFireBtn', 'animFire', 'tv_anim_fire']].forEach(([id, k, key]) => {
+  ['animFxBtn', 'animFx', 'tv_anim_fx'], ['animFireBtn', 'animFire', 'tv_anim_fire'], ['animCondBtn', 'animCond', 'tv_anim_cond']].forEach(([id, k, key]) => {
   $(id).onclick = () => { view[k] = !view[k]; setPref(key, view[k]); viewUI(); emit('pedine'); };
 });
 viewUI();

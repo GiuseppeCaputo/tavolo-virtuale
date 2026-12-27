@@ -12,7 +12,7 @@ const loaderGltf = () => import('./modelli3d.js').then(m => m.loaderGltf());   /
 const FILE = { scheletro: 1.75, zombi: 1.75, goblin: 1.1, bandito: 1.75, troll: 1.75, cultista: 1.75 };
 // versione di ogni file: i modelli restano nella cache del browser per giorni, quindi quando un file cambia si alza il
 // suo numero (finisce nell'indirizzo, ?v=…) e i browser lo riscaricano
-const VER = { scheletro: 8, zombi: 8, goblin: 9, bandito: 8, troll: 7, cultista: 7, spada: 2, pugnale: 2, scimitarra: 2, ascia: 2, arco: 2, scudo: 2,
+const VER = { scheletro: 8, zombi: 9, goblin: 9, bandito: 8, troll: 7, cultista: 7, spada: 2, pugnale: 2, scimitarra: 2, ascia: 2, arco: 2, scudo: 2,
   spadone: 1, lancia: 1, tridente: 1, alabarda: 1, maglio: 1, ascia_bipenne: 1, mazza: 1, mazza_chiodata: 1, falcetto: 1, balestra_leggera: 1 };
 // id del modello sulla pedina → [nome nel menu, file, altezza (se diversa), variante, arma se la pedina non ne dice nessuna]
 // Varianti dello stesso file (stessa famiglia): colori ricalcolati sulla texture e proporzioni/postura cambiate sulle
@@ -145,7 +145,8 @@ const cache = {};
 function loadFile(T, file) {
   const url = /^(https:|data:)/.test(file) ? file : 'modelli/creature/' + file + '.glb?v=' + (VER[file] || 1);
   if (!cache[file]) cache[file] = loaderGltf().then(({ l }) => l.loadAsync(url)).then(async g => {
-    if (url === file) await prestaAnimazioni(T, g);   // modello di un personaggio: le animazioni che mancano
+    // le animazioni che mancano le presta lo zombi: ai personaggi dei giocatori e alle altre creature (le condizioni)
+    if (file !== 'zombi') await prestaAnimazioni(T, g);
     // niente ombre delle creature: le ombre delle luci si rifanno solo quando cambiano muri e oggetti (luci3d.js), e una
     // creatura che si muove lascerebbe la sua ombra ferma sul muro
     g.scene.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = false; } });
@@ -163,7 +164,8 @@ function loadFile(T, file) {
 // Le animazioni che un modello caricato da un giocatore non ha (camminata, guardia, colpita, a terra…) gliele presta lo
 // zombi, che ha lo stesso scheletro umanoide: tracce rinominate sulle sue ossa, solo rotazioni (le proporzioni sono
 // diverse) più l'altezza delle anche riportata alla sua
-const SERVONO = ['Idle', 'Walk', 'Death', 'Hit', 'Guardia', 'GuardiaNuda', 'AttFendente', 'AttAffondo', 'AttArco', 'AttPugni', 'Parata', 'Schivata', 'ColpoForte', 'Att2Mani', 'Att2ManiB', 'Att2ManiCrit', 'GuardiaSpadone', 'GuardiaAsta', 'AttAsta', 'Lancio', 'Incanto', 'IncantoArea'];
+const SERVONO = ['Idle', 'Walk', 'Death', 'Hit', 'Guardia', 'GuardiaNuda', 'AttFendente', 'AttAffondo', 'AttArco', 'AttPugni', 'Parata', 'Schivata', 'ColpoForte', 'Att2Mani', 'Att2ManiB', 'Att2ManiCrit', 'GuardiaSpadone', 'GuardiaAsta', 'AttAsta', 'Lancio', 'Incanto', 'IncantoArea',
+  'ProCade', 'ProTerra', 'ProSu', 'Svenuto', 'Stordito', 'Spaventato', 'Cieco', 'Corsa', 'Bere', 'Affascinato', 'Ferito', 'Inginocchiato'];   // condizioni e altro (da Mixamo)
 async function prestaAnimazioni(T, g) {
   const manca = SERVONO.filter(n => !g.animations.some(a => a.name === n)); if (!manca.length) return;
   const z = await loadFile(T, 'zombi');
@@ -361,7 +363,7 @@ export async function luceCreatura(st, v) {
 // guardia e mentre attacca con la destra (sopra l'animazione, come la presa a due mani). Entra ed esce in un attimo
 export const OPZ3D = { braccio: true };    // diag3d.js: si può spegnere per provare
 function braccioLuce(st, dt) {
-  const vuole = OPZ3D.braccio && st.luceMano && st.cur !== 'Death' ? 1 : 0;
+  const vuole = OPZ3D.braccio && st.luceMano && st.cur !== 'Death' && !st.prono && !st.cond ? 1 : 0;
   st.pl = (st.pl || 0) + (vuole - (st.pl || 0)) * Math.min(1, dt * 6);
   const T = st.T, O = st.ossa, a = O.leftarm, b = O.leftforearm, c = O.lefthand;
   if (st.pl < .01 || !a || !b || !c || !st.qH) return;
@@ -541,6 +543,25 @@ function play(st, name, fade = .25) {
   if (old && fade) old.crossFadeTo(a, fade, false); else if (old) old.stop();
   st.cur = name;
 }
+/* ---------- condizioni (cond3d.js mette st.prono e st.cond) ----------
+   Prono: cade (ProCade, una volta), resta a terra a pancia in giù (ProTerra, in loop) e quando finisce si rialza
+   (ProSu, una volta). Le altre sono in loop da ferma: privo di sensi sdraiato, incapacitato in ginocchio, stordito che
+   barcolla, spaventato, avvelenato o indebolito ferito, affascinato contento, accecato che si guarda intorno. Animazioni di Mixamo, passate allo zombi (strumenti/modelli3d/meshy.mjs) */
+const CLIP_COND = { svenuto: 'Svenuto', stordito: 'Stordito', spaventato: 'Spaventato', cieco: 'Cieco', affascinato: 'Affascinato', ferito: 'Ferito', inginocchiato: 'Inginocchiato' };
+function fermaCond(st) {                         // a terra (prono o privo di sensi): niente camminata né guardia
+  if (st.prono && st.act.ProTerra) { play(st, 'ProTerra', .5); return true; }
+  if (st.cond === 'svenuto' && st.act.Svenuto) { play(st, 'Svenuto', .6); return true; }
+  return false;
+}
+function condAnim(st) {                          // cadere e rialzarsi: un'azione sola, quando cambia
+  const ora = !!st.prono && !!st.act.ProTerra;
+  if (st.eraProno === undefined) { st.eraProno = ora; return; }   // comparsa già prona: subito a terra
+  if (ora === st.eraProno) return;
+  st.eraProno = ora;
+  if (st.cur === 'Death') return;
+  if (ora && st.act.ProCade) azione(st, 'ProCade');
+  else if (!ora && st.act.ProSu && (st.cur === 'ProTerra' || st.cur === 'ProCade')) azione(st, 'ProSu');
+}
 // un colpo: breve sussulto, poi torna a quello che faceva
 export function colpita(st) {
   if (!st || !st.act.Hit || st.cur === 'Death') return;
@@ -564,10 +585,13 @@ export function azione(st, nome) {
 // guard = è nell'ordine di iniziativa: da ferma sta in guardia (con l'arma o a mani nude)
 export function tickCreatura(st, dt, moving, dir, down, faceYaw, guard) {
     const g = guard && (st.arma ? st.act.Guardia : st.act.GuardiaNuda) ? (st.arma ? guardiaDi(st) : 'GuardiaNuda') : 'Idle';
+  condAnim(st);                                  // cade o si rialza (prono): prima di scegliere la posa
   if (st.az > 0) st.az -= Math.min(dt, .1) * st.mix.timeScale;   // un'azione in corso (azione): finisce prima lei
   if (st.az > 0) { /* resta com'è */ }
   else if (down) play(st, 'Death', .2);
-  else if (moving) play(st, st.act.Walk ? 'Walk' : 'Idle', .2);
+  else if (fermaCond(st)) { /* condizione con la sua animazione (condAnim): a terra non cammina */ }
+  else if (moving) play(st, st.corri && st.act.Corsa ? 'Corsa' : st.act.Walk ? 'Walk' : 'Idle', .2);
+  else if (st.cond && st.act[CLIP_COND[st.cond]]) play(st, CLIP_COND[st.cond], .4);
   else play(st, g, .35);
   if (st.az > 0) moving = false;
   if (moving && !down && dir) st.want = Math.atan2(dir[0], dir[1]);

@@ -11,7 +11,8 @@
 //   Es. Guardia=zombi2.glb@Combat_Stance
 //   --pugni: chiude le mani a pugno e salva dove impugnano le armi (chiudiMani, in public/js/gioco/preparamodello.js)
 //   --tieni: con un GLB del gioco come base (anche già compresso) tiene tutte le sue animazioni e aggiunge le nuove
-//   Nome=file.glb@animazione#v1.5#fermo: 1,5 volte più veloce, senza spostarsi
+//   Nome=file.glb@animazione#v1.5#fermo: 1,5 volte più veloce, senza spostarsi; #da2: dal secondo 2; #terra: girata
+//   sopra un letto o un rialzo, riportata sul pavimento (anche da Mixamo: FBX convertito in GLB con FBX2glTF)
 //   --via=A,B: toglie quelle animazioni dal file base (con --tieni, per sostituirne una)
 //   --gambe: toglie la «membrana» che Meshy a volte lascia tra gli stivali (separaGambe, nello stesso file)
 import { NodeIO } from '@gltf-transform/core';
@@ -67,8 +68,8 @@ function copia(src, nome, soloPrimo = false) {
 // modificatori dopo l'animazione: #v1.5 = 1,5 volte più veloce; #fermo = senza spostamento in avanti/di lato (le anche
 // restano sulla loro verticale: chi lancia non esce dalla sua casella)
 for (const [nome, spec] of Object.entries(clips)) {
-  const [file, ...mod] = spec.split('#'), opz = { v: 1, fermo: mod.includes('fermo') };
-  mod.forEach(m => { if (/^v[\d.]+$/.test(m)) opz.v = parseFloat(m.slice(1)); });
+  const [file, ...mod] = spec.split('#'), opz = { v: 1, fermo: mod.includes('fermo'), terra: mod.includes('terra') };
+  mod.forEach(m => { if (/^v[\d.]+$/.test(m)) opz.v = parseFloat(m.slice(1)); if (/^da[\d.]+$/.test(m)) opz.da = parseFloat(m.slice(2)); });
   if (file.includes('@')) { const [f, c, t] = file.split('@'); await prendi(nome, f, c, t, opz); } else copia(await io.read(file), nome);
 }
 if (!unico && !clips.Idle && clips.Walk) idleDaWalk(await io.read(clips.Walk));
@@ -126,6 +127,7 @@ async function prendi(nome, file, clip, tPosa, opz = {}) {
         if (n === hipsT) {   // anche: spostamento del mondo in proporzione, riportato nel genitore
           const dw = pW(WS.get(s)).sub(pW(RS.get(s))).multiplyScalar(k);
           if (opz.fermo) { dw.x = 0; dw.z = 0; }
+          if (opz.terraY) dw.y -= opz.terraY * k;   // #terra: girata sopra un letto, riportata sul pavimento
           const pw = pW(RT.get(n)).add(dw);
           pos = pw.applyMatrix4(pm.clone().invert()).toArray();
         }
@@ -137,6 +139,11 @@ async function prendi(nome, file, clip, tPosa, opz = {}) {
     GT.L.forEach(w); return out;
   };
   const dur = Math.max(...a.listSamplers().map(x => { const t = x.getInput().getArray(); return t[t.length - 1]; }));
+  const da = Math.min(opz.da || 0, dur - .1);   // #da2.5: comincia da quel secondo (via l'inizio in piedi)
+  if (opz.terra) {                              // l'osso più basso all'inizio: quanto è sollevata dal pavimento
+    const W0 = mondo(GS, n => { const c = canali.get(n); return c ? [c.rotation ? campiona(c.rotation, da) : null, c.translation ? campiona(c.translation, da) : null] : null; });
+    opz.terraY = Math.min(...coppie.map(c => pW(W0.get(c[2])).y)) - .04;
+  }
   const RESP = { spine: .02, spine1: .025, spine2: .025, neck: .015, head: .01 };
   let tempi, pose;
   if (tPosa !== undefined) {
@@ -147,8 +154,8 @@ async function prendi(nome, file, clip, tPosa, opz = {}) {
       tempi.push(t); pose.push(p);
     }
   } else {
-    const N = Math.max(2, Math.round(dur * 30) + 1); tempi = []; pose = [];
-    for (let f = 0; f < N; f++) { const t = dur * f / (N - 1); tempi.push(t / (opz.v || 1)); pose.push(posa(t)); }
+    const N = Math.max(2, Math.round((dur - da) * 30) + 1); tempi = []; pose = [];
+    for (let f = 0; f < N; f++) { const t = da + (dur - da) * f / (N - 1); tempi.push((t - da) / (opz.v || 1)); pose.push(posa(t)); }
   }
   const anim = doc.createAnimation(nome), ai = doc.createAccessor().setType('SCALAR').setArray(new Float32Array(tempi)).setBuffer(buf);
   for (const [, n] of coppie) {
