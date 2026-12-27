@@ -9,7 +9,7 @@ import { ic } from '../icone.js';
 import { OPZ } from './regole.js';
 
 export const AUTO = [
-  ['economia', 'clessidra', 'Conteggio delle azioni', 'blocca una seconda Azione, Azione bonus o Reazione nello stesso turno; le spie restano comunque'],
+  ['economia', 'clessidra', 'Conteggio delle azioni', 'con la plancia in basso blocca una seconda Azione, Azione bonus o Reazione nello stesso turno; spenta, le spie restano come promemoria'],
   ['conc', 'concentrazione', 'Concentrazione', 'TS quando subisci danni; finisce a 0 PF o da incapacitato'],
   ['morte', 'morto', 'Tiri contro la morte', 'danni a 0 PF, morte istantanea, cure che li azzerano'],
   ['durate', 'clessidra', 'Durate', 'Ira e Attacco irruento finiscono da soli'],
@@ -27,6 +27,10 @@ const ACCESE = new Set(['economia', 'proposte', 'reazioni', 'bersagli', 'passivi
 let R = {};
 export const auto = k => ACCESE.has(k) ? R[k] !== false : !!R[k];
 const ref = () => doc(db, 'tables', tid, 'regole', 'auto');
+// plancia in basso: ognuno decide per sé (Impostazioni → Aspetto, in questo browser). Per il giocatore la sua plancia,
+// per il Master la barra delle creature nel loro turno
+export const planciaMia = () => { try { return localStorage.getItem('tv_barra') !== '0'; } catch (e) { return true; } };
+export function setPlanciaMia(v) { try { if (v) localStorage.removeItem('tv_barra'); else localStorage.setItem('tv_barra', '0'); } catch (e) { /* niente */ } emit('regole'); }
 function ui() {
   const box = $('regoleBox'); if (!box) return;
   box.innerHTML = AUTO.map(([k, icn, n, d]) => '<div class="mi tog regR' + (auto(k) ? ' on' : '') + '" data-auto="' + k + '"><span class="chk"></span>' + ic(icn) + '<span><b>' + n + '</b><small>' + d + '</small></span></div>').join('');
@@ -47,7 +51,16 @@ function ui() {
     };
   });
 }
+// Aspetto: l'interruttore personale
+function uiMia() {
+  const b = $('barraBtn'); if (!b) return;
+  b.classList.toggle('on', planciaMia());
+  const n = $('barraNota'); if (n) n.textContent = isGm() ? 'Per te: la barra delle creature nel loro turno.' : 'Senza, giochi dal pannello di destra.';
+}
 export function startRegole() {
-  onSnapshot(ref(), s => { R = s.exists() ? s.data() : {}; OPZ.passivi = auto('passivi'); ui(); emit('regole'); }, () => {});
+  const bb = $('barraBtn');
+  if (bb) bb.onclick = () => { setPlanciaMia(!planciaMia()); uiMia(); };
+  uiMia();
+  onSnapshot(ref(), s => { R = s.exists() ? s.data() : {}; OPZ.passivi = auto('passivi'); ui(); uiMia(); emit('regole'); }, () => {});
   ui();
 }

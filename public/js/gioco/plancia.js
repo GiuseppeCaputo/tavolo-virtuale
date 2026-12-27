@@ -20,7 +20,7 @@ import { setArmaAuto, setModelloPg, daSalvare } from './pedine.js';
 import { turnoKey, mioTurno, combatOn, iniGiaTirata } from './combattimento.js';
 import { scegliBersaglio } from './attacchi.js';
 import * as K from './condizioni.js';
-import { auto } from './regoleauto.js';
+import { auto, planciaMia } from './regoleauto.js';
 import { avviaMuovi, fineMuovi, MV } from './movimento.js';
 import { provocherebbe } from './opportunita.js';
 import { LUCI } from './luci.js';
@@ -897,9 +897,9 @@ function dragEnd(e, drop) {
 // (attacchi, incantesimi, cariche, oggetti da usare, prove), a destra vantaggio, Muovi, Difendi e Fine turno.
 // Il clic su un'icona fa quello che faceva la plancia (stesse funzioni: rollKey, cast, useRes, useItem, rest).
 let bar = null, tipEl = null;
-// (tv_barra = '0' nel browser: niente barra, la plancia di destra fa tutto come sul telefono; serve alle prove)
-const senzaBarra = () => { try { return localStorage.getItem('tv_barra') === '0'; } catch (e) { return false; } };
-const barOn = () => !isGm() && !phone() && !senzaBarra() && !!P.s && !!tok();
+// accesa o spenta da ognuno per sé in Impostazioni → Aspetto (regoleauto.js). Spenta: la plancia di destra fa tutto
+// come sul telefono
+const barOn = () => !isGm() && !phone() && planciaMia() && !!P.s && !!tok();
 const TABS = [['tutto', 'Tutto', 'combattimento'], ['armi', 'Armi', 'armi'], ['magie', 'Magie', 'magia'], ['oggetti', 'Oggetti', 'pozione'], ['azioni', 'Azioni', 'passi'], ['prove', 'Prove', 'dadi']];
 // la linguetta Azioni (Scatto, Disimpegno, Aiuto, lotta) c'è solo in combattimento con quelle regole accese
 const tabVisibile = k => k !== 'azioni' || (combatOn() && (auto('azioni') || auto('lotta')));

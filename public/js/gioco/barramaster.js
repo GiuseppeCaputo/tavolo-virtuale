@@ -22,6 +22,7 @@ import { $, S, tid, isGm, hooks, on, toast, esc, phone } from './stato.js';
 import { db, collection, query, where, onSnapshot, doc, updateDoc, setDoc } from '../firebase.js';
 import { ICONE } from '../icone.js';
 import { turnoKey, turnoToks } from './combattimento.js';
+import { planciaMia } from './regoleauto.js';
 import { loadBest, findMon } from './bestiario.js';
 import { avviaMuovi, fineMuovi, MV } from './movimento.js';
 import { isDown } from './pedine.js';
@@ -134,6 +135,10 @@ function draw() {
     bar.addEventListener('click', onAct); bar.addEventListener('contextmenu', onAlt); bar.addEventListener('mouseover', tipOn); bar.addEventListener('mouseout', tipOff);
   }
   const t = chi(), m = t && findMon(t.mon);
+  if (t && !planciaMia()) {                            // tolta dal Master in Aspetto: le carte aperte restano
+    if (!bar.hidden) { bar.hidden = true; bar.innerHTML = ''; document.body.classList.remove('hudGmOn'); }
+    return;
+  }
   if (!t || !m) {
     if (!bar.hidden) { bar.hidden = true; bar.innerHTML = ''; document.body.classList.remove('hudGmOn'); if (MV.on && MV.t && MV.t.mon) fineMuovi(); }
     if (G.seq || G.ts) chiudiTutto();
@@ -452,5 +457,5 @@ function tipOn(ev) {
 }
 function tipOff(ev) { if (tip && !(ev.relatedTarget && ev.relatedTarget.closest && ev.relatedTarget.closest('.hbS[data-i]'))) tip.hidden = true; }
 
-['turno', 'turnoBarra', 'pedine', 'selezione', 'membri'].forEach(e => on(e, draw));
+['turno', 'turnoBarra', 'pedine', 'selezione', 'membri', 'regole'].forEach(e => on(e, draw));
 window.addEventListener('resize', draw);
