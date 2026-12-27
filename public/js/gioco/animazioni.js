@@ -12,7 +12,7 @@ import { view } from './barre.js';
 import { areaVisible } from './nebbia.js';
 
 // kind: 'fx' (effetti animati delle aree), 'fire' (fiamme e luci che tremolano in 3D); senza: tutte le altre
-export const animOn = kind => view.anim && (kind === 'fx' ? view.animFx : kind === 'fire' ? view.animFire : kind === 'cond' ? view.animCond : true);
+export const animOn = kind => view.anim && (kind === 'fx' ? view.animFx : kind === 'fire' ? view.animFire : kind === 'cond' ? view.animCond : kind === 'condMod' ? view.animCondMod : true);
 
 /* ---------- pedine che compaiono e svaniscono ---------- */
 // niente animazioni mentre una scena si carica (le pedine arrivano tutte insieme)

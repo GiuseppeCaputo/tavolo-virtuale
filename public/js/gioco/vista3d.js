@@ -491,7 +491,7 @@ function syncTokens() {
     standeeBars(s, t);
     standeeConds(s, t);
     { const cl = condList(t), ex = cl.find(k => k.c === 'indebolimento'); s.livIndeb = ex ? ex.lvl : 0;
-      aggiornaCond3d(T, s, new Set(cl.map(k => k.c)), animOn('cond')); }   // animazioni delle condizioni (cond3d.js)
+      aggiornaCond3d(T, s, new Set(cl.map(k => k.c)), animOn('cond'), animOn('condMod')); }   // animazioni delle condizioni (cond3d.js)
     standeeDs(s, t);
     turnRing(s, t);
     if (s.card.material.color) s.card.material.color.setHex(s.down ? 0x777777 : 0xffffff);

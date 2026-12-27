@@ -1,5 +1,6 @@
 // Animazioni ed effetti delle condizioni in 3D, discreti: si capisce a colpo d'occhio senza coprire la scena. Si
-// aggiungono alle icone sopra la testa (vista3d.js, standeeConds), che restano. Spenti da Impostazioni → Animazioni.
+// aggiungono alle icone sopra la testa (vista3d.js, standeeConds), che restano. In Impostazioni → Animazioni si
+// spengono a parte gli effetti e i movimenti del modello.
 // Il modello fa anche l'animazione della condizione (creature3d.js, condAnim; animazioni di Mixamo).
 //   accecato      benda scura sugli occhi · si guarda intorno
 //   affascinato   cuoricini rosa che salgono · contento, trasognato
@@ -154,11 +155,12 @@ function togli(s, k) {
 }
 
 // dopo ogni aggiornamento delle pedine: mette e toglie i pezzi secondo le condizioni (on = animazioni accese)
-export function aggiornaCond3d(T, s, conds, on) {
+export function aggiornaCond3d(T, s, conds, on, mov) {
+  // on = effetti (piastrine, catena, colori…), mov = movimenti del modello (cade, in ginocchio, barcolla…, e fermo)
   s.condFx = s.condFx || {};
-  s.prono = on && conds.has('prono');
+  s.prono = mov && conds.has('prono');
   // animazione del modello per la condizione (creature3d.js): la più forte se ce n'è più d'una
-  s.condAn = !on ? '' : conds.has('privo') ? 'svenuto' : conds.has('incapacitato') ? 'inginocchiato' : conds.has('stordito') ? 'stordito'
+  s.condAn = !mov ? '' : conds.has('privo') ? 'svenuto' : conds.has('incapacitato') ? 'inginocchiato' : conds.has('stordito') ? 'stordito'
     : conds.has('spaventato') ? 'spaventato' : conds.has('avvelenato') || conds.has('indebolimento') ? 'ferito' : conds.has('affascinato') ? 'affascinato'
     : conds.has('accecato') ? 'cieco' : '';
   if (s.cr) { s.cr.prono = s.prono; s.cr.cond = s.condAn; }
@@ -168,7 +170,7 @@ export function aggiornaCond3d(T, s, conds, on) {
     else if (!vuoi && s.condFx[k]) togli(s, k);
   }
   s.pietra = on && conds.has('pietrificato');
-  s.fermo3 = s.pietra || (on && conds.has('paralizzato'));
+  s.fermo3 = mov && (conds.has('pietrificato') || conds.has('paralizzato'));
   s.veleno = on && conds.has('avvelenato');
   s.invis = on && conds.has('invisibile');
   s.sbiadito = on && conds.has('indebolimento') ? Math.min(.6, .12 * (Number(s.livIndeb) || 1)) : 0;
