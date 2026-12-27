@@ -971,13 +971,15 @@ body.noanim #drawsLayer .draw.fxIn,body.noanim #tokens .token.areaHit{animation:
 /* ---------- ⚙️ Impostazioni (impostazioni.js) ---------- */
 .setWin{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px}
 .setWin[hidden]{display:none}
-.setBox{background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.5);width:min(620px,100%);max-height:min(560px,100%);display:grid;grid-template-columns:170px 1fr;overflow:hidden}
+.setBox{grid-template-rows:minmax(0,1fr);background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.5);width:min(620px,100%);max-height:min(560px,100%);display:grid;grid-template-columns:170px 1fr;overflow:hidden}
 .setNav{border-right:1px solid var(--line);padding:12px 8px;display:flex;flex-direction:column;gap:2px;background:var(--panel2)}
 .setTitle{font-weight:700;padding:2px 8px 10px}
 .setNav button{all:unset;cursor:pointer;padding:7px 10px;border-radius:7px;color:var(--muted)}
 .setNav button:hover{color:var(--text)}
 .setNav button.on{background:var(--bg);color:var(--text)}
-.setBody{position:relative;padding:14px 18px;overflow-y:auto}
+.setBody{position:relative;padding:14px 18px;overflow-y:auto;min-height:0;max-height:min(560px,calc(100vh - 32px));scrollbar-width:thin;scrollbar-color:var(--gold) transparent}
+.setBody::-webkit-scrollbar{width:8px}
+.setBody::-webkit-scrollbar-thumb{background:rgba(201,162,74,.55);border-radius:4px}
 .setBody h3{margin:0 0 10px}
 .setX{all:unset;position:absolute;right:12px;top:10px;cursor:pointer;color:var(--muted);font-size:16px}
 .setRow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
@@ -1630,3 +1632,14 @@ body.miraArea #viewport,body.miraArea #c3d{cursor:crosshair}
 .plMuovi.on{background:rgba(201,162,74,.15);color:var(--gold)}
 .plMuovi:disabled{opacity:.45}
 
+
+/* Regole del tavolo in gruppi */
+#regoleBox .regG{border:1px solid var(--line);border-radius:8px;margin-bottom:6px;overflow:hidden}
+#regoleBox .regGH{display:flex;align-items:center;gap:4px;padding:2px 6px;background:var(--panel2)}
+#regoleBox .regGT{border:0;padding:8px 4px;flex:none}
+#regoleBox .regGT.mezzo .chk{background:linear-gradient(var(--gold),var(--gold)) center/10px 2px no-repeat}
+#regoleBox .regGA{all:unset;cursor:pointer;flex:1;display:flex;align-items:baseline;gap:8px;padding:8px 4px}
+#regoleBox .regGA small{color:var(--muted,#a8987e);font-size:.78rem}
+#regoleBox .regGA .fr{margin-left:auto;color:var(--muted)}
+#regoleBox .regGR{padding:0 8px}
+#regoleBox .regGR .regR:last-child{border-bottom:0}

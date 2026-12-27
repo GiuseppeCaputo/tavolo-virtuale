@@ -43,7 +43,10 @@ with sync_playwright() as p:
     nomi=B.evaluate("[...document.querySelectorAll('#hudBar .hbS[data-act]')].map(b=>b.dataset.act)"); print('regole spente:',[n for n in nomi if n.startswith(('std:','lotta:'))]); assert not any(n.startswith(('std:','lotta:')) for n in nomi)
     # il Master accende le regole dalle Impostazioni
     A.click('#setBtn'); A.click('#setWin .setNav [data-s=regole]'); A.wait_for_timeout(300)
-    for k in ['conc','morte','durate','azioni','padronanze','lotta','opportunita']: A.click('#regoleBox [data-auto='+k+']'); A.wait_for_timeout(300)
+    # le regole sono in gruppi: si aprono i gruppi (la Lotta è dentro «Azioni di tutti»)
+    for g in ['turno','attacchi','salute']:
+        if not A.locator('#regoleBox .regG.ap [data-apri=%s]'%g).count(): A.click('#regoleBox [data-apri=%s]'%g); A.wait_for_timeout(200)
+    for k in ['conc','morte','durate','azioni','padronanze','opportunita']: A.click('#regoleBox [data-auto='+k+']'); A.wait_for_timeout(300)
     A.locator('#setWin .setBox').screenshot(path='/tmp/regole.png'); A.click('#setX'); A.wait_for_timeout(800)
     on=A.evaluate("import('/js/gioco/regoleauto.js').then(r=>r.AUTO.map(([k])=>r.auto(k)))"); print('accese:',on); assert all(on)
     # i giocatori le vedono: Scatto compare

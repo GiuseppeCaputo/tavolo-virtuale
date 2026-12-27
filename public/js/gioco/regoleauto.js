@@ -13,9 +13,8 @@ export const AUTO = [
   ['conc', 'concentrazione', 'Concentrazione', 'TS quando subisci danni; finisce a 0 PF o da incapacitato'],
   ['morte', 'morto', 'Tiri contro la morte', 'danni a 0 PF, morte istantanea, cure che li azzerano'],
   ['durate', 'clessidra', 'Durate', 'Ira e Attacco irruento finiscono da soli'],
-  ['azioni', 'passi', 'Azioni di tutti', 'Scatto, Disimpegno, Aiuto nella barra; Difendi con i suoi effetti'],
+  ['azioni', 'passi', 'Azioni di tutti', 'Scatto, Disimpegno, Aiuto, Afferrare, Spingere e Liberati nella barra; Difendi con i suoi effetti'],
   ['padronanze', 'armi', 'Padronanze delle armi', 'effetti applicati quando il Master decide l\'attacco'],
-  ['lotta', 'afferrato', 'Lotta', 'Afferrare, Spingere e Liberati nella barra'],
   ['opportunita', 'mischia', 'Attacchi di opportunità', 'proposti quando un nemico esce dalla portata'],
   ['proposte', 'armi', 'Proposte dei privilegi', 'dopo un colpo (punizioni, Colpo stordente…), a 0 PF, col d20 a 1, a inizio turno e all\'iniziativa; Aggressore selvaggio'],
   ['reazioni', 'scudo', 'Reazioni', 'quando ti attaccano (Scudo, Schivata prodigiosa…) e quando ti colpiscono'],
@@ -25,7 +24,16 @@ export const AUTO = [
 // accese se il Master non le ha spente
 const ACCESE = new Set(['economia', 'proposte', 'reazioni', 'bersagli', 'passivi']);
 let R = {};
-export const auto = k => ACCESE.has(k) ? R[k] !== false : !!R[k];
+// la Lotta ora fa parte di «Azioni di tutti» (Afferrare e Spingere sono azioni come Scatto e Disimpegno)
+export const auto = k => { if (k === 'lotta') k = 'azioni'; return ACCESE.has(k) ? R[k] !== false : !!R[k]; };
+// le regole in gruppi: un interruttore per gruppo e le righe sotto, da aprire (resta aperto in questo browser)
+const GRUPPI = [
+  ['turno', 'Turno e movimento', ['economia', 'azioni', 'opportunita']],
+  ['attacchi', 'Attacchi e incantesimi', ['padronanze', 'bersagli', 'reazioni']],
+  ['salute', 'Salute', ['conc', 'morte', 'durate']],
+  ['privilegi', 'Privilegi', ['proposte', 'passivi']],
+];
+let aperti = new Set(); try { aperti = new Set(JSON.parse(localStorage.getItem('tv_regGr') || '[]')); } catch (e) { /* niente */ }
 const ref = () => doc(db, 'tables', tid, 'regole', 'auto');
 // plancia in basso: ognuno decide per sé (Impostazioni → Aspetto, in questo browser). Per il giocatore la sua plancia,
 // per il Master la barra delle creature nel loro turno
@@ -33,7 +41,23 @@ export const planciaMia = () => { try { return localStorage.getItem('tv_barra') 
 export function setPlanciaMia(v) { try { if (v) localStorage.removeItem('tv_barra'); else localStorage.setItem('tv_barra', '0'); } catch (e) { /* niente */ } emit('regole'); }
 function ui() {
   const box = $('regoleBox'); if (!box) return;
-  box.innerHTML = AUTO.map(([k, icn, n, d]) => '<div class="mi tog regR' + (auto(k) ? ' on' : '') + '" data-auto="' + k + '"><span class="chk"></span>' + ic(icn) + '<span><b>' + n + '</b><small>' + d + '</small></span></div>').join('');
+  const riga = k => { const a = AUTO.find(x => x[0] === k); if (!a) return ''; const [, icn, n, d] = a; return '<div class="mi tog regR' + (auto(k) ? ' on' : '') + '" data-auto="' + k + '"><span class="chk"></span>' + ic(icn) + '<span><b>' + n + '</b><small>' + d + '</small></span></div>'; };
+  box.innerHTML = GRUPPI.map(([g, n, ks]) => {
+    const on = ks.filter(auto).length, tutte = on === ks.length, ap = aperti.has(g);
+    return '<div class="regG' + (ap ? ' ap' : '') + '"><div class="regGH"><span class="mi tog regGT' + (tutte ? ' on' : on ? ' mezzo' : '') + '" data-gr="' + g + '" title="' + (tutte ? 'Spegni tutto il gruppo' : 'Accendi tutto il gruppo') + '"><span class="chk"></span></span>' +
+      '<button class="regGA" data-apri="' + g + '"><b>' + n + '</b><small>' + (tutte ? 'tutte accese' : on ? on + ' di ' + ks.length + ' accese' : 'tutte spente') + '</small><span class="fr">' + (ap ? '▾' : '▸') + '</span></button></div>' +
+      (ap ? '<div class="regGR">' + ks.map(riga).join('') + '</div>' : '') + '</div>';
+  }).join('');
+  box.querySelectorAll('[data-apri]').forEach(b => {
+    b.onclick = () => { const g = b.dataset.apri; if (aperti.has(g)) aperti.delete(g); else aperti.add(g); try { localStorage.setItem('tv_regGr', JSON.stringify([...aperti])); } catch (e) { /* niente */ } ui(); };
+  });
+  box.querySelectorAll('[data-gr]').forEach(b => {
+    b.onclick = () => {
+      if (!isGm()) return toast('Le regole del tavolo le sceglie il Master', true);
+      const ks = GRUPPI.find(x => x[0] === b.dataset.gr)[2], v = !ks.every(auto);
+      setDoc(ref(), Object.fromEntries(ks.map(k => [k, v])), { merge: true }).catch(er => toast(errMsg(er), true));
+    };
+  });
   // tutto manuale: il Master spegne ogni automazione in un colpo (e le riaccende con l'altro pulsante)
   box.insertAdjacentHTML('beforeend', '<div class="regTutte"><button class="btn small" data-tutte="0">Tutto manuale</button><button class="btn small" data-tutte="1">Accendi tutto</button></div>');
   box.querySelectorAll('[data-tutte]').forEach(b => {
