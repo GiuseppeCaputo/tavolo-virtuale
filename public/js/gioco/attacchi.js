@@ -122,6 +122,9 @@ hooks.mira = id => {
   if (!A.mira) return false;
   if (id === A.mira.da) { toast('Scegli un bersaglio diverso da chi attacca'); return true; }
   const da = tok(A.mira.da), bt = tok(id);
+  // Doppio fendente (plancia.js): un'altra creatura, entro 1,5 m da quella colpita
+  const vic = A.mira.info.vicinoA && tok(A.mira.info.vicinoA);
+  if (vic && bt && (id === vic.id || distanza(vic, bt) > 1.5)) { toast(id === vic.id ? 'Doppio fendente: scegli un\'altra creatura' : 'Doppio fendente: dev\'essere entro 1,5 m da ' + nome(vic.id), true); return true; }
   if (da && bt) {
     const p = portata(A.mira.info, da, bt);
     if (!p.ok) {
@@ -144,7 +147,8 @@ hooks.mira = id => {
   const m = A.mira; fineMira();
   // subito una carta «tiro in corso…» (la vera arriva dal server poco dopo)
   A.invio = { da: m.da, a: id, arma: m.info.arma, ts: Date.now(), prima: new Set(A.list.map(a => a.id)) }; render();
-  chiama('attacca', Object.assign({ tid, da: m.da, a: id }, m.info))
+  const inv = Object.assign({ tid, da: m.da, a: id }, m.info); delete inv.vicinoA;
+  chiama('attacca', inv)
     .then(() => { if (m.partito) m.partito(); })
     .catch(er => { A.invio = null; render(); toast(errMsg(er), true); });
   return true;

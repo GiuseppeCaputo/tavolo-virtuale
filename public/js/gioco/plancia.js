@@ -6,7 +6,7 @@
 // e cambia solo ciò che si usa giocando (PF, cariche, slot, quantità) e le sue scelte (campo hud della scheda).
 import { ICONE, ic } from '../icone.js';
 import * as MT from './mattoncini.js';
-import { db, doc, setDoc, onSnapshot, updateDoc, serverTimestamp, collection } from '../firebase.js';
+import { db, doc, setDoc, onSnapshot, updateDoc, serverTimestamp, collection, query, where } from '../firebase.js';
 import { avviaArea } from './areamira.js';
 import { formaIncantesimo } from './azionimostri.js';
 import { $, S, tid, isGm, hooks, on, emit, toast, errMsg, esc, phone, confirmInline, memberName, select } from './stato.js';
@@ -1009,6 +1009,13 @@ function drawZona() {
     '<span><button class="btn small pri" data-z="opp">Attacca</button><button class="btn small" data-z="oppno">No</button></span></div>');
   if (P.concTS && s && s.conc) carte.push('<div class="czC"><b>TS di concentrazione</b><small>Costituzione · CD ' + P.concTS.cd + ' · ' + esc(s.conc) + (s.concAdv ? ' · con vantaggio' : '') + '</small>' +
     '<span><button class="btn small pri" data-z="concts">Tira</button></span></div>');
+  // il Master chiede un tiro salvezza a una mia pedina (incantesimo, lotta, Rovesciamento…): «Tira», poi lo segna lui
+  ascoltaTs();
+  (P.tsReq || []).forEach((q, i) => carte.push('<div class="czC"><b>' + esc(q.nome) + ': tiro salvezza</b><small>' + esc(q.abN) + ' · CD ' + q.cd + (q.chi ? ' · ' + esc(q.chi) : '') + '</small>' +
+    '<span><button class="btn small pri" data-z="tsr:' + i + '">Tira</button></span></div>'));
+  // Doppio fendente senza plancia: il secondo attacco dalla zona (con la plancia è un'icona nella barra)
+  if (!barOn() && P.fendente && P.fendente.key === turnoKey() && P.s && P.s.atk[P.fendente.i]) carte.push('<div class="czC"><b>Doppio fendente</b><small>' + esc(P.s.atk[P.fendente.i].n || 'Arma') + ': un\'altra creatura entro 1,5 m · danni senza modificatore</small>' +
+    '<span><button class="btn small pri" data-z="fendente">Attacca</button><button class="btn small" data-z="nofendente">No</button></span></div>');
   // a 0 PF nel mio turno, con la regola accesa: il tiro contro la morte (uno per turno; stabile o morto: niente)
   const mt = morteDaTirare(t);
   if (mt) carte.push('<div class="czC urg"><b>Sei a 0 PF: tiro contro la morte</b><small>d20 · 10 o più è un successo' + (dsCount(t) ? ' · ' + dsCount(t) : '') + '</small>' +
@@ -1030,7 +1037,36 @@ function clicZona(e) {
   if (k === 'opp') return opportunita();
   if (k === 'oppno') { P.opp = null; drawBar(); return; }
   if (k === 'concts') return tiraConc();
+  if (k.startsWith('tsr:')) return tiraTsRichiesto(P.tsReq[Number(k.slice(4))]);
+  if (k === 'fendente') return doppioFendente();
+  if (k === 'nofendente') { P.fendente = null; return drawBar(); }
   if (k === 'morte') { const t = tok(); if (!t || !hooks.tiroMorte) return; P.morteFatto = turnoKey(); drawBar(); return hooks.tiroMorte(t); }
+}
+// richieste di tiro salvezza (raccolta «aree» in attesa, scritte da chi lancia o dal Master): solo per le mie pedine
+let tsSub = null;
+const tsFatti = new Set();
+function ascoltaTs() {
+  if (tsSub || isGm() || !tid) return;
+  tsSub = onSnapshot(query(collection(db, 'tables', tid, 'aree'), where('stato', '==', 'attesa')), sn => {
+    const miei = new Set(S.tokens.filter(o => o.owner === S.user.uid).map(o => o.id)), out = [];
+    sn.docs.forEach(d => {
+      const g = d.data(); if (!g.ab || g.reaz || miei.has(g.da)) return;
+      (g.bersagli || []).filter(id => miei.has(id)).forEach(id => {
+        if (tsFatti.has(d.id + id)) return;
+        out.push({ k: d.id + id, id, nome: g.nome || 'Tiro salvezza', ab: String(g.ab).split('|'), abN: g.abN || '', cd: g.cd, chi: (S.tokens.find(o => o.id === g.da) || {}).name || '' });
+      });
+    });
+    P.tsReq = out; drawBar();
+  }, () => {});
+}
+async function tiraTsRichiesto(q) {
+  if (!q) return;
+  tsFatti.add(q.k); P.tsReq = (P.tsReq || []).filter(x => x.k !== q.k); drawBar();
+  const t = S.tokens.find(o => o.id === q.id), s = P.s && P.id === q.id ? P.s : null;
+  // con la scheda: il bonus migliore tra le caratteristiche possibili (Forza o Destrezza per la lotta)
+  const bon = s ? Math.max(...q.ab.map(a => R.saveBonus(s, a))) : 0;
+  const r = await roll(s ? R.d20(bon, P.adv || 0, exh(t)) : '1d20', 'TS ' + q.abN + ' · ' + q.nome + ' (CD ' + q.cd + ')' + (t && t.name ? ' · ' + t.name : ''));
+  if (r && typeof r.total === 'number') toast((r.total >= q.cd ? 'Superato' : 'Fallito') + ': ' + r.total + ' contro CD ' + q.cd + ' · lo segna il Master');
 }
 function morteDaTirare(t) {
   if (!t || isGm() || !auto('morte') || !combatOn() || !mioTurno(t.id) || num(t.hp) > 0 || t.owner !== S.user.uid) return false;
@@ -1100,7 +1136,7 @@ hooks.fendente = a => {
   const s = P.s, t = tok(); if (!s || !t || a.da !== t.id) return;
   const i = s.atk.findIndex(w => String(w.n || '').slice(0, 40) === a.arma); if (i < 0) return;
   P.fendente = { i, key: turnoKey(), primo: a.a }; drawBar();
-  toast('Doppio fendente: puoi attaccare un\'altra creatura entro 1,5 m da quella colpita (icona nella barra)');
+  toast('Doppio fendente: puoi attaccare un\'altra creatura entro 1,5 m da quella colpita (' + (barOn() ? 'icona nella barra' : 'nel pannello') + ')');
 };
 // mattoncini (mattoncini.js): dopo un mio colpo a segno, un riquadro con ciò che posso usare (punizioni, Colpo
 // stordente, privilegi scritti a mano…). Non blocca niente: sparisce col turno o con ✕. Confermando, si spende il
@@ -1263,7 +1299,7 @@ async function usaSuDiMe(p, x, k) {
 function doppioFendente() {
   const s = P.s, t = tok(), f = P.fendente; if (!s || !t || !f || f.key !== turnoKey()) { P.fendente = null; return drawBar(); }
   const w = Object.assign({}, s.atk[f.i], { addMod: false }); P.fendente = null; drawBar();
-  hooks.attacca(t.id, Object.assign({ arma: String(w.n || 'Attacco').slice(0, 40), bon: R.atkBonus(s, w) - 2 * exh(t), adv: P.adv || 0, dmg: R.dmgFormula(s, w), tipo: w.type || '', cr: R.critMin(s) }, raggio(w, false)), false, () => {});
+  hooks.attacca(t.id, Object.assign({ arma: String(w.n || 'Attacco').slice(0, 40), bon: R.atkBonus(s, w) - 2 * exh(t), adv: P.adv || 0, dmg: R.dmgFormula(s, w), tipo: w.type || '', cr: R.critMin(s), vicinoA: f.primo }, raggio(w, false)), false, () => {});
 }
 // Afferrare e Spingere (colpo senz'armi, regole 2024): una parte dell'azione Attacco; il bersaglio (non più di una
 // taglia più grande, a portata) fa un TS di Forza o Destrezza (sceglie lui il migliore) contro 8 + For + competenza.
@@ -1315,7 +1351,7 @@ function libera(k) {
 }
 function usaEco(k) { const t = tok(); if (!combatOn() || !t || (k !== 're' && !mioTurno(t.id))) return; eco()[k] = true; drawBar(); }
 // velocità della scheda, meno l'Indebolimento e −3 m con un'armatura pesante senza la Forza richiesta
-const velocita = (s, t) => K.fermo(t) ? 0 : Math.max(0, (parseFloat(String(s.speed || '9').replace(',', '.')) || 9) + R.velExtra(s) - exh(t) * R.EXH_SPEED - (strengthShort(s) ? 3 : 0));   // + Movimento veloce, Girovago, Movimento senza armatura
+const velocita = (s, t) => K.fermo(t) ? 0 : Math.max(0, (parseFloat(String(s.speed || '9').replace(',', '.')) || 9) + R.velExtra(s) - exh(t) * R.EXH_SPEED - (strengthShort(s) ? 3 : 0) - (t && t.ef && t.ef.lento ? 3 : 0));   // Lentezza: −3 m (lotta.js)   // + Movimento veloce, Girovago, Movimento senza armatura
 // le icone della barra: { ic, col, n (nome), sub, act, alt (tasto destro), eco ('az'|'bo'|'re'), q (numero), tip }
 function icone(s, t, tab) {
   const out = [], h = hud();

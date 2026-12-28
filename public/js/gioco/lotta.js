@@ -6,7 +6,8 @@
 // - Gli effetti a tempo stanno sulla pedina colpita (campo ef) e scadono da soli al cambio di turno.
 // - Afferrato (campo af = chi tiene): finisce da solo se chi tiene è incapacitato, sparisce o si allontana oltre 1,5 m.
 // - Spinta e lotta proposte dai giocatori (aree con cond): barramaster.js chiama hooks.esitoLotta per chi fallisce.
-import { S, isGm, toast, hooks, on } from './stato.js';
+import { S, tid, isGm, toast, hooks, on } from './stato.js';
+import { db, doc, setDoc, collection } from '../firebase.js';
 import { turnoKey, turnoToks, turnoDi } from './combattimento.js';
 import { findMon } from './bestiario.js';
 import { tsMostro } from './azionimostri.js';
@@ -67,7 +68,12 @@ hooks.padronanza = async (a, colpito, danni) => {
       const ok = await tsDelMostro(b, 'cos', a.mcd, 'Costituzione (Rovesciamento)');
       if (ok === false) { change(b.id, { conds: Object.assign({}, b.conds || {}, { prono: 1 }) }); toast('Rovesciamento: ' + nome(b.id) + ' fallisce il TS e cade prono'); }
       else if (ok) toast('Rovesciamento: ' + nome(b.id) + ' supera il TS (CD ' + a.mcd + ')');
-    } else toast('Rovesciamento: ' + nome(b.id) + ' fa un TS di Costituzione CD ' + a.mcd + ' o cade prono', true);
+    } else {
+      // un personaggio: la carta del TS al Master (barramaster.js) e il «Tira» al giocatore (plancia.js); se fallisce, prono
+      setDoc(doc(collection(db, 'tables', tid, 'aree')), { by: S.user.uid, da: da.id, nome: 'Rovesciamento', ab: 'cos', abN: 'Costituzione', cd: a.mcd, dmg: '', tipo: '', meta: false,
+        bersagli: [b.id], stato: 'attesa', ts: Date.now(), cond: 'prono', effetto: 'Se fallisce cade prono' }).catch(() => {});
+      toast('Rovesciamento: ' + nome(b.id) + ' fa un TS di Costituzione CD ' + a.mcd + ' o cade prono');
+    }
   }
 };
 // esito della lotta proposta da un giocatore (barramaster.js): chi fallisce viene afferrato, buttato a terra o spinto

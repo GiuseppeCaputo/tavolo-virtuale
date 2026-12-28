@@ -191,9 +191,9 @@ function onAct(ev) {
   if (k === 'modo') { G.modo[t.id] = a; if (MV.on) fineMuovi(); return draw(); }
   if (k === 'muovi') {
     if (MV.on) { fineMuovi(); return draw(); }
-    const md = modoDi(t, findMon(t.mon));
-    let resta = md.m - eco().mv;
-    if (resta < 1.5) { resta = md.m; toast('Il movimento del turno è finito: la muovi lo stesso (' + String(md.m).replace('.', ',') + ' m)'); }
+    const md = modoDi(t, findMon(t.mon)), vm = Math.max(0, md.m - (t.ef && t.ef.lento ? 3 : 0));   // Lentezza: −3 m
+    let resta = vm - eco().mv;
+    if (resta < 1.5) { resta = vm || md.m; toast('Il movimento del turno è finito: la muovi lo stesso (' + String(resta).replace('.', ',') + ' m)'); }
     avviaMuovi(t, resta, mt => { eco().mv += mt; draw(); }, { vola: md.k === 'volare', modo: MODI[md.k] });
     return draw();
   }
