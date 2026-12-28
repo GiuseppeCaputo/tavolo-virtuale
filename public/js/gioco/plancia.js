@@ -21,7 +21,7 @@ import { turnoKey, mioTurno, combatOn, iniGiaTirata } from './combattimento.js';
 import { scegliBersaglio } from './attacchi.js';
 import * as K from './condizioni.js';
 import { auto, planciaMia } from './regoleauto.js';
-import { avviaMuovi, fineMuovi, MV } from './movimento.js';
+import { avviaMuovi, fineMuovi, MV, proneMuovi } from './movimento.js';
 import { provocherebbe } from './opportunita.js';
 import { LUCI } from './luci.js';
 import { dsState, dsCount } from './tirimorte.js';
@@ -345,6 +345,8 @@ async function useItem(i) {
   if (num(it.q) <= 0) return toast(it.n + ': finito', true);
   const resta = Math.max(1, num(it.q)) - 1;
   togliOggetto(i, 1);                               // uno in meno; l'ultimo sparisce dallo zaino (e dalle caselle)
+  // in 3D chi beve fa il gesto (vista3d.js, animazione «Bere»): tutti lo vedono
+  if (t && /pozione|elisir|antitossina|filtro/i.test(it.n) && hooks.changeTok) hooks.changeTok(t.id, { gesto: { k: 'bere', ts: Date.now() } });
   const heal = /pozione di guarigione superiore/i.test(it.n) ? '4d4+4' : /pozione di guarigione/i.test(it.n) ? '2d4+2' : '';
   if (heal && t) { const r = await roll(heal, it.n + ': cura'); if (r && r.total !== undefined) setHp(num((tok() || t).hp) + r.total); }
   else toast(it.n + ' usato' + (resta ? ' (' + resta + ' rimasti)' : ': era l\'ultimo'));
@@ -922,8 +924,14 @@ function eco() {
 // «Muovi»: dopo uno spostamento resta attivo con i metri che restano (il movimento si può spezzare: un pezzo,
 // un attacco, il resto); si chiude con Esc, con lo stesso pulsante, a metri finiti o a fine turno
 function muovi(s, t) {
-  avviaMuovi(t, velocita(s, t) - eco().mv, m => {
-    eco().mv += m; drawBar();
+  let resta = velocita(s, t) - eco().mv, costo = 1;
+  if (auto('prono') && combatOn() && K.haCond(t, 'prono')) {
+    const pr = proneMuovi(velocita(s, t), eco().mv, () => { const c = Object.assign({}, t.conds || {}); delete c.prono; if (hooks.changeTok) hooks.changeTok(t.id, { conds: c }); });
+    eco().mv += pr.spesi; resta = pr.resta; costo = pr.costo; toast(pr.msg); drawBar();
+    if (resta < 1.5 && costo === 1) { if (!barOn()) draw(); return; }
+  }
+  avviaMuovi(t, resta, m => {
+    eco().mv += m * costo; drawBar();
     const ora = S.tokens.find(x => x.id === t.id), sc = P.s;
     if (ora && sc && combatOn() && mioTurno(ora.id) && velocita(sc, ora) - eco().mv >= 1.5) { muovi(sc, ora); drawBar(); }
     if (!barOn()) draw();

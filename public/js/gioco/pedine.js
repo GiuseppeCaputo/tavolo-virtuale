@@ -146,6 +146,8 @@ function pubForm(t) {
   // dati; vessa: { src, n }; afc: CD per liberarsi)
   if (typeof t.af === 'string' && t.af) o.af = t.af.slice(0, 40);
   if (t.ef && typeof t.ef === 'object' && Object.keys(t.ef).length) o.ef = t.ef;
+  // un gesto da far vedere in 3D a tutti (bere una pozione: vista3d.js)
+  if (t.gesto && typeof t.gesto.k === 'string' && /^[a-z]{1,12}$/.test(t.gesto.k) && Number.isInteger(t.gesto.ts)) o.gesto = { k: t.gesto.k, ts: t.gesto.ts };
   // (vc, ic: condizioni con vantaggio ai TS e immunità, testo «affascinato,spaventato»)
   if (t.st && typeof t.st === 'object') o.st = Object.fromEntries(Object.entries(t.st).filter(([k, v]) => /^\w{1,12}$/.test(k) && (v === true || (typeof v === 'string' && /^[a-z,]{1,80}$/.test(v)))).slice(0, 12));
   if (isPlayer(t.owner) && t.maxHp > 0) {
@@ -178,7 +180,7 @@ export const tokRefs = id => ['tokens', 'tokenPriv', 'gmTokens'].map(c => ref(c,
 // salva la pedina dove deve stare: nascosta (solo Master) oppure visibile (dati pubblici + riservati)
 // rec: etichetta per l'annulla (niente = non si registra: migrazioni e nebbia automatica)
 // campi che il proprietario può cambiare (come nelle regole del database)
-const OWN_PUB = ['hp', 'maxHp', 'hpHide', 'bars', 'conds', 'down', 'ds', 'name', 'color', 'img', 'imgPath', 'size', 'm3', 'ar', 'ara', 'rx', 'st', 'af', 'ef', 'luce'];
+const OWN_PUB = ['hp', 'maxHp', 'hpHide', 'bars', 'conds', 'down', 'ds', 'name', 'color', 'img', 'imgPath', 'size', 'm3', 'ar', 'ara', 'rx', 'st', 'af', 'ef', 'luce', 'gesto'];
 const OWN_PRIV = ['hp', 'maxHp', 'hpHide', 'bars'];
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 function patch(cur, next, keys) {

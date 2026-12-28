@@ -22,9 +22,10 @@ import { $, S, tid, isGm, hooks, on, toast, esc, phone } from './stato.js';
 import { db, collection, query, where, onSnapshot, doc, updateDoc, setDoc } from '../firebase.js';
 import { ICONE } from '../icone.js';
 import { turnoKey, turnoToks } from './combattimento.js';
-import { planciaMia } from './regoleauto.js';
+import { planciaMia, auto } from './regoleauto.js';
+import { haCond } from './condregole.js';
 import { loadBest, findMon } from './bestiario.js';
-import { avviaMuovi, fineMuovi, MV } from './movimento.js';
+import { avviaMuovi, fineMuovi, MV, proneMuovi } from './movimento.js';
 import { isDown } from './pedine.js';
 import { condTs, CONDS } from './condizioni.js';
 const COND_N = Object.fromEntries(CONDS.map(c => [c[0], c[1]]));
@@ -192,9 +193,13 @@ function onAct(ev) {
   if (k === 'muovi') {
     if (MV.on) { fineMuovi(); return draw(); }
     const md = modoDi(t, findMon(t.mon)), vm = Math.max(0, md.m - (t.ef && t.ef.lento ? 3 : 0));   // Lentezza: −3 m
-    let resta = vm - eco().mv;
-    if (resta < 1.5) { resta = vm || md.m; toast('Il movimento del turno è finito: la muovi lo stesso (' + String(resta).replace('.', ',') + ' m)'); }
-    avviaMuovi(t, resta, mt => { eco().mv += mt; draw(); }, { vola: md.k === 'volare', modo: MODI[md.k] });
+    let resta = vm - eco().mv, costo = 1;
+    if (auto('prono') && haCond(t, 'prono') && md.k !== 'volare') {      // prono: si rialza (metà) o striscia (doppio)
+      const pr = proneMuovi(vm, eco().mv, () => { const c = Object.assign({}, t.conds || {}); delete c.prono; if (hooks.changeTok) hooks.changeTok(t.id, { conds: c }); });
+      eco().mv += pr.spesi; resta = pr.resta; costo = pr.costo; toast(pr.msg.replace('Ti rialzi', (t.name || 'La creatura') + ' si rialza').replace('Non ti resta', 'Non le resta').replace(': strisci', ': striscia'));
+      if (resta < 1.5) { draw(); return; }
+    } else if (resta < 1.5) { resta = vm || md.m; toast('Il movimento del turno è finito: la muovi lo stesso (' + String(resta).replace('.', ',') + ' m)'); }
+    avviaMuovi(t, resta, mt => { eco().mv += mt * costo; draw(); }, { vola: md.k === 'volare', modo: MODI[md.k] });
     return draw();
   }
   if (k === 'passo') return passo(t, Number(a));

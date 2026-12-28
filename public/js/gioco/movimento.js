@@ -205,3 +205,13 @@ if (vp) {
   }, true);
 }
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && MV.on) { e.stopPropagation(); fineMuovi(); } }, true);
+
+// Prono (regola «Prono: rialzarsi e strisciare», regoleauto.js): con «Muovi» chi è a terra si rialza spendendo metà
+// della sua velocità; se i metri rimasti non bastano striscia, e ogni metro costa il doppio. Restituisce i metri da
+// dare a avviaMuovi e quanto costa ogni metro (plancia.js per i giocatori, barramaster.js per i mostri del Master).
+// vel = velocità del turno, usati = metri già spesi, togliProno(): toglie la condizione dalla pedina
+export function proneMuovi(vel, usati, togliProno) {
+  const meta = Math.ceil(vel / 2 / 1.5) * 1.5, resta = vel - usati;
+  if (vel > 0 && resta >= meta) { togliProno(); return { resta: resta - meta, costo: 1, spesi: meta, msg: 'Ti rialzi: metà del movimento (' + String(meta).replace('.', ',') + ' m)' }; }
+  return { resta: resta / 2, costo: 2, spesi: 0, msg: 'Non ti resta abbastanza movimento per rialzarti: strisci (ogni metro costa il doppio)' };
+}

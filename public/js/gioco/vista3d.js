@@ -21,7 +21,7 @@ import { initLights3D, applyLights3D, flickerLights3D } from './luci3d.js';
 import { tickFlames } from './fiamme3d.js';
 import { tickVivi } from './vivi3d.js';
 import { inizioFotogramma, fineFotogramma, contaUpdate } from './diag3d.js';
-import { modelloDi, creaCreatura, tickCreatura, colpita, liberaCreatura, giraVerso, armaCreatura, armaDi, luceCreatura } from './creature3d.js';
+import { modelloDi, creaCreatura, tickCreatura, colpita, liberaCreatura, giraVerso, armaCreatura, armaDi, luceCreatura, azione } from './creature3d.js';
 // luce della pedina in 3D (luci.js, campo luce.k): in mano (torcia, candela, lanterna) o alone sull'arma (incantesimi)
 const MANO = /^(torcia|candela|lente|lampada|lanterna)$/;
 const luceDi = t => {
@@ -490,6 +490,11 @@ function syncTokens() {
     if (s.cr) armaELuce(s.cr, t).catch(() => {});   // arma o luce cambiata (finestra della pedina o plancia)
     standeeBars(s, t);
     standeeConds(s, t);
+    // un gesto recente (bere una pozione, plancia.js): l'animazione una volta, se i movimenti dei modelli sono accesi
+    if (t.gesto && t.gesto.ts !== s.gestoTs) {
+      const nuovo = s.gestoTs !== undefined && Date.now() - t.gesto.ts < 15000; s.gestoTs = t.gesto.ts;
+      if (nuovo && t.gesto.k === 'bere' && s.cr && s.cr.act.Bere && animOn('condMod') && !s.down) azione(s.cr, 'Bere');
+    } else if (s.gestoTs === undefined) s.gestoTs = t.gesto ? t.gesto.ts : 0;
     { const cl = condList(t), ex = cl.find(k => k.c === 'indebolimento'); s.livIndeb = ex ? ex.lvl : 0;
       aggiornaCond3d(T, s, new Set(cl.map(k => k.c)), animOn('cond'), animOn('condMod')); }   // animazioni delle condizioni (cond3d.js)
     standeeDs(s, t);

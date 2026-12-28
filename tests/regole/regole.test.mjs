@@ -557,6 +557,10 @@ test('numeri dei danni delle aree: li scrive solo il Master, li leggono i membri
 
 test('luce della pedina: il giocatore solo quella degli oggetti in mano, il Master qualsiasi', async () => {
   await assertSucceeds(updateDoc(doc(db('p1'), T + '/tokens/marco'), { luce: { b: 6, d: 6, k: 'torcia' } }));
+  // il gesto da mostrare in 3D (bere una pozione): solo { k, ts }
+  await assertSucceeds(updateDoc(doc(db('p1'), T + '/tokens/marco'), { gesto: { k: 'bere', ts: 1767000000000 } }));
+  await assertFails(updateDoc(doc(db('p1'), T + '/tokens/marco'), { gesto: { k: 'BERE!', ts: 1 } }));
+  await assertFails(updateDoc(doc(db('p1'), T + '/tokens/marco'), { gesto: { k: 'bere', ts: 1, altro: 1 } }));
   await assertSucceeds(updateDoc(doc(db('p1'), T + '/tokens/marco'), { luce: { b: 0, d: 1.5, k: 'lanterna', sch: true } }));
   await assertSucceeds(updateDoc(doc(db('p1'), T + '/tokens/marco'), { luce: null }));
   await assertFails(updateDoc(doc(db('p1'), T + '/tokens/marco'), { luce: { b: 18, d: 18, k: 'giorno' } }));

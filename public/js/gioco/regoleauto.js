@@ -13,6 +13,7 @@ export const AUTO = [
   ['conc', 'concentrazione', 'Concentrazione', 'TS quando subisci danni; finisce a 0 PF o da incapacitato'],
   ['morte', 'morto', 'Tiri contro la morte', 'danni a 0 PF, morte istantanea, cure che li azzerano'],
   ['durate', 'clessidra', 'Durate', 'Ira e Attacco irruento finiscono da soli'],
+  ['prono', 'prono', 'Prono: rialzarsi e strisciare', 'con «Muovi» ti rialzi spendendo metà del movimento; se non basta strisci (ogni metro costa il doppio)'],
   ['azioni', 'passi', 'Azioni di tutti', 'Scatto, Disimpegno, Aiuto, Afferrare, Spingere e Liberati nella barra; Difendi con i suoi effetti'],
   ['padronanze', 'armi', 'Padronanze delle armi', 'effetti applicati quando il Master decide l\'attacco'],
   ['opportunita', 'mischia', 'Attacchi di opportunità', 'proposti quando un nemico esce dalla portata'],
@@ -22,13 +23,13 @@ export const AUTO = [
   ['passivi', 'ok', 'Privilegi passivi', 'Combattere con armi possenti e con due armi, Dote affidabile, vantaggi e immunità contro le condizioni']
 ];
 // accese se il Master non le ha spente
-const ACCESE = new Set(['economia', 'proposte', 'reazioni', 'bersagli', 'passivi']);
+const ACCESE = new Set(['economia', 'prono', 'proposte', 'reazioni', 'bersagli', 'passivi']);
 let R = {};
 // la Lotta ora fa parte di «Azioni di tutti» (Afferrare e Spingere sono azioni come Scatto e Disimpegno)
 export const auto = k => { if (k === 'lotta') k = 'azioni'; return ACCESE.has(k) ? R[k] !== false : !!R[k]; };
 // le regole in gruppi: un interruttore per gruppo e le righe sotto, da aprire (resta aperto in questo browser)
 const GRUPPI = [
-  ['turno', 'Turno e movimento', ['economia', 'azioni', 'opportunita']],
+  ['turno', 'Turno e movimento', ['economia', 'azioni', 'prono', 'opportunita']],
   ['attacchi', 'Attacchi e incantesimi', ['padronanze', 'bersagli', 'reazioni']],
   ['salute', 'Salute', ['conc', 'morte', 'durate']],
   ['privilegi', 'Privilegi', ['proposte', 'passivi']],
