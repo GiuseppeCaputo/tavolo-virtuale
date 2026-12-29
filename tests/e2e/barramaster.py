@@ -117,6 +117,12 @@ with sync_playwright() as p:
     A.keyboard.press('Escape'); A.wait_for_timeout(300)
     assert A.evaluate("import('/js/gioco/stato.js').then(s=>(s.S.draws||[]).filter(d=>d.id==='__mira').length)")==0
     A.click('#view3dBtn'); A.wait_for_timeout(1500)
+    # dalla scheda della creatura: «Usa» accanto al Soffio fa la stessa cosa del pulsante della barra
+    A.click('#hudBarGm .hbS[aria-label^="Scheda"]'); A.wait_for_timeout(1000)
+    assert A.locator('#mbWin .sb .tsB').count()>=1, 'pulsante Usa nella scheda'
+    A.click('#mbWin .sb .tsB'); A.wait_for_timeout(300)
+    assert A.evaluate("document.body.classList.contains('miraArea')"), 'dalla scheda si mira il cono'
+    A.keyboard.press('Escape'); A.wait_for_timeout(300); A.keyboard.press('Escape'); A.wait_for_timeout(300)
     # ricarica a inizio turno: scarico, il giro passa, torna al mephit con il d6 truccato a 6 → di nuovo disponibile
     A.evaluate("t=>import('/js/firebase.js').then(f=>f.updateDoc(f.doc(f.db,'tables',t,'tokenPriv','gob'),{mst:{s:{'Soffio di Fuoco':1},g:{},k:''}}))",tid); A.wait_for_timeout(800)
     gira=lambda turn,rnd: A.evaluate("([t,turn,r])=>Promise.all([import('/js/firebase.js'),import('/js/gioco/stato.js')]).then(([f,s])=>Promise.all(['combat','combatGm'].map(c=>f.updateDoc(f.doc(f.db,'tables',t,'scenes',s.S.scene,c,'main'),{turn,round:r}))))",[tid,turn,rnd])

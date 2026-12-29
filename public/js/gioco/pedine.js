@@ -26,6 +26,7 @@ import { auto } from './regoleauto.js';
 import { openTokMenu, refreshTokMenu } from './menupedina.js';
 import { walk2D, tokAppear, tokGone } from './animazioni.js';
 import { lightRowHTML, bindLightRow } from './luci.js';
+import { imgCreatura } from './immaginicreature.js';
 let rot = null;   // pedina che si sta girando con la maniglia (vedi «rotazione»)
 
 export const groupOf = t => t && t.grp ? S.tokens.filter(o => o.grp === t.grp) : (t ? [t] : []);
@@ -208,6 +209,8 @@ async function save(t, wasHidden, rec) {
 // pedine nuove (bestiario): nascoste in gmTokens, oppure visibili (dati pubblici + riservati)
 // (con l'annulla: un'unica azione «Aggiungi pedine»; restituisce gli id nuovi)
 async function createTokens(list, label, given) {
+  // creature del bestiario senza immagine: quella di default (si può sempre togliere o cambiare dalla pedina)
+  list.forEach(t => { if (!t.img) { const d = imgCreatura(t.mon); if (d) { t.img = d; t.imgPath = ''; } } });
   const ids = given || list.map(() => doc(collection(db, 'tables', tid, 'gmTokens')).id);
   await undoable(label || (list.length > 1 ? 'Aggiungi ' + list.length + ' pedine' : 'Aggiungi pedina'), list.length <= 60 ? ids.flatMap(tokRefs) : [], async () => {
     for (let i = 0; i < list.length; i += 150) {
@@ -402,7 +405,21 @@ export async function moveTo(t, x, y, solo, via, daMuovi) {
   catch (er) { Object.keys(mv).forEach(id => { if (moving[id] === mv[id]) delete moving[id]; }); merge(); throw er; }
 }
 
+// una volta per scena (Master): le creature già sulla mappa prima delle immagini di default le ricevono anche loro
+const IMGDEF = 'tv_imgdef_' + tid + '_';
+let imgDefTimer = 0;
+function imgDefault() {
+  if (!isGm() || imgDefTimer || !S.tokens.length) return;
+  const k = IMGDEF + S.scene;
+  try { if (localStorage.getItem(k)) return; } catch (e) { return; }
+  imgDefTimer = setTimeout(() => {
+    imgDefTimer = 0;
+    try { if (localStorage.getItem(k) || k !== IMGDEF + S.scene) return; localStorage.setItem(k, '1'); } catch (e) { return; }
+    S.tokens.filter(t => t.mon && !t.img && imgCreatura(t.mon)).forEach(t => change(t.id, { img: imgCreatura(t.mon), imgPath: '' }));
+  }, 2500);
+}
 export function renderTokens() {
+  imgDefault();
   const layer = $('tokens'), g = grid(), ids = new Set();
   S.tokens.forEach(t => {
     ids.add(t.id);

@@ -12,6 +12,7 @@ import { ic } from '../icone.js';
 import { db, doc, collection, getDocs, setDoc, deleteDoc } from '../firebase.js';
 import { $, S, tid, isGm, on, toast, errMsg, esc, confirmInline, hooks, phone } from './stato.js';
 import { roll } from './dadi.js';
+import { analizza, pulito } from './azionimostri.js';
 import { nameHidden, freeCells, rollHd, nextNames } from './pedine.js';
 
 const SIZE_CELLS = { 'Minuscola': 1, 'Piccola': 1, 'Media': 1, 'Media o Piccola': 1, 'Grande': 2, 'Enorme': 3, 'Mastodontica': 4 };
@@ -157,7 +158,10 @@ export function statblockHTML(m, who, att) {
     L.push('<h4>' + title + '</h4>');
     m[k].forEach(e => {
       const a = att && attDi(e);
-      const bt = a ? '<button class="atkB" title="Attacca: poi tocca il bersaglio sulla mappa" data-a="' + esc(JSON.stringify(a)) + '">' + ic('armi') + ' Attacca</button> ' : '';
+      // un'azione con tiro salvezza (soffio, sguardo, aura…): come dalla barra del Master, prima l'area o i bersagli, poi i TS
+      const ts = att && !a && k !== 'tr' && analizza(e, k).tipo === 'ts';
+      const bt = a ? '<button class="atkB" title="Attacca: poi tocca il bersaglio sulla mappa" data-a="' + esc(JSON.stringify(a)) + '">' + ic('armi') + ' Attacca</button> '
+        : ts ? '<button class="atkB tsB" title="Usa: scegli l\'area o i bersagli sulla mappa, poi i tiri salvezza" data-tsn="' + esc(pulito(e.n)) + '">' + ic('magia') + ' Usa</button> ' : '';
       L.push('<p>' + bt + '<b><i>' + esc(e.n) + '.</i></b> ' + linkify(e.d, who + ' · ' + String(e.n).replace(/\s*\(.*\)$/, '')) + '</p>');
     });
   });
@@ -174,8 +178,10 @@ const advHTML = () => '<div class="advSeg mbAdv">' + [[1, 'Vantaggio'], [0, 'Nor
 function usaAdv() { const a = sheetAdv; if (a) { sheetAdv = 0; const b = mbWin.querySelector('.mbAdv'); if (b) b.outerHTML = advHTML(); } return a; }
 let sheetTok = null;                          // pedina della scheda aperta
 document.addEventListener('click', e => {
-  const at = e.target.closest && e.target.closest('#mbWin .sb .atkB');
+  const at = e.target.closest && e.target.closest('#mbWin .sb .atkB:not(.tsB)');
   if (at && isGm() && sheetTok && hooks.attacca) { try { hooks.attacca(sheetTok.id, Object.assign(JSON.parse(at.dataset.a), { adv: usaAdv() }), true); } catch (er) { /* niente */ } return; }
+  const tb = e.target.closest && e.target.closest('#mbWin .sb .tsB');
+  if (tb && isGm() && sheetTok && hooks.tsDallaScheda) { hooks.tsDallaScheda(sheetTok.id, tb.dataset.tsn); return; }
   const ma = e.target.closest && e.target.closest('#mbWin [data-madv]');
   if (ma) { sheetAdv = Number(ma.dataset.madv) || 0; ma.parentNode.outerHTML = advHTML(); return; }
   const b = e.target.closest && e.target.closest('.sb .rb');

@@ -30,7 +30,7 @@ import { isDown } from './pedine.js';
 import { condTs, CONDS } from './condizioni.js';
 const COND_N = Object.fromEntries(CONDS.map(c => [c[0], c[1]]));
 import { itemPic } from './oggettiimg.js';
-import { azioniDi, tsMostro, velocita, MODI } from './azionimostri.js';
+import { azioniDi, tsMostro, velocita, MODI, pulito } from './azionimostri.js';
 import { avviaAttacco, inAttesa, difese, VALORE } from './attacchi.js';
 import { roll } from './dadi.js';
 import { avviaArea, fineArea } from './areamira.js';
@@ -232,6 +232,16 @@ function onAlt(ev) {
   ev.preventDefault();
   if (o.sp || mst(t).g[o.n]) ripristina(t, G.az[o.i]);
 }
+// dalla scheda della creatura (bestiario.js): un'azione con tiro salvezza (soffio del drago…), come dal pulsante della barra.
+// Se non è la creatura di turno nella barra, il conteggio delle azioni della barra non si tocca.
+hooks.tsDallaScheda = (id, nome) => {
+  const t = S.tokens.find(x => x.id === id), m = t && findMon(t.mon);
+  const az = m && azioniDi(m).find(a => a.tipo === 'ts' && pulito(a.n) === nome);
+  if (!az) return toast('Questa azione va fatta a mano', true);
+  const sp = esaurita(t, az); if (sp) toast(az.n + ': ' + sp + ' · la usi lo stesso');
+  chiudiTutto();
+  avviaTs(t, az, t.id === G.tok ? undefined : () => draw());
+};
 // attacco di opportunità di una creatura (opportunita.js): il suo primo attacco in mischia, subito contro chi si allontana
 hooks.attaccoOpportunita = (rid, tid2) => {
   const t = S.tokens.find(x => x.id === rid), m = t && findMon(t.mon);

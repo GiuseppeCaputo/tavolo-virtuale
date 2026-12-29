@@ -417,7 +417,7 @@ select.tb{width:auto;max-width:220px;padding:0 8px}
 .cbRow{display:grid;grid-template-columns:26px minmax(0,1fr) 34px;gap:6px;align-items:center;padding:5px 8px;border-bottom:1px solid #2f2a22}
 .cbRow.gm{grid-template-columns:26px minmax(0,1fr) 46px auto}
 .cbIcon:disabled{opacity:.25;cursor:default;background:none}
-#cbWin .cbRow.cbPick{grid-template-columns:auto 26px minmax(0,1fr);cursor:pointer;margin:0;color:var(--text);font-size:13px}
+.cbRow.cbPick{grid-template-columns:auto 26px minmax(0,1fr);cursor:pointer;margin:0;color:var(--text);font-size:13px}
 .cbRow.cur{background:#3b2f1a;box-shadow:inset 3px 0 0 #f2c14e}
 .cbRow.mine .cbName{font-weight:700}
 .cbRow.dead{opacity:.5}.cbRow.dead .nmT{text-decoration:line-through}
