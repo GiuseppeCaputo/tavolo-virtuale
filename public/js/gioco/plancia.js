@@ -519,7 +519,7 @@ function rollKey(key) {
   }
   if (k === 'sk') {
     const arm = a === 'furtivita' && stealthDis(s), sa = (R.SKILLS.find(z => z[0] === a) || [])[2], pr = R.checkAdv(s, sa, a), cp = K.condProva(t), mp = R.minProva(s, a);
-    const nota = notaTiro({ scelto: adv, pro: [pr ? (R.attivo(s, 'ira') ? 'Ira' : 'privilegio') : ''], contro: [arm ? 'armatura' : '', cp || ''], x, altro: [mp ? 'Dote affidabile: il d20 vale almeno ' + mp : ''] });
+    const nota = notaTiro({ scelto: adv, pro: [pr ? (R.attivo(s, 'ira') ? 'Ira' : 'privilegio') : ''], contro: [arm ? 'armatura' : '', cp || ''], x, altro: [mp ? 'Dote affidabile: il d20 vale almeno ' + mp : '', K.notaSensi(t)] });
     return roll(R.d20(R.skillBonus(s, a), unisci(adv, arm ? -1 : 0, pr ? 1 : 0, cp ? -1 : 0), x, mp), (R.SKILLS.find(z => z[0] === a) || [])[1] + (arm ? ' (armatura)' : ''), { nota });
   }
   if (k === 'ini' && t && !isGm() && iniGiaTirata(t.id)) return toast('Hai già tirato l\'iniziativa per questo combattimento', true);
@@ -1212,6 +1212,16 @@ function luceEquip(t) {
   if (cur && !(cur.k && LUCE_MANO.has(cur.k))) return;
   if (hooks.changeTok) hooks.changeTok(t.id, { luce: k ? { b: LUCI[k][1], d: LUCI[k][2], k } : null });
 }
+// Privo di sensi: lascia cadere ciò che tiene. La luce in mano si spegne; per le armi un avviso (restano nelle caselle,
+// da riprendere quando si rialza: l'app non sa dove cadono)
+function privoMani(t) {
+  const pv = K.haCond(t, 'privo');
+  if (!pv) { if (P.privoT === t.id) P.privoT = ''; return; }
+  if (P.privoT === t.id) return;
+  P.privoT = t.id;
+  if (t.luce && t.luce.k && LUCE_MANO.has(t.luce.k) && hooks.changeTok) hooks.changeTok(t.id, { luce: null });
+  toast((t.name || 'Il tuo personaggio') + ' è privo di sensi: lascia cadere ciò che tiene' + (t.luce && LUCE_MANO.has(t.luce.k) ? ' (la luce si spegne)' : ''), true);
+}
 // accendere e spegnere la luce che ha in mano (spenta resta in mano, senza fiamma)
 function accendi() {
   const t = tok(), k = luceDaEq(P.s), l = t && t.luce; if (!t || !k || !hooks.changeTok) return;
@@ -1225,7 +1235,7 @@ function schermo() {
 }
 function momentiPedina() {
   const t = tok(); if (!t || !P.s) return;
-  if (t.owner === S.user.uid) luceEquip(t);
+  if (t.owner === S.user.uid) { luceEquip(t); privoMani(t); }
   // resistenze e stati sulla pedina: se un'altra scrittura li ha riportati indietro, si rimettono (solo se diversi)
   if (t.owner === S.user.uid && !P.sincT) { P.sincT = setTimeout(() => { P.sincT = 0; if (P.s) sincPedina(P.s); }, 1500); }
   const hp = num(t.hp);

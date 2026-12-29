@@ -24,7 +24,7 @@ const conD = (t, d) => { const ef = Object.assign({}, t.ef); if (d && Object.key
 // la voce di una condizione (menu del Master, lotta.js): fine = '' toglie la voce
 hooks.durataCond = (t, c, fine, opz = {}) => {
   const d = Object.assign({}, (t.ef || {}).d);
-  const v = fine ? voceFine(t.id, c, fine, Object.assign({ k: turnoKey() }, opz)) : null;
+  const v = fine || opz.fo ? voceFine(t.id, c, fine, Object.assign({ k: turnoKey() }, opz)) : null;
   if (v) d[c] = v; else delete d[c];
   return conD(t, d);
 };

@@ -19,7 +19,7 @@ import { combatOn, turnoDi, turnoKey } from './combattimento.js';
 import { armaDi } from './creature3d.js';
 import { nameHidden, isDown } from './pedine.js';
 import { fineMuovi } from './movimento.js';
-import { condAttacco, somma, resisteTutto, caEffetti } from './condizioni.js';
+import { condAttacco, somma, resisteTutto, caEffetti, nonAttacca } from './condizioni.js';
 import { auto } from './regoleauto.js';
 import { copertura } from './copertura.js';
 import { notaTiro } from './perche.js';
@@ -135,6 +135,12 @@ hooks.mira = id => {
       if (A.mira.forza !== id) { A.mira.forza = id; toast(p.perche + ' · clicca di nuovo per attaccare lo stesso', true); return true; }
     }
     if (A.mira.cb) { const cb = A.mira.cb; fineMira(); cb(id); return true; }   // non un attacco col server: lotta (scegliBersaglio)
+    // Affascinato: non si attacca chi ti ha affascinato (il Master può forzare con un secondo clic)
+    if (nonAttacca(da, bt)) {
+      const pa = nome(A.mira.da) + ' è affascinato da ' + nome(id);
+      if (!isGm()) { toast(pa + ': non può attaccarlo', true); return true; }
+      if (A.mira.forzaFa !== id) { A.mira.forzaFa = id; toast(pa + ' · clicca di nuovo per attaccarlo lo stesso', true); return true; }
+    }
     // copertura del bersaglio (regola «Copertura automatica»): mezza +2, tre quarti +5 alla CA; totale = non si bersaglia
     A.mira.cop = 0;
     if (auto('copertura')) {

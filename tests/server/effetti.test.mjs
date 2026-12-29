@@ -40,3 +40,18 @@ test('1 minuto: 10 round', () => {
   assert.equal(t.ef.d.avvelenato.r, 1);
   assert.deepEqual(passoEffetti(t, ['x'], ['a'], 'P10', 'R10', true).tolte, ['avvelenato']);
 });
+test('Spaventato e Affascinato con la fonte; Accecato e Assordato nel tiro', async () => {
+  const { setVede, spaventatoAttivo, nonAttacca, notaSensi, condProva, condAttacco } = await import('../../public/js/gioco/condregole.js');
+  const pg = { id: 'a', conds: { spaventato: 1 }, ef: { d: { spaventato: { c: 'spaventato', fo: 'g' } } } };
+  let vede = true; setVede(() => vede);
+  assert.equal(spaventatoAttivo(pg), true); assert.equal(condProva(pg), 'Spaventato');
+  assert.ok(condAttacco(pg, { id: 'x' }, 5).dis.some(m => /Spaventato/.test(m)));
+  vede = false;
+  assert.equal(spaventatoAttivo(pg), false, 'non vede la fonte: niente svantaggio'); assert.equal(condProva(pg), '');
+  assert.equal(spaventatoAttivo({ conds: { spaventato: 1 } }), true, 'senza fonte segnata: come prima');
+  setVede(null);
+  const af = { conds: { affascinato: 1 }, ef: { d: { affascinato: { c: 'affascinato', fo: 'g' } } } };
+  assert.equal(nonAttacca(af, { id: 'g' }), true); assert.equal(nonAttacca(af, { id: 'h' }), false);
+  assert.match(notaSensi({ conds: { accecato: 1, assordato: 1 } }), /vista.*udito/);
+  assert.equal(notaSensi({ conds: {} }), '');
+});

@@ -88,7 +88,9 @@ hooks.esitoLotta = (cond, srcId, id, cd, fine, ab, daNome) => {
   // finiscono da sole o col TS ripetuto, altrimenti restano finché qualcuno non le toglie
   if (CONDS.some(c => c[0] === cond)) {
     const f = { conds: Object.assign({}, b.conds || {}, { [cond]: 1 }) };
-    if (fine && auto('ripetuti') && hooks.durataCond) f.ef = hooks.durataCond(b, cond, fine, { di: srcId, ab, cd, da: daNome || nome(srcId) });
+    // Spaventato e Affascinato ricordano chi li ha dati (fonte): niente passi verso di lei, niente attacchi a chi ti affascina
+    const fo = cond === 'spaventato' || cond === 'affascinato' ? srcId : '';
+    if (hooks.durataCond && ((fine && auto('ripetuti')) || fo)) f.ef = hooks.durataCond(b, cond, fine && auto('ripetuti') ? fine : '', { di: srcId, ab, cd, da: daNome || nome(srcId), fo });
     change(id, f); return toast(nome(id) + ': ' + CONDS.find(c => c[0] === cond)[1].toLowerCase());
   }
   if (cond === 'spinto' && src) { if (spingi(src, b, 1)) toast(nome(id) + ' spinto via di 1,5 m'); else toast(nome(id) + ': niente spazio per spingerlo', true); }

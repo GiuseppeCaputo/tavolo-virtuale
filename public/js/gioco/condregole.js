@@ -17,11 +17,22 @@ const prima = (t, lista) => { const c = lista.find(x => haCond(t, x)); return c 
 export const incapacitato = t => prima(t, ['incapacitato', 'paralizzato', 'pietrificato', 'stordito', 'privo']);
 // velocità 0
 export const fermo = t => prima(t, ['afferrato', 'trattenuto', 'paralizzato', 'pietrificato', 'privo']);
+// la fonte di Spaventato e Affascinato (ef.d[c].fo, effettiatempo.js) e se la si vede: VEDE(t, id) lo imposta
+// copertura.js (muri, Invisibile, Accecato); senza fonte segnata Spaventato vale sempre, come prima
+let VEDE = null;
+export const setVede = f => { VEDE = f; };
+export const fonteDi = (t, c) => ((((t || {}).ef || {}).d || {})[c] || {}).fo || '';
+export const spaventatoAttivo = t => haCond(t, 'spaventato') && (!fonteDi(t, 'spaventato') || !VEDE || VEDE(t, fonteDi(t, 'spaventato')));
+// Affascinato: non può attaccare chi l'ha affascinato
+export const nonAttacca = (att, ber) => !!(att && ber && haCond(att, 'affascinato') && fonteDi(att, 'affascinato') === ber.id);
+// Accecato e Assordato: le prove che richiedono la vista o l'udito falliscono (il gioco non sa quali: lo ricorda nel tiro)
+export const notaSensi = t => [haCond(t, 'accecato') ? 'Accecato: se la prova richiede la vista fallisce' : '', haCond(t, 'assordato') ? "Assordato: se la prova richiede l'udito fallisce" : ''].filter(Boolean).join(' · ');
 // tiro per colpire: vantaggi e svantaggi da chi attacca (att) e dal bersaglio (ber); dist = distanza in metri.
 // → { adv: [motivi], dis: [motivi], crit: motivo del critico automatico se colpisce }
 export function condAttacco(att, ber, dist) {
   const adv = [], dis = [], d = (t, c, l) => { if (haCond(t, c)) l.push(nomeC(c) + (t === att ? '' : ' (bersaglio)')); };
-  ['accecato', 'avvelenato', 'prono', 'spaventato', 'trattenuto'].forEach(c => d(att, c, dis));
+  ['accecato', 'avvelenato', 'prono', 'trattenuto'].forEach(c => d(att, c, dis));
+  if (spaventatoAttivo(att)) dis.push(nomeC('spaventato') + (fonteDi(att, 'spaventato') ? ' (vede la fonte)' : ''));
   d(att, 'invisibile', adv);
   ['accecato', 'paralizzato', 'pietrificato', 'stordito', 'privo', 'trattenuto'].forEach(c => d(ber, c, adv));
   d(ber, 'invisibile', dis);
@@ -43,7 +54,7 @@ export function condTs(t, ab) {
   return {};
 }
 // prove di caratteristica e abilità (anche l'iniziativa, che è una prova di Destrezza): svantaggio
-export const condProva = t => prima(t, ['avvelenato', 'spaventato']);
+export const condProva = t => prima(t, ['avvelenato']) || (spaventatoAttivo(t) ? nomeC('spaventato') : '');
 // iniziativa: vantaggio se invisibile, svantaggio se incapacitato (o avvelenato, spaventato)
 export const condIni = t => ({ adv: haCond(t, 'invisibile') ? nomeC('invisibile') : '', dis: incapacitato(t) || condProva(t) });
 // pietrificato: resistenza a tutti i danni
@@ -122,7 +133,8 @@ export function voceFine(id, c, fine, opz = {}) {
   else if ((fine === 'fs' || fine === 'is') && opz.di) Object.assign(v, { fino: fine[0], di: opz.di });
   else if (fine === 'm1') v.r = 10;
   else if (fine === 'ts' && ABN[opz.ab] && opz.cd > 0) Object.assign(v, { ts: opz.ab, cd: Math.min(40, Math.round(opz.cd)), q: opz.q === 'i' ? 'i' : 'f' });
-  else return null;
+  else if (!opz.fo) return null;
+  if (opz.fo) v.fo = opz.fo;
   return v;
 }
 // come finisce, in parole (icona della condizione, menu del Master); nomeDi(id) → nome della pedina

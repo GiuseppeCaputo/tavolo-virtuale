@@ -803,7 +803,7 @@ async function doRoll(key, btn) {
   const lab = l => { const gm = isGm() && t && t.owner !== S.user.uid; return ((gm ? (s.nome || t.name || '').split(' ')[0] + ': ' : '') + l).slice(0, 40); };
   switch (k) {
     case 'ab': adv = R.unisci(adv, R.checkAdv(s, a) ? 1 : 0, K.condProva(t) ? -1 : 0); f = R.d20(R.mod(s, a), adv, x); label = 'Prova di ' + R.ABIL_NAME[a];
-      nota = notaTiro({ scelto, pro: [R.checkAdv(s, a) ? 'Ira' : ''], contro: [K.condProva(t) || ''], x }); break;
+      nota = notaTiro({ scelto, pro: [R.checkAdv(s, a) ? 'Ira' : ''], contro: [K.condProva(t) || ''], x, altro: [K.notaSensi(t)] }); break;
     case 'sv': {
       const cs = K.condTs(t, a);
       if (cs.fail) { toast('TS ' + R.ABIL_NAME[a] + ': fallito automaticamente (' + cs.fail + ')', true); f = '0'; label = 'TS ' + R.ABIL_NAME[a] + ': fallito (' + cs.fail + ')'; break; }
@@ -814,7 +814,7 @@ async function doRoll(key, btn) {
       const arm = a === 'furtivita' && stealthDis(s), pro = R.checkAdv(s, (R.SKILLS.find(z => z[0] === a) || [])[2], a);
       adv = R.unisci(adv, arm ? -1 : 0, pro ? 1 : 0, K.condProva(t) ? -1 : 0);   // armatura: svantaggio; Ira (Forza), Atleta straordinario: vantaggio; si annullano
       f = R.d20(R.skillBonus(s, a), adv, x); label = (R.SKILLS.find(z => z[0] === a) || [])[1] + (arm ? ' (armatura)' : '');
-      nota = notaTiro({ scelto, pro: [pro ? (R.attivo(s, 'ira') ? 'Ira' : 'privilegio') : ''], contro: [arm ? 'armatura' : '', K.condProva(t) || ''], x }); break;
+      nota = notaTiro({ scelto, pro: [pro ? (R.attivo(s, 'ira') ? 'Ira' : 'privilegio') : ''], contro: [arm ? 'armatura' : '', K.condProva(t) || ''], x, altro: [K.notaSensi(t)] }); break;
     }
     case 'ini': if (t && !isGm() && hooks.iniGiaTirata && hooks.iniGiaTirata(t.id)) return toast('Hai già tirato l\'iniziativa per questo combattimento', true);
       adv = R.unisci(adv, R.initAdv(s) || K.condIni(t).adv ? 1 : 0, K.condIni(t).dis ? -1 : 0); f = R.d20(R.initBonus(s), adv, x); label = 'Iniziativa';

@@ -45,7 +45,7 @@ export function condIconsHTML(t, max) {
 const nomeTok = id => ((S.tokens || []).find(o => o.id === id) || {}).name || '';
 function fineDi(t, c) {
   const v = t && t.ef && t.ef.d && t.ef.d[c]; if (!v) return '';
-  return (v.da ? '\nDa: ' + v.da : '') + (testoFine(v, nomeTok) ? '\n' + testoFine(v, nomeTok).replace(/^finisce/, 'Finisce') : '');
+  return (v.da ? '\nDa: ' + v.da : '') + (v.fo ? '\nFonte: ' + (nomeTok(v.fo) || '—') : '') + (testoFine(v, nomeTok) ? '\n' + testoFine(v, nomeTok).replace(/^finisce/, 'Finisce') : '');
 }
 // come finisce una condizione, scelto dal Master (menu della pedina): '' resta, ft/it fine/inizio del suo prossimo
 // turno, m1 1 minuto, ts TS ripetuto (caratteristica, CD, fine o inizio turno); fs/is = di chi l'ha data (dai privilegi)
@@ -65,6 +65,8 @@ function fineEdHTML(t, cur) {
       (f === 'ts' ? '<span class="cfTs"><select class="cfAb" aria-label="Caratteristica">' + Object.keys(ABC).map(a => '<option value="' + a + '"' + (v.ts === a ? ' selected' : '') + '>' + ABC[a] + '</option>').join('') + '</select>' +
         '<input class="cfCd" type="number" min="1" max="40" value="' + (v.cd || 13) + '" aria-label="CD" title="CD">' +
         '<select class="cfQ" aria-label="Quando"><option value="f"' + (v.q !== 'i' ? ' selected' : '') + '>fine turno</option><option value="i"' + (v.q === 'i' ? ' selected' : '') + '>inizio turno</option></select></span>' : '') +
+      (c === 'spaventato' || c === 'affascinato' ? '<span class="cfFo"><select class="cfFoSel" aria-label="Fonte" title="Chi l\'ha ' + (c === 'spaventato' ? 'spaventato' : 'affascinato') + '"><option value="">fonte: nessuna</option>' +
+        (S.tokens || []).filter(o => o.id !== t.id).map(o => '<option value="' + o.id + '"' + (v.fo === o.id ? ' selected' : '') + '>fonte: ' + esc(o.name || 'pedina') + '</option>').join('') + '</select></span>' : '') +
       (v.da ? '<small class="muted">da ' + esc(v.da) + '</small>' : '') + '</div>';
   }).join('');
 }
@@ -96,9 +98,11 @@ export function renderCondEd(box, t, change) {
     // come finisce (solo Master): si salva subito sulla pedina (ef.d)
     box.querySelectorAll('.condFine').forEach(r => {
       const c = r.dataset.cf, salva = () => {
-        const fine = r.querySelector('.cfSel').value, ab = r.querySelector('.cfAb'), cd = r.querySelector('.cfCd'), q = r.querySelector('.cfQ');
+        const fine = r.querySelector('.cfSel').value, ab = r.querySelector('.cfAb'), cd = r.querySelector('.cfCd'), q = r.querySelector('.cfQ'), fo = r.querySelector('.cfFoSel');
+        const v0 = (t.ef && t.ef.d && t.ef.d[c]) || {};
+        if ((fine === 'fs' || fine === 'is') && fo && fo.value !== (v0.fo || '')) { t.ef = Object.assign({}, t.ef, { d: Object.assign({}, t.ef.d, { [c]: Object.assign({}, v0, { fo: fo.value || undefined }) }) }); if (!fo.value) delete t.ef.d[c].fo; change({ ef: t.ef }); return draw(); }
         if (fine === 'fs' || fine === 'is') return;                 // quella del privilegio: resta com'è
-        t.ef = hooks.durataCond(t, c, fine, { ab: ab ? ab.value : 'cos', cd: cd ? Number(cd.value) || 13 : 13, q: q ? q.value : 'f', da: (t.ef && t.ef.d && t.ef.d[c] && t.ef.d[c].da) || '' });
+        t.ef = hooks.durataCond(t, c, fine, { ab: ab ? ab.value : 'cos', cd: cd ? Number(cd.value) || 13 : 13, q: q ? q.value : 'f', da: v0.da || '', fo: fo ? fo.value : '' });
         change({ ef: t.ef }); draw();
       };
       r.querySelectorAll('select, input').forEach(el => { el.onchange = salva; });

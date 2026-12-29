@@ -12,6 +12,7 @@ import { toWorld } from './camera.js';
 import { wallBlocks, BASSI } from './muristili.js';
 import { MODELLI } from './catalogo3d.js';
 import { nameHidden } from './pedine.js';
+import { setVede, haCond } from './condregole.js';
 
 export const GRADI = ['Nessuna copertura', 'Mezza copertura', 'Tre quarti di copertura', 'Copertura totale'];
 const EFFETTO = ['', '+2 alla CA e ai TS su Destrezza', '+5 alla CA e ai TS su Destrezza', 'non si può bersagliare direttamente'];
@@ -148,3 +149,11 @@ on('scena', () => { cur = null; draw(); });
 on('camera', () => { if (cur) draw(); });
 const ricalcola = () => { if (cur && cur.ris) cur.ris = copertura(cur.a, cur.b); draw(); };   // qualcosa si è mosso
 ['mappa', 'pedine', 'muri', 'oggetti'].forEach(ev => on(ev, ricalcola));
+
+// chi è Spaventato vede la fonte della paura? (condregole.js): no se la fonte non c'è (altra scena, eliminata), è
+// Invisibile, chi ha paura è Accecato, o un muro la copre del tutto (copertura totale tra le due pedine)
+setVede((t, id) => {
+  const f = S.tokens.find(o => o.id === id); if (!t || !f) return false;
+  if (haCond(f, 'invisibile') || haCond(t, 'accecato')) return false;
+  try { return copertura([Math.floor(t.x), Math.floor(t.y)], [Math.floor(f.x), Math.floor(f.y)]).grado !== 3; } catch (e) { return true; }
+});

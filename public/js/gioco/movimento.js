@@ -8,6 +8,7 @@ import { stepField, stepBlocked } from './percorso.js';
 import { onProp } from './oggetti.js';
 import { areaClear } from './nebbia.js';
 import { moveTo, isDown } from './pedine.js';
+import { spaventatoAttivo, fonteDi } from './condregole.js';
 
 export const MV = { on: false };
 const metri = m => m.toLocaleString('it-IT', { maximumFractionDigits: 1 }) + ' m';
@@ -18,7 +19,11 @@ const sopra = (o, x, y, sz) => o.x < x + sz && x < o.x + (o.size || 1) && o.y < 
 function campo(t, passi) {
   const sz = t.size || 1, altri = S.tokens.filter(o => o.id !== t.id && !o.hidden && !isDown(o));
   const lato = giocatore(t), nemico = (x, y) => altri.some(o => giocatore(o) !== lato && sopra(o, x, y, sz));   // per una creatura i nemici sono i personaggi
-  const ok = (x, y) => (MV.vola || !onProp(x, y, sz)) && areaClear(x, y, sz) && !nemico(x, y);   // volando passa sopra gli oggetti (non i muri)
+  // Spaventato (con la fonte segnata e in vista): non ci si avvicina alla fonte della paura
+  const fo = spaventatoAttivo(t) && S.tokens.find(o => o.id === fonteDi(t, 'spaventato'));
+  const dF = (x, y) => Math.max(Math.abs(x + sz / 2 - fo.x - (fo.size || 1) / 2), Math.abs(y + sz / 2 - fo.y - (fo.size || 1) / 2));
+  const d0 = fo ? dF(t.x, t.y) : 0;
+  const ok = (x, y) => (MV.vola || !onProp(x, y, sz)) && areaClear(x, y, sz) && !nemico(x, y) && (!fo || dF(x, y) >= d0 - 1e-6);   // volando passa sopra gli oggetti (non i muri)
   const { dist, prev } = stepField(t.x, t.y, sz, passi, ok);
   // ci si può fermare solo dove non c'è nessuno (vivo)
   const libera = (x, y) => !altri.some(o => sopra(o, x, y, sz));
@@ -119,7 +124,8 @@ export function avviaMuovi(t, metriRimasti, fatto, opz) {
   document.body.classList.add('muovi');
   let b = $('mvBanner');
   if (!b) { b = document.createElement('div'); b.id = 'mvBanner'; document.body.appendChild(b); }
-  b.innerHTML = 'Muovi' + (opz && opz.modo ? ' ' + opz.modo.toLowerCase() : '') + ': scegli la casella · ti restano <b>' + metri(passi * 1.5) + '</b> <span class="small">· Esc per annullare</span> <button class="cbIcon" title="Annulla">✕</button>';
+  const paura = spaventatoAttivo(t) && fonteDi(t, 'spaventato') ? (S.tokens.find(o => o.id === fonteDi(t, 'spaventato')) || {}).name : '';
+  b.innerHTML = 'Muovi' + (opz && opz.modo ? ' ' + opz.modo.toLowerCase() : '') + ': scegli la casella · ti restano <b>' + metri(passi * 1.5) + '</b>' + (paura ? ' <span class="small">· Spaventato: non ti avvicini a ' + paura.replace(/[<>&]/g, '') + '</span>' : '') + ' <span class="small">· Esc per annullare</span> <button class="cbIcon" title="Annulla">✕</button>';
   b.querySelector('button').onclick = fineMuovi; b.hidden = false;
   disegna2D();
   if (hooks.muovi3D) hooks.muovi3D(MV);
