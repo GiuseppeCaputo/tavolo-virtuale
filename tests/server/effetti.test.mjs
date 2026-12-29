@@ -55,3 +55,12 @@ test('Spaventato e Affascinato con la fonte; Accecato e Assordato nel tiro', asy
   assert.match(notaSensi({ conds: { accecato: 1, assordato: 1 } }), /vista.*udito/);
   assert.equal(notaSensi({ conds: {} }), '');
 });
+test('incantesimi: TS ripetuto dal testo, durata in round, condizione legata', async () => {
+  const { fineDaTesto, roundDurata, chiaveInc, voceFine } = await import('../../public/js/gioco/condregole.js');
+  assert.equal(fineDaTesto("Alla fine\ndi ogni suo turno, il bersaglio ripete il tiro salvezza e, se lo supera, termina l'incantesimo su di sé."), 'ts');
+  assert.equal(fineDaTesto('Per la durata, il bersaglio effettua un tiro salvezza su Saggezza alla fine di ogni suo turno.'), 'ts');
+  assert.equal(roundDurata('Concentrazione, fino a 1 minuto'), 10); assert.equal(roundDurata('1 round'), 1);
+  assert.equal(roundDurata('10 minuti'), 100); assert.equal(roundDurata('1 ora'), 600); assert.equal(roundDurata('Istantanea'), 0); assert.equal(roundDurata('8 ore'), 0);
+  assert.equal(chiaveInc('Blocca persone'), 'incbloccapersone');
+  assert.deepEqual(voceFine('b', 'paralizzato', '', { lg: { t: 'm', k: 'incbloccapersone' } }).lg, { t: 'm', k: 'incbloccapersone' });
+});

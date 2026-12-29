@@ -12,7 +12,7 @@ import { turnoKey, turnoToks, mioTurno } from './combattimento.js';
 import { change, isPlayer } from './pedine.js';
 import { findMon } from './bestiario.js';
 import { tsMostro } from './azionimostri.js';
-import { CONDS, haCond, condTs, passoEffetti, voceFine, ABN } from './condregole.js';
+import { CONDS, haCond, condTs, passoEffetti, voceFine, ABN, roundDurata, chiaveInc } from './condregole.js';
 import { auto } from './regoleauto.js';
 
 const nomeC = c => (CONDS.find(x => x[0] === c) || [])[1] || c;
@@ -24,7 +24,7 @@ const conD = (t, d) => { const ef = Object.assign({}, t.ef); if (d && Object.key
 // la voce di una condizione (menu del Master, lotta.js): fine = '' toglie la voce
 hooks.durataCond = (t, c, fine, opz = {}) => {
   const d = Object.assign({}, (t.ef || {}).d);
-  const v = fine || opz.fo ? voceFine(t.id, c, fine, Object.assign({ k: turnoKey() }, opz)) : null;
+  const v = fine || opz.fo || opz.lg ? voceFine(t.id, c, fine, Object.assign({ k: turnoKey() }, opz)) : null;
   if (v) d[c] = v; else delete d[c];
   return conD(t, d);
 };
@@ -35,6 +35,37 @@ hooks.caATempo = (t, ca, da) => {
   hooks.changeTok(t.id, { ef: conD(t, d) });
 };
 
+/* ---------- incantesimi in corso (blocco 4): una voce «inc…» sulla pedina di chi lancia ---------- */
+// { inc:1, da: nome, r: round che restano (se la durata si conta), cc: 1 se è di concentrazione }. Le condizioni
+// che l'incantesimo ha dato hanno lg { t: chi l'ha lanciato, k: la sua voce }: finita la voce, finiscono anche loro.
+hooks.incIniziato = (tid, sp) => {
+  const t = tok(tid); if (!t || !sp || !auto('durataInc')) return;
+  const r = roundDurata(sp.dur); if (!r && !sp.conc) return;
+  const d = Object.assign({}, (t.ef || {}).d);
+  if (sp.conc) Object.keys(d).forEach(k => { if (d[k] && d[k].inc && d[k].cc) delete d[k]; });   // una sola concentrazione
+  d[chiaveInc(sp.n)] = Object.assign({ k: turnoKey(), da: String(sp.n || 'Incantesimo').slice(0, 40), inc: 1 }, r ? { r } : {}, sp.conc ? { cc: 1 } : {});
+  hooks.changeTok(tid, { ef: conD(t, d) });
+};
+// finisce (concentrazione persa o interrotta): senza nome, tutti quelli di concentrazione; '*' tutti (riposo lungo)
+hooks.incFinito = (tid, n) => {
+  const t = tok(tid); if (!t || !t.ef || !t.ef.d) return;
+  const d = Object.assign({}, t.ef.d), via = Object.keys(d).filter(k => d[k] && d[k].inc && (n === '*' || (n ? k === chiaveInc(n) : d[k].cc)));
+  if (!via.length) return;
+  via.forEach(k => delete d[k]); hooks.changeTok(tid, { ef: conD(t, d) });
+};
+// un solo slot incantesimo per turno (regola «unoslot», in combattimento): k è l'opzione di lancio (s1…s9 slot, p patto,
+// f gratis, c trucchetto). Ricordato per pedina e turno
+const SLOT = {};
+hooks.slotGiaSpeso = (tid, k) => {
+  if (!auto('unoslot') || !tid || !/^(s\d|p)$/.test(k || '')) return '';
+  const tk = turnoKey(); if (!tk) return '';
+  return SLOT[tid] === tk ? 'Hai già speso uno slot incantesimo in questo turno: un solo slot per turno (trucchetti e lanci gratuiti sì)' : '';
+};
+hooks.segnaSlot = (tid, k) => { const tk = turnoKey(); if (tid && tk && /^(s\d|p)$/.test(k || '')) SLOT[tid] = tk; };
+// la voce dell'incantesimo in corso di chi ha lanciato (per legare la condizione), o null
+export const incInCorso = (tid, n) => { const t = tok(tid), k = chiaveInc(n); return t && t.ef && t.ef.d && t.ef.d[k] && t.ef.d[k].inc ? { t: tid, k } : null; };
+hooks.incInCorso = incInCorso;
+
 /* ---------- il motore (solo il Master scrive) ---------- */
 let ultimo = '', prima = [];
 async function giro() {
@@ -44,6 +75,15 @@ async function giro() {
     const d = (t.ef || {}).d; if (!d) return;
     const via = Object.keys(d).filter(k => d[k] && d[k].c && !haCond(t, d[k].c));
     if (via.length) { const nd = Object.assign({}, d); via.forEach(k => delete nd[k]); change(t.id, { ef: conD(t, nd) }); }
+  });
+  // condizioni legate a un incantesimo che non c'è più (finito, concentrazione persa): via, col perché
+  if (auto('durataInc')) S.tokens.forEach(t => {
+    const d = (t.ef || {}).d; if (!d) return;
+    const via = Object.keys(d).filter(k => { const l = d[k] && d[k].lg, c = l && tok(l.t); return l && c && !(((c.ef || {}).d || {})[l.k]); });
+    if (!via.length) return;
+    const nd = Object.assign({}, d), conds = Object.assign({}, t.conds);
+    via.forEach(k => { const v = d[k]; delete nd[k]; if (v.c) delete conds[v.c]; toast(nome(t.id) + ': non è più ' + nomeC(v.c) + ' (' + (v.da || 'incantesimo') + ' finito)'); });
+    change(t.id, { ef: conD(t, nd), conds });
   });
   const k = turnoKey();
   if (!k || k === ultimo) { if (!k) { ultimo = ''; prima = []; } return; }

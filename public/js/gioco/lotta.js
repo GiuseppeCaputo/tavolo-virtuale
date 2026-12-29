@@ -90,7 +90,9 @@ hooks.esitoLotta = (cond, srcId, id, cd, fine, ab, daNome) => {
     const f = { conds: Object.assign({}, b.conds || {}, { [cond]: 1 }) };
     // Spaventato e Affascinato ricordano chi li ha dati (fonte): niente passi verso di lei, niente attacchi a chi ti affascina
     const fo = cond === 'spaventato' || cond === 'affascinato' ? srcId : '';
-    if (hooks.durataCond && ((fine && auto('ripetuti')) || fo)) f.ef = hooks.durataCond(b, cond, fine && auto('ripetuti') ? fine : '', { di: srcId, ab, cd, da: daNome || nome(srcId), fo });
+    // data da un incantesimo ancora in corso (effettiatempo.js): finisce quando finisce lui (durata, concentrazione)
+    const lg = daNome && hooks.incInCorso && auto('durataInc') ? hooks.incInCorso(srcId, daNome) : null;
+    if (hooks.durataCond && ((fine && auto('ripetuti')) || fo || lg)) f.ef = hooks.durataCond(b, cond, fine && auto('ripetuti') ? fine : '', { di: srcId, ab, cd, da: daNome || nome(srcId), fo, lg });
     change(id, f); return toast(nome(id) + ': ' + CONDS.find(c => c[0] === cond)[1].toLowerCase());
   }
   if (cond === 'spinto' && src) { if (spingi(src, b, 1)) toast(nome(id) + ' spinto via di 1,5 m'); else toast(nome(id) + ': niente spazio per spingerlo', true); }

@@ -23,18 +23,21 @@ export const AUTO = [
   ['opportunita', 'mischia', 'Attacchi di opportunità', 'proposti quando un nemico esce dalla portata'],
   ['proposte', 'armi', 'Proposte dei privilegi', 'dopo un colpo (punizioni, Colpo stordente…), a 0 PF, col d20 a 1, a inizio turno e all\'iniziativa; Aggressore selvaggio'],
   ['reazioni', 'scudo', 'Reazioni', 'quando ti attaccano (Scudo, Schivata prodigiosa…) e quando ti colpiscono'],
+  ['unoslot', 'magia', 'Un solo slot per turno', 'in combattimento si spende un solo slot incantesimo per turno (i trucchetti e i lanci gratuiti non contano)'],
+  ['durataInc', 'clessidra', 'Durata degli incantesimi', 'promemoria all\'ultimo round e alla fine; finito l\'incantesimo (o la concentrazione) finiscono anche le condizioni che ha dato'],
+  ['gittataInc', 'magia', 'Gittata degli incantesimi', 'avviso se l\'area è oltre la gittata dell\'incantesimo'],
   ['bersagli', 'magia', 'Incantesimi su un bersaglio', 'si sceglie il bersaglio e TS, CD e condizione vanno al Master'],
   ['passivi', 'ok', 'Privilegi passivi', 'Combattere con armi possenti e con due armi, Dote affidabile, vantaggi e immunità contro le condizioni']
 ];
 // accese se il Master non le ha spente
-const ACCESE = new Set(['economia', 'prono', 'copertura', 'svenire', 'ripetuti', 'promemoria', 'proposte', 'reazioni', 'bersagli', 'passivi']);
+const ACCESE = new Set(['economia', 'prono', 'copertura', 'svenire', 'ripetuti', 'promemoria', 'proposte', 'reazioni', 'bersagli', 'passivi', 'unoslot', 'durataInc', 'gittataInc']);
 let R = {};
 // la Lotta ora fa parte di «Azioni di tutti» (Afferrare e Spingere sono azioni come Scatto e Disimpegno)
 export const auto = k => { if (k === 'lotta') k = 'azioni'; return ACCESE.has(k) ? R[k] !== false : !!R[k]; };
 // le regole in gruppi: un interruttore per gruppo e le righe sotto, da aprire (resta aperto in questo browser)
 const GRUPPI = [
   ['turno', 'Turno e movimento', ['economia', 'azioni', 'prono', 'promemoria', 'opportunita']],
-  ['attacchi', 'Attacchi e incantesimi', ['copertura', 'padronanze', 'bersagli', 'reazioni']],
+  ['attacchi', 'Attacchi e incantesimi', ['copertura', 'padronanze', 'bersagli', 'reazioni', 'unoslot', 'durataInc', 'gittataInc']],
   ['salute', 'Salute', ['conc', 'morte', 'svenire', 'ripetuti', 'durate']],
   ['privilegi', 'Privilegi', ['proposte', 'passivi']],
 ];

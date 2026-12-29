@@ -148,7 +148,7 @@ export function velocita(m) {
 // raggio di 1,5 metri», «emanazione di 9 metri» → come forma() (gitt: la gittata dell'incantesimo per sfera e cilindro)
 export function formaIncantesimo(sp) {
   const d = String((sp && sp.d) || '').toLowerCase(), n = re => { const m = d.match(re); return m ? metri(m[1]) : 0; };
-  const g = String((sp && sp.r) || '').match(/([\d,]+)\s*m\b/), gitt = g ? metri(g[1]) : 0;
+  const g = String((sp && sp.r) || '').match(/([\d,]+)\s*m(?:etri)?\b/), gitt = g ? metri(g[1]) : 0;
   const M = '([\\d,]+) metri';
   let r;
   if ((r = n(new RegExp('cono (?:di |lungo )?' + M)))) return { shape: 'cono', size: r };

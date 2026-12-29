@@ -133,8 +133,9 @@ export function voceFine(id, c, fine, opz = {}) {
   else if ((fine === 'fs' || fine === 'is') && opz.di) Object.assign(v, { fino: fine[0], di: opz.di });
   else if (fine === 'm1') v.r = 10;
   else if (fine === 'ts' && ABN[opz.ab] && opz.cd > 0) Object.assign(v, { ts: opz.ab, cd: Math.min(40, Math.round(opz.cd)), q: opz.q === 'i' ? 'i' : 'f' });
-  else if (!opz.fo) return null;
+  else if (!opz.fo && !opz.lg) return null;
   if (opz.fo) v.fo = opz.fo;
+  if (opz.lg && opz.lg.t && opz.lg.k) v.lg = { t: opz.lg.t, k: opz.lg.k };   // legata a un incantesimo di chi l'ha lanciato: finisce con lui
   return v;
 }
 // come finisce, in parole (icona della condizione, menu del Master); nomeDi(id) → nome della pedina
@@ -173,10 +174,23 @@ export const caEffetti = t => Object.values(((t || {}).ef || {}).d || {}).reduce
 // da un testo (incantesimo, privilegio, azione di un mostro) a come finisce la condizione
 export function fineDaTesto(tx) {
   const s = String(tx || '').toLowerCase();
-  if (/ripete(re)? il tiro salvezza alla fine di ciascuno dei suoi turni|alla fine di ognuno dei suoi turni/.test(s)) return 'ts';
-  if (/fino all'inizio del tuo prossimo turno/.test(s)) return 'is';
-  if (/fino alla fine del tuo prossimo turno/.test(s)) return 'fs';
-  if (/fino alla fine del suo prossimo turno/.test(s)) return 'ft';
-  if (/per 1 minuto|durata: 1 minuto/.test(s)) return 'm1';
+  const t = s.replace(/\s+/g, ' ');
+  if (/ripete(re)? il tiro salvezza alla fine di (ciascuno dei|ogni) suoi? turn|alla fine di (ognuno dei suoi turni|ogni suo turno)[^.]*ripete(re)? il tiro salvezza|tiro salvezza [^.]{0,30}alla fine di ogni suo turno/.test(t)) return 'ts';
+  if (/fino all'inizio del tuo prossimo turno/.test(t)) return 'is';
+  if (/fino alla fine del tuo prossimo turno/.test(t)) return 'fs';
+  if (/fino alla fine del suo prossimo turno/.test(t)) return 'ft';
+  if (/per 1 minuto|durata: 1 minuto/.test(t)) return 'm1';
   return '';
 }
+
+// durata di un incantesimo in round («1 round», «Concentrazione, fino a 1 minuto», «10 minuti», «1 ora»); 0 = istantaneo,
+// più di un'ora o fino a che non viene dissolto (non si conta)
+export function roundDurata(dur) {
+  const d = String(dur || '').toLowerCase().replace(',', '.'), n = parseFloat((d.match(/(\d+(?:\.\d+)?)/) || [])[1]) || 1;
+  if (/round/.test(d)) return Math.round(n);
+  if (/minut/.test(d)) return Math.round(n * 10);
+  if (/\bor[ae]\b/.test(d) && n <= 1) return 600;
+  return 0;
+}
+// la chiave dell'incantesimo in corso sulla pedina di chi l'ha lanciato (ef.d): «inc» + nome ripulito
+export const chiaveInc = n => ('inc' + String(n || '').toLowerCase().replace(/[^a-z0-9]+/g, '')).slice(0, 30);

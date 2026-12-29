@@ -11,6 +11,7 @@ import { toWorld } from './camera.js';
 import { areaGeom, setDrawsData, setMira } from './disegni.js';
 import { tokensIn, FX } from './effetti.js';
 import { db, doc, collection, setDoc, deleteDoc } from '../firebase.js';
+import { auto } from './regoleauto.js';
 
 const AM = { on: false };
 const FX_DI = { fuoco: 'fuoco', freddo: 'gelo', fulmine: 'fulmine', necrotici: 'necrotico', acido: 'acido', veleno: 'veleno', tuono: 'tuono', radiosi: 'radioso', forza: 'forza', psichici: 'psichico' };
@@ -26,7 +27,7 @@ export function avviaArea(t, f, tipo, nomeAz, fatto) {
   if (!b) { b = document.createElement('div'); b.id = 'attMira'; document.body.appendChild(b); }
   b.hidden = false;
   b.classList.remove('tsBox');
-  b.innerHTML = '<b></b>: ' + (f.shape === 'emanazione' ? 'clic per confermare' : 'punta con il mouse, clic per confermare') + ' <span class="small">· Esc per annullare</span> <button class="cbIcon" title="Annulla">✕</button>';
+  b.innerHTML = '<b></b>: ' + (f.shape === 'emanazione' ? 'clic per confermare' : 'punta con il mouse, clic per confermare') + ' <span class="small">· Esc per annullare</span> <span class="amGitt small"></span> <button class="cbIcon" title="Annulla">✕</button>';
   b.querySelector('b').textContent = nomeAz;
   b.querySelector('button').onclick = fineArea;
   if (f.shape === 'emanazione') aggiorna(null);
@@ -55,12 +56,21 @@ function figura(p) {
   const ang = Math.atan2(p.y - cy, p.x - cx);
   if (f.shape === 'sfera' || f.shape === 'cilindro') {
     let x = p.x, y = p.y; const max = (f.gitt || 0) * unit + half * g.size, dd = Math.hypot(x - cx, y - cy);
-    if (f.gitt && dd > max) { x = cx + (x - cx) * max / dd; y = cy + (y - cy) * max / dd; }
+    const oltre = f.gitt && dd > max;
+    if (oltre) { x = cx + (x - cx) * max / dd; y = cy + (y - cy) * max / dd; }
+    gittataVista(f.gitt, oltre);
     return Object.assign(d, { x, y, ang: 0 });
   }
   // cono, linea, cubo: dal bordo della creatura verso il mouse
   const r = half * g.size;
   return Object.assign(d, { x: cx + Math.cos(ang) * r, y: cy + Math.sin(ang) * r, ang, w: f.w || 1.5 });
+}
+// gittata (regola «Gittata degli incantesimi»): oltre, l'area si ferma al limite e il banner lo dice
+function gittataVista(g, oltre) {
+  const e = document.querySelector('#attMira .amGitt'); if (!e) return;
+  const on = g && auto('gittataInc');
+  e.textContent = on ? '· gittata ' + String(g).replace('.', ',') + ' m' + (oltre ? ': oltre, si ferma al limite' : '') : '';
+  e.classList.toggle('oltre', !!(on && oltre));
 }
 function aggiorna(p) {
   const d = figura(p); if (!d) return;

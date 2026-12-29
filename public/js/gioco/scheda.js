@@ -786,7 +786,7 @@ win.addEventListener('click', async e => {
   if (b.id === 'shThp') { W.thpEd = true; render(); const n = win.querySelector('.shThpIn'); if (n) { n.focus(); n.select(); } return; }
   if (b.id === 'shInsp') { s.insp = !s.insp; touch(); return render(); }
   if (b.dataset.col) { const [i, h] = b.dataset.col.split('.'); s.res[i].col = h; touch(); return render(); }
-  if (b.id === 'shConcEnd') { toast(s.conc + ': concentrazione terminata'); s.conc = ''; touch(); return render(); }
+  if (b.id === 'shConcEnd') { toast(s.conc + ': concentrazione terminata'); if (!W.solo && hooks.incFinito) hooks.incFinito(W.id, s.conc); s.conc = ''; touch(); return render(); }
   if (b.dataset.cast !== undefined) return castSpell(Number(b.dataset.cast));
   if (b.dataset.slot) { const [i, j] = b.dataset.slot.split('.').map(Number), m = R.slotMax(s, i), sl = s.spell.slots[i], left = m - Math.min(num(sl.u), m); sl.u = j < left ? m - j : m - j - 1; touch(); return render(); }
   if (b.dataset.pact !== undefined) { const j = Number(b.dataset.pact), m = R.pactMax(s).n, left = m - Math.min(num(s.spell.pact.u), m); s.spell.pact.u = j < left ? m - j : m - j - 1; touch(); return render(); }
@@ -869,6 +869,7 @@ export function restSheet(s, t, long) {
     s.spell.slots.forEach(sl => { sl.u = 0; });
     s.classes.forEach(cl => { cl.used = 0; });
     s.conc = ''; s.thp = 0;
+    if (!W.solo && t && hooks.incFinito) hooks.incFinito(t.id, '*');   // col riposo lungo finiscono gli incantesimi in corso
     const f = { hp: R.hpMax(s), thp: 0, ds: { s: 0, f: 0 } };
     const cd = Object.assign({}, (t && t.conds) || {});
     if (cd.indebolimento) { if (cd.indebolimento > 1) cd.indebolimento--; else delete cd.indebolimento; f.conds = cd; }

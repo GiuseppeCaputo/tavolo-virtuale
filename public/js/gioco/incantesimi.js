@@ -196,6 +196,7 @@ export async function castSpell(i) {
     o = opts.find(x => x.k === sel);
     if (!o || o.left <= 0) return toast('Nessuno slot libero a quel livello', true);
     lv = o.lv; free = o.k === 'f';
+    const sl = !W.solo && hooks.slotGiaSpeso && hooks.slotGiaSpeso(W.id, o.k); if (sl) return toast(sl, true);
   }
   // sulla mappa, con la pedina del giocatore, «Lancia» fa quello che fa la plancia (plancia.js): area o bersaglio da
   // scegliere, carta del Master con i TS, attacco, azione spesa. La scheda si chiude se c'è da mirare sulla mappa.
@@ -207,6 +208,8 @@ export async function castSpell(i) {
   const consuma = () => {
     if (o) { if (o.k === 'f') sp.fu = 1; else if (o.k === 'p') s.spell.pact.u = num(s.spell.pact.u) + 1; else s.spell.slots[o.lv - 1].u = num(s.spell.slots[o.lv - 1].u) + 1; }
     if (sp.conc) { if (s.conc && s.conc !== sp.n) toast(s.conc + ' termina: ora sei concentrato su ' + sp.n); s.conc = sp.n; }
+    if (!W.solo && o && hooks.segnaSlot) hooks.segnaSlot(W.id, o.k);
+    if (!W.solo && hooks.incIniziato) hooks.incIniziato(W.id, sp);
     touch(); render();
   };
   const t = tok();

@@ -1286,6 +1286,7 @@ body.pgPage{padding:0 12px 40px}
 #attMira{position:fixed;left:calc(50% - 175px);top:58px;transform:translateX(-50%);z-index:130;display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:10px;
   background:var(--panel);border:1px solid var(--gold);color:var(--text);box-shadow:0 6px 22px #000a;font-size:14px}
 #attMira[hidden]{display:none}
+#attMira .amGitt.oltre{color:#ffb35c;font-weight:600}
 #attMira svg{width:16px;height:16px;color:var(--gold)}
 body.mira .token, body.mira #view3d canvas{cursor:crosshair}
 #attCarte{position:fixed;left:16px;bottom:30px;z-index:125;display:flex;flex-direction:column;gap:8px;max-width:min(420px,calc(100vw - 32px))}

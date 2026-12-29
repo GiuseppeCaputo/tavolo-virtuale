@@ -13,6 +13,7 @@ import { $, S, tid, isGm, hooks, on, emit, toast, errMsg, esc, phone, confirmInl
 import * as R from './regole.js';
 import { fill, sheetRef, restSheet } from './scheda.js';
 import { spellFormula, tipoIncantesimo, gittataIncantesimo, controllaIncantesimo } from './incantesimi.js';
+import { fineDaTesto } from './condregole.js';
 import { stealthDis, strengthShort, weaponOf, isRangedWeapon, fromWeapon, loadEquip } from './equipaggiamento.js';
 import { itemIcon, itemPic, rarCls } from './oggettiimg.js';
 import { armaDaNomi } from './creature3d.js';
@@ -242,6 +243,7 @@ const concCD = dmg => Math.min(30, Math.max(10, Math.floor(dmg / 2)));
 function finisciConc(perche) {
   const s = P.s; if (!s || !s.conc) return;
   toast('Concentrazione su ' + s.conc + ' finita: ' + perche, true);
+  if (hooks.incFinito && P.id) hooks.incFinito(P.id, s.conc);   // con lei finiscono le condizioni che dava (effettiatempo.js)
   s.conc = ''; save({ conc: '' }); if (hooks.chat) hooks.chat((s.nome || 'Il personaggio') + ' perde la concentrazione (' + perche + ')');
   draw();
 }
@@ -377,12 +379,15 @@ async function cast(i, k, ec) {
   const s = P.s, sp = s.spell.list[i], t = tok(); if (!sp) return;
   const o = castOpts(sp).find(x => x.k === k); if (!o || o.left <= 0) return toast('Nessuno slot libero', true);
   const no = await controllaIncantesimo(s, sp); if (no) { P.menu = null; draw(); return toast(no, true); }
+  const sl = hooks.slotGiaSpeso && hooks.slotGiaSpeso(P.id, k); if (sl) { P.menu = null; draw(); return toast(sl, true); }
   const lv = o.lv || num(sp.lv);
   // slot (o lancio gratuito), concentrazione e azione: si consumano quando l'incantesimo parte davvero
   const consuma = () => {
     if (k === 'f') sp.fu = 1; else if (k === 'p') s.spell.pact.u = num(s.spell.pact.u) + 1; else if (k[0] === 's') s.spell.slots[o.lv - 1].u = num(s.spell.slots[o.lv - 1].u) + 1;
     if (sp.conc) { if (s.conc && s.conc !== sp.n) toast(s.conc + ' termina: ora sei concentrato su ' + sp.n); s.conc = sp.n; }
     save({ 'spell.list': s.spell.list, 'spell.slots': s.spell.slots, 'spell.pact': s.spell.pact, conc: s.conc || '' });
+    if (hooks.segnaSlot) hooks.segnaSlot(P.id, k);
+    if (hooks.incIniziato && P.id) hooks.incIniziato(P.id, sp);   // durata in round, concentrazione (effettiatempo.js)
     if (ec) ec();
   };
   // un incantesimo ad area con tiro salvezza (palla di fuoco, mani brucianti…): si punta la figura sulla mappa, chi è
@@ -422,7 +427,7 @@ function incantesimoTs(t, sp, lv, id) {
   const effetto = (String(sp.d || '').match(/(?:in caso di (?:tiro salvezza )?fallit|se lo fallisce|se fallisce)[^.]*\./i) || [''])[0].slice(0, 240);
   const d = { by: S.user.uid, da: t.id, nome: String(sp.n || 'Incantesimo').slice(0, 60), ab: sp.sab || 'sag', abN, cd, dmg: String(dmg).slice(0, 40), tipo: tipo.toLowerCase(),
     meta: /met[àa] dei danni/i.test(sp.d || ''), bersagli: [id], stato: 'attesa', ts: Date.now(), effetto };
-  if (cond) d.cond = cond;
+  if (cond) { d.cond = cond; const f = fineDaTesto(sp.d); if (f) d.fine = f; }
   setDoc(doc(collection(db, 'tables', tid, 'aree')), d).then(() => toast(sp.n + ': TS ' + abN + ' CD ' + cd + ' · decide il Master')).catch(er => toast(errMsg(er), true));
 }
 function areaIncantesimo(t, sp, fa, lv) {
@@ -431,7 +436,7 @@ function areaIncantesimo(t, sp, fa, lv) {
   avviaArea(t, fa, tipo, sp.n + ' · TS ' + abN + ' CD ' + cd, ids => {
     const effetto = (String(sp.d || '').match(/(?:in caso di fallimento|se lo fallisce)[^.]*\./i) || [''])[0].slice(0, 240);
     setDoc(doc(collection(db, 'tables', tid, 'aree')), Object.assign({ by: S.user.uid, da: t.id, nome: String(sp.n || 'Incantesimo').slice(0, 60), ab: sp.sab || 'des', abN, cd,
-      dmg: String(dmg).slice(0, 40), tipo: tipo.toLowerCase(), meta: /met[àa] dei danni/i.test(sp.d || ''), bersagli: ids.slice(0, 40), stato: 'attesa', ts: Date.now(), effetto }, condIncantesimo(sp) ? { cond: condIncantesimo(sp) } : {}))
+      dmg: String(dmg).slice(0, 40), tipo: tipo.toLowerCase(), meta: /met[àa] dei danni/i.test(sp.d || ''), bersagli: ids.slice(0, 40), stato: 'attesa', ts: Date.now(), effetto }, condIncantesimo(sp) ? { cond: condIncantesimo(sp) } : {}, condIncantesimo(sp) && fineDaTesto(sp.d) ? { fine: fineDaTesto(sp.d) } : {}))
       .then(() => toast(sp.n + ': ' + (ids.length ? ids.length + (ids.length > 1 ? ' bersagli' : ' bersaglio') : 'nessuno nell\'area') + ' · decide il Master'))
       .catch(er => toast(errMsg(er), true));
   });
