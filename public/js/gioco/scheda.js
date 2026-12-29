@@ -434,7 +434,7 @@ function vitals(t) {
 }
 // PF temporanei (nella scheda): «+ temp» quando sono zero, «+8» quando ci sono; un clic apre il campo per cambiarli
 function thpHTML() {
-  const n = num(W.s.thp);
+  const t = tok(), n = t ? num(t.thp) : num(W.s.thp);     // sulla pedina (le consuma qualsiasi danno: pedine.js); senza pedina nella scheda
   if (W.thpEd) return '<input type="number" min="0" class="shThpIn" value="' + (n || '') + '" placeholder="0" title="PF temporanei">';
   return n ? '<button class="shThp on" id="shThp" title="PF temporanei: si consumano per primi">+' + n + ' temp</button>'
     : '<button class="shThp" id="shThp" title="Aggiungi PF temporanei">+ temp</button>';
@@ -713,18 +713,20 @@ win.addEventListener('input', e => {
 win.addEventListener('change', e => {
   const el = e.target;
   if (el.classList.contains('shHpIn')) return setHp(num(el.value));
-  if (el.classList.contains('shThpIn')) { W.s.thp = Math.max(0, num(el.value)); W.thpEd = false; touch(); return render(); }
+  if (el.classList.contains('shThpIn')) {
+    const v = Math.min(999, Math.max(0, Math.floor(num(el.value)))), t = tok(); W.thpEd = false;
+    if (t && hooks.changeTok) hooks.changeTok(t.id, { thp: v }); else { W.s.thp = v; touch(); }
+    return render();
+  }
   if (el.dataset && el.dataset.k && (el.dataset.r || el.tagName === 'SELECT' || el.type === 'checkbox')) onEdit(el, el.dataset.r);
 });
 
 function setHp(v) {
   const t = tok(); if (!t) return;
-  const mx = R.hpMax(W.s), cur = num(t.hp), tmp = num(W.s.thp);
-  if (v < cur && tmp > 0) {                       // danni: prima i PF temporanei
-    const use = Math.min(tmp, cur - v);
-    W.s.thp = tmp - use; v += use; touch(); render();
-  }
-  hooks.changeTok(t.id, { hp: Math.max(0, Math.min(mx, v)) });
+  const mx = R.hpMax(W.s);
+  // PF temporanei, privo di sensi a 0 PF, tiri contro la morte: cambiaPf (pedine.js)
+  if (hooks.cambiaPf) hooks.cambiaPf(t.id, Math.min(mx, v)); else hooks.changeTok(t.id, { hp: Math.max(0, Math.min(mx, v)) });
+  render();                                       // subito (anche col campo dei PF ancora attivo)
 }
 const newItem = { classes: () => ({ n: '', sub: '', lv: 1, hd: 8, used: 0 }), atk: () => ({ n: '', ab: 'for', prof: true, mag: 0, dmg: '1d8', dmg2: '', addMod: true, type: '', mast: '', note: '' }),
   'spell.list': () => ({ n: '', lv: 1, prep: true, conc: false, rit: false, t: '1 azione', r: '', kind: '', sab: 'des', f: '', up: '', heal: false, addMod: false, scale: true, d: '' }), res: () => ({ n: '', m: 1, u: 0, rest: 'long' }),
@@ -867,7 +869,7 @@ export function restSheet(s, t, long) {
     s.spell.slots.forEach(sl => { sl.u = 0; });
     s.classes.forEach(cl => { cl.used = 0; });
     s.conc = ''; s.thp = 0;
-    const f = { hp: R.hpMax(s), ds: { s: 0, f: 0 } };
+    const f = { hp: R.hpMax(s), thp: 0, ds: { s: 0, f: 0 } };
     const cd = Object.assign({}, (t && t.conds) || {});
     if (cd.indebolimento) { if (cd.indebolimento > 1) cd.indebolimento--; else delete cd.indebolimento; f.conds = cd; }
     return t ? f : null;

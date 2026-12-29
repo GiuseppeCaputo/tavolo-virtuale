@@ -12,6 +12,7 @@ export const AUTO = [
   ['economia', 'clessidra', 'Conteggio delle azioni', 'con la plancia in basso blocca una seconda Azione, Azione bonus o Reazione nello stesso turno; spenta, le spie restano come promemoria'],
   ['conc', 'concentrazione', 'Concentrazione', 'TS quando subisci danni; finisce a 0 PF o da incapacitato'],
   ['morte', 'morto', 'Tiri contro la morte', 'danni a 0 PF, morte istantanea, cure che li azzerano'],
+  ['svenire', 'svenuto', 'A 0 PF: privo di sensi', 'un personaggio a 0 PF cade Privo di sensi e Prono; curato, non è più privo di sensi (resta prono)'],
   ['durate', 'clessidra', 'Durate', 'Ira e Attacco irruento finiscono da soli'],
   ['prono', 'prono', 'Prono: rialzarsi e strisciare', 'con «Muovi» ti rialzi spendendo metà del movimento; se non basta strisci (ogni metro costa il doppio)'],
   ['azioni', 'passi', 'Azioni di tutti', 'Scatto, Disimpegno, Aiuto, Afferrare, Spingere e Liberati nella barra; Difendi con i suoi effetti'],
@@ -24,7 +25,7 @@ export const AUTO = [
   ['passivi', 'ok', 'Privilegi passivi', 'Combattere con armi possenti e con due armi, Dote affidabile, vantaggi e immunità contro le condizioni']
 ];
 // accese se il Master non le ha spente
-const ACCESE = new Set(['economia', 'prono', 'copertura', 'proposte', 'reazioni', 'bersagli', 'passivi']);
+const ACCESE = new Set(['economia', 'prono', 'copertura', 'svenire', 'proposte', 'reazioni', 'bersagli', 'passivi']);
 let R = {};
 // la Lotta ora fa parte di «Azioni di tutti» (Afferrare e Spingere sono azioni come Scatto e Disimpegno)
 export const auto = k => { if (k === 'lotta') k = 'azioni'; return ACCESE.has(k) ? R[k] !== false : !!R[k]; };
@@ -32,7 +33,7 @@ export const auto = k => { if (k === 'lotta') k = 'azioni'; return ACCESE.has(k)
 const GRUPPI = [
   ['turno', 'Turno e movimento', ['economia', 'azioni', 'prono', 'opportunita']],
   ['attacchi', 'Attacchi e incantesimi', ['copertura', 'padronanze', 'bersagli', 'reazioni']],
-  ['salute', 'Salute', ['conc', 'morte', 'durate']],
+  ['salute', 'Salute', ['conc', 'morte', 'svenire', 'durate']],
   ['privilegi', 'Privilegi', ['proposte', 'passivi']],
 ];
 let aperti = new Set(); try { aperti = new Set(JSON.parse(localStorage.getItem('tv_regGr') || '[]')); } catch (e) { /* niente */ }

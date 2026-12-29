@@ -21,8 +21,9 @@ import { areaVisible, areaClear, fogOn } from './nebbia.js';
 import { openCrop, uploadTokenImage, deleteTokenImage } from './immagini.js';
 import { cleanConds, condIconsHTML } from './condizioni.js';
 import { cleanDs, dsHTML } from './tirimorte.js';
-import { esitoPf } from './condregole.js';
+import { esitoPf, regolePf } from './condregole.js';
 import { auto } from './regoleauto.js';
+const autoRegola = k => auto(k);
 import { openTokMenu, refreshTokMenu } from './menupedina.js';
 import { walk2D, tokAppear, tokGone } from './animazioni.js';
 import { lightRowHTML, bindLightRow } from './luci.js';
@@ -152,7 +153,7 @@ function pubForm(t) {
   // (vc, ic: condizioni con vantaggio ai TS e immunità, testo «affascinato,spaventato»)
   if (t.st && typeof t.st === 'object') o.st = Object.fromEntries(Object.entries(t.st).filter(([k, v]) => /^\w{1,12}$/.test(k) && (v === true || (typeof v === 'string' && /^[a-z,]{1,80}$/.test(v)))).slice(0, 12));
   if (isPlayer(t.owner) && t.maxHp > 0) {
-    if (t.hpHide) o.hpHide = true; else { o.hp = t.hp ?? 0; o.maxHp = t.maxHp; }
+    if (t.hpHide) o.hpHide = true; else { o.hp = t.hp ?? 0; o.maxHp = t.maxHp; if (t.thp > 0) o.thp = Math.min(999, Math.floor(t.thp)); }
   }
   const vis = cleanBars(t.bars).filter(b => b.vis);
   if (vis.length) o.bars = vis;
@@ -165,6 +166,7 @@ function pubForm(t) {
 }
 const privForm = t => {
   const o = { owner: t.owner || '', hp: t.hp ?? 0, maxHp: t.maxHp || 0, hpHide: !!t.hpHide, bars: cleanBars(t.bars) };
+  if (t.thp > 0) o.thp = Math.min(999, Math.floor(t.thp));   // PF temporanei: si perdono per primi (condregole.js, regolePf)
   if (nameHidden(t)) o.name = t.name;                 // nome vero della creatura: solo Master (e proprietario)
   if (t.ca !== undefined && t.ca !== '') o.ca = t.ca;
   if (t.mon) o.mon = String(t.mon).slice(0, 80);     // creatura del bestiario: la sa solo il Master
@@ -181,8 +183,8 @@ export const tokRefs = id => ['tokens', 'tokenPriv', 'gmTokens'].map(c => ref(c,
 // salva la pedina dove deve stare: nascosta (solo Master) oppure visibile (dati pubblici + riservati)
 // rec: etichetta per l'annulla (niente = non si registra: migrazioni e nebbia automatica)
 // campi che il proprietario può cambiare (come nelle regole del database)
-const OWN_PUB = ['hp', 'maxHp', 'hpHide', 'bars', 'conds', 'down', 'ds', 'name', 'color', 'img', 'imgPath', 'size', 'm3', 'ar', 'ara', 'rx', 'st', 'af', 'ef', 'luce', 'gesto'];
-const OWN_PRIV = ['hp', 'maxHp', 'hpHide', 'bars'];
+const OWN_PUB = ['hp', 'thp', 'maxHp', 'hpHide', 'bars', 'conds', 'down', 'ds', 'name', 'color', 'img', 'imgPath', 'size', 'm3', 'ar', 'ara', 'rx', 'st', 'af', 'ef', 'luce', 'gesto'];
+const OWN_PRIV = ['hp', 'thp', 'maxHp', 'hpHide', 'bars'];
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 function patch(cur, next, keys) {
   const up = {};
@@ -324,14 +326,21 @@ export function setArmaAuto(id, v) {
 // cambia i PF di una pedina applicando le regole dei tiri contro la morte (danni a 0 PF, morte istantanea, cure)
 export function cambiaPf(id, hp, crit) {
   const t = S.tokens.find(x => x.id === id); if (!t) return;
-  const [extra, frase] = auto('morte') ? esitoPf(t, hp, crit) : [{}, null];           // hp può essere sotto lo 0: serve per la morte istantanea
-  if (frase) toast(frase, /morto|morte/.test(frase));
-  return change(id, Object.assign({ hp: Math.max(0, hp) }, extra));
+  // prima i PF temporanei e il cadere privi di sensi (regolePf), poi i tiri contro la morte sul danno che resta
+  const pf = regolePf(t, hp, { svenire: auto('svenire'), pg: isPlayer(t.owner) });
+  const [extra, frase] = auto('morte') ? esitoPf(t, pf.a, crit) : [{}, null];           // hp può essere sotto lo 0: serve per la morte istantanea
+  pf.frasi.concat(frase ? [frase] : []).forEach(f => toast(f, /morto|morte/.test(f)));
+  return change(id, Object.assign({ hp: Math.max(0, pf.a) }, pf.extra, extra), false, true);
 }
 // modifiche fatte qui e non ancora salvate (change aspetta 400 ms): plancia.js aspetta il Disimpegno prima di muovere
 export const daSalvare = id => !!local[id];
-export function change(id, f, auto) {
+export function change(id, f, auto, giaPf) {
   if (!anyTok(id)) return;
+  // PF cambiati a mano (barre, scheda…): stesse regole di cambiaPf (PF temporanei, privo di sensi a 0 PF)
+  if (!giaPf && f && typeof f.hp === 'number' && !('thp' in f)) {
+    const pf = regolePf(anyTok(id), f.hp, { svenire: autoRegola('svenire'), pg: isPlayer(anyTok(id).owner) });
+    if (pf.frasi.length) { pf.frasi.forEach(x => toast(x)); f = Object.assign({}, f, { hp: Math.max(0, pf.a) }, pf.extra); }
+  }
   local[id] = Object.assign({}, local[id], f);
   if (!auto) recFlag[id] = true;
   merge();

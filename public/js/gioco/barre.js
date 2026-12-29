@@ -5,8 +5,9 @@
 import { ic } from '../icone.js';
 import { $, isGm, esc, confirmInline, emit } from './stato.js';
 
+// (niente più barra «PF temporanei»: i PF temporanei sono un campo della pedina, t.thp, che i danni consumano da soli)
 export const BAR_PRESETS = [
-  ['PF temporanei', '#5ab4ff', 10], ['Cariche d\'ira', '#e5534b', 3], ['Punti focus (ki)', '#b48cff', 5],
+  ['Cariche d\'ira', '#e5534b', 3], ['Punti focus (ki)', '#b48cff', 5],
   ['Slot incantesimo', '#4f7bff', 4], ['Ispirazione bardica', '#e3b341', 3], ['Dadi vita', '#5fbf6a', 5],
   ['Incanalare Divinità', '#f0e68c', 2], ['Personalizzata', '#cccccc', 5],
 ];

@@ -48,6 +48,7 @@ with sync_playwright() as p:
         el=pg.locator('#shWin [data-k="%s"]'%k); el.fill(str(v)); el.dispatch_event('change'); pg.wait_for_timeout(150)
     def selk(pg,k,v): pg.select_option('#shWin [data-k="%s"]'%k, v); pg.wait_for_timeout(150)
     def sheet(): return col(B,'sheets')[0]
+    def thp(): return max([t.get('thp',0) for t in col(B,'tokenPriv')+col(B,'tokens') if 'hp' in t] or [0])   # i PF temporanei stanno sulla pedina
     def hp(): return [t for t in col(B,'tokenPriv')+col(B,'tokens') if 'hp' in t][0]['hp']
     fillk(B,'nome','Brakkar'); fillk(B,'classes.0.n','Barbaro'); fillk(B,'classes.0.lv','7'); fillk(B,'ab.cos',16)
     B.wait_for_timeout(1200)
@@ -60,14 +61,14 @@ with sync_playwright() as p:
     B.click('#shThp'); B.wait_for_timeout(200); B.fill('#shWin .shThpIn','8'); B.press('#shWin .shThpIn','Enter'); B.wait_for_timeout(600)
     t=B.inner_text('#shThp'); print('temp:',t); assert t=='+8 temp', t
     for _ in range(3): B.click('#shWin [data-hp="-1"]'); B.wait_for_timeout(300)
-    B.wait_for_timeout(900); print('dopo 3 danni:',big(),sheet().get('thp')); assert big()==h0 and sheet()['thp']==5
+    B.wait_for_timeout(900); print('dopo 3 danni:',big(),thp()); assert big()==h0 and thp()==5
     B.fill('#shWin .shHpIn',str(h0-10)); B.press('#shWin .shHpIn','Enter'); B.wait_for_timeout(1200)
-    print('dopo 10 danni:',big(),sheet().get('thp')); assert big()==h0-5 and sheet()['thp']==0
+    print('dopo 10 danni:',big(),thp()); assert big()==h0-5 and thp()==0
     assert B.inner_text('#shThp')=='+ temp'
     B.click('#shWin [data-hp="1"]'); B.wait_for_timeout(500); assert big()==h0-4
     B.click('#shThp'); B.fill('#shWin .shThpIn','6'); B.press('#shWin .shThpIn','Enter'); B.wait_for_timeout(500)
     B.locator('#shWin .shVitals').screenshot(path=OUT+'pftemp.png'); B.evaluate("document.querySelector('#shWin .shBody').scrollTop=0"); B.screenshot(path=OUT+'pftemp_full.png')
     B.wait_for_timeout(600)                      # il campo dei PF temporanei si chiude e la scheda si ridisegna
     B.click('#shLong'); B.wait_for_timeout(150); B.click('#shLong'); B.wait_for_timeout(1200)
-    assert not sheet().get('thp') and big()==h0, (sheet().get('thp'), big())
+    assert not thp() and big()==h0, (thp(), big())
     print('errori',errs); b.close()

@@ -160,6 +160,8 @@ test('dati riservati della pedina (tokenPriv)', async () => {
   await assertSucceeds(getDoc(doc(db('p1'), T + '/tokenPriv/marco')));
   await assertFails(getDoc(doc(db('p2'), T + '/tokenPriv/marco')));
   await assertSucceeds(updateDoc(doc(db('p1'), T + '/tokenPriv/marco'), { hp: 3, maxHp: 82 }));
+  await assertSucceeds(updateDoc(doc(db('p1'), T + '/tokenPriv/marco'), { thp: 5 }));
+  await assertFails(updateDoc(doc(db('p1'), T + '/tokenPriv/marco'), { thp: 5000 }));
   await assertFails(updateDoc(doc(db('p1'), T + '/tokenPriv/marco'), { owner: 'p2' }));
   // occhio sulla barra dei PF: il giocatore nasconde e rimostra i suoi PF (solo i campi cambiati)
   await assertSucceeds(updateDoc(doc(db('p1'), T + '/tokens/marco'), { hpHide: true, hp: deleteField(), maxHp: deleteField() }));
@@ -531,7 +533,7 @@ test('creazione guidata: specie, background e talenti scritti a mano restano del
 });
 
 test('regole del tavolo: le sceglie solo il Master, anche le automazioni dei privilegi', async () => {
-  await assertSucceeds(setDoc(doc(db('gm'), T + '/regole/auto'), { economia: false, conc: true, prono: false, copertura: false, proposte: false, reazioni: false, bersagli: true, passivi: false }));
+  await assertSucceeds(setDoc(doc(db('gm'), T + '/regole/auto'), { economia: false, conc: true, svenire: false, prono: false, copertura: false, proposte: false, reazioni: false, bersagli: true, passivi: false }));
   await assertFails(setDoc(doc(db('p1'), T + '/regole/auto'), { proposte: true }));
   await assertFails(setDoc(doc(db('gm'), T + '/regole/auto'), { altro: true }));
   await assertFails(setDoc(doc(db('gm'), T + '/regole/auto'), { plancia: 'no' }));
@@ -561,6 +563,10 @@ test('luce della pedina: il giocatore solo quella degli oggetti in mano, il Mast
   await assertSucceeds(updateDoc(doc(db('p1'), T + '/tokens/marco'), { gesto: { k: 'bere', ts: 1767000000000 } }));
   await assertFails(updateDoc(doc(db('p1'), T + '/tokens/marco'), { gesto: { k: 'BERE!', ts: 1 } }));
   await assertFails(updateDoc(doc(db('p1'), T + '/tokens/marco'), { gesto: { k: 'bere', ts: 1, altro: 1 } }));
+  // PF temporanei: interi da 0 a 999, sui dati pubblici e riservati della sua pedina
+  await assertSucceeds(updateDoc(doc(db('p1'), T + '/tokens/marco'), { thp: 8 }));
+  await assertFails(updateDoc(doc(db('p1'), T + '/tokens/marco'), { thp: -1 }));
+  await assertFails(updateDoc(doc(db('p1'), T + '/tokens/marco'), { thp: 'tanti' }));
   await assertSucceeds(updateDoc(doc(db('p1'), T + '/tokens/marco'), { luce: { b: 0, d: 1.5, k: 'lanterna', sch: true } }));
   await assertSucceeds(updateDoc(doc(db('p1'), T + '/tokens/marco'), { luce: null }));
   await assertFails(updateDoc(doc(db('p1'), T + '/tokens/marco'), { luce: { b: 18, d: 18, k: 'giorno' } }));

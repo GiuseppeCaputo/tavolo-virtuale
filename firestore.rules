@@ -130,6 +130,10 @@ service cloud.firestore {
       function okGesto(g) {
         return g is map && g.keys().hasOnly(['k', 'ts']) && g.k is string && g.k.matches('^[a-z]{1,12}$') && g.ts is int;
       }
+      // PF temporanei: intero da 0 a 999 (si perdono per primi, condregole.js)
+      function okThp(d) {
+        return !('thp' in d) || (d.thp is int && d.thp >= 0 && d.thp <= 999);
+      }
       function okLuceMano(l) {
         return l == null || (l is map && l.keys().hasOnly(['b', 'd', 'k', 'sch']) && l.k in ['torcia', 'lanterna', 'lente', 'candela', 'lampada']
           && l.b is number && l.b >= 0 && l.b <= 18 && l.d is number && l.d >= 0 && l.d <= 18);
@@ -147,7 +151,7 @@ service cloud.firestore {
         allow update: if signedIn() && (
           (isGm(tid) && okTokName(request.resource.data.name)) ||
           (resource.data.owner == me()
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hp', 'maxHp', 'hpHide', 'bars', 'conds', 'down', 'ds', 'name', 'color', 'img', 'imgPath', 'size', 'm3', 'fy', 'ar', 'ara', 'm3u', 'm3h', 'rx', 'st', 'af', 'ef', 'luce', 'gesto'])
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hp', 'thp', 'maxHp', 'hpHide', 'bars', 'conds', 'down', 'ds', 'name', 'color', 'img', 'imgPath', 'size', 'm3', 'fy', 'ar', 'ara', 'm3u', 'm3h', 'rx', 'st', 'af', 'ef', 'luce', 'gesto'])
             && okLook(request.resource.data)
             && (!('ds' in request.resource.data) || (request.resource.data.ds is map && request.resource.data.ds.keys().hasOnly(['s', 'f'])))
             && (!('bars' in request.resource.data) || (request.resource.data.bars is list && request.resource.data.bars.size() <= 6))
@@ -158,19 +162,20 @@ service cloud.firestore {
             // luce: solo quella degli oggetti che tiene in mano (torcia, lanterna, candela, lampada, dalla 2ª mano della plancia);
             // le altre (incantesimi, luci a misura, scurovisione) le sceglie il Master
             && (!('luce' in request.resource.data.diff(resource.data).affectedKeys()) || okLuceMano(request.resource.data.get('luce', null)))
-            && (!('gesto' in request.resource.data.diff(resource.data).affectedKeys()) || okGesto(request.resource.data.get('gesto', null)))));
+            && (!('gesto' in request.resource.data.diff(resource.data).affectedKeys()) || okGesto(request.resource.data.get('gesto', null)))
+            && okThp(request.resource.data)));
       }
       match /tokenPriv/{k} {
         allow read: if signedIn() && (isGm(tid) || resource.data.owner == me());
         allow create: if signedIn() && (isGm(tid) || (isMember(tid) && request.resource.data.owner == me()
-          && request.resource.data.keys().hasOnly(['owner', 'hp', 'maxHp', 'hpHide', 'bars', 'char'])
-          && okChar(request.resource.data)
+          && request.resource.data.keys().hasOnly(['owner', 'hp', 'thp', 'maxHp', 'hpHide', 'bars', 'char'])
+          && okChar(request.resource.data) && okThp(request.resource.data)
           && request.resource.data.bars is list && request.resource.data.bars.size() <= 6));
         allow delete: if signedIn() && (isGm(tid) || resource.data.owner == me());
         allow update: if signedIn() && (isGm(tid) ||
           (resource.data.owner == me()
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hp', 'maxHp', 'hpHide', 'bars', 'char'])
-            && okChar(request.resource.data)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hp', 'thp', 'maxHp', 'hpHide', 'bars', 'char'])
+            && okChar(request.resource.data) && okThp(request.resource.data)
             && request.resource.data.bars is list && request.resource.data.bars.size() <= 6));
       }
       // Scheda del personaggio (una per pedina): la leggono e la scrivono il Master e il proprietario della pedina
@@ -450,7 +455,7 @@ service cloud.firestore {
       // regole automatiche facoltative (regoleauto.js): le legge chi gioca, le sceglie il Master
       match /regole/{d} {
         allow read: if signedIn() && isMember(tid);
-        allow write: if signedIn() && isGm(tid) && d == 'auto' && request.resource.data.keys().hasOnly(['economia', 'conc', 'morte', 'durate', 'prono', 'copertura', 'azioni', 'padronanze', 'lotta', 'opportunita', 'proposte', 'reazioni', 'bersagli', 'passivi']);
+        allow write: if signedIn() && isGm(tid) && d == 'auto' && request.resource.data.keys().hasOnly(['economia', 'conc', 'morte', 'svenire', 'durate', 'prono', 'copertura', 'azioni', 'padronanze', 'lotta', 'opportunita', 'proposte', 'reazioni', 'bersagli', 'passivi']);
       }
       match /attacchi/{a} {
         allow read: if signedIn() && isMember(tid);

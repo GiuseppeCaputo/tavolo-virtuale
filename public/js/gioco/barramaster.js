@@ -23,7 +23,7 @@ import { db, collection, query, where, onSnapshot, doc, updateDoc, setDoc } from
 import { ICONE } from '../icone.js';
 import { turnoKey, turnoToks } from './combattimento.js';
 import { planciaMia, auto } from './regoleauto.js';
-import { haCond } from './condregole.js';
+import { haCond, immuneCond } from './condregole.js';
 import { loadBest, findMon } from './bestiario.js';
 import { avviaMuovi, fineMuovi, MV, proneMuovi } from './movimento.js';
 import { isDown } from './pedine.js';
@@ -362,6 +362,8 @@ async function tiraRighe(ids, x) {
     // vantaggio o immunità contro la condizione dell'effetto (tratti della specie, privilegi: st.vc / st.ic sulla pedina)
     const vc = x.cond && b.st && String(b.st.vc || '').split(',').includes(x.cond), ic = x.cond && b.st && String(b.st.ic || '').split(',').includes(x.cond);
     if (!b.mon) { righe.push({ id, nome: b.name || 'Personaggio', tot: ic ? 'immune a ' + x.cond : [cs.dis ? 'svantaggio (' + cs.dis + ')' : '', vc ? 'vantaggio (contro ' + x.cond + ')' : ''].filter(Boolean).join(', '), ok: null, pg: true }); continue; }
+    // creatura immune alla condizione (bestiario): se l'effetto è solo la condizione, niente tiro
+    if (x.cond && !x.dmg && immuneCond(b, x.cond, findMon(b.mon))) { righe.push({ id, nome: b.name || 'Creatura', tot: 'immune a ' + (COND_N[x.cond] || x.cond).toLowerCase(), ok: true }); continue; }
     const bon = bonusTs(b, x.ab);
     const r = await roll((cs.dis ? '2d20kl1' : '1d20') + (bon ? (bon > 0 ? '+' : '') + bon : ''), (b.name || 'Creatura') + ': TS ' + x.abN, !!b.mon);
     if (!r || r.total === undefined) continue;

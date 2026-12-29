@@ -230,8 +230,8 @@ const label = l => String(l).slice(0, 40);
 const roll = (f, l, opt) => hooks.roll ? hooks.roll(f, label(l), undefined, opt) : null;
 function setHp(v) {
   const t = tok(); if (!t || !hooks.changeTok) return;
-  const s = P.s, cur = num(t.hp), tmp = s ? num(s.thp) : 0, mx = s ? R.hpMax(s) : (t.maxHp || cur);
-  if (s && v < cur && tmp > 0) { const use = Math.min(tmp, cur - v); s.thp = tmp - use; v += use; save({ thp: s.thp }); }
+  // i PF temporanei (sulla pedina, t.thp) li consuma cambiaPf (pedine.js → condregole.js, regolePf)
+  const s = P.s, cur = num(t.hp), mx = s ? R.hpMax(s) : (t.maxHp || cur);
   const hp = Math.min(mx, v);
   if (hooks.cambiaPf) hooks.cambiaPf(t.id, hp); else hooks.changeTok(t.id, { hp: Math.max(0, hp) });   // tiri contro la morte (danni a 0, cure)
 }
@@ -275,6 +275,8 @@ const unisci = (...v) => { const p = v.some(x => x > 0), m = v.some(x => x < 0);
 function sincPedina(s) {
   const t = tok(); if (!t || !hooks.changeTok || !s) return;
   const d = R.datiPedina(s);
+  // PF temporanei di prima (nella scheda): ora stanno sulla pedina, dove li consuma qualsiasi danno
+  if (num(s.thp) > 0) { if (!num(t.thp)) hooks.changeTok(t.id, { thp: Math.min(999, Math.floor(num(s.thp))) }); s.thp = 0; save({ thp: 0 }); }
   if (JSON.stringify(t.rx || []) !== JSON.stringify(d.rx) || JSON.stringify(t.st || {}) !== JSON.stringify(d.st)) hooks.changeTok(t.id, d);
 }
 function statoAttiva(k) {
@@ -529,7 +531,7 @@ function rollKey(key) {
 function rest(long) {
   const s = P.s, t = tok(); if (!s) return;
   const f = restSheet(s, t, long);
-  save({ res: s.res, spell: s.spell, classes: s.classes, conc: s.conc || '', thp: num(s.thp), attivi: {} }); sincPedina(s);
+  save({ res: s.res, spell: s.spell, classes: s.classes, conc: s.conc || '', attivi: {} }); sincPedina(s);
   if (f && t && hooks.changeTok) hooks.changeTok(t.id, f);
   draw(); toast(long ? 'Riposo lungo fatto' : 'Riposo breve: cariche e slot del patto recuperati');
 }
@@ -584,7 +586,7 @@ function draw() {
   if (P.menu) placeMenu();
 }
 function strip(t, s, open) {
-  const cur = num(t.hp), mx = num(t.maxHp) || (s ? R.hpMax(s) : cur) || 1, tmp = s ? num(s.thp) : 0;
+  const cur = num(t.hp), mx = num(t.maxHp) || (s ? R.hpMax(s) : cur) || 1, tmp = num(t.thp);
   const pct = Math.max(0, Math.min(100, cur / mx * 100)), tp = Math.max(0, Math.min(100 - pct, tmp / mx * 100));
   const face = t.img ? '<span class="plFace" style="background-image:url(&quot;' + esc(t.img) + '&quot;)"></span>' : '<span class="plFace none">' + esc((t.name || '?').slice(0, 1)) + '</span>';
   return '<div class="plStrip">' + face +
@@ -598,8 +600,8 @@ function body(t, s) {
   const h = hud(), cls = R.classes(s).map(c => c.n + (c.sub ? ' (' + c.sub + ')' : '')).join(' / ');
   let o = '<div class="plBody">';
   o += '<div class="plSub">' + esc([s.specie, cls].filter(Boolean).join(' · ')) + '</div>';
-  o += '<div class="plHpRow"><button class="btn small" data-act="hp:-1">−1</button><input type="number" class="plHpIn" value="' + num(t.hp) + '" aria-label="PF attuali"><button class="btn small" data-act="hp:1">+1</button><button class="btn small" data-act="thp">' + (num(s.thp) ? '+' + num(s.thp) + ' temp' : '+ temp') + '</button>' + muoviPan(s, t) + '</div>';
-  if (P.menu && P.menu.kind === 'thp') o += '<div class="plMenuInline"><input type="number" min="0" class="plThpIn" value="' + (num(s.thp) || '') + '" placeholder="PF temporanei"><button class="btn small" data-act="thpOk">OK</button></div>';
+  o += '<div class="plHpRow"><button class="btn small" data-act="hp:-1">−1</button><input type="number" class="plHpIn" value="' + num(t.hp) + '" aria-label="PF attuali"><button class="btn small" data-act="hp:1">+1</button><button class="btn small" data-act="thp">' + (num(t.thp) ? '+' + num(t.thp) + ' temp' : '+ temp') + '</button>' + muoviPan(s, t) + '</div>';
+  if (P.menu && P.menu.kind === 'thp') o += '<div class="plMenuInline"><input type="number" min="0" class="plThpIn" value="' + (num(t.thp) || '') + '" placeholder="PF temporanei"><button class="btn small" data-act="thpOk">OK</button></div>';
   // figura con le caselle
   if (h.fig !== 'off') {
     const img = s.m3img || s.img || t.img || '';      // con un modello 3D, la sua foto al posto dell'immagine
@@ -1528,7 +1530,7 @@ function drawBar() {
   if (!on_) { bar.innerHTML = ''; return; }
   if (!tabVisibile(P.tab)) P.tab = 'tutto';
   const s = P.s, t = tok(), cb = combatOn(), mio = cb && mioTurno(t.id), e = eco(), vel = velocita(s, t), resta = Math.max(0, vel - e.mv);
-  const cur = num(t.hp), mx = num(t.maxHp) || R.hpMax(s) || 1, tmp = num(s.thp), img = s.m3img || s.img || t.img || '';
+  const cur = num(t.hp), mx = num(t.maxHp) || R.hpMax(s) || 1, tmp = num(t.thp), img = s.m3img || s.img || t.img || '';
   const ritratto = '<button class="hbPort" data-act="sheet" title="Scheda completa">' + (img ? '<img alt="" src="' + esc(img) + '">' : '<span>' + esc(((s.nome || t.name || '?').match(/\b\w/g) || ['?']).slice(0, 2).join('').toUpperCase()) + '</span>') + '</button>' +
     '<span class="hbCa" title="Classe armatura">' + R.acValue(s) + '</span>' +
     '<div class="hbHp" title="Punti ferita"><b style="width:' + Math.max(0, Math.min(100, cur / mx * 100)) + '%"></b><span>' + cur + ' / ' + mx + (tmp ? ' +' + tmp : '') + '</span></div>';
@@ -1617,7 +1619,7 @@ function onAct(e) {
     if (k === 'close') { P.menu = null; return draw(); }
     if (k === 'hp') return setHp(num((t || {}).hp) + Number(a));
     if (k === 'thp') { P.menu = P.menu && P.menu.kind === 'thp' ? null : { kind: 'thp' }; draw(); const n = box.querySelector('.plThpIn'); if (n) n.focus(); return; }
-    if (k === 'thpOk') { const n = box.querySelector('.plThpIn'); s.thp = Math.max(0, num(n && n.value)); P.menu = null; save({ thp: s.thp }); return draw(); }
+    if (k === 'thpOk') { const n = box.querySelector('.plThpIn'); P.menu = null; if (t && hooks.changeTok) hooks.changeTok(t.id, { thp: Math.min(999, Math.max(0, Math.floor(num(n && n.value)))) }); return draw(); }
     if (k === 'adv') { P.adv = Number(b.dataset.act.slice(4)) || 0; return draw(); }
     if (k === 'roll' && (a === 'atk' || a === 'dmg' || a === 'off' || a === 'offd') && s) {   // impugna l'arma dell'attacco (gratis)
       const q = b.dataset.act.split(':')[3], i = Number(c), h = hud(), m = a === 'off' || a === 'offd' ? 'mel' : q === 'r' ? 'rng' : q === 'm' ? 'mel' : i === h.rng && i !== h.mel ? 'rng' : i === h.mel ? 'mel' : '';

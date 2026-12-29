@@ -44,6 +44,7 @@ with sync_playwright() as p:
     B.wait_for_timeout(1200)
     print('btn B:',B.is_visible('#shBtn'),'btn A:',A.is_visible('#shBtn'))
     def sheet(): return [v for v in col(B,'sheets')][0]
+    def thp(): return max([t.get('thp',0) for t in col(B,'tokens')+col(B,'tokenPriv')] or [0])   # PF temporanei sulla pedina
     def fillk(pg,k,v):
         el=pg.locator('#shWin [data-k="%s"]'%k); el.fill(str(v)); el.dispatch_event('change'); pg.wait_for_timeout(150)
     assert A.is_hidden('#plancia'), 'il Master non vede la plancia'
@@ -136,7 +137,7 @@ with sync_playwright() as p:
     B.click('#plancia [data-act="item:%d"]'%k, button='right'); B.wait_for_timeout(200); B.keyboard.press('Escape'); B.wait_for_timeout(200); assert B.locator('#plancia .plCtx').count()==0
     # PF temporanei e danni
     B.click('#plancia [data-act=thp]'); B.fill('#plancia .plThpIn','5'); B.click('#plancia [data-act=thpOk]'); B.wait_for_timeout(800)
-    B.click('#plancia [data-act="hp:-1"]'); B.wait_for_timeout(1000); assert sheet()['thp']==4, sheet().get('thp')
+    B.click('#plancia [data-act="hp:-1"]'); B.wait_for_timeout(1000); assert thp()==4, thp()
     # casella della vetrina
     B.click('#plancia [data-act="slot:testa"]'); B.wait_for_timeout(300)
     assert B.locator('#plancia .plFig .plPop.l').count()==1, 'finestrella accanto alla casella'
@@ -178,7 +179,7 @@ with sync_playwright() as p:
     B.click('#plancia [data-act="fav:sk:atletica"]'); B.wait_for_timeout(1500); assert any('Atletica' in (r.get('label') or '') for r in col(B,'rolls'))
     # riposo lungo
     B.click('#plancia [data-act="rest:1"]'); B.wait_for_timeout(1200)
-    assert sheet()['res'][0]['u']==0 and not sheet().get('thp')
+    assert sheet()['res'][0]['u']==0 and not thp()
     # scheda: miniatura dell'oggetto che cambia mentre si scrive il nome
     B.click('#shBtn'); B.wait_for_timeout(900)
     if B.locator('#shWin [data-mode=edit]').count(): B.click('#shWin [data-mode=edit]'); B.wait_for_timeout(400)

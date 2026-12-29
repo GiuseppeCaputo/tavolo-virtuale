@@ -67,3 +67,37 @@ export function esitoPf(t, a, crit) {
   if (a > da && da <= 0 && (d.s || d.f)) return [{ ds: { s: 0, f: 0 } }, chi + ' si riprende: tiri contro la morte azzerati'];
   return [{}, null];
 }
+
+/* ---------- PF temporanei e 0 PF (regole 2024) ----------
+   regolePf(t, a, opz): t = pedina com'è ora, a = PF che risulterebbero (anche sotto lo 0); opz.svenire = regola
+   «A 0 PF: privo di sensi», opz.pg = è la pedina di un giocatore. Restituisce { a: PF dopo i PF temporanei, extra: campi da scrivere, frasi: il perché }.
+   - i PF temporanei (t.thp) si perdono per primi: assorbono il danno, il resto va ai PF;
+   - il personaggio di un giocatore (non mostri e PNG del Master, che a 0 PF muoiono) cade Privo di sensi e Prono;
+   - quando torna sopra lo 0 non è più Privo di sensi (resta Prono: si rialza col movimento). */
+export function regolePf(t, a, opz = {}) {
+  const out = { a, extra: {}, frasi: [] };
+  if (!t) return out;
+  const cur = Math.max(0, Number(t.hp) || 0), th = Math.max(0, Math.floor(Number(t.thp) || 0)), chi = t.name || 'La creatura';
+  if (th > 0 && a < cur) {
+    const usa = Math.min(th, cur - a);
+    out.a = a + usa; out.extra.thp = th - usa;
+    out.frasi.push(chi + ': ' + usa + ' danni assorbiti dai PF temporanei' + (th - usa ? ' (ne restano ' + (th - usa) + ')' : ''));
+  }
+  if (opz.svenire && opz.pg && Number(t.maxHp) > 0) {
+    if (cur > 0 && out.a <= 0) {
+      out.extra.conds = Object.assign({}, t.conds, { privo: 1, prono: 1 });
+      out.frasi.push(chi + ' a 0 PF: Privo di sensi e Prono');
+    } else if (cur <= 0 && out.a > 0 && haCond(t, 'privo')) {
+      const c = Object.assign({}, t.conds); delete c.privo; out.extra.conds = c;
+      out.frasi.push(chi + ' si riprende: non è più Privo di sensi (resta Prono)');
+    }
+  }
+  return out;
+}
+// immunità alle condizioni: personaggio dalla sua scheda (st.ic sulla pedina), creatura dal bestiario (m.ic: «Avvelenato, Prono»)
+export function immuneCond(t, c, m) {
+  if (!t || !c) return false;
+  if (!t.mon) return !!(t.st && String(t.st.ic || '').split(',').includes(c));
+  const n = (INFO[c] || {}).n; if (!n || !m) return false;
+  return String(m.ic || '').toLowerCase().split(/,\s*/).includes(n.toLowerCase());
+}
