@@ -12,7 +12,7 @@
 // Ritorsione: verso chi ti ha colpito). Le proposte non bloccano il gioco.
 // Al Master va solo ciò che tocca un'altra creatura (colpo); gli altri momenti agiscono sul tuo personaggio.
 import * as R from './regole.js';
-import { CONDS } from './condregole.js';
+import { CONDS, fineDaTesto } from './condregole.js';
 
 export const MOMENTI = [['', 'No: solo nella barra (o passivo)'], ['colpo', 'Dopo un tuo colpo a segno'], ['zero', 'Quando scendi a 0 PF'],
   ['uno', 'Quando fai 1 naturale col d20'], ['turno', 'All\'inizio del tuo turno'], ['attaccato', 'Quando ti attaccano (prima dell\'esito)'],
@@ -29,7 +29,7 @@ const cdDi = (s, ab) => 8 + R.prof(s) + R.mod(s, ab);
 // privilegi dell'SRD 5.2.1 che si propongono dopo un colpo (s = scheda). Le scelte della sottoclasse o del livello
 // (Colpo divino o Incantesimi potenti…) l'app non le conosce: la proposta lo dice nel nome
 const SRD = {
-  'Colpo stordente': s => ({ q: 'colpo', turno: true, mischia: true, costo: 'Punti focus', ts: 'cos', cd: cdDi(s, 'sag'), cond: 'stordito',
+  'Colpo stordente': s => ({ q: 'colpo', turno: true, mischia: true, costo: 'Punti focus', ts: 'cos', cd: cdDi(s, 'sag'), cond: 'stordito', fine: 'is',
     ok: 'Se supera: velocità dimezzata e il prossimo attacco contro di lui ha vantaggio, fino all\'inizio del tuo prossimo turno.',
     sotto: 'TS Costituzione CD ' + cdDi(s, 'sag') + ' o Stordito fino al tuo prossimo turno' }),
   'Colpi benedetti': s => ({ q: 'colpo', turno: true, dadi: (R.ha(s, 'Colpi benedetti migliorati') ? '2d8' : '1d8'), tipo: 'radiosi', nome: 'Colpo divino', sotto: 'se hai scelto Colpo divino · radiosi o necrotici' }),
@@ -148,7 +148,9 @@ export function effetto(s, p, k, ctx, formula) {
   const f = s.featList[p.i], m = mattDi(s, f);
   let dmg = VERSO_ALTRI[m.q] ? m.dadi || '' : ''; if (dmg && ctx.cri) dmg = raddoppia(dmg);
   return { nome: (m.nome || f.n).slice(0, 60), ab: m.ts || '', abN: m.ts ? R.ABIL_NAME[m.ts] || '' : '', cd: m.ts ? cdFissa(s, m) : 0,
-    dmg: dmg.slice(0, 40), tipo: m.tipo || '', meta: false, effetto: String(m.ok || '').slice(0, 240), cond: m.cond || '' };
+    dmg: dmg.slice(0, 40), tipo: m.tipo || '', meta: false, effetto: String(m.ok || '').slice(0, 240), cond: m.cond || '',
+    // come finisce la condizione (effettiatempo.js): scritto nel privilegio o letto dal suo testo
+    ...(m.cond && (m.fine || fineDaTesto(m.ok)) ? { fine: m.fine || fineDaTesto(m.ok) } : {}) };
 }
 // costo da spendere per la proposta: { carica, slot (k di opzSlot), eco }
 export function costo(s, p, k) {

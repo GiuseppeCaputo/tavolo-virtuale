@@ -78,14 +78,19 @@ hooks.padronanza = async (a, colpito, danni) => {
   }
 };
 // esito della lotta proposta da un giocatore (barramaster.js): chi fallisce viene afferrato, buttato a terra o spinto
-hooks.esitoLotta = (cond, srcId, id, cd) => {
+hooks.esitoLotta = (cond, srcId, id, cd, fine, ab, daNome) => {
   const src = tok(srcId), b = tok(id); if (!b) return;
   // immunità alle condizioni: del personaggio (Aura di coraggio, Ira incontenibile…: st.ic) o della creatura (bestiario)
   if (immuneCond(b, cond, b.mon ? findMon(b.mon) : null)) return toast(nome(id) + ' è immune: niente ' + (CONDS.find(c => c[0] === cond) || [0, cond])[1].toLowerCase());
   if (cond === 'afferrato') { change(id, { conds: Object.assign({}, b.conds || {}, { afferrato: 1 }), af: srcId, ef: conEf(b, 'afc', cd) }); return toast(nome(id) + ' è afferrato da ' + nome(srcId)); }
   if (cond === 'prono') { change(id, { conds: Object.assign({}, b.conds || {}, { prono: 1 }) }); return toast(nome(id) + ' cade prono'); }
-  // le altre condizioni (Stordito da Colpo stordente, Spaventato… dai mattoncini): si mettono e restano finché qualcuno non le toglie
-  if (CONDS.some(c => c[0] === cond)) { change(id, { conds: Object.assign({}, b.conds || {}, { [cond]: 1 }) }); return toast(nome(id) + ': ' + CONDS.find(c => c[0] === cond)[1].toLowerCase()); }
+  // le altre condizioni (Stordito da Colpo stordente, Spaventato… dai mattoncini): si mettono; con «fine» (effettiatempo.js)
+  // finiscono da sole o col TS ripetuto, altrimenti restano finché qualcuno non le toglie
+  if (CONDS.some(c => c[0] === cond)) {
+    const f = { conds: Object.assign({}, b.conds || {}, { [cond]: 1 }) };
+    if (fine && auto('ripetuti') && hooks.durataCond) f.ef = hooks.durataCond(b, cond, fine, { di: srcId, ab, cd, da: daNome || nome(srcId) });
+    change(id, f); return toast(nome(id) + ': ' + CONDS.find(c => c[0] === cond)[1].toLowerCase());
+  }
   if (cond === 'spinto' && src) { if (spingi(src, b, 1)) toast(nome(id) + ' spinto via di 1,5 m'); else toast(nome(id) + ': niente spazio per spingerlo', true); }
 };
 // il prossimo attacco di chi è fiaccato è quello: dopo, l'effetto è usato (lo toglie il Master quando lo decide)

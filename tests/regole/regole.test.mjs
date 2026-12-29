@@ -492,6 +492,8 @@ test('Compendio: oggetti del Master e oggetti in consegna ai giocatori', async (
   await assertSucceeds(setDoc(doc(db('p1'), T + '/aree/a1'), area));
   await assertFails(setDoc(doc(db('p1'), T + '/aree/a2'), Object.assign({}, area, { by: 'p2' })));
   await assertFails(setDoc(doc(db('p1'), T + '/aree/a3'), Object.assign({}, area, { stato: 'fatto' })));
+  await assertSucceeds(setDoc(doc(db('p1'), T + '/aree/a4'), Object.assign({}, area, { cond: 'stordito', fine: 'is' })));
+  await assertFails(setDoc(doc(db('p1'), T + '/aree/a5'), Object.assign({}, area, { cond: 'stordito', fine: 'per sempre' })));
   await assertFails(updateDoc(doc(db('p1'), T + '/aree/a1'), { stato: 'fatto' }));
   await assertSucceeds(updateDoc(doc(db('gm'), T + '/aree/a1'), { stato: 'fatto' }));
   // mattoncini dopo un colpo: danni extra senza TS, oppure TS con una delle condizioni (non parole a caso)
@@ -533,7 +535,7 @@ test('creazione guidata: specie, background e talenti scritti a mano restano del
 });
 
 test('regole del tavolo: le sceglie solo il Master, anche le automazioni dei privilegi', async () => {
-  await assertSucceeds(setDoc(doc(db('gm'), T + '/regole/auto'), { economia: false, conc: true, svenire: false, prono: false, copertura: false, proposte: false, reazioni: false, bersagli: true, passivi: false }));
+  await assertSucceeds(setDoc(doc(db('gm'), T + '/regole/auto'), { economia: false, conc: true, svenire: false, ripetuti: false, promemoria: false, prono: false, copertura: false, proposte: false, reazioni: false, bersagli: true, passivi: false }));
   await assertFails(setDoc(doc(db('p1'), T + '/regole/auto'), { proposte: true }));
   await assertFails(setDoc(doc(db('gm'), T + '/regole/auto'), { altro: true }));
   await assertFails(setDoc(doc(db('gm'), T + '/regole/auto'), { plancia: 'no' }));

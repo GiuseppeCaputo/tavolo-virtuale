@@ -395,7 +395,7 @@ function ascoltaAree() {
 function prossima() {
   if (G.carta || !(G.coda || []).length) return;
   const g = G.coda[0], chi = (S.tokens.find(o => o.id === g.da) || {}).name || 'Un giocatore';
-  G.carta = { fase: 'proposta', doc: g.id, chi, az: { n: g.nome }, x: { abN: g.abN, ab: g.ab, cd: g.cd, dmg: g.dmg, tipo: g.tipo, meta: g.meta, effetto: g.effetto, cond: g.cond || '', da: g.da },
+  G.carta = { fase: 'proposta', doc: g.id, chi, az: { n: g.nome }, x: { abN: g.abN, ab: g.ab, cd: g.cd, dmg: g.dmg, tipo: g.tipo, meta: g.meta, effetto: g.effetto, cond: g.cond || '', fine: g.fine || '', da: g.da },
     righe: (g.bersagli || []).filter(id => S.tokens.some(o => o.id === id)).map(id => ({ id, nome: (S.tokens.find(o => o.id === id) || {}).name || '?', fuori: false })), danni: 0 };
   cartaTs();
 }
@@ -446,7 +446,7 @@ async function clicCarta(e) {
   const r = e.target.closest('tr[data-r]'); if (r) { const x = c.righe[Number(r.dataset.r)]; x.ok = !x.ok; return cartaTs(); }
   const k = e.target.closest('[data-c]'); if (!k) return;
   // lotta (Afferrare, Spingere): chi fallisce viene afferrato, buttato a terra o spinto (lotta.js)
-  if (k.dataset.c === 'applica' && c.x && c.x.cond && hooks.esitoLotta) c.righe.forEach(x => { if (x.ok === false && !x.fuori) hooks.esitoLotta(c.x.cond, c.x.da, x.id, c.x.cd); });
+  if (k.dataset.c === 'applica' && c.x && c.x.cond && hooks.esitoLotta) c.righe.forEach(x => { if (x.ok === false && !x.fuori) hooks.esitoLotta(c.x.cond, c.x.da, x.id, c.x.cd, c.x.fine, String(c.x.ab || '').split('|')[0], (c.az || {}).n || ''); });
   if (k.dataset.c === 'applica') c.righe.forEach(x => { const b = S.tokens.find(o => o.id === x.id); if (b && x.val && typeof b.hp === 'number' && hooks.changeTok) (hooks.cambiaPf || ((i, hp) => hooks.changeTok(i, { hp: Math.max(0, hp) })))(b.id, b.hp - x.val); });
   // i numeri che salgono sopra le pedine, per tutti (attacchi.js, raccolta «esiti»)
   if (k.dataset.c === 'applica' && c.x && (c.x.dmg || c.x.ab)) {

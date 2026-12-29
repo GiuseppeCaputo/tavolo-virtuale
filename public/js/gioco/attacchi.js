@@ -19,7 +19,7 @@ import { combatOn, turnoDi, turnoKey } from './combattimento.js';
 import { armaDi } from './creature3d.js';
 import { nameHidden, isDown } from './pedine.js';
 import { fineMuovi } from './movimento.js';
-import { condAttacco, somma, resisteTutto } from './condizioni.js';
+import { condAttacco, somma, resisteTutto, caEffetti } from './condizioni.js';
 import { auto } from './regoleauto.js';
 import { copertura } from './copertura.js';
 import { notaTiro } from './perche.js';
@@ -241,7 +241,8 @@ function render() {
     if (!isGm()) return '<div class="attCarta mia" data-id="' + a.id + '">' + ic('armi') + ' <b>' + esc(a.arma) + '</b> su ' + esc(nome(a.a)) + ': <b>' + esc(a.tot) + '</b>' +
       (a.cop ? '<span class="small"> · ' + (a.cop === 1 ? 'mezza copertura' : 'tre quarti di copertura') + '</span>' : '') + '<span class="small"> · in attesa del Master…</span> <button class="btn small" data-k="x">Annulla</button></div>';
     const r = tiroDi(a), t = tok(a.a), rz = reazioni(a), cb = a.cop && !A.noCop.has(a.id) ? (a.cop === 1 ? 2 : 5) : 0;
-    const ca = caDi(t) ? caDi(t) + rz.caB + cb : 0, cri = r && r.crit === 'max', uno = r && r.crit === 'min';
+    // Scudo: la reazione di questo attacco (rz.caB) o quella di prima che dura ancora (effettiatempo.js): non si sommano
+    const ca = caDi(t) ? caDi(t) + Math.max(rz.caB, caEffetti(t)) + cb : 0, cri = r && r.crit === 'max', uno = r && r.crit === 'min';
     const sug = r && ca ? (cri || (!uno && r.tot >= ca) ? 'si' : 'no') : '';
     const mod = A.mod === a.id, f = A.fase[a.id];
     if (f) return cartaDanni(a, f, mod);

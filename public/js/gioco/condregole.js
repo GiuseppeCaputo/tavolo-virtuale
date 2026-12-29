@@ -101,3 +101,70 @@ export function immuneCond(t, c, m) {
   const n = (INFO[c] || {}).n; if (!n || !m) return false;
   return String(m.ic || '').toLowerCase().split(/,\s*/).includes(n.toLowerCase());
 }
+
+/* ---------- effetti a tempo (motore: effetti.js) ----------
+   Sulla pedina, in ef.d: { chiave: voce }. La chiave è il codice della condizione (avvelenato…) o un nome
+   (scudo). Una voce: c = condizione da togliere alla fine; ca = bonus alla CA finché dura; da = da dove viene;
+   k = turno in cui è stata messa (turnoKey); e come finisce:
+     ts, cd, q   → TS ripetuto (caratteristica, CD) alla fine (q 'f') o all'inizio (q 'i') di ogni turno della pedina;
+     fino, di    → all'inizio ('i') o alla fine ('f') del prossimo turno della pedina di (non quello in corso);
+     r           → round che restano: scende all'inizio di ogni turno della pedina, a 0 finisce;
+     att         → (personaggi) il TS ripetuto è da tirare: lo tira il giocatore dalla plancia. */
+export const ABN = { for: 'Forza', des: 'Destrezza', cos: 'Costituzione', int: 'Intelligenza', sag: 'Saggezza', car: 'Carisma' };
+export const ABC = { for: 'For', des: 'Des', cos: 'Cos', int: 'Int', sag: 'Sag', car: 'Car' };
+// voce nuova per la condizione c. fine: 'ft' fine del suo prossimo turno, 'it' inizio del suo prossimo turno,
+// 'fs' / 'is' fine / inizio del prossimo turno di chi l'ha data (opz.di), 'm1' 1 minuto, 'ts' TS ripetuto (opz.ab, opz.cd, opz.q)
+export function voceFine(id, c, fine, opz = {}) {
+  const v = { k: opz.k || '' };
+  if (c) v.c = c;
+  if (opz.da) v.da = String(opz.da).slice(0, 40);
+  if (fine === 'ft' || fine === 'it') Object.assign(v, { fino: fine[0], di: id });
+  else if ((fine === 'fs' || fine === 'is') && opz.di) Object.assign(v, { fino: fine[0], di: opz.di });
+  else if (fine === 'm1') v.r = 10;
+  else if (fine === 'ts' && ABN[opz.ab] && opz.cd > 0) Object.assign(v, { ts: opz.ab, cd: Math.min(40, Math.round(opz.cd)), q: opz.q === 'i' ? 'i' : 'f' });
+  else return null;
+  return v;
+}
+// come finisce, in parole (icona della condizione, menu del Master); nomeDi(id) → nome della pedina
+export function testoFine(v, nomeDi = () => '') {
+  if (!v) return '';
+  if (v.ts) return 'TS ' + ABC[v.ts] + ' CD ' + v.cd + ' ' + (v.q === 'i' ? "a inizio turno" : 'a fine turno') + (v.att ? ' (da tirare)' : '');
+  if (v.fino) return 'finisce ' + (v.fino === 'i' ? "all'inizio" : 'alla fine') + ' del prossimo turno' + (nomeDi(v.di) ? ' di ' + nomeDi(v.di) : '');
+  if (v.r) return 'ancora ' + v.r + (v.r === 1 ? ' round' : ' round');
+  return '';
+}
+// un passo del motore per una pedina al cambio di turno. prima / ora = pedine del turno finito e di quello nuovo,
+// kPrima / kOra = le loro chiavi. Restituisce { d: ef.d nuovo, tolte: [condizioni da togliere], fatti: [testi],
+// tsMostro: [chiavi da far tirare al gioco], tsPg: [chiavi da far tirare al giocatore] }
+export function passoEffetti(t, prima, ora, kPrima, kOra, pg) {
+  const d = Object.assign({}, (t.ef || {}).d), out = { d, tolte: [], fatti: [], tsMostro: [], tsPg: [] };
+  const nome = t.name || 'La creatura';
+  Object.keys(d).forEach(key => {
+    const v = Object.assign({}, d[key]), lab = v.c ? (INFO[v.c] || {}).n || v.c : v.da || key;
+    let fine = false;
+    if (v.fino) fine = (v.fino === 'f' && prima.includes(v.di) && v.k !== kPrima) || (v.fino === 'i' && ora.includes(v.di) && v.k !== kOra);
+    else if (v.r) { if (ora.includes(t.id) && v.k !== kOra) { v.r -= 1; if (v.r <= 0) fine = true; else d[key] = v; } }
+    else if (v.ts) {
+      const tocca = (v.q === 'f' && prima.includes(t.id)) || (v.q === 'i' && ora.includes(t.id));
+      if (tocca) { if (pg) { v.att = kOra || 1; d[key] = v; out.tsPg.push(key); } else out.tsMostro.push(key); }
+    }
+    if (fine) {
+      delete d[key];
+      if (v.c) out.tolte.push(v.c);
+      out.fatti.push(nome + ': ' + (v.c ? 'non è più ' + lab : lab + ' finito') + (v.ca ? ' (CA −' + v.ca + ')' : ''));
+    }
+  });
+  return out;
+}
+// bonus alla CA dagli effetti in corso (Scudo…)
+export const caEffetti = t => Object.values(((t || {}).ef || {}).d || {}).reduce((s, v) => s + (Number(v && v.ca) || 0), 0);
+// da un testo (incantesimo, privilegio, azione di un mostro) a come finisce la condizione
+export function fineDaTesto(tx) {
+  const s = String(tx || '').toLowerCase();
+  if (/ripete(re)? il tiro salvezza alla fine di ciascuno dei suoi turni|alla fine di ognuno dei suoi turni/.test(s)) return 'ts';
+  if (/fino all'inizio del tuo prossimo turno/.test(s)) return 'is';
+  if (/fino alla fine del tuo prossimo turno/.test(s)) return 'fs';
+  if (/fino alla fine del suo prossimo turno/.test(s)) return 'ft';
+  if (/per 1 minuto|durata: 1 minuto/.test(s)) return 'm1';
+  return '';
+}

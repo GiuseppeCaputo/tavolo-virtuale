@@ -32,6 +32,7 @@ import './scheda.js';
 import './plancia.js';
 import './barramaster.js';
 import './lotta.js';
+import './effettiatempo.js';
 import './opportunita.js';
 import './annulla.js';
 import './selezione.js';

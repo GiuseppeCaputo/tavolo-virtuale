@@ -455,7 +455,7 @@ service cloud.firestore {
       // regole automatiche facoltative (regoleauto.js): le legge chi gioca, le sceglie il Master
       match /regole/{d} {
         allow read: if signedIn() && isMember(tid);
-        allow write: if signedIn() && isGm(tid) && d == 'auto' && request.resource.data.keys().hasOnly(['economia', 'conc', 'morte', 'svenire', 'durate', 'prono', 'copertura', 'azioni', 'padronanze', 'lotta', 'opportunita', 'proposte', 'reazioni', 'bersagli', 'passivi']);
+        allow write: if signedIn() && isGm(tid) && d == 'auto' && request.resource.data.keys().hasOnly(['economia', 'conc', 'morte', 'svenire', 'ripetuti', 'promemoria', 'durate', 'prono', 'copertura', 'azioni', 'padronanze', 'lotta', 'opportunita', 'proposte', 'reazioni', 'bersagli', 'passivi']);
       }
       match /attacchi/{a} {
         allow read: if signedIn() && isMember(tid);
@@ -491,7 +491,9 @@ service cloud.firestore {
       match /aree/{a} {
         allow read: if signedIn() && isMember(tid);
         allow create: if signedIn() && isMember(tid) && request.resource.data.by == me() && request.resource.data.stato == 'attesa'
-          && request.resource.data.keys().hasOnly(['by', 'da', 'nome', 'ab', 'abN', 'cd', 'dmg', 'tipo', 'meta', 'bersagli', 'stato', 'ts', 'effetto', 'cond', 'reaz', 'caB', 'rid'])
+          && request.resource.data.keys().hasOnly(['by', 'da', 'nome', 'ab', 'abN', 'cd', 'dmg', 'tipo', 'meta', 'bersagli', 'stato', 'ts', 'effetto', 'cond', 'reaz', 'caB', 'rid', 'fine'])
+          // come finisce la condizione (effettiatempo.js): fine/inizio del prossimo turno, 1 minuto, TS ripetuto
+          && (!('fine' in request.resource.data) || request.resource.data.fine in ['ft', 'it', 'fs', 'is', 'm1', 'ts'])
           && (!('reaz' in request.resource.data) || (request.resource.data.reaz is string && request.resource.data.reaz.size() <= 40))
           && (!('caB' in request.resource.data) || (request.resource.data.caB is int && request.resource.data.caB >= 0 && request.resource.data.caB <= 20))
           && (!('rid' in request.resource.data) || (request.resource.data.rid is int && request.resource.data.rid >= 0 && request.resource.data.rid <= 999))

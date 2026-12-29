@@ -5,9 +5,9 @@
 // Il Master le mette e le toglie su tutte le pedine, il giocatore sulla propria (solo quelle visibili).
 // Il livello serve solo per Indebolimento (1–6); per le altre vale 1.
 import { ic } from '../icone.js';
-import { isGm, esc } from './stato.js';
+import { S, isGm, esc, hooks } from './stato.js';
 
-import { CONDS } from './condregole.js';
+import { CONDS, testoFine, ABC } from './condregole.js';
 export { CONDS };
 const INFO = Object.fromEntries(CONDS.map(([c, n, i]) => [c, { n, i }]));
 export const EXH_MAX = 6;
@@ -36,11 +36,38 @@ export function condIconsHTML(t, max) {
   const l = condList(t);
   if (!l.length) return '';
   const shown = max && l.length > max ? l.slice(0, max - 1) : l;
-  return shown.map(x => '<span class="ci' + (x.secret ? ' sec' : '') + '" title="' + esc(condLabel(x)) + '">' + ic(x.i) +
+  return shown.map(x => '<span class="ci' + (x.secret ? ' sec' : '') + '" title="' + esc(condLabel(x) + fineDi(t, x.c)) + '">' + ic(x.i) +
     (x.c === 'indebolimento' ? '<b>' + x.lvl + '</b>' : '') + '</span>').join('') +
     (shown.length < l.length ? '<span class="ci more" title="' + esc(l.slice(shown.length).map(condLabel).join(', ')) + '">+' + (l.length - shown.length) + '</span>' : '');
 }
 
+// da dove viene e come finisce (effetti a tempo, effettiatempo.js): nel titolo dell'icona
+const nomeTok = id => ((S.tokens || []).find(o => o.id === id) || {}).name || '';
+function fineDi(t, c) {
+  const v = t && t.ef && t.ef.d && t.ef.d[c]; if (!v) return '';
+  return (v.da ? '\nDa: ' + v.da : '') + (testoFine(v, nomeTok) ? '\n' + testoFine(v, nomeTok).replace(/^finisce/, 'Finisce') : '');
+}
+// come finisce una condizione, scelto dal Master (menu della pedina): '' resta, ft/it fine/inizio del suo prossimo
+// turno, m1 1 minuto, ts TS ripetuto (caratteristica, CD, fine o inizio turno); fs/is = di chi l'ha data (dai privilegi)
+const FINI = [['', 'Resta finché la togli'], ['ft', 'Fine del suo prossimo turno'], ['it', 'Inizio del suo prossimo turno'], ['m1', '1 minuto (10 round)'], ['ts', 'TS ripetuto']];
+function fineCorrente(t, c) {
+  const v = t.ef && t.ef.d && t.ef.d[c]; if (!v) return '';
+  if (v.ts) return 'ts'; if (v.r) return 'm1';
+  if (v.fino) return (v.fino === 'f' ? 'f' : 'i') + (v.di === t.id ? 't' : 's');
+  return '';
+}
+function fineEdHTML(t, cur) {
+  return Object.keys(cur).filter(c => c !== 'indebolimento' && cur[c] > 0).map(c => {
+    const f = fineCorrente(t, c), v = (t.ef && t.ef.d && t.ef.d[c]) || {}, n = (INFO[c] || {}).n || c;
+    const opz = FINI.concat(f === 'fs' || f === 'is' ? [[f, testoFine(v, nomeTok).replace(/^finisce /, '')]] : []);
+    return '<div class="condFine" data-cf="' + c + '"><span>' + esc(n) + '</span><select class="cfSel" aria-label="Come finisce ' + esc(n) + '">' +
+      opz.map(([k, l]) => '<option value="' + k + '"' + (k === f ? ' selected' : '') + '>' + esc(l) + '</option>').join('') + '</select>' +
+      (f === 'ts' ? '<span class="cfTs"><select class="cfAb" aria-label="Caratteristica">' + Object.keys(ABC).map(a => '<option value="' + a + '"' + (v.ts === a ? ' selected' : '') + '>' + ABC[a] + '</option>').join('') + '</select>' +
+        '<input class="cfCd" type="number" min="1" max="40" value="' + (v.cd || 13) + '" aria-label="CD" title="CD">' +
+        '<select class="cfQ" aria-label="Quando"><option value="f"' + (v.q !== 'i' ? ' selected' : '') + '>fine turno</option><option value="i"' + (v.q === 'i' ? ' selected' : '') + '>inizio turno</option></select></span>' : '') +
+      (v.da ? '<small class="muted">da ' + esc(v.da) + '</small>' : '') + '</div>';
+  }).join('');
+}
 // riquadro «Condizioni» nella scheda della pedina
 const secMode = {};              // modalità «segrete» scelta dal Master, per pedina (resta tra un ridisegno e l'altro)
 export function renderCondEd(box, t, change) {
@@ -53,6 +80,7 @@ export function renderCondEd(box, t, change) {
       (gm ? '<label class="small" style="margin-left:auto;min-width:0"><input type="checkbox" id="condSec"' + (secretMode ? ' checked' : '') + '> ' + ic('lucchetto') + ' Segrete (solo Master)</label>' : '') + '</div>' +
       '<div class="condGrid">' + CONDS.map(([c, n, i]) => '<button class="cchip' + (cur[c] > 0 ? ' on' : '') + (secretMode ? ' sec' : '') + '" data-c="' + c + '" title="' + n + '">' + ic(i) + n + '</button>').join('') + '</div>' +
       (cur.indebolimento > 0 ? '<div class="row exhRow"><span class="small">Livello di Indebolimento</span><button class="btn" data-exh="-1">−</button><b>' + cur.indebolimento + '</b><button class="btn" data-exh="1">+</button><span class="small muted">−2 ai tiri d20 per livello</span></div>' : '') +
+      (gm && !secretMode && hooks.durataCond && Object.keys(cur).some(c => c !== 'indebolimento') ? '<div class="condFineL"><span class="small muted">Come finisce</span>' + fineEdHTML(t, cur) + '</div>' : '') +
       (!gm && Object.keys(t.scond || {}).length ? '<p class="small muted">Il Master ti ha applicato anche: ' + esc(condList({ scond: t.scond }).map(condLabel).join(', ')) + '</p>' : '');
     const key = secretMode ? 'scond' : 'conds';
     box.querySelectorAll('.cchip').forEach(b => b.onclick = () => {
@@ -64,6 +92,16 @@ export function renderCondEd(box, t, change) {
       const m = Object.assign({}, cur), v = (m.indebolimento || 0) + Number(b.dataset.exh);
       if (v <= 0) delete m.indebolimento; else m.indebolimento = Math.min(EXH_MAX, v);
       t[key] = cleanConds(m); change({ [key]: t[key] }); draw();
+    });
+    // come finisce (solo Master): si salva subito sulla pedina (ef.d)
+    box.querySelectorAll('.condFine').forEach(r => {
+      const c = r.dataset.cf, salva = () => {
+        const fine = r.querySelector('.cfSel').value, ab = r.querySelector('.cfAb'), cd = r.querySelector('.cfCd'), q = r.querySelector('.cfQ');
+        if (fine === 'fs' || fine === 'is') return;                 // quella del privilegio: resta com'è
+        t.ef = hooks.durataCond(t, c, fine, { ab: ab ? ab.value : 'cos', cd: cd ? Number(cd.value) || 13 : 13, q: q ? q.value : 'f', da: (t.ef && t.ef.d && t.ef.d[c] && t.ef.d[c].da) || '' });
+        change({ ef: t.ef }); draw();
+      };
+      r.querySelectorAll('select, input').forEach(el => { el.onchange = salva; });
     });
     const sec = box.querySelector('#condSec');
     if (sec) sec.onchange = e => { secretMode = secMode[t.id] = e.target.checked; draw(); };

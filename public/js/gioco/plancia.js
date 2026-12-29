@@ -26,6 +26,7 @@ import { provocherebbe } from './opportunita.js';
 import { LUCI } from './luci.js';
 import { dsState, dsCount } from './tirimorte.js';
 import { notaTiro } from './perche.js';
+import { tsDaTirare } from './effettiatempo.js';
 
 const box = $('plancia');
 const P = { id: null, key: '', ref: null, unsub: null, s: null, pers: false, menu: null, ctx: null, bg: {}, drag: null, adv: 0, tab: 'tutto', eco: { key: '', az: false, bo: false, re: false, mv: 0 } };
@@ -592,7 +593,7 @@ function strip(t, s, open) {
   return '<div class="plStrip">' + face +
     '<div class="plMid"><div class="plRow1"><b class="plName">' + esc((s && s.nome) || t.name || 'Personaggio') + '</b><span class="plHp"><b>' + cur + '</b><span class="muted"> / ' + mx + '</span>' + (tmp ? ' <span class="plTmp">+' + tmp + ' temp</span>' : '') + '</span></div>' +
     '<div class="plBar"><i style="width:' + pct + '%"></i><i class="t" style="width:' + tp + '%"></i></div>' +
-    '<div class="plChips">' + (s ? '<span class="plCh">CA <b>' + R.acValue(s) + '</b></span><span class="plCh">liv. ' + R.level(s) + '</span>' : '<span class="plCh">scheda da compilare</span>') + '</div></div>' +
+    '<div class="plChips">' + (s ? '<span class="plCh">CA <b>' + (R.acValue(s) + K.caEffetti(t)) + '</b>' + (K.caEffetti(t) ? ' <small>(+' + K.caEffetti(t) + ')</small>' : '') + '</span><span class="plCh">liv. ' + R.level(s) + '</span>' : '<span class="plCh">scheda da compilare</span>') + '</div></div>' +
     (open ? '<button class="plTog" data-act="sheet" title="Scheda completa" aria-label="Scheda completa">' + svg('scheda', 16) + '</button>' : '') +
     '<button class="plTog" data-act="toggle" title="' + (open ? 'Chiudi la plancia' : 'Apri la plancia') + '" aria-label="' + (open ? 'Chiudi la plancia' : 'Apri la plancia') + '"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="' + (open ? 'm6 15 6-6 6 6' : 'm6 9 6 6 6-6') + '"/></svg></button></div>';
 }
@@ -1033,6 +1034,10 @@ function drawZona() {
   ascoltaTs();
   (P.tsReq || []).forEach((q, i) => carte.push('<div class="czC"><b>' + esc(q.nome) + ': tiro salvezza</b><small>' + esc(q.abN) + ' · CD ' + q.cd + (q.chi ? ' · ' + esc(q.chi) : '') + '</small>' +
     '<span><button class="btn small pri" data-z="tsr:' + i + '">Tira</button></span></div>'));
+  // TS ripetuti da tirare (effettiatempo.js): lo tira il giocatore, il conto con la CD lo fa l'app
+  tsDaTirare().forEach(q => carte.push('<div class="czC"><b>' + esc(K.CONDS.find(c => c[0] === q.v.c) ? K.CONDS.find(c => c[0] === q.v.c)[1] : q.v.da || 'Effetto') + ': tiro salvezza</b><small>' +
+    esc(R.ABIL_NAME[q.v.ts] || q.v.ts) + ' · CD ' + q.v.cd + ' per liberarti' + (S.tokens.filter(o => o.owner === S.user.uid).length > 1 ? ' · ' + esc((S.tokens.find(o => o.id === q.id) || {}).name || '') : '') + '</small>' +
+    '<span><button class="btn small pri" data-z="rip:' + q.id + ':' + q.key + '">Tira</button></span></div>'));
   // Doppio fendente senza plancia: il secondo attacco dalla zona (con la plancia è un'icona nella barra)
   if (!barOn() && P.fendente && P.fendente.key === turnoKey() && P.s && P.s.atk[P.fendente.i]) carte.push('<div class="czC"><b>Doppio fendente</b><small>' + esc(P.s.atk[P.fendente.i].n || 'Arma') + ': un\'altra creatura entro 1,5 m · danni senza modificatore</small>' +
     '<span><button class="btn small pri" data-z="fendente">Attacca</button><button class="btn small" data-z="nofendente">No</button></span></div>');
@@ -1058,6 +1063,7 @@ function clicZona(e) {
   if (k === 'oppno') { P.opp = null; drawBar(); return; }
   if (k === 'concts') return tiraConc();
   if (k.startsWith('tsr:')) return tiraTsRichiesto(P.tsReq[Number(k.slice(4))]);
+  if (k.startsWith('rip:')) { const [, id, key] = k.split(':'); return tiraRipetuto(id, key); }
   if (k === 'fendente') return doppioFendente();
   if (k === 'nofendente') { P.fendente = null; return drawBar(); }
   if (k === 'morte') { const t = tok(); if (!t || !hooks.tiroMorte) return; P.morteFatto = turnoKey(); drawBar(); return hooks.tiroMorte(t); }
@@ -1087,6 +1093,19 @@ async function tiraTsRichiesto(q) {
   const bon = s ? Math.max(...q.ab.map(a => R.saveBonus(s, a))) : 0;
   const r = await roll(s ? R.d20(bon, P.adv || 0, exh(t)) : '1d20', 'TS ' + q.abN + ' · ' + q.nome + ' (CD ' + q.cd + ')' + (t && t.name ? ' · ' + t.name : ''));
   if (r && typeof r.total === 'number') toast((r.total >= q.cd ? 'Superato' : 'Fallito') + ': ' + r.total + ' contro CD ' + q.cd + ' · lo segna il Master');
+}
+// TS ripetuto (effettiatempo.js): il d20 lo tira il giocatore, poi hooks.esitoRipetuto confronta con la CD
+const ripInCorso = new Set();
+async function tiraRipetuto(id, key) {
+  const t = S.tokens.find(o => o.id === id), v = t && t.ef && t.ef.d && t.ef.d[key]; if (!v || ripInCorso.has(id + key)) return;
+  ripInCorso.add(id + key);
+  try {
+    const s = P.s && P.id === id ? P.s : null, cs = K.condTs(t, v.ts), sa = s ? R.saveAdv(s, v.ts) : '', adv = P.adv || 0;
+    const nc = (K.CONDS.find(c => c[0] === v.c) || [])[1] || v.da || 'effetto';
+    const nota = notaTiro({ scelto: adv, pro: [sa || ''], contro: [cs.dis || ''], x: exh(t), altro: ['TS ripetuto contro ' + nc + ': CD ' + v.cd] });
+    const r = await roll(s ? R.d20(R.saveBonus(s, v.ts), unisci(adv, sa ? 1 : 0, cs.dis ? -1 : 0), exh(t)) : '1d20', 'TS ' + R.ABIL_NAME[v.ts] + ' · ' + nc, { nota });
+    if (r && typeof r.total === 'number' && hooks.esitoRipetuto) hooks.esitoRipetuto(id, key, r.total);
+  } finally { ripInCorso.delete(id + key); }
 }
 function morteDaTirare(t) {
   if (!t || isGm() || !auto('morte') || !combatOn() || !mioTurno(t.id) || num(t.hp) > 0 || t.owner !== S.user.uid) return false;
@@ -1276,6 +1295,7 @@ async function reagisci(p, x, k) {
     await setDoc(doc(collection(db, 'tables', tid, 'aree')), { by: S.user.uid, da: t.id, nome: String(x.n).slice(0, 60), ab: '', abN: '', cd: 0, dmg: '', tipo: '', meta, bersagli: [],
       stato: 'attesa', ts: Date.now(), effetto: nota.slice(0, 240), reaz: p.a.id, caB: Math.min(20, caB), rid });
   } catch (er) { return toast(errMsg(er), true); }
+  if (caB > 0 && hooks.caATempo) hooks.caATempo(t, caB, x.n);     // Scudo: +CA fino all'inizio del mio prossimo turno (effettiatempo.js)
   if (c.carica) c.carica.u = num(c.carica.u) + 1;
   if (c.slot) { const sp = s.spell.list[x.sp], o = castOpts(sp).find(y => y.k === c.slot); if (c.slot === 'f') sp.fu = 1; else if (c.slot === 'p') s.spell.pact.u = num(s.spell.pact.u) + 1; else if (o) s.spell.slots[o.lv - 1].u = num(s.spell.slots[o.lv - 1].u) + 1; }
   save({ res: s.res, 'spell.list': s.spell.list, 'spell.slots': s.spell.slots, 'spell.pact': s.spell.pact });
@@ -1532,7 +1552,7 @@ function drawBar() {
   const s = P.s, t = tok(), cb = combatOn(), mio = cb && mioTurno(t.id), e = eco(), vel = velocita(s, t), resta = Math.max(0, vel - e.mv);
   const cur = num(t.hp), mx = num(t.maxHp) || R.hpMax(s) || 1, tmp = num(t.thp), img = s.m3img || s.img || t.img || '';
   const ritratto = '<button class="hbPort" data-act="sheet" title="Scheda completa">' + (img ? '<img alt="" src="' + esc(img) + '">' : '<span>' + esc(((s.nome || t.name || '?').match(/\b\w/g) || ['?']).slice(0, 2).join('').toUpperCase()) + '</span>') + '</button>' +
-    '<span class="hbCa" title="Classe armatura">' + R.acValue(s) + '</span>' +
+    '<span class="hbCa' + (K.caEffetti(t) ? ' piu' : '') + '" title="' + esc('Classe armatura' + (K.caEffetti(t) ? ': ' + R.acValue(s) + ' + ' + Object.values((t.ef || {}).d || {}).filter(v => v.ca).map(v => (v.da || 'effetto') + ' ' + v.ca).join(', ') + ' (fino al tuo prossimo turno)' : '')) + '">' + (R.acValue(s) + K.caEffetti(t)) + '</span>' +
     '<div class="hbHp" title="Punti ferita"><b style="width:' + Math.max(0, Math.min(100, cur / mx * 100)) + '%"></b><span>' + cur + ' / ' + mx + (tmp ? ' +' + tmp : '') + '</span></div>';
   const pip = (k, cls, lab) => '<button class="hbE' + (e[k] ? ' used' : '') + '" data-act="eco:' + k + '" title="' + lab + (e[k] ? ' (usata: clic per ridarla)' : '') + '"><i class="' + cls + '"></i>' + lab + '</button>';
   const risorse = cb ? '<div class="hbRes">' + pip('az', 'az', 'Azione' + (R.numAttacchi(s) > 1 && e.att && !e.az ? ' ' + e.att + '/' + R.numAttacchi(s) : '')) + pip('bo', 'bo', 'Bonus') + pip('re', 're', 'Reazione') +

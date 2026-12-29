@@ -1649,3 +1649,14 @@ body.miraArea #viewport,body.miraArea #c3d{cursor:crosshair}
 #attCarte .attPerche{color:var(--gold);margin:-1px 0 3px;line-height:1.35} #attCarte .attPerche .ic svg{width:12px;height:12px;fill:currentColor;vertical-align:-2px}
 #attCarte .attCop{font:inherit;font-size:12px;padding:1px 7px;margin-left:4px;border-radius:9px;border:1px solid var(--gold);background:transparent;color:var(--gold);cursor:pointer}
 #attCarte .attCop.off{opacity:.55;text-decoration:line-through}
+/* come finisce una condizione (menu della pedina del Master, effettiatempo.js) */
+.condFineL{margin-top:8px;display:flex;flex-direction:column;gap:4px}
+.condFine{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;font-size:13px}
+.condFine>span:first-child{min-width:84px}
+.condFine select,.condFine input{height:26px;font-size:12px;padding:0 4px}
+.condFine .cfCd{width:46px}
+.condFine .cfTs{display:inline-flex;flex-wrap:wrap;gap:4px}
+.condFine .cfQ{min-width:92px}
+.condFine small{flex-basis:100%;padding-left:90px}
+/* CA con un bonus a tempo (Scudo): bordo dorato e numero in evidenza */
+.hbCa.piu{border-color:var(--gold);color:var(--gold)}
