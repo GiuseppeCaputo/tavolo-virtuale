@@ -531,7 +531,7 @@ test('creazione guidata: specie, background e talenti scritti a mano restano del
 });
 
 test('regole del tavolo: le sceglie solo il Master, anche le automazioni dei privilegi', async () => {
-  await assertSucceeds(setDoc(doc(db('gm'), T + '/regole/auto'), { economia: false, conc: true, proposte: false, reazioni: false, bersagli: true, passivi: false }));
+  await assertSucceeds(setDoc(doc(db('gm'), T + '/regole/auto'), { economia: false, conc: true, prono: false, copertura: false, proposte: false, reazioni: false, bersagli: true, passivi: false }));
   await assertFails(setDoc(doc(db('p1'), T + '/regole/auto'), { proposte: true }));
   await assertFails(setDoc(doc(db('gm'), T + '/regole/auto'), { altro: true }));
   await assertFails(setDoc(doc(db('gm'), T + '/regole/auto'), { plancia: 'no' }));

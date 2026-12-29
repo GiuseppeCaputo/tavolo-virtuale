@@ -21,8 +21,10 @@ import { nameHidden, isDown } from './pedine.js';
 import { fineMuovi } from './movimento.js';
 import { condAttacco, somma, resisteTutto } from './condizioni.js';
 import { auto } from './regoleauto.js';
+import { copertura } from './copertura.js';
+import { notaTiro } from './perche.js';
 
-const A = { list: [], primo: true, giocati: new Set(), occupati: new Set(), mod: '', applica: {}, coda: Promise.resolve(), mira: null, fase: {}, ca: {}, girati: new Set() };
+const A = { list: [], primo: true, giocati: new Set(), occupati: new Set(), mod: '', applica: {}, coda: Promise.resolve(), mira: null, fase: {}, ca: {}, girati: new Set(), noCop: new Set() };
 const ref = id => doc(db, 'tables', tid, 'attacchi', id);
 const tok = id => S.tokens.find(t => t.id === id);
 const nome = id => { const t = tok(id); return !t ? '?' : (!isGm() && nameHidden(t)) ? 'Creatura' : (t.name || 'Creatura'); };
@@ -133,21 +135,36 @@ hooks.mira = id => {
       if (A.mira.forza !== id) { A.mira.forza = id; toast(p.perche + ' · clicca di nuovo per attaccare lo stesso', true); return true; }
     }
     if (A.mira.cb) { const cb = A.mira.cb; fineMira(); cb(id); return true; }   // non un attacco col server: lotta (scegliBersaglio)
+    // copertura del bersaglio (regola «Copertura automatica»): mezza +2, tre quarti +5 alla CA; totale = non si bersaglia
+    A.mira.cop = 0;
+    if (auto('copertura')) {
+      let g = 0; try { g = copertura([Math.floor(da.x), Math.floor(da.y)], [Math.floor(bt.x), Math.floor(bt.y)]).grado; } catch (e) { g = 0; }
+      if (g === 3) {
+        const pc = nome(id) + ' ha copertura totale';
+        if (!isGm()) { toast(pc + ': non puoi bersagliarlo, scegli un altro bersaglio', true); return true; }
+        if (A.mira.forzaCop !== id) { A.mira.forzaCop = id; toast(pc + ' · clicca di nuovo per attaccarlo lo stesso', true); return true; }
+      } else A.mira.cop = g;
+    }
     // vantaggio e svantaggio: gittata, Attacco irruento del bersaglio, condizioni di chi attacca e del bersaglio
     const c = condAttacco(da, bt, distanza(da, bt)), pro = c.adv.slice(), contro = c.dis.slice();
     if (bt.st && bt.st.irruento) pro.push(nome(id) + ' ha usato Attacco irruento');
     if (p.ok && p.adv < 0) contro.push(p.perche);
+    // il perché, scritto nel tiro (lo vedono tutti nel riquadro del tiro e il Master sulla carta)
+    // pp: il perché che arriva da chi attacca (plancia: vantaggio scelto, Attacco irruento, Indebolimento…)
+    const pp = A.mira.info.pp || {};
     if (pro.length || contro.length) {
       const adv = somma(A.mira.info.adv || 0, pro.length ? 1 : 0, contro.length ? -1 : 0);
       A.mira.info = Object.assign({}, A.mira.info, { adv });
-      toast((adv > 0 ? 'Vantaggio' : adv < 0 ? 'Svantaggio' : 'Vantaggio e svantaggio si annullano') + ': ' + pro.concat(contro).join(', '), adv < 0);
     }
+    const nota = notaTiro({ pro: (pp.pro || []).concat(pro), contro: (pp.contro || []).concat(contro), scelto: pp.scelto || 0, x: pp.x || 0,
+      altro: [A.mira.cop === 1 ? 'Mezza copertura: CA +2' : A.mira.cop === 2 ? 'Tre quarti di copertura: CA +5' : ''] });
+    A.mira.info = Object.assign({}, A.mira.info, { nota, cop: A.mira.cop || 0 });
     if (p.lancio && distanza(da, bt) > (A.mira.info.portata || 1.5)) A.mira.info = Object.assign({}, A.mira.info, { kind: 'arco' });   // la lancia
   }
   const m = A.mira; fineMira();
   // subito una carta «tiro in corso…» (la vera arriva dal server poco dopo)
   A.invio = { da: m.da, a: id, arma: m.info.arma, ts: Date.now(), prima: new Set(A.list.map(a => a.id)) }; render();
-  const inv = Object.assign({ tid, da: m.da, a: id }, m.info); delete inv.vicinoA;
+  const inv = Object.assign({ tid, da: m.da, a: id }, m.info); delete inv.vicinoA; delete inv.pp; if (!inv.nota) delete inv.nota; if (!inv.cop) delete inv.cop;
   chiama('attacca', inv)
     .then(() => { if (m.partito) m.partito(); })
     .catch(er => { A.invio = null; render(); toast(errMsg(er), true); });
@@ -222,14 +239,17 @@ function render() {
   const prov = A.invio ? '<div class="attCarta mia">' + ic('armi') + ' <b>' + esc(A.invio.arma || 'Attacco') + '</b>: ' + esc(nome(A.invio.da)) + ' attacca ' + esc(nome(A.invio.a)) + '<span class="small"> · tiro in corso…</span></div>' : '';
   box.innerHTML = prov + att.map(a => {
     if (!isGm()) return '<div class="attCarta mia" data-id="' + a.id + '">' + ic('armi') + ' <b>' + esc(a.arma) + '</b> su ' + esc(nome(a.a)) + ': <b>' + esc(a.tot) + '</b>' +
-      '<span class="small"> · in attesa del Master…</span> <button class="btn small" data-k="x">Annulla</button></div>';
-    const r = tiroDi(a), t = tok(a.a), rz = reazioni(a), ca = caDi(t) ? caDi(t) + rz.caB : 0, cri = r && r.crit === 'max', uno = r && r.crit === 'min';
+      (a.cop ? '<span class="small"> · ' + (a.cop === 1 ? 'mezza copertura' : 'tre quarti di copertura') + '</span>' : '') + '<span class="small"> · in attesa del Master…</span> <button class="btn small" data-k="x">Annulla</button></div>';
+    const r = tiroDi(a), t = tok(a.a), rz = reazioni(a), cb = a.cop && !A.noCop.has(a.id) ? (a.cop === 1 ? 2 : 5) : 0;
+    const ca = caDi(t) ? caDi(t) + rz.caB + cb : 0, cri = r && r.crit === 'max', uno = r && r.crit === 'min';
     const sug = r && ca ? (cri || (!uno && r.tot >= ca) ? 'si' : 'no') : '';
     const mod = A.mod === a.id, f = A.fase[a.id];
     if (f) return cartaDanni(a, f, mod);
     return '<div class="attCarta" data-id="' + a.id + '"><div class="attT">' + ic('armi') + ' ' + esc(nome(a.da)) + ' attacca ' + esc(nome(a.a)) + '</div>' +
       '<div class="attR">' + esc(a.arma) + ': ' + (r ? '🎲 <b>' + esc(r.d20) + '</b> ' + (r.bon < 0 ? '− ' + Math.abs(r.bon) : '+ ' + r.bon) + ' = <b class="attTot">' + esc(r.tot) + '</b>' : '…') +
-        (ca ? ' contro CA ' + ca : '') + (a.adv ? ' <span class="small">· ' + (a.adv > 0 ? 'vantaggio' : 'svantaggio') + '</span>' : '') + (cri ? ' <span class="attCri">· 20 naturale!</span>' : uno ? ' <span class="small">· 1 naturale</span>' : '') + '</div>' +
+        (ca ? ' contro CA ' + ca : '') + (a.cop ? ' <button class="attCop' + (cb ? '' : ' off') + '" data-k="cop" title="' + (cb ? 'Clic per ignorare la copertura' : 'Copertura ignorata: clic per rimetterla') + '">' + (a.cop === 1 ? 'mezza copertura +2' : 'tre quarti +5') + '</button>' : '') +
+        (a.adv ? ' <span class="small">· ' + (a.adv > 0 ? 'vantaggio' : 'svantaggio') + '</span>' : '') + (cri ? ' <span class="attCri">· 20 naturale!</span>' : uno ? ' <span class="small">· 1 naturale</span>' : '') + '</div>' +
+      (a.nota ? '<div class="small muted attPerche">' + ic('cerca') + ' ' + esc(a.nota) + '</div>' : '') +
       (a.dmg ? '<div class="small muted">Danni: ' + esc(cri ? raddoppia(a.dmg) : a.dmg) + (a.tipo ? ' ' + esc(a.tipo) : '') + '</div>' : '') + rz.html +
       '<div class="attB"><button class="btn small ok' + (sug === 'si' ? ' sug' : '') + '" data-k="si">' + (cri ? 'Critico' : 'Colpito') + '</button>' +
         '<button class="btn small no' + (sug === 'no' ? ' sug' : '') + '" data-k="no">Mancato</button>' +
@@ -247,6 +267,7 @@ document.addEventListener('click', e => {
   if (k === 'x') return updateDoc(ref(id), { stato: 'annullato' }).catch(er => toast(errMsg(er), true));
   if (!isGm()) return;
   if (k === 'mod') { A.mod = A.mod === id ? '' : id; return render(); }
+  if (k === 'cop') { if (A.noCop.has(id)) A.noCop.delete(id); else A.noCop.add(id); return render(); }
   if (k === 'indietro') { delete A.fase[id]; A.mod = ''; return render(); }
   const f = A.fase[id];
   if (k === 'dan' && f) return decidi(a, true, VALORE[b.dataset.v](f.tot), f.cri);

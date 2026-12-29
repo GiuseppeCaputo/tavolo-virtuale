@@ -16,6 +16,7 @@ export const AUTO = [
   ['prono', 'prono', 'Prono: rialzarsi e strisciare', 'con «Muovi» ti rialzi spendendo metà del movimento; se non basta strisci (ogni metro costa il doppio)'],
   ['azioni', 'passi', 'Azioni di tutti', 'Scatto, Disimpegno, Aiuto, Afferrare, Spingere e Liberati nella barra; Difendi con i suoi effetti'],
   ['padronanze', 'armi', 'Padronanze delle armi', 'effetti applicati quando il Master decide l\'attacco'],
+  ['copertura', 'scudo', 'Copertura automatica', 'nei tiri per colpire: mezza copertura +2 alla CA, tre quarti +5, totale non si bersaglia (il Master può ignorarla)'],
   ['opportunita', 'mischia', 'Attacchi di opportunità', 'proposti quando un nemico esce dalla portata'],
   ['proposte', 'armi', 'Proposte dei privilegi', 'dopo un colpo (punizioni, Colpo stordente…), a 0 PF, col d20 a 1, a inizio turno e all\'iniziativa; Aggressore selvaggio'],
   ['reazioni', 'scudo', 'Reazioni', 'quando ti attaccano (Scudo, Schivata prodigiosa…) e quando ti colpiscono'],
@@ -23,14 +24,14 @@ export const AUTO = [
   ['passivi', 'ok', 'Privilegi passivi', 'Combattere con armi possenti e con due armi, Dote affidabile, vantaggi e immunità contro le condizioni']
 ];
 // accese se il Master non le ha spente
-const ACCESE = new Set(['economia', 'prono', 'proposte', 'reazioni', 'bersagli', 'passivi']);
+const ACCESE = new Set(['economia', 'prono', 'copertura', 'proposte', 'reazioni', 'bersagli', 'passivi']);
 let R = {};
 // la Lotta ora fa parte di «Azioni di tutti» (Afferrare e Spingere sono azioni come Scatto e Disimpegno)
 export const auto = k => { if (k === 'lotta') k = 'azioni'; return ACCESE.has(k) ? R[k] !== false : !!R[k]; };
 // le regole in gruppi: un interruttore per gruppo e le righe sotto, da aprire (resta aperto in questo browser)
 const GRUPPI = [
   ['turno', 'Turno e movimento', ['economia', 'azioni', 'prono', 'opportunita']],
-  ['attacchi', 'Attacchi e incantesimi', ['padronanze', 'bersagli', 'reazioni']],
+  ['attacchi', 'Attacchi e incantesimi', ['copertura', 'padronanze', 'bersagli', 'reazioni']],
   ['salute', 'Salute', ['conc', 'morte', 'durate']],
   ['privilegi', 'Privilegi', ['proposte', 'passivi']],
 ];

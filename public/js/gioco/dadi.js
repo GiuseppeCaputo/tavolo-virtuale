@@ -8,6 +8,9 @@ import { $, S, tid, on, emit, toast, errMsg, esc, confirmInline, memberName, use
 // secret: tiro segreto, salvato in gmRolls. Del Master: lo vede solo lui. Di un giocatore: lo vedono lui e il Master,
 //   gli altri non vedono niente. Se non è indicato, vale la casella 🔒 del pannello.
 // opt.ini: id della pedina, se è il tiro d'iniziativa (il combattimento lo usa da solo)
+// la formula come la legge chi gioca (come su Roll20): «2d20kl1+1» → «2d20+1»; il dado scartato resta tra parentesi nei dettagli
+export const formulaVista = f => String(f || '').replace(/(\d*d\d+)k[hl]\d+/gi, '$1');
+hooks.formulaVista = formulaVista;
 let busy = 0;
 const shown = new Set();          // tiri già mostrati nel riquadro (dalla risposta del server o dal database: mai due volte)
 export async function roll(formula, label, secret, opt) {
@@ -19,6 +22,7 @@ export async function roll(formula, label, secret, opt) {
   try {
     const data = { tid, formula: String(formula).slice(0, 80), label: String(label).slice(0, 40), secret: !!secret };
     if (opt && opt.ini) data.ini = opt.ini;
+    if (opt && opt.nota) data.nota = String(opt.nota).slice(0, 140);
     const r = await chiama('tira', data);
     wait.remove();
     if (r && r.stub) shown.add(r.stub);
@@ -34,7 +38,7 @@ function pendingPopup(formula, label) {
   const d = document.createElement('div');
   d.className = 'rpop wait'; d.style.borderLeftColor = userColor(S.user.uid);
   d.innerHTML = '<span class="rt">' + ic('dadi') + '</span><span class="ri"><div class="rw"></div><div class="rd">tiro in corso…</div></span>';
-  d.querySelector('.rw').textContent = (label ? label + ' · ' : '') + formula;
+  d.querySelector('.rw').textContent = (label ? label + ' · ' : '') + formulaVista(formula);
   $('rollPops').appendChild(d);
   return d;
 }
@@ -111,7 +115,8 @@ function renderRolls() {
   box.innerHTML = rolls.map(r => '<div class="roll' + (r.crit ? ' ' + r.crit : '') + '" style="border-left-color:' + userColor(r.by) + '">' +
     '<div class="top"><div><span class="who" style="color:' + userColor(r.by) + '">' + esc(r.name || memberName(r.by)) + '</span>' + (r.label ? '<span class="small muted"> · ' + esc(r.label) + '</span>' : '') +
       (r.secret ? '<span class="badge">' + ic('lucchetto') + ' segreto</span>' : '') + (r.crit === 'max' ? '<span class="badge c">20 naturale!</span>' : r.crit === 'min' ? '<span class="badge">1 naturale</span>' : '') + '</div>' +
-    '<div class="tot">' + esc(r.total) + '</div></div><div class="det">' + esc(r.formula + ' → ' + detText(r)) + ' · ' + new Date(r.ts).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) + '</div></div>').join('') ||
+    '<div class="tot">' + esc(r.total) + '</div></div><div class="det">' + esc(formulaVista(r.formula) + ' → ' + detText(r)) + ' · ' + new Date(r.ts).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) + '</div>' +
+    (r.nota ? '<div class="det rn">' + esc(r.nota) + '</div>' : '') + '</div>').join('') ||
     '<p class="small muted">Nessun tiro ancora.</p>';
 }
 // riquadro in basso: resta circa 6 secondi (clic per chiuderlo subito)
@@ -122,7 +127,8 @@ function rollPopup(r) {
   d.querySelector('.rt').textContent = r.total;
   const w = d.querySelector('.rw'); w.style.color = userColor(r.by);
   w.textContent = (r.name || memberName(r.by)) + (r.label ? ' · ' + r.label : '') + (r.secret ? '  · segreto' : '') + (r.crit === 'max' ? '  · 20 naturale!' : r.crit === 'min' ? '  · 1 naturale' : '');
-  d.querySelector('.rd').textContent = r.parts.length ? r.formula + ' → ' + detText(r) : r.formula;
+  d.querySelector('.rd').textContent = r.parts.length ? formulaVista(r.formula) + ' → ' + detText(r) : formulaVista(r.formula);
+  if (r.nota) { const n = document.createElement('div'); n.className = 'rn'; n.textContent = r.nota; d.querySelector('.ri').appendChild(n); }
   const box = $('rollPops'); box.appendChild(d);
   while (box.children.length > 4) box.firstChild.remove();
   const close = () => { d.classList.add('out'); setTimeout(() => d.remove(), 400); };

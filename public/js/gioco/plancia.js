@@ -25,6 +25,7 @@ import { avviaMuovi, fineMuovi, MV, proneMuovi } from './movimento.js';
 import { provocherebbe } from './opportunita.js';
 import { LUCI } from './luci.js';
 import { dsState, dsCount } from './tirimorte.js';
+import { notaTiro } from './perche.js';
 
 const box = $('plancia');
 const P = { id: null, key: '', ref: null, unsub: null, s: null, pers: false, menu: null, ctx: null, bg: {}, drag: null, adv: 0, tab: 'tutto', eco: { key: '', az: false, bo: false, re: false, mv: 0 } };
@@ -390,7 +391,7 @@ async function cast(i, k, ec) {
   // Lo slot e l'azione si consumano solo quando l'attacco parte (Esc o bersaglio troppo lontano: niente di speso)
   if (sp.kind === 'atk' && t && hooks.attacca) {
     const adv = P.adv || 0, info = Object.assign({ arma: String(sp.n || 'Incantesimo').slice(0, 40), bon: R.spellAtk(s) - 2 * exh(t), adv: unisci(adv, R.attivo(s, 'stregInn') ? 1 : 0),
-      dmg: spellFormula(sp, lv, false, s), tipo: tipoIncantesimo(sp) }, gittataIncantesimo(sp));
+      dmg: spellFormula(sp, lv, false, s), tipo: tipoIncantesimo(sp), pp: { scelto: adv, pro: R.attivo(s, 'stregInn') ? ['Stregoneria innata'] : [], x: exh(t) } }, gittataIncantesimo(sp));
     if (hooks.attacca(t.id, info, false, consuma)) { if (adv) { P.adv = 0; } P.menu = null; draw(); return; }
   }
   // un incantesimo con tiro salvezza su uno o più bersagli senza area (Comando, Blocca persone, Raggio di gelo…): si sceglie
@@ -489,9 +490,10 @@ function rollKey(key) {
     const mu = t && combatOn() && S.combatToks && S.combatToks.has(t.id) ? munizioniPer(s, w, h) : null;
     if (mu && !mu.it) { toast('Niente ' + mu.nome + ' nello zaino: ' + (w.n || 'quest\'arma') + ' non può tirare', true); return; }
     const ca = K.condAttacco(t, null, 99), av = unisci(adv, R.atkAdvAuto(s, w), ca.adv.length ? 1 : 0, ca.dis.length ? -1 : 0), dmg = R.dmgFormula(s, w);
-    if (t && hooks.attacca && hooks.attacca(t.id, Object.assign({ arma: String(w.n || 'Attacco').slice(0, 40), bon: R.atkBonus(s, w) - 2 * x, adv: av, dmg, tipo: w.type || '', cr: R.critMin(s) }, infoMast(s, w), raggio(w, dist)), false, () => { usaAttacco(s); if (mu) spendiMunizione(mu.it); dopoAttacco(s, w); })) return;   // l'Azione (e la munizione) si consuma quando l'attacco parte
+    const pp = { scelto: adv, pro: R.atkAdvAuto(s, w) ? ['Attacco irruento'] : [], x };
+    if (t && hooks.attacca && hooks.attacca(t.id, Object.assign({ arma: String(w.n || 'Attacco').slice(0, 40), bon: R.atkBonus(s, w) - 2 * x, adv: av, dmg, tipo: w.type || '', cr: R.critMin(s), pp }, infoMast(s, w), raggio(w, dist)), false, () => { usaAttacco(s); if (mu) spendiMunizione(mu.it); dopoAttacco(s, w); })) return;   // l'Azione (e la munizione) si consuma quando l'attacco parte
     dopoAttacco(s, w);
-    return roll(R.d20(R.atkBonus(s, w), av, x), (w.n || 'Attacco') + ': colpire');
+    return roll(R.d20(R.atkBonus(s, w), av, x), (w.n || 'Attacco') + ': colpire', { nota: notaTiro({ scelto: adv, pro: pp.pro.concat(ca.adv), contro: ca.dis, x }) });
   }
   if (k === 'dmg') { const w = s.atk[a]; return w && roll(R.dmgFormula(s, w), (w.n || 'Attacco') + ': danni'); }
   if (k === 'off' || k === 'offd') {
@@ -501,19 +503,27 @@ function rollKey(key) {
     if (k === 'off' && !graffio && !libera('bo')) return;
     if (k === 'offd') return roll(R.dmgFormula(s, w), w.n + ' (2ª mano): danni');
     const ca = K.condAttacco(t, null, 99), av = unisci(adv, R.atkAdvAuto(s, w), ca.adv.length ? 1 : 0, ca.dis.length ? -1 : 0);
-    if (t && hooks.attacca && hooks.attacca(t.id, Object.assign({ arma: String(w.n).slice(0, 40), bon: R.atkBonus(s, w) - 2 * x, adv: av, dmg: R.dmgFormula(s, w), tipo: w.type || '', cr: R.critMin(s) }, infoMast(s, w), raggio(w, false)), false, () => { if (graffio) { eco().graffio = true; toast('Graffio: l\'attacco con la seconda mano rientra nell\'azione Attacco'); } else usaEco('bo'); dopoAttacco(s, w); })) return;
+    const pp = { scelto: adv, pro: R.atkAdvAuto(s, w) ? ['Attacco irruento'] : [], x };
+    if (t && hooks.attacca && hooks.attacca(t.id, Object.assign({ arma: String(w.n).slice(0, 40), bon: R.atkBonus(s, w) - 2 * x, adv: av, dmg: R.dmgFormula(s, w), tipo: w.type || '', cr: R.critMin(s), pp }, infoMast(s, w), raggio(w, false)), false, () => { if (graffio) { eco().graffio = true; toast('Graffio: l\'attacco con la seconda mano rientra nell\'azione Attacco'); } else usaEco('bo'); dopoAttacco(s, w); })) return;
     dopoAttacco(s, w);
-    return roll(R.d20(R.atkBonus(s, w), av, x), w.n + ' (2ª mano): colpire');
+    return roll(R.d20(R.atkBonus(s, w), av, x), w.n + ' (2ª mano): colpire', { nota: notaTiro({ scelto: adv, pro: pp.pro.concat(ca.adv), contro: ca.dis, x }) });
   }
   if (k === 'sv') {
     const c = K.condTs(t, a);
     if (c.fail) { toast('TS ' + R.ABIL_NAME[a] + ': fallito automaticamente (' + c.fail + ')', true); return roll('0', 'TS ' + R.ABIL_NAME[a] + ': fallito (' + c.fail + ')'); }
     const v = unisci(adv, R.saveAdv(s, a) ? 1 : 0, c.dis ? -1 : 0);
-    return roll(R.d20(R.saveBonus(s, a), v, x), 'TS ' + R.ABIL_NAME[a] + (v > 0 ? ' (vantaggio)' : v < 0 ? ' (svantaggio)' : ''));
+    return roll(R.d20(R.saveBonus(s, a), v, x), 'TS ' + R.ABIL_NAME[a] + (v > 0 ? ' (vantaggio)' : v < 0 ? ' (svantaggio)' : ''), { nota: notaTiro({ scelto: adv, pro: [R.saveAdv(s, a) || ''], contro: [c.dis || ''], x }) });
   }
-  if (k === 'sk') { const arm = a === 'furtivita' && stealthDis(s), sa = (R.SKILLS.find(z => z[0] === a) || [])[2]; return roll(R.d20(R.skillBonus(s, a), unisci(adv, arm ? -1 : 0, R.checkAdv(s, sa, a) ? 1 : 0, K.condProva(t) ? -1 : 0), x, R.minProva(s, a)), (R.SKILLS.find(z => z[0] === a) || [])[1] + (arm ? ' (armatura)' : '')); }
+  if (k === 'sk') {
+    const arm = a === 'furtivita' && stealthDis(s), sa = (R.SKILLS.find(z => z[0] === a) || [])[2], pr = R.checkAdv(s, sa, a), cp = K.condProva(t), mp = R.minProva(s, a);
+    const nota = notaTiro({ scelto: adv, pro: [pr ? (R.attivo(s, 'ira') ? 'Ira' : 'privilegio') : ''], contro: [arm ? 'armatura' : '', cp || ''], x, altro: [mp ? 'Dote affidabile: il d20 vale almeno ' + mp : ''] });
+    return roll(R.d20(R.skillBonus(s, a), unisci(adv, arm ? -1 : 0, pr ? 1 : 0, cp ? -1 : 0), x, mp), (R.SKILLS.find(z => z[0] === a) || [])[1] + (arm ? ' (armatura)' : ''), { nota });
+  }
   if (k === 'ini' && t && !isGm() && iniGiaTirata(t.id)) return toast('Hai già tirato l\'iniziativa per questo combattimento', true);
-  if (k === 'ini') { const ci = K.condIni(t); return roll(R.d20(R.initBonus(s), unisci(adv, R.initAdv(s) || ci.adv ? 1 : 0, ci.dis ? -1 : 0), x), 'Iniziativa', t ? { ini: t.id } : undefined); }
+  if (k === 'ini') {
+    const ci = K.condIni(t), ia = R.initAdv(s), nota = notaTiro({ scelto: adv, pro: [ia ? 'privilegio' : '', ci.adv || ''], contro: [ci.dis || ''], x });
+    return roll(R.d20(R.initBonus(s), unisci(adv, ia || ci.adv ? 1 : 0, ci.dis ? -1 : 0), x), 'Iniziativa', t ? { ini: t.id, nota } : { nota });
+  }
   if (k === 'sdmg') { const sp = s.spell.list[a], lv = Number(key.split(':')[2]) || num(sp.lv); return roll(spellFormula(sp, lv, false, s), (sp.n || 'Incantesimo') + (sp.heal ? ': cura' : ': danni')); }
 }
 function rest(long) {
@@ -1135,7 +1145,7 @@ function opportunita() {
   const h = hud(), w = h.mel !== undefined && h.mel !== null && h.mel >= 0 && s.atk[h.mel] ? s.atk[h.mel] : { n: 'Colpo senz\'armi', dmg: '1', type: 'Contundenti', addMod: true, prof: true };
   if (R.manoOccupata(s, w)) return toast(dueManiMsg(s, w), true);
   if (!libera('re')) return;
-  const info = Object.assign({ arma: String(w.n || 'Attacco').slice(0, 40), bon: R.atkBonus(s, w) - 2 * exh(t), adv: P.adv || 0, dmg: R.dmgFormula(s, w), tipo: w.type || '', cr: R.critMin(s), reaz: true }, infoMast(s, w));
+  const info = Object.assign({ arma: String(w.n || 'Attacco').slice(0, 40), bon: R.atkBonus(s, w) - 2 * exh(t), adv: P.adv || 0, pp: { scelto: P.adv || 0, x: exh(t) }, dmg: R.dmgFormula(s, w), tipo: w.type || '', cr: R.critMin(s), reaz: true }, infoMast(s, w));
   if (hooks.attacca(t.id, info, true, () => usaEco('re')) && hooks.mira) hooks.mira(o.a);
 }
 // Doppio fendente: dopo un colpo, un secondo attacco con la stessa arma contro un'altra creatura vicina, senza
@@ -1307,7 +1317,7 @@ async function usaSuDiMe(p, x, k) {
 function doppioFendente() {
   const s = P.s, t = tok(), f = P.fendente; if (!s || !t || !f || f.key !== turnoKey()) { P.fendente = null; return drawBar(); }
   const w = Object.assign({}, s.atk[f.i], { addMod: false }); P.fendente = null; drawBar();
-  hooks.attacca(t.id, Object.assign({ arma: String(w.n || 'Attacco').slice(0, 40), bon: R.atkBonus(s, w) - 2 * exh(t), adv: P.adv || 0, dmg: R.dmgFormula(s, w), tipo: w.type || '', cr: R.critMin(s), vicinoA: f.primo }, raggio(w, false)), false, () => {});
+  hooks.attacca(t.id, Object.assign({ arma: String(w.n || 'Attacco').slice(0, 40), bon: R.atkBonus(s, w) - 2 * exh(t), adv: P.adv || 0, pp: { scelto: P.adv || 0, x: exh(t) }, dmg: R.dmgFormula(s, w), tipo: w.type || '', cr: R.critMin(s), vicinoA: f.primo }, raggio(w, false)), false, () => {});
 }
 // Afferrare e Spingere (colpo senz'armi, regole 2024): una parte dell'azione Attacco; il bersaglio (non più di una
 // taglia più grande, a portata) fa un TS di Forza o Destrezza (sceglie lui il migliore) contro 8 + For + competenza.

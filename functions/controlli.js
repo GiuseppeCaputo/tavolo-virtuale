@@ -39,6 +39,9 @@ export async function tira(db, uid, data, rnd) {
   const name = String(me.name || '?').slice(0, 40), ts = Date.now();
   const doc = { by: uid, name, formula, label, total: r.total, parts: r.parts, crit: r.crit, ts };
   if (ini) doc.ini = ini;
+  // il perché del tiro (vantaggio, svantaggio, modificatori applicati dal gioco): solo testo da mostrare
+  const nota = String(d.nota || '').replace(/\s+/g, ' ').trim().slice(0, 140);
+  if (nota) doc.nota = nota;
   if (secret) doc.secret = true;
   const ref = db.collection('tables/' + d.tid + '/' + (secret ? 'gmRolls' : 'rolls')).doc();
   await ref.set(doc);
@@ -162,6 +165,9 @@ export async function attacca(db, uid, data, rnd) {
   if (d20 >= cr && d20 < 20) r.crit = 'max';
   const name = String(me.name || '?').slice(0, 40);
   const tiro = { by: uid, name, formula, label: (arma + ': colpire').slice(0, 40), total: r.total, parts: r.parts, crit: r.crit, ts };
+  // il perché: vantaggio/svantaggio e copertura del bersaglio (cop: 1 mezza = +2 CA, 2 tre quarti = +5)
+  const nota = String(d.nota || '').replace(/\s+/g, ' ').trim().slice(0, 140);
+  if (nota) tiro.nota = nota;
   if (gm) tiro.secret = true;
   const rr = db.collection(base + '/' + (gm ? 'gmRolls' : 'rolls')).doc();
   await rr.set(tiro);
@@ -175,6 +181,8 @@ export async function attacca(db, uid, data, rnd) {
     if (Number.isInteger(d.gmod) && d.gmod >= 0 && d.gmod <= 10) extra.gmod = d.gmod;
   }
   if (d.reaz === true) extra.reaz = true;            // attacco di opportunità (Reazione)
+  if (d.cop === 1 || d.cop === 2) extra.cop = d.cop;
+  if (nota) extra.nota = nota;
   const att = Object.assign({ da: d.da, a: d.a, by: uid, gm, scene: active, arma, kind, tipo, dmg, adv, stato: 'attesa', ts, roll: rr.id }, extra);
   // l'attacco lo leggono tutti (per vederlo in scena): il tiro segreto del Master resta solo in gmRolls
   const num = { bon, d20, tot: r.total, crit: r.crit };

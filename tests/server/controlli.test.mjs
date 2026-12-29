@@ -50,9 +50,10 @@ test('tiri di dado', async () => {
   assert.equal(D['tables/T/gmRolls/' + s.id].by, 'p1');
   const g = await tira(db, 'gm', { tid: 'T', formula: '4d6kh3', secret: true }, rnd);
   assert.equal(g.total, 18); assert.equal(g.secret, true);
-  const vant = await tira(db, 'p1', { tid: 'T', formula: '2d20kh1+3' }, rnd);
-  assert.equal(vant.total, 23);
-  assert.equal(Object.keys(D).filter(k => k.includes('/rolls/')).length, 2);      // solo i 2 pubblici
+  const vant = await tira(db, 'p1', { tid: 'T', formula: '2d20kh1+3', nota: '  Vantaggio:   Ira ' }, rnd);
+  assert.equal(vant.total, 23); assert.equal(vant.nota, 'Vantaggio: Ira', 'il perché del tiro, ripulito');
+  assert.equal((await tira(db, 'p1', { tid: 'T', formula: '1d4', nota: 'x'.repeat(500) }, rnd)).nota.length, 140);
+  assert.equal(Object.keys(D).filter(k => k.includes('/rolls/')).length, 3);      // solo i 3 pubblici
   assert.equal(Object.keys(D).filter(k => k.includes('/gmRolls/')).length, 2);
   // iniziativa: solo per la propria pedina (il Master per tutte)
   const i1 = await tira(db, 'p1', { tid: 'T', formula: '1d20+2', label: 'Iniziativa', ini: 'marco' }, rnd);
@@ -152,6 +153,11 @@ test('attacchi: tiro del server, in attesa del Master, solo nel proprio turno', 
   assert.equal(D['tables/T/attacchi/' + r.id].dmg, '1d8+3');
   // vantaggio: due d20, tiene il più alto
   assert.equal((await att({ adv: 1 })).tot, 25); decidi();
+  // il perché e la copertura (1 mezza, 2 tre quarti): sull'attacco e sul tiro; altri valori ignorati
+  const cp = await att({ adv: -1, nota: 'Svantaggio: Avvelenato · Mezza copertura: CA +2', cop: 1 }); decidi();
+  assert.equal(cp.cop, 1); assert.equal(D['tables/T/attacchi/' + cp.id].nota, 'Svantaggio: Avvelenato · Mezza copertura: CA +2');
+  assert.equal(D['tables/T/rolls/' + cp.roll].nota, 'Svantaggio: Avvelenato · Mezza copertura: CA +2');
+  const c3 = await att({ cop: 3 }); decidi(); assert.equal(c3.cop, undefined);
   // Critico migliorato: con cr 19 anche un 19 è critico; con 20 no; valori strani rifiutati
   const r19 = n => n === 20 ? 19 : n;
   const c19 = await attacca(db, 'p1', { tid: 'T', da: 'marco', a: 'orco', bon: 5, cr: 19 }, r19); decidi();

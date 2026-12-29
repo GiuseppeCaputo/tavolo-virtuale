@@ -14,6 +14,7 @@ import { cleanDs } from './tirimorte.js';
 import { slotsHTML, hasSpells, spellPage, spellFormula, castSpell, wireCatalog } from './incantesimi.js';
 import { itemPic, pickItemImage, applyPick, rarCls, RARITA_LISTA } from './oggettiimg.js';
 import { RARITA, weaponCatalogHTML, armorSelectHTML, itemCatalogHTML, wireEquip, armorWorn, stealthDis, strengthShort } from './equipaggiamento.js';
+import { notaTiro } from './perche.js';
 
 export const win = $('shWin');
 export const W = { id: null, s: null, unsub: null, mode: 'play', tab: 'main', adv: 0, saveT: 0, dirty: false, remote: null, lvSel: {}, spOpen: {}, spf: { q: '', prep: false }, cat: { open: false, q: '', cl: null, lv: '' }, wcat: { open: false, q: '', f: '' }, icat: { open: false, q: '', f: '' }, invOpen: {}, invInfo: {} };
@@ -245,7 +246,7 @@ function logHTML() {
   const a = logGet();
   return '<section class="shPanel shLog">' + panelHead('Risultati dei tiri', a.length ? '<button class="btn small ghost" id="shLogClr">Svuota</button>' : '') +
     (a.length ? '<div class="shLogL">' + a.map(x => '<div class="shLogR' + (x.c ? ' ' + x.c : '') + '"><b>' + esc(x.t) + '</b><span><span class="shLogN">' + esc(x.l || x.f) + (x.s ? ' ' + ic('lucchetto') : '') +
-      (x.c === 'max' ? ' · 20 naturale!' : x.c === 'min' ? ' · 1 naturale' : '') + '</span><small>' + esc(x.f + ' → ' + x.d) + ' · ' +
+      (x.c === 'max' ? ' · 20 naturale!' : x.c === 'min' ? ' · 1 naturale' : '') + '</span><small>' + esc((hooks.formulaVista ? hooks.formulaVista(x.f) : x.f) + ' → ' + x.d) + ' · ' +
       new Date(x.ts).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) + '</small></span></div>').join('') + '</div>'
       : '<p class="small muted">I tiri fatti da questa scheda compaiono qui.</p>') + '</section>';
 }
@@ -795,35 +796,43 @@ win.addEventListener('click', async e => {
 /* ---------- tiri ---------- */
 async function doRoll(key, btn) {
   const s = W.s, t = tok(), [k, a] = key.split(':'), x = exh();
-  let adv = W.adv, f, label;
+  let adv = W.adv, f, label, nota = '';
+  const scelto = W.adv || 0;
   const lab = l => { const gm = isGm() && t && t.owner !== S.user.uid; return ((gm ? (s.nome || t.name || '').split(' ')[0] + ': ' : '') + l).slice(0, 40); };
   switch (k) {
-    case 'ab': adv = R.unisci(adv, R.checkAdv(s, a) ? 1 : 0, K.condProva(t) ? -1 : 0); f = R.d20(R.mod(s, a), adv, x); label = 'Prova di ' + R.ABIL_NAME[a]; break;
+    case 'ab': adv = R.unisci(adv, R.checkAdv(s, a) ? 1 : 0, K.condProva(t) ? -1 : 0); f = R.d20(R.mod(s, a), adv, x); label = 'Prova di ' + R.ABIL_NAME[a];
+      nota = notaTiro({ scelto, pro: [R.checkAdv(s, a) ? 'Ira' : ''], contro: [K.condProva(t) || ''], x }); break;
     case 'sv': {
       const cs = K.condTs(t, a);
       if (cs.fail) { toast('TS ' + R.ABIL_NAME[a] + ': fallito automaticamente (' + cs.fail + ')', true); f = '0'; label = 'TS ' + R.ABIL_NAME[a] + ': fallito (' + cs.fail + ')'; break; }
-      adv = R.unisci(adv, R.saveAdv(s, a) ? 1 : 0, cs.dis ? -1 : 0); f = R.d20(R.saveBonus(s, a), adv, x); label = 'TS ' + R.ABIL_NAME[a]; break;
+      adv = R.unisci(adv, R.saveAdv(s, a) ? 1 : 0, cs.dis ? -1 : 0); f = R.d20(R.saveBonus(s, a), adv, x); label = 'TS ' + R.ABIL_NAME[a];
+      nota = notaTiro({ scelto, pro: [R.saveAdv(s, a) || ''], contro: [cs.dis || ''], x }); break;
     }
     case 'sk': {
       const arm = a === 'furtivita' && stealthDis(s), pro = R.checkAdv(s, (R.SKILLS.find(z => z[0] === a) || [])[2], a);
       adv = R.unisci(adv, arm ? -1 : 0, pro ? 1 : 0, K.condProva(t) ? -1 : 0);   // armatura: svantaggio; Ira (Forza), Atleta straordinario: vantaggio; si annullano
-      f = R.d20(R.skillBonus(s, a), adv, x); label = (R.SKILLS.find(z => z[0] === a) || [])[1] + (arm ? ' (armatura)' : ''); break;
+      f = R.d20(R.skillBonus(s, a), adv, x); label = (R.SKILLS.find(z => z[0] === a) || [])[1] + (arm ? ' (armatura)' : '');
+      nota = notaTiro({ scelto, pro: [pro ? (R.attivo(s, 'ira') ? 'Ira' : 'privilegio') : ''], contro: [arm ? 'armatura' : '', K.condProva(t) || ''], x }); break;
     }
     case 'ini': if (t && !isGm() && hooks.iniGiaTirata && hooks.iniGiaTirata(t.id)) return toast('Hai già tirato l\'iniziativa per questo combattimento', true);
-      adv = R.unisci(adv, R.initAdv(s) || K.condIni(t).adv ? 1 : 0, K.condIni(t).dis ? -1 : 0); f = R.d20(R.initBonus(s), adv, x); label = 'Iniziativa'; break;
-    case 'atk': adv = R.unisci(adv, R.atkAdvAuto(s, s.atk[a]), K.condAttacco(t, null, 99).adv.length ? 1 : 0, K.condAttacco(t, null, 99).dis.length ? -1 : 0); f = R.d20(R.atkBonus(s, s.atk[a]), adv, x); label = (s.atk[a].n || 'Attacco') + ': colpire'; break;
+      adv = R.unisci(adv, R.initAdv(s) || K.condIni(t).adv ? 1 : 0, K.condIni(t).dis ? -1 : 0); f = R.d20(R.initBonus(s), adv, x); label = 'Iniziativa';
+      nota = notaTiro({ scelto, pro: [R.initAdv(s) ? 'privilegio' : '', K.condIni(t).adv || ''], contro: [K.condIni(t).dis || ''], x }); break;
+    case 'atk': adv = R.unisci(adv, R.atkAdvAuto(s, s.atk[a]), K.condAttacco(t, null, 99).adv.length ? 1 : 0, K.condAttacco(t, null, 99).dis.length ? -1 : 0); f = R.d20(R.atkBonus(s, s.atk[a]), adv, x); label = (s.atk[a].n || 'Attacco') + ': colpire';
+      nota = notaTiro({ scelto, pro: [R.atkAdvAuto(s, s.atk[a]) ? 'Attacco irruento' : ''].concat(K.condAttacco(t, null, 99).adv), contro: K.condAttacco(t, null, 99).dis, x }); break;
     case 'dmg': f = R.dmgFormula(s, s.atk[a]); label = (s.atk[a].n || 'Attacco') + ': danni'; break;
     case 'crit': f = R.dmgFormula(s, s.atk[a], true); label = (s.atk[a].n || 'Attacco') + ': critico'; break;
-    case 'satk': adv = R.unisci(adv, R.attivo(s, 'stregInn') ? 1 : 0); f = R.d20(R.spellAtk(s), adv, x); label = 'Attacco con incantesimo'; break;
+    case 'satk': adv = R.unisci(adv, R.attivo(s, 'stregInn') ? 1 : 0); f = R.d20(R.spellAtk(s), adv, x); label = 'Attacco con incantesimo';
+      nota = notaTiro({ scelto, pro: [R.attivo(s, 'stregInn') ? 'Stregoneria innata' : ''], x }); break;
     case 'spell': case 'scrit': { const sp = s.spell.list[a], lv = Number(key.split(':')[2]) || num(sp.lv);
       f = spellFormula(sp, lv, k === 'scrit'); label = (sp.n || 'Incantesimo') + (k === 'scrit' ? ': critico' : sp.heal ? ': cura' : ': danni') + (lv > num(sp.lv) ? ' (' + lv + '°)' : ''); break; }
-    case 'conc': if (s.concAdv) adv = Math.min(1, adv + 1); f = R.d20(R.saveBonus(s, 'cos'), adv, x); label = 'TS concentrazione'; break;
+    case 'conc': if (s.concAdv) adv = Math.min(1, adv + 1); f = R.d20(R.saveBonus(s, 'cos'), adv, x); label = 'TS concentrazione';
+      nota = notaTiro({ scelto, pro: [s.concAdv ? 'Incantatore di guerra' : ''], x }); break;
     case 'hd': return spendHd(Number(a), btn);
     default: return;
   }
   if (W.adv) { W.adv = 0; render(); }             // vantaggio e svantaggio valgono per un solo tiro
   // l'iniziativa porta con sé la pedina: il combattimento la mette da solo nell'ordine dei turni
-  await roll(f, lab(label), undefined, k === 'ini' && t ? { ini: t.id } : undefined);
+  await roll(f, lab(label), undefined, Object.assign(k === 'ini' && t ? { ini: t.id } : {}, nota ? { nota } : {}));
 }
 async function spendHd(i, btn) {
   const s = W.s, cl = s.classes[i], t = tok();
