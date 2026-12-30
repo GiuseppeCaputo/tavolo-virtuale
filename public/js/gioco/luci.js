@@ -16,6 +16,8 @@ import { BASSI } from './muristili.js';
 import { areaGeom } from './disegni.js';
 import { geomSegs, inGeom } from './effetti.js';
 import { exploring, fogMode, isRevealed, addSeen } from './nebbia.js';
+import { auto } from './regoleauto.js';
+import { setNonVede } from './condregole.js';
 
 // sorgenti già pronte (metri di luce intensa e di luce fioca in più), dal Manuale del giocatore 2024
 export const LUCI = {
@@ -60,10 +62,12 @@ export function sources() {
 }
 
 const fxAreas = fx => { const now = Date.now(); return (S.draws || []).filter(d => d.kind === 'area' && d.fx === fx && !(d.exp && d.exp < now)); };
+// aree pesantemente oscurate (regole 2024): Nebbia e Oscurità (la scurovisione non ci vede, regola «Aree oscurate»)
+const oscuranti = () => fxAreas('nebbia').concat(auto('oscurita') ? fxAreas('oscurita') : []);
 // aree di Nebbia: i loro bordi fermano la vista dei giocatori (non la luce)
 let fogKey = null, fogVal = null, fogVer = 0;
 function fogSegs() {
-  const list = fxAreas('nebbia'); if (!list.length) return null;
+  const list = oscuranti(); if (!list.length) return null;
   const g = grid(), geos = list.map(areaGeom), key = JSON.stringify([geos, g.size]);
   if (key !== fogKey) { fogKey = key; fogVal = { k: ++fogVer, s: [].concat(...geos.map(geomSegs)) }; }
   return fogVal;
@@ -149,7 +153,7 @@ function darkSources() {
 // i muri, le porte chiuse e le porte segrete fermano la vista; finestre, porte aperte, muretti e staccionate no
 // Nebbia (Nube di nebbia, regole 2024): area pesantemente oscurata. Chi è dentro non vede niente (solo sé stesso),
 // da fuori non si vede né dentro né attraverso; vale per tutti, anche per chi l'ha lanciata e per gli alleati.
-const inFog = (px, py) => { return fxAreas('nebbia').some(d => inGeom(areaGeom(d), px, py)); };
+const inFog = (px, py) => { return oscuranti().some(d => inGeom(areaGeom(d), px, py)); };
 function losPolys(noFog) {
   if (isGm() || !dynOn()) return null;
   const g = grid(), R = Math.hypot(S.board.w || 1, S.board.h || 1);
@@ -176,6 +180,27 @@ export function tokHidden(t) {
   if (isGm() || !dynOn() || t.owner === S.user.uid) return false;
   const g = grid(), s = (t.size || 1) * g.size, px = g.ox + t.x * g.size + s / 2, py = g.oy + t.y * g.size + s / 2;
   return isPlayerTok(t) ? fogHides(px, py) : !seenAt(px, py);
+}
+// la pedina a vede la pedina b? (per «attaccare chi non vedi», condregole.js): '' se la vede, altrimenti il perché.
+// Area pesantemente oscurata (Nebbia, Oscurità) tra le due o attorno a una; con la luce dinamica, b al buio per
+// gli occhi di a (con la sua scurovisione). I muri no: lì decide la copertura totale.
+export function nonVede(a, b) {
+  if (!a || !b || !auto('nonVisto')) return '';
+  const g = grid(), c = t => { const s = (t.size || 1) * g.size; return [g.ox + t.x * g.size + s / 2, g.oy + t.y * g.size + s / 2]; };
+  const [ax, ay] = c(a), [bx, by] = c(b), fog = fogSegs();
+  if (fog && (inFog(ax, ay) || inFog(bx, by) || !inPoly(visPoly(ax, ay, Math.hypot(bx - ax, by - ay) + g.size, fog), bx, by))) return 'area pesantemente oscurata';
+  if (dynOn()) {
+    const dark = a.scuro > 0 ? [{ x: ax, y: ay, b: 0, d: a.scuro * g.size / 1.5, dv: true }] : [];
+    if (lightAt(bx, by, dark) < .25) return 'al buio';
+  }
+  return '';
+}
+setNonVede(nonVede);
+// luce dove sta la pedina (per il promemoria «area leggermente oscurata» sulla Percezione): 1, .5 o 0
+export function luceSu(t) {
+  if (!t || !dynOn()) return 1;
+  const g = grid(), s = (t.size || 1) * g.size;
+  return lightAt(g.ox + t.x * g.size + s / 2, g.oy + t.y * g.size + s / 2, []);
 }
 export function darkTok(el, t) { el.classList.toggle('inDark', tokHidden(t)); }
 const isPlayerTok = t => !!t.owner && (S.members || []).some(m => m.id === t.owner && m.role !== 'gm');
@@ -292,7 +317,7 @@ function draw() {
     const poly = P => { mx.beginPath(); P.forEach(([, px, py], i) => (i ? mx.lineTo(px, py) : mx.moveTo(px, py))); mx.closePath(); };
     los.forEach(P => { poly(P); mx.fill(); });
     // la nube di nebbia si vede (non è un buco nero): niente nero sotto le nubi che la pedina vedrebbe senza nebbia
-    const fogs = fxAreas('nebbia');
+    const fogs = oscuranti();
     if (fogs.length) (losPolys(true) || []).forEach(P => {
       mx.save(); poly(P); mx.clip();
       fogs.forEach(d => { const a = areaGeom(d); mx.beginPath(); if (a.circle) mx.arc(a.cx, a.cy, a.r, 0, 7); else a.pts.forEach(([px, py], i) => (i ? mx.lineTo(px, py) : mx.moveTo(px, py))); mx.closePath(); mx.fill(); });

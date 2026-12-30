@@ -4,6 +4,8 @@
 // La compila il giocatore (proprietario della pedina); il Master può aprirla e correggerla.
 // Dati: tables/{tid}/sheets/{pedina} (li leggono il Master e il proprietario). I PF attuali, i tiri contro
 // la morte e l'Indebolimento sono quelli della pedina; i PF massimi calcolati si copiano sulla pedina.
+import { luceSu } from './luci.js';
+import { auto } from './regoleauto.js';
 import { ic } from '../icone.js';
 import { db, doc, setDoc, updateDoc, deleteDoc, onSnapshot, collection, getDoc } from '../firebase.js';
 import { $, S, tid, isGm, hooks, on, toast, errMsg, esc, confirmInline, phone } from './stato.js';
@@ -818,7 +820,7 @@ async function doRoll(key, btn) {
       const arm = a === 'furtivita' && stealthDis(s), pro = R.checkAdv(s, (R.SKILLS.find(z => z[0] === a) || [])[2], a), ad = R.disForDes(s, (R.SKILLS.find(z => z[0] === a) || [])[2]);
       adv = R.unisci(adv, arm || ad ? -1 : 0, pro ? 1 : 0, K.condProva(t) ? -1 : 0);   // armatura: svantaggio; Ira (Forza), Atleta straordinario: vantaggio; si annullano
       f = R.d20(R.skillBonus(s, a), adv, x); label = (R.SKILLS.find(z => z[0] === a) || [])[1] + (arm ? ' (armatura)' : '');
-      nota = notaTiro({ scelto, pro: [pro ? (R.attivo(s, 'ira') ? 'Ira' : 'privilegio') : ''], contro: [arm ? 'armatura' : '', K.condProva(t) || '', ad], x, altro: [K.notaSensi(t)] }); break;
+      nota = notaTiro({ scelto, pro: [pro ? (R.attivo(s, 'ira') ? 'Ira' : 'privilegio') : ''], contro: [arm ? 'armatura' : '', K.condProva(t) || '', ad], x, altro: [K.notaSensi(t), a === 'percezione' && auto('oscurita') && t && luceSu(t) < 1 ? 'luce fioca o area leggermente oscurata: svantaggio se ti serve la vista' : ''] }); break;
     }
     case 'ini': if (t && !isGm() && hooks.iniGiaTirata && hooks.iniGiaTirata(t.id)) return toast('Hai già tirato l\'iniziativa per questo combattimento', true);
       adv = R.unisci(adv, R.initAdv(s) || K.condIni(t).adv ? 1 : 0, K.condIni(t).dis || R.disForDes(s, 'des') ? -1 : 0); f = R.d20(R.initBonus(s), adv, x); label = 'Iniziativa';

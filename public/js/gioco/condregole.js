@@ -21,6 +21,9 @@ export const fermo = t => prima(t, ['afferrato', 'trattenuto', 'paralizzato', 'p
 // copertura.js (muri, Invisibile, Accecato); senza fonte segnata Spaventato vale sempre, come prima
 let VEDE = null;
 export const setVede = f => { VEDE = f; };
+// chi non vede chi (luci.js: area pesantemente oscurata, buio): NONVEDE(a, b) = '' se a vede b, sennò il perché
+let NONVEDE = null;
+export const setNonVede = f => { NONVEDE = f; };
 export const fonteDi = (t, c) => ((((t || {}).ef || {}).d || {})[c] || {}).fo || '';
 export const spaventatoAttivo = t => haCond(t, 'spaventato') && (!fonteDi(t, 'spaventato') || !VEDE || VEDE(t, fonteDi(t, 'spaventato')));
 // Affascinato: non può attaccare chi l'ha affascinato
@@ -43,6 +46,13 @@ export function condAttacco(att, ber, dist) {
   if (ber && ber.ef && ber.ef.vessa && att && ber.ef.vessa.src === att.id) adv.push('Vessazione');
   // Difendi del bersaglio: svantaggio a chi lo attacca (non se è incapacitato o ha velocità 0)
   if (ber && ber.st && ber.st.difendi && !incapacitato(ber) && !fermo(ber)) dis.push('Difendi (bersaglio)');
+  // attaccare chi non vedi (svantaggio) e chi non ti vede (vantaggio): oltre a Invisibile e Accecato, il buio e le aree oscurate
+  if (NONVEDE && att && ber) {
+    const a = !haCond(ber, 'invisibile') && !haCond(att, 'accecato') && NONVEDE(att, ber);
+    if (a) dis.push('non vedi il bersaglio (' + a + ')');
+    const b = !haCond(att, 'invisibile') && !haCond(ber, 'accecato') && NONVEDE(ber, att);
+    if (b) adv.push('il bersaglio non ti vede (' + b + ')');
+  }
   if (haCond(ber, 'prono')) (dist <= 1.5 ? adv : dis).push('Prono (bersaglio' + (dist <= 1.5 ? ', vicino)' : ', lontano)'));
   const crit = dist <= 1.5 ? prima(ber, ['paralizzato', 'privo']) : '';
   return { adv, dis, crit };

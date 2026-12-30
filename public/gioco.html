@@ -31,6 +31,7 @@
 <link rel="modulepreload" href="js/gioco/oggetti.js">
 <link rel="modulepreload" href="js/gioco/disegni.js">
 <link rel="modulepreload" href="js/gioco/nebbia.js">
+<link rel="modulepreload" href="js/gioco/terreno.js">
 <link rel="modulepreload" href="js/gioco/scene.js">
 <link rel="modulepreload" href="js/gioco/vista3d.js">
 <link rel="modulepreload" href="js/gioco/costruisci3d.js">
@@ -105,6 +106,7 @@
       <div id="mapBg"></div>
       <img id="mapImg" alt="" hidden>
       <canvas id="gridCv"></canvas>
+      <canvas id="terrCv"></canvas>
       <canvas id="fogCv"></canvas>
       <svg id="propsLayer" xmlns="http://www.w3.org/2000/svg"></svg>
       <canvas id="lightCv"></canvas>
@@ -165,6 +167,16 @@
                 <button id="wallUse" title="Traccia con questo tipo">Usa</button></div>
               <div class="mopt" id="wallStRow"><span>Stile</span><select id="wallSt" title="Stile (le porte segrete prendono quello dei muri)"></select></div>
               <div class="mrow3"><button class="mbtn" data-tool="walledit" data-label="Modifica muri" data-ic="modifica" title="Clic su un muro per cambiarlo (tipo, stile, aperta, chiusa a chiave) o eliminarlo"><i class="ic" data-ic="modifica"></i> Modifica</button><button class="mbtn" data-tool="light" data-label="Luce" data-ic="luce" title="Punto luce: clic sulla mappa per metterlo, clic su un punto luce per cambiarlo o eliminarlo"><i class="ic" data-ic="luce"></i> Luce</button><button class="mbtn" id="wallsClear" title="Cancella tutti i muri"><i class="ic" data-ic="cestino"></i> Tutti</button></div>
+            </div>
+          </div>
+          <div class="mgrp gmOnly" data-g="terreno">
+            <div class="mhead"><i class="ic" data-ic="terreno"></i> Terreno difficile <span class="chev">▸</span></div>
+            <div class="mbody">
+              <!-- pennello, grandezza e chi lo vede (terreno.js): entrarci costa il doppio del movimento -->
+              <div class="mopt" id="terrToolRow" title="Trascina sulla mappa: entrare in queste caselle costa il doppio del movimento. Esc torna a Sposta"><span>Pennello</span><button data-tool="terrSegna" data-label="Segna terreno" data-ic="terreno"><i class="ic" data-ic="terreno"></i> Segna</button><button data-tool="terrTogli" data-label="Togli terreno" data-ic="gomma"><i class="ic" data-ic="gomma"></i> Togli</button></div>
+              <div class="mopt" id="terrBrushRow" title="Quante caselle tocca il pennello"><span>Grandezza</span><button data-v="1">1</button><button data-v="3">3×3</button><button data-v="5">5×5</button><input type="hidden" id="terrBrush" value="1"></div>
+              <div class="mopt" id="terrVisRow" title="Nascosto: i giocatori non lo vedono, ma entrarci costa il doppio lo stesso"><span>Giocatori</span><button data-v="1">Lo vedono</button><button data-v="0">Nascosto</button></div>
+              <div class="mrow3"><button class="mbtn" id="terrClear" title="Toglie tutto il terreno difficile di questa scena">Cancella tutto il terreno della scena</button></div>
             </div>
           </div>
           <div class="mgrp gmOnly" data-g="fog">

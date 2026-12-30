@@ -284,6 +284,7 @@ async function createNow(m, qty, rolled, hidden) {
     const t = { name, color: '', x: spots[i].x, y: spots[i].y, size: sz, owner: '', hp, maxHp: hp, ca: Number(m.ca) || 0, mon: m.id, bars: [], hidden, scene: S.scene };
     const m3 = modelloPer(m); if (m3) t.m3 = m3;                      // creatura 3D animata, se c'è un modello adatto
     t.ara = armaPer(m);                                                // l'arma in mano in 3D, dalle sue azioni
+    const sv = String(m.se || '').match(/scurovisione (\d+(?:,\d+)?) m/i); if (sv) t.scuro = Math.min(72, parseFloat(sv[1].replace(',', '.')));   // per la luce e per «attaccare chi non vedi»
     if (img) { t.img = img.img; t.imgPath = img.imgPath; }
     return t;
   });

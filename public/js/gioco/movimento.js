@@ -8,7 +8,9 @@ import { stepField, stepBlocked } from './percorso.js';
 import { onProp } from './oggetti.js';
 import { areaClear } from './nebbia.js';
 import { moveTo, isDown } from './pedine.js';
-import { spaventatoAttivo, fonteDi } from './condregole.js';
+import { spaventatoAttivo, fonteDi, incapacitato } from './condregole.js';
+import { suTerreno } from './terreno.js';
+import { auto } from './regoleauto.js';
 
 export const MV = { on: false };
 const metri = m => m.toLocaleString('it-IT', { maximumFractionDigits: 1 }) + ' m';
@@ -16,18 +18,27 @@ const giocatore = t => !!t.owner && (S.members || []).some(m => m.id === t.owner
 const sopra = (o, x, y, sz) => o.x < x + sz && x < o.x + (o.size || 1) && o.y < y + sz && y < o.y + (o.size || 1);
 
 // il calcolo: dove arriva con quei metri (passando tra gli alleati, non tra i nemici)
+// taglia dalla pedina: ½ Minuscola, 1 Piccola o Media, 2 Grande, 3 Enorme, 4 Mastodontica (due taglie di differenza: si passa)
+const taglia = t => { const z = t.size || 1; return z < 1 ? 0 : z < 2 ? 2 : z + 1; };
 function campo(t, passi) {
   const sz = t.size || 1, altri = S.tokens.filter(o => o.id !== t.id && !o.hidden && !isDown(o));
-  const lato = giocatore(t), nemico = (x, y) => altri.some(o => giocatore(o) !== lato && sopra(o, x, y, sz));   // per una creatura i nemici sono i personaggi
+  const sp = auto('spazioAltrui'), lato = giocatore(t);
+  // regola «Spazio delle altre creature» (2024): si passa tra alleati, incapacitati e creature di due taglie diverse;
+  // senza la regola, come prima: tra gli alleati sì, tra i nemici no (per una creatura i nemici sono i personaggi)
+  const siPassa = o => giocatore(o) === lato || (sp && (!!incapacitato(o) || Math.abs(taglia(o) - taglia(t)) >= 2));
+  const nemico = (x, y) => altri.some(o => !siPassa(o) && sopra(o, x, y, sz));
   // Spaventato (con la fonte segnata e in vista): non ci si avvicina alla fonte della paura
   const fo = spaventatoAttivo(t) && S.tokens.find(o => o.id === fonteDi(t, 'spaventato'));
   const dF = (x, y) => Math.max(Math.abs(x + sz / 2 - fo.x - (fo.size || 1) / 2), Math.abs(y + sz / 2 - fo.y - (fo.size || 1) / 2));
   const d0 = fo ? dF(t.x, t.y) : 0;
   const ok = (x, y) => (MV.vola || !onProp(x, y, sz)) && areaClear(x, y, sz) && !nemico(x, y) && (!fo || dF(x, y) >= d0 - 1e-6);   // volando passa sopra gli oggetti (non i muri)
-  const { dist, prev } = stepField(t.x, t.y, sz, passi, ok);
+  // quanto costa entrare in una casella: 2 passi nel terreno difficile e nello spazio di un'altra creatura
+  const terr = (x, y) => suTerreno(x, y, sz), occ = (x, y) => sp && altri.some(o => sopra(o, x, y, sz));
+  const cost = (x, y) => (terr(x, y) || occ(x, y) ? 2 : 1);
+  const { dist, prev } = stepField(t.x, t.y, sz, passi, ok, null, cost);
   // ci si può fermare solo dove non c'è nessuno (vivo)
   const libera = (x, y) => !altri.some(o => sopra(o, x, y, sz));
-  return { dist, prev, libera, ok, sz };
+  return { dist, prev, libera, ok, sz, cost, terr, occ };
 }
 // il balzo: le caselle entro «passi» in linea retta senza muri in mezzo, dove si può stare (niente oggetti sotto)
 function campoSalto(t, passi) {
@@ -50,18 +61,19 @@ function percorso(x, y) {
   const scarto = (cx, cy) => Math.abs((cx - t.x) * ly - (cy - t.y) * lx) / L;   // distanza dalla linea dritta
   const out = [[x, y]];
   let cx = x, cy = y, dir = null;
-  for (let d = f.dist.get(k); d > 0; d--) {
+  for (let d = f.dist.get(k); d > 0;) {
+    const pd = d - (f.cost ? f.cost(cx, cy) : 1);       // entrare in questa casella è costato 1 o 2 passi
     let best = null, bv = Infinity;
     for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
       if (!dx && !dy) continue;
       const nx = cx + dx, ny = cy + dy;
-      if (f.dist.get(nx + ',' + ny) !== d - 1 || stepBlocked(nx, ny, cx, cy, f.sz)) continue;
+      if (f.dist.get(nx + ',' + ny) !== pd || stepBlocked(nx, ny, cx, cy, f.sz)) continue;
       const v = scarto(nx, ny) + (dir && (dir[0] !== dx || dir[1] !== dy) ? .01 : 0);
       if (v < bv) { bv = v; best = [nx, ny, dx, dy]; }
     }
     if (!best) return null;
-    cx = best[0]; cy = best[1]; dir = [best[2], best[3]];
-    if (d > 1) out.unshift([cx, cy]);
+    cx = best[0]; cy = best[1]; dir = [best[2], best[3]]; d = pd;
+    if (d > 0) out.unshift([cx, cy]);
   }
   return out;
 }
@@ -74,7 +86,7 @@ function dritto(a, b) {
     const px = a[0] + (b[0] - a[0]) * i / n, py = a[1] + (b[1] - a[1]) * i / n;
     // la pedina occupa le caselle che tocca: con le coordinate non intere si controllano entrambe
     for (const cx of new Set([Math.floor(px + 1e-6), Math.ceil(px - 1e-6)])) for (const cy of new Set([Math.floor(py + 1e-6), Math.ceil(py - 1e-6)])) {
-      if (!f.ok(cx, cy)) return false;
+      if (!f.ok(cx, cy) || (f.cost && f.cost(cx, cy) > 1 && !(cx === b[0] && cy === b[1]))) return false;
     }
   }
   return true;
@@ -147,7 +159,7 @@ export function passaSopra(x, y) {
   if (MV.cur === key) return c;
   MV.cur = key;
   const sv = $('arrows'); if (sv) sv.querySelectorAll('.live').forEach(e => e.remove());
-  if (c && sv && !S.mode3d) pallini2D(sv, tracciato(c), MV.t.size || 1, MV.salto ? MV.f.dist.get(x + ',' + y) * 1.5 : c.length * 1.5);
+  if (c && sv && !S.mode3d) pallini2D(sv, tracciato(c), MV.t.size || 1, MV.f.dist.get(x + ',' + y) * 1.5, perche(c));
   return c;
 }
 // clic sulla casella: si va (true se ci va)
@@ -155,12 +167,19 @@ export function scegli(x, y) {
   if (!MV.on) return false;
   const c = percorso(x, y);
   if (!c) { toast(MV.f.dist.has(x + ',' + y) ? 'La casella è occupata' : MV.salto ? 'Il balzo non arriva lì (o c\'è un muro in mezzo)' : 'Lì non ci arrivi con il movimento che ti resta', true); return false; }
-  const t = MV.t, via = MV.salto ? [] : angoli(c, [t.x, t.y]), m = MV.salto ? MV.salto.costo : c.length * 1.5, fatto = MV.fatto;
+  const t = MV.t, via = MV.salto ? [] : angoli(c, [t.x, t.y]), m = MV.salto ? MV.salto.costo : MV.f.dist.get(x + ',' + y) * 1.5, fatto = MV.fatto;
   fineMuovi();
   moveTo(t, x, y, true, via, true).then(() => { if (fatto) fatto(m); }).catch(er => { if (!er.annullato) toast(er.message || 'Spostamento non salvato, riprova', true); });
   return true;
 }
 
+// il perché dei metri in più lungo il percorso c: «terreno difficile +3 m · spazio di un'altra creatura +1,5 m»
+export function perche(c) {
+  const f = MV.f; if (!c || MV.salto || !f.cost) return '';
+  let t = 0, o = 0;
+  c.forEach(([x, y]) => { if (f.terr(x, y)) t++; else if (f.occ(x, y)) o++; });
+  return [t ? 'terreno difficile +' + metri(t * 1.5) : '', o ? 'spazio di un\'altra creatura +' + metri(o * 1.5) : ''].filter(Boolean).join(' · ');
+}
 // percorso a pallini bianchi (come in Baldur's Gate 3), un anello sulla casella d'arrivo e i metri
 export function puntiPercorso(cells, passo) {
   const out = [];
@@ -170,7 +189,7 @@ export function puntiPercorso(cells, passo) {
   }
   return out;
 }
-function pallini2D(sv, cells, sz, m) {
+function pallini2D(sv, cells, sz, m, nota) {
   const g = grid(), h = sz / 2, grp = svgEl(sv, 'g', { class: 'live' }), P = ([x, y]) => [g.ox + (x + h) * g.size, g.oy + (y + h) * g.size];
   const r = Math.max(2.5, g.size * .07);
   puntiPercorso(cells, .3).forEach(p => { const [cx, cy] = P(p); svgEl(grp, 'circle', { cx, cy, r: r + 1.2, fill: 'rgba(0,0,0,.45)' }); svgEl(grp, 'circle', { cx, cy, r, fill: '#fff' }); });
@@ -178,6 +197,10 @@ function pallini2D(sv, cells, sz, m) {
   svgEl(grp, 'circle', { cx: ex, cy: ey, r: g.size * sz * .36, fill: 'none', stroke: '#fff', 'stroke-width': Math.max(2, g.size * .05), opacity: .9 });
   const fs = Math.max(12, g.size * .3), t = svgEl(grp, 'text', { x: ex, y: ey - g.size * sz * .5, 'text-anchor': 'middle', fill: '#fff', 'font-size': fs, 'font-weight': 800, 'font-family': 'Inter, sans-serif', stroke: '#000', 'stroke-width': 3, 'paint-order': 'stroke' });
   t.textContent = metri(m);
+  if (nota) {   // il perché dei metri in più, sotto la cifra, in arancione
+    const n = svgEl(grp, 'text', { x: ex, y: ey + g.size * sz * .5 + fs * .9, 'text-anchor': 'middle', fill: '#ffb35c', 'font-size': Math.max(11, fs * .62), 'font-weight': 700, 'font-family': 'Inter, sans-serif', stroke: '#000', 'stroke-width': 3, 'paint-order': 'stroke', class: 'mvPerche' });
+    n.textContent = nota;
+  }
 }
 
 /* ---------- 2D: caselle colorate e clic sulla mappa ---------- */

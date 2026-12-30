@@ -44,11 +44,29 @@ export function stepBlocked(x1, y1, x2, y2, sz) {
 
 // Distanza in passi da (x0,y0) di ogni casella raggiungibile, con la casella da cui ci si arriva (prev).
 // ok(x, y): la pedina può stare lì (nebbia, oggetti…); stop: casella d'arrivo, per fermarsi appena trovata.
-export function stepField(x0, y0, sz, maxSteps, ok, stop) {
+export function stepField(x0, y0, sz, maxSteps, ok, stop, cost) {
   const g = grid(), m = S.board;
   const cols = Math.ceil((m.w - g.ox) / g.size), rows = Math.ceil((m.h - g.oy) / g.size);
   const dist = new Map(), prev = new Map(), id = (x, y) => x + ',' + y;
   dist.set(id(x0, y0), 0);
+  // con un costo per casella (terreno difficile: 2 passi per entrarci) la distanza è in passi da 1,5 m: si espande
+  // a secchi, dal più vicino (i costi sono 1 o 2)
+  if (cost) {
+    const B = [[[x0, y0]]];
+    for (let d = 0; d < B.length && d <= maxSteps; d++) for (const [x, y] of (B[d] || [])) {
+      if (dist.get(id(x, y)) !== d) continue;
+      for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+        if (!dx && !dy) continue;
+        const nx = x + dx, ny = y + dy, nk = id(nx, ny);
+        if (nx < 0 || ny < 0 || nx + sz > cols || ny + sz > rows) continue;
+        const nd = d + cost(nx, ny);
+        if (nd > maxSteps || (dist.has(nk) && dist.get(nk) <= nd)) continue;
+        if ((ok && !ok(nx, ny)) || stepBlocked(x, y, nx, ny, sz)) continue;
+        dist.set(nk, nd); prev.set(nk, id(x, y)); (B[nd] || (B[nd] = [])).push([nx, ny]);
+      }
+    }
+    return { dist, prev };
+  }
   const q = [[x0, y0]];
   for (let qi = 0; qi < q.length; qi++) {
     const [x, y] = q[qi], d = dist.get(id(x, y));

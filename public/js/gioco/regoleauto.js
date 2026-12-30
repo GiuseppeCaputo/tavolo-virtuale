@@ -30,11 +30,15 @@ export const AUTO = [
   ['pesante', 'mischia', 'Armi pesanti', 'svantaggio con un\'arma Pesante senza Forza 13 (mischia) o Destrezza 13 (distanza)'],
   ['ricarica', 'distanza', 'Ricarica', 'un\'arma con Ricarica spara un colpo solo per azione, anche con Attacco extra'],
   ['carico', 'oggetti', 'Carico', 'oltre la capacità di trasporto la velocità scende a 1,5 m; oltre il doppio non ci si muove'],
+  ['terreno', 'terreno', 'Terreno difficile', 'entrare in una casella di terreno difficile (lo segna il Master) costa il doppio del movimento'],
+  ['spazioAltrui', 'passi', 'Spazio delle altre creature', 'si passa tra gli alleati, gli incapacitati e chi è di due taglie diverse, ma costa il doppio; non ci si ferma nello spazio di un altro'],
+  ['nonVisto', 'invisibile', 'Attaccare chi non vedi', 'svantaggio se non vedi il bersaglio, vantaggio se lui non vede te (buio, Nebbia, Oscurità)'],
+  ['oscurita', 'nebbia', 'Aree oscurate', 'Oscurità come la Nebbia è pesantemente oscurata (la scurovisione non ci vede); in luce fioca promemoria sulla Percezione'],
   ['bersagli', 'magia', 'Incantesimi su un bersaglio', 'si sceglie il bersaglio e TS, CD e condizione vanno al Master'],
   ['passivi', 'ok', 'Privilegi passivi', 'Combattere con armi possenti e con due armi, Dote affidabile, vantaggi e immunità contro le condizioni']
 ];
 // accese se il Master non le ha spente
-const ACCESE = new Set(['economia', 'prono', 'copertura', 'svenire', 'ripetuti', 'promemoria', 'proposte', 'reazioni', 'bersagli', 'passivi', 'unoslot', 'durataInc', 'gittataInc', 'addestramento', 'pesante', 'ricarica', 'carico']);
+const ACCESE = new Set(['economia', 'prono', 'copertura', 'svenire', 'ripetuti', 'promemoria', 'proposte', 'reazioni', 'bersagli', 'passivi', 'unoslot', 'durataInc', 'gittataInc', 'addestramento', 'pesante', 'ricarica', 'carico', 'terreno', 'spazioAltrui', 'nonVisto', 'oscurita']);
 let R = {};
 // la Lotta ora fa parte di «Azioni di tutti» (Afferrare e Spingere sono azioni come Scatto e Disimpegno)
 export const auto = k => { if (k === 'lotta') k = 'azioni'; return ACCESE.has(k) ? R[k] !== false : !!R[k]; };
@@ -44,6 +48,7 @@ const GRUPPI = [
   ['attacchi', 'Attacchi e incantesimi', ['copertura', 'padronanze', 'bersagli', 'reazioni', 'unoslot', 'durataInc', 'gittataInc']],
   ['salute', 'Salute', ['conc', 'morte', 'svenire', 'ripetuti', 'durate']],
   ['equip', 'Equipaggiamento', ['addestramento', 'pesante', 'ricarica', 'carico']],
+  ['visione', 'Visione e movimento', ['terreno', 'spazioAltrui', 'nonVisto', 'oscurita']],
   ['privilegi', 'Privilegi', ['proposte', 'passivi']],
 ];
 let aperti = new Set(); try { aperti = new Set(JSON.parse(localStorage.getItem('tv_regGr') || '[]')); } catch (e) { /* niente */ }

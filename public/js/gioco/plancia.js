@@ -24,7 +24,7 @@ import * as K from './condizioni.js';
 import { auto, planciaMia } from './regoleauto.js';
 import { avviaMuovi, fineMuovi, MV, proneMuovi } from './movimento.js';
 import { provocherebbe } from './opportunita.js';
-import { LUCI } from './luci.js';
+import { LUCI, luceSu } from './luci.js';
 import { dsState, dsCount } from './tirimorte.js';
 import { notaTiro } from './perche.js';
 import { tsDaTirare } from './effettiatempo.js';
@@ -530,7 +530,7 @@ function rollKey(key) {
   }
   if (k === 'sk') {
     const arm = a === 'furtivita' && stealthDis(s), sa = (R.SKILLS.find(z => z[0] === a) || [])[2], pr = R.checkAdv(s, sa, a), cp = K.condProva(t), mp = R.minProva(s, a), ad = R.disForDes(s, sa);
-    const nota = notaTiro({ scelto: adv, pro: [pr ? (R.attivo(s, 'ira') ? 'Ira' : 'privilegio') : ''], contro: [arm ? 'armatura' : '', cp || '', ad], x, altro: [mp ? 'Dote affidabile: il d20 vale almeno ' + mp : '', K.notaSensi(t)] });
+    const nota = notaTiro({ scelto: adv, pro: [pr ? (R.attivo(s, 'ira') ? 'Ira' : 'privilegio') : ''], contro: [arm ? 'armatura' : '', cp || '', ad], x, altro: [mp ? 'Dote affidabile: il d20 vale almeno ' + mp : '', K.notaSensi(t), oscuroPerc(a, t)] });
     return roll(R.d20(R.skillBonus(s, a), unisci(adv, arm || ad ? -1 : 0, pr ? 1 : 0, cp ? -1 : 0), x, mp), (R.SKILLS.find(z => z[0] === a) || [])[1] + (arm ? ' (armatura)' : ''), { nota });
   }
   if (k === 'ini' && t && !isGm() && iniGiaTirata(t.id)) return toast('Hai già tirato l\'iniziativa per questo combattimento', true);
@@ -1417,6 +1417,8 @@ function usaEco(k) { const t = tok(); if (!combatOn() || !t || (k !== 're' && !m
 const velocita = (s, t) => { const v = velocitaBase(s, t), c = R.velocitaCarico(s); return c ? Math.min(v, c.max) : v; };   // carico (blocco 5)
 const velocitaBase = (s, t) => K.fermo(t) ? 0 : Math.max(0, (parseFloat(String(s.speed || '9').replace(',', '.')) || 9) + R.velExtra(s) - exh(t) * R.EXH_SPEED - (strengthShort(s) ? 3 : 0) - (t && t.ef && t.ef.lento ? 3 : 0));   // Lentezza: −3 m (lotta.js)   // + Movimento veloce, Girovago, Movimento senza armatura
 // le icone della barra: { ic, col, n (nome), sub, act, alt (tasto destro), eco ('az'|'bo'|'re'), q (numero), tip }
+// area leggermente oscurata (luce fioca): promemoria sulla Percezione con la vista (regola «Aree oscurate»)
+const oscuroPerc = (a, t) => a === 'percezione' && auto('oscurita') && t && luceSu(t) < 1 ? 'luce fioca o area leggermente oscurata: svantaggio se ti serve la vista' : '';
 // avvisi dell'equipaggiamento sull'arma (blocco 5): senza competenza, svantaggi automatici, Ricarica
 const avvisiArma = (s, w, dist) => [R.competenzaArma(s, w) === false ? ['Competenza', 'no: non aggiunge il bonus di competenza'] : null,
   R.atkDisAuto(s, w, dist).length ? ['Svantaggio', R.atkDisAuto(s, w, dist).join(', ')] : null,

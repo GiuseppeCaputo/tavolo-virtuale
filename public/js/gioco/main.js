@@ -15,6 +15,7 @@ import { setLightsData } from './luci.js';
 import { setPropsData } from './oggetti.js';
 import { setDrawsData, setPingsData } from './disegni.js';
 import { setFogData, setSeenData } from './nebbia.js';
+import { setTerrenoData } from './terreno.js';
 import { migrate, savedScene, saveScene } from './scene.js';
 import './vista3d.js';
 import './costruisci3d.js';
@@ -138,6 +139,7 @@ export function switchScene(sid) {
   });
   sub(doc(db, ...sp('fog', 'main')), s => setFogData(s.exists() ? s.data() : null));
   sub(doc(db, ...sp('fog', 'seen')), s => setSeenData(s.exists() ? s.data() : null));
+  sub(doc(db, ...sp('terreno', 'main')), s => setTerrenoData(s.exists() ? s.data() : null));
   sub(collection(db, ...sp('walls')), s => setWallsData(docs(s)));
   if (isGm()) sub(collection(db, ...sp('secretWalls')), s => { const m = {}; s.docs.forEach(d => { m[d.id] = d.data(); }); setSecretsData(m); });
   sub(collection(db, ...sp('props')), s => setPropsData(docs(s)));

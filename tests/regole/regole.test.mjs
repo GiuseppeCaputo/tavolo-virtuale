@@ -256,6 +256,11 @@ test('nebbia: la scrive e la cancella il Master (eliminare una scena con la nebb
   await assertFails(setDoc(doc(db('p1'), T + '/scenes/S1/fog/f'), { cells: [] }));
   await assertFails(deleteDoc(doc(db('p1'), T + '/scenes/S1/fog/f')));
   await assertSucceeds(deleteDoc(doc(db('gm'), T + '/scenes/S1/fog/f')));
+  // terreno difficile: lo segna il Master, lo leggono i giocatori
+  await assertSucceeds(setDoc(doc(db('gm'), T + '/scenes/S1/terreno/main'), { cells: ['2,3'], vis: false }));
+  await assertSucceeds(getDoc(doc(db('p1'), T + '/scenes/S1/terreno/main')));
+  await assertFails(setDoc(doc(db('p1'), T + '/scenes/S1/terreno/main'), { cells: [] }));
+  await assertFails(setDoc(doc(db('gm'), T + '/scenes/S1/terreno/main'), { cells: [], x: 1 }));
   // esplorazione: il giocatore aggiunge caselle viste (anche insieme a un altro), ma non ne toglie e non tocca la nebbia del Master
   await assertSucceeds(setDoc(doc(db('p1'), T + '/scenes/S1/fog/seen'), { c: arrayUnion('1,1', '1,2') }, { merge: true }));
   await assertSucceeds(setDoc(doc(db('p1'), T + '/scenes/S1/fog/seen'), { c: arrayUnion('2,2') }, { merge: true }));
@@ -535,7 +540,7 @@ test('creazione guidata: specie, background e talenti scritti a mano restano del
 });
 
 test('regole del tavolo: le sceglie solo il Master, anche le automazioni dei privilegi', async () => {
-  await assertSucceeds(setDoc(doc(db('gm'), T + '/regole/auto'), { economia: false, conc: true, svenire: false, ripetuti: false, promemoria: false, prono: false, copertura: false, proposte: false, reazioni: false, bersagli: true, passivi: false, unoslot: false, durataInc: true, gittataInc: false, addestramento: true, pesante: false, ricarica: true, carico: false }));
+  await assertSucceeds(setDoc(doc(db('gm'), T + '/regole/auto'), { economia: false, conc: true, svenire: false, ripetuti: false, promemoria: false, prono: false, copertura: false, proposte: false, reazioni: false, bersagli: true, passivi: false, unoslot: false, durataInc: true, gittataInc: false, addestramento: true, pesante: false, ricarica: true, carico: false, terreno: true, spazioAltrui: false, nonVisto: true, oscurita: false }));
   await assertFails(setDoc(doc(db('p1'), T + '/regole/auto'), { proposte: true }));
   await assertFails(setDoc(doc(db('gm'), T + '/regole/auto'), { altro: true }));
   await assertFails(setDoc(doc(db('gm'), T + '/regole/auto'), { plancia: 'no' }));

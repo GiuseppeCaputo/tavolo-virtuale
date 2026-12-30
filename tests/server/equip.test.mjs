@@ -41,3 +41,14 @@ test('Pesante, Ricarica, carico', () => {
   c.inv.items[0].w = 50; assert.equal(R.velocitaCarico(c), null);
   R.OPZ.carico = false; c.inv.items[0].w = 130; assert.equal(R.velocitaCarico(c), null); R.OPZ.carico = true;
 });
+test('attaccare chi non vedi (blocco 6)', async () => {
+  const K = await import('../../public/js/gioco/condregole.js');
+  const a = { id: 'a', conds: {} }, b = { id: 'b', conds: {} };
+  K.setNonVede((x, y) => (x.id === 'a' && y.id === 'b' ? 'al buio' : ''));
+  let r = K.condAttacco(a, b, 9);
+  assert.deepEqual(r.dis, ['non vedi il bersaglio (al buio)']); assert.deepEqual(r.adv, []);
+  r = K.condAttacco(b, a, 9); assert.deepEqual(r.adv, ['il bersaglio non ti vede (al buio)']);
+  b.conds = { invisibile: true }; r = K.condAttacco(a, b, 9);       // già contato da Invisibile: niente doppione
+  assert.ok(!r.dis.some(x => x.startsWith('non vedi')));
+  K.setNonVede(null);
+});

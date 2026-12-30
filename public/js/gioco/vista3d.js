@@ -16,7 +16,8 @@ import { fxOf, fxTile } from './effetti.js';
 import { fxParticles, fxTick3d, softEdgeTex, fxFloorMat } from './fx3d.js';
 import { animOn, durataPasso } from './animazioni.js';
 import { stepField } from './percorso.js';
-import { MV, passaSopra, scegli, puntiPercorso, tracciato, caselleRaggiunte } from './movimento.js';
+import { MV, passaSopra, scegli, puntiPercorso, tracciato, caselleRaggiunte, perche } from './movimento.js';
+import { terrenoVisibile, tratteggio } from './terreno.js';
 import { initLights3D, applyLights3D, flickerLights3D } from './luci3d.js';
 import { tickFlames } from './fiamme3d.js';
 import { tickVivi } from './vivi3d.js';
@@ -237,7 +238,8 @@ async function buildFloor() {
   const m = S.board, g = grid();
   // finché la nebbia della scena non è arrivata, per i giocatori il pavimento è tutto coperto
   const fogAll = !isGm() && !S.fogLoaded;
-  const key = [m.mapUrl, m.w, m.h, g.size, g.ox, g.oy, isGm(), S.fog.on, fogAll, S.fog.rev.length, S.fog.rev.join(';')].join('|');
+  const tv = terrenoVisibile() ? S.terreno.cells.length + (S.terreno.vis === false ? 'n' : 'v') + S.terreno.cells.join(';') : '';
+  const key = [m.mapUrl, m.w, m.h, g.size, g.ox, g.oy, isGm(), S.fog.on, fogAll, S.fog.rev.length, S.fog.rev.join(';'), tv].join('|');
   if (key === v3.floorKey) return;
   v3.floorKey = key;
   let img = null;
@@ -264,6 +266,15 @@ function drawFloor(img, fogAll) {
   for (let gx = g.ox; gx <= m.w; gx += g.size) { x.moveTo(gx, g.oy); x.lineTo(gx, m.h); }
   for (let gy = g.oy; gy <= m.h; gy += g.size) { x.moveTo(g.ox, gy); x.lineTo(m.w, gy); }
   x.stroke();
+  // terreno difficile (terreno.js): la stessa tinta tratteggiata della 2D, sotto la nebbia; nascosto lo vede solo il Master
+  if (terrenoVisibile()) {
+    const a = S.terreno.vis === false ? .55 : 1;
+    S.terreno.cells.forEach(k => {
+      const [cc, rr] = k.split(',').map(Number), px = g.ox + cc * g.size, py = g.oy + rr * g.size;
+      x.fillStyle = 'rgba(214,160,72,' + (.16 * a) + ')'; x.fillRect(px, py, g.size, g.size);
+      tratteggio(x, px, py, g.size, a);
+    });
+  }
   if (fogAll) { x.fillStyle = '#000'; x.fillRect(0, 0, m.w, m.h); }
   else if (S.fog.on) {                           // nebbia di guerra: trasparente per il Master, nera per i giocatori
     const rev = new Set(S.fog.rev);
@@ -1280,8 +1291,8 @@ function hoverMuovi(e) {
   const c = floorCellAt(e, MV.t), sz = MV.t.size || 1;
   if (!c) { clearHover3D(); linea3D(null); return; }
   const via = passaSopra(c[0], c[1]);
-  const mt = via && (MV.salto ? MV.f.dist.get(c[0] + ',' + c[1]) * 1.5 : via.length * 1.5);   // il balzo: la distanza in linea retta
-  showCell3D(c, sz, !!via, via ? mt.toLocaleString('it-IT', { maximumFractionDigits: 1 }) + ' m' : '✕');
+  const mt = via && MV.f.dist.get(c[0] + ',' + c[1]) * 1.5, pc = via ? perche(via) : '';   // col terreno difficile i passi costano il doppio; il balzo: la distanza in linea retta
+  showCell3D(c, sz, !!via, via ? mt.toLocaleString('it-IT', { maximumFractionDigits: 1 }) + ' m' + (pc ? ' · ' + pc : '') : '✕');
   linea3D(via ? tracciato(via) : null, sz);
 }
 // le caselle raggiungibili (mv = stato di movimento.js, null = via) e la linea del percorso
@@ -1358,7 +1369,7 @@ function moveClick3D(e) {
 
 /* ---------- collegamenti con il resto del gioco ---------- */
 hooks.ping3d = (p, color, name) => { if (v3.T && v3.scene) showPing3D(p, { color, name }); };
-['pedine', 'mappa', 'muri', 'oggetti', 'disegni', 'membri', 'nebbia', 'scena'].forEach(ev => on(ev, () => { if (v3.on) update3D(); }));
+['pedine', 'mappa', 'muri', 'oggetti', 'disegni', 'membri', 'nebbia', 'scena', 'terreno'].forEach(ev => on(ev, () => { if (v3.on) update3D(); }));
 // solo l'orientamento è cambiato (pedine.js): si girano le creature 3D, senza ricostruire la scena
 on('sguardi', () => {
   if (!v3.on) return;
