@@ -1666,3 +1666,10 @@ body.miraArea #viewport,body.miraArea #c3d{cursor:crosshair}
 .condFine small{flex-basis:100%;padding-left:90px}
 /* CA con un bonus a tempo (Scudo): bordo dorato e numero in evidenza */
 .hbCa.piu{border-color:var(--gold);color:var(--gold)}
+/* carta delle azioni leggendarie (barramaster.js): in basso a destra, una per creatura */
+#legCarta{position:fixed;right:16px;bottom:30px;z-index:126;display:flex;flex-direction:column;gap:8px;max-width:min(420px,calc(100vw - 32px))}
+#legCarta[hidden]{display:none}
+.legPs{display:inline-flex;gap:3px;margin-left:6px;vertical-align:middle}
+.legP{width:13px;height:13px;border-radius:50%;border:1.5px solid #f0c060;background:transparent;padding:0;cursor:pointer}
+.legP.on{background:#f0c060}.legP.piu{width:auto;height:15px;border-radius:7px;padding:0 5px;font:700 10px Inter,sans-serif;color:#f0c060}
+.legAz{display:flex;flex-wrap:wrap;gap:5px;margin:7px 0 2px}.legAz .btn.fatta{opacity:.45;text-decoration:line-through}

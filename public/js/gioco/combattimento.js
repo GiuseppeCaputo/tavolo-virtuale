@@ -365,6 +365,10 @@ export const turnoToks = () => {
   const p = isGm() ? C.gm : C.pub, e = p && (isGm() || p.on) && p.turn && (p.entries || []).find(x => x.id === p.turn);
   return e ? (e.toks || []) : [];
 };
+// per il Master (azioni leggendarie, barramaster.js): la chiave del turno dal combattimento completo (in quello pubblico
+// il turno di una creatura è vuoto) e tutte le pedine in combattimento
+export const turnoKeyGm = () => { const g = C.gm; return g && g.started && g.turn ? (g.round || 1) + '|' + g.turn : ''; };
+export const inCombattimento = () => { const g = C.gm; return g ? (g.entries || []).flatMap(e => e.toks || []) : []; };
 hooks.turnoFinito = () => !!(C.pub && C.ended === endKey(C.pub));
 function render() {
   const gm = isGm(), g = C.gm, p = C.pub;

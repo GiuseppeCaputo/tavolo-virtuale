@@ -21,9 +21,9 @@
 import { $, S, tid, isGm, hooks, on, toast, esc, phone } from './stato.js';
 import { db, collection, query, where, onSnapshot, doc, updateDoc, setDoc } from '../firebase.js';
 import { ICONE } from '../icone.js';
-import { turnoKey, turnoToks } from './combattimento.js';
+import { turnoKey, turnoToks, turnoKeyGm, inCombattimento } from './combattimento.js';
 import { planciaMia, auto } from './regoleauto.js';
-import { haCond, immuneCond } from './condregole.js';
+import { haCond, immuneCond, incapacitato } from './condregole.js';
 import { loadBest, findMon } from './bestiario.js';
 import { avviaMuovi, fineMuovi, MV, proneMuovi } from './movimento.js';
 import { isDown } from './pedine.js';
@@ -102,7 +102,7 @@ const ARMI_PIC = /arco|balestr|pugnal|spada|scimitarr|ascia|lancia|mazza|martell
 function icone(t) {
   const out = [];
   G.az.forEach((a, i) => {
-    const sp = esaurita(t, a), q = a.giorno ? Math.max(0, a.giorno - (mst(t).g[a.n] || 0)) + '/' + a.giorno : '';
+    const sp = esaurita(t, a), q = a.giorno ? Math.max(0, a.giorno - (mst(t).g[a.n] || 0)) + '/' + a.giorno : a.sez === 'le' && auto('leggendarie') ? restanoLeg(t) + '/' + usiLeg(t) : '';
     const base = { n: a.n, eco: a.eco, i, sp, q, d: a.d };
     if (a.tipo === 'att') {
       const x = a.att, dist = x.distanza && !x.mischia;
@@ -207,6 +207,8 @@ function onAct(ev) {
   if (k === 'finemulti') { G.seq = null; return draw(); }
   const o = G.list[Number(a)]; if (!o) return;
   const az = G.az[o.i];
+  // un'azione leggendaria dalla barra: spende un uso come dalla carta (di regola si usa dopo il turno di un altro)
+  if (az && az.sez === 'le' && auto('leggendarie')) { toast('Azione leggendaria: di regola dopo il turno di un\'altra creatura (la carta si apre da sola)'); const m = legDi(t); usaLeg(t, m ? azioniLeg(m).findIndex(x => x.n === az.n) : -1); return draw(); }
   if (az && o.sp) toast(az.n + ': ' + o.sp + ' · la usi lo stesso');
   if (k === 'att') return attacca(t, az, () => { if (az.eco) eco()[az.eco] = true; usata(t, az); draw(); });
   if (k === 'multi') {
@@ -476,3 +478,99 @@ function tipOff(ev) { if (tip && !(ev.relatedTarget && ev.relatedTarget.closest 
 
 ['turno', 'turnoBarra', 'pedine', 'selezione', 'membri', 'regole'].forEach(e => on(e, draw));
 window.addEventListener('resize', draw);
+
+/* ---------- azioni leggendarie (blocco 7, regola «Azioni leggendarie») ----------
+   Subito dopo il turno di un'altra creatura, a ogni creatura leggendaria in combattimento (in piedi, non incapacitata)
+   con usi rimasti si apre la carta «Azioni leggendarie»: una sola azione per volta, poi la carta si chiude fino al turno
+   dopo. 3 usi per round (clic sui pallini per cambiarli, per esempio 4 nella tana), che tornano tutti all'inizio del
+   suo turno. Le azioni che dicono «non può effettuare di nuovo questa azione fino all'inizio del suo turno successivo»
+   si spengono fino ad allora. «Effettua un attacco con X» e «usa X» fanno partire l'azione X della creatura; «si muove
+   fino a metà della sua Velocità» prima la fa muovere. Gli incantesimi restano da fare a mano (il testo nella carta).
+   Stato nel campo mst della pedina: lu = usi spesi, lk = chiave del suo turno, lx = azioni già fatte nel round, lm = usi. */
+const LEG = { k: '', prima: [], carte: [], aperta: null, best: false };
+const legDi = t => { const m = t && t.mon && findMon(t.mon); return m && (m.le || []).length ? m : null; };
+const usiLeg = t => Number(mst(t).lm) || 3;
+const restanoLeg = t => Math.max(0, usiLeg(t) - (Number(mst(t).lu) || 0));
+const unaVolta = a => /non può effettuare di nuovo questa azione fino all'inizio del suo turno/i.test(a.d || '');
+const azioniLeg = m => azioniDi(m).filter(a => a.sez === 'le');
+// l'azione a cui rimanda («effettua un attacco con Squarciare», «usa Sguardo Terribile», «Pugno Putrefacente o …»)
+function rimando(m, a) {
+  const tutte = azioniDi(m).filter(x => x.sez !== 'le'), d = String(a.d || '');
+  const nomi = (d.match(/(?:attacco con|usa) ([^.]+)/i) || [])[1]; if (!nomi) return [];
+  return nomi.split(/\s+o\s+/).map(n => tutte.find(x => pulito(x.n).toLowerCase() === pulito(n).toLowerCase().replace(/\s*\(.*$/, '').trim())).filter(Boolean);
+}
+function controllaLeg() {
+  if (!isGm()) return;
+  const k = turnoKeyGm();
+  if (k === LEG.k) return;
+  const prima = LEG.prima; LEG.k = k; LEG.prima = turnoToks().slice();
+  if (!k) { LEG.carte = []; LEG.aperta = null; return cartaLeg(); }
+  // all'inizio del suo turno tornano tutti gli usi (e le azioni «una volta per round»)
+  LEG.prima.forEach(id => { const t = S.tokens.find(o => o.id === id); if (t && legDi(t)) { const m = mst(t); if (m.lk !== k) salvaMst(t, Object.assign(m, { lu: 0, lx: {}, lk: k })); } });
+  if (!auto('leggendarie') || !prima.length) { LEG.carte = []; return cartaLeg(); }
+  // il bestiario non ancora caricato: si carica e si riprova (stesso cambio di turno)
+  if (!LEG.best && inCombattimento().some(id => { const t = S.tokens.find(o => o.id === id); return t && t.mon && !findMon(t.mon); })) {
+    LEG.best = true; LEG.k = ''; LEG.prima = prima; loadBest().then(() => controllaLeg()).catch(() => {}); return;
+  }
+  // dopo il turno di un'altra creatura: le carte delle leggendarie (non quella che ha appena finito né quella che comincia)
+  LEG.carte = inCombattimento().map(id => S.tokens.find(o => o.id === id))
+    .filter(t => t && legDi(t) && !prima.includes(t.id) && !LEG.prima.includes(t.id) && !isDown(t) && !incapacitato(t) && restanoLeg(t) > 0).map(t => t.id);
+  LEG.aperta = null; cartaLeg();
+}
+function cartaLeg() {
+  let box = $('legCarta');
+  if (!box) { box = document.createElement('div'); box.id = 'legCarta'; document.body.appendChild(box); box.addEventListener('click', clicLeg); }
+  const toks = LEG.carte.map(id => S.tokens.find(o => o.id === id)).filter(Boolean);
+  if (!toks.length || !isGm()) { box.hidden = true; box.innerHTML = ''; return; }
+  box.hidden = false;
+  box.innerHTML = toks.map(t => {
+    const m = legDi(t), lx = mst(t).lx || {}, n = usiLeg(t), r = restanoLeg(t);
+    const pall = Array.from({ length: n }, (_, i) => '<button class="legP' + (i < r ? ' on' : '') + '" data-l="usi:' + t.id + ':' + (i < r ? i : i + 1) + '" title="Usi rimasti in questo round: clic per cambiarli"></button>').join('') +
+      '<button class="legP piu" data-l="max:' + t.id + '" title="Usi per round: ' + n + ' (clic: ' + (n === 3 ? '4, nella tana' : '3') + ')">' + n + '</button>';
+    const az = m ? azioniLeg(m).map((a, i) => {
+      const fatta = lx[a.n], rim = rimando(m, a);
+      const tit = String(a.d || '').slice(0, 220) + (fatta ? ' · già fatta in questo round' : '');
+      return '<button class="btn small' + (fatta ? ' fatta' : '') + '" data-l="az:' + t.id + ':' + i + '" title="' + esc(tit) + '">' + esc(a.n) +
+        (a.tipo === 'ts' ? ' <span class="tsCd">CD ' + a.ts.cd + '</span>' : rim.length ? ' <span class="small muted">→ ' + esc(rim.map(x => x.n).join(' o ')) + '</span>' : '') + '</button>';
+    }).join('') : '';
+    return '<div class="attCarta legC"><div class="attT">' + svg('combattimento', 16, '#f0c060') + ' <b>' + esc(t.name || (m && m.n) || 'Creatura') + '</b> · azioni leggendarie <span class="legPs">' + pall + '</span></div>' +
+      '<div class="small muted">Dopo il turno appena finito: una azione, poi tocca al prossimo</div><div class="legAz">' + az + '</div>' +
+      '<div class="attB"><button class="btn small" data-l="no:' + t.id + '">Non ora</button></div></div>';
+  }).join('');
+}
+function clicLeg(ev) {
+  const b = ev.target.closest('[data-l]'); if (!b) return;
+  const [k, id, x] = b.dataset.l.split(':'), t = S.tokens.find(o => o.id === id); if (!t) return;
+  if (k === 'no') { LEG.carte = LEG.carte.filter(z => z !== id); return cartaLeg(); }
+  if (k === 'usi') { const m = mst(t); m.lu = Math.max(0, usiLeg(t) - Number(x)); salvaMst(t, m); return cartaLeg(); }
+  if (k === 'max') { const m = mst(t); m.lm = usiLeg(t) === 3 ? 4 : 3; salvaMst(t, m); return cartaLeg(); }
+  if (k === 'az') usaLeg(t, Number(x));
+}
+// usa un'azione leggendaria: spende l'uso, chiude la carta di questa creatura e fa partire quello che dice
+function usaLeg(t, i) {
+  const m = legDi(t), a = m && azioniLeg(m)[i]; if (!a) return;
+  const ms = mst(t);
+  if ((ms.lx || {})[a.n]) toast(a.n + ': già fatta in questo round · la usi lo stesso');
+  if (restanoLeg(t) <= 0) toast((t.name || 'La creatura') + ': usi finiti in questo round · la usi lo stesso');
+  ms.lu = (Number(ms.lu) || 0) + 1; if (unaVolta(a)) ms.lx = Object.assign({}, ms.lx, { [a.n]: 1 }); salvaMst(t, ms);
+  LEG.carte = LEG.carte.filter(z => z !== t.id); cartaLeg();
+  const rim = rimando(m, a), att = rim.find(x => x.tipo === 'att'), ts = a.tipo === 'ts' ? a : rim.find(x => x.tipo === 'ts');
+  const dopo = () => {
+    if (a.tipo === 'att') return attacca(t, a, () => {});
+    if (ts) return avviaTs(t, ts, () => {});
+    if (att) return attacca(t, att, () => {});
+    toast(a.n + ': ' + String(a.d || '').slice(0, 200));
+  };
+  // «si muove fino a metà della sua Velocità»: prima il movimento (il Master sceglie la casella), poi l'attacco
+  if (/si muove fino a metà della sua velocità/i.test(a.d || '')) {
+    const md = modoDi(t, m);
+    toast(a.n + ': muovi ' + (t.name || 'la creatura') + ' (fino a ' + String(md.m / 2).replace('.', ',') + ' m), poi l\'attacco');
+    avviaMuovi(t, md.m / 2, () => setTimeout(dopo, 50), { vola: md.k === 'volare', modo: a.n });
+    return;
+  }
+  dopo();
+}
+on('turno', controllaLeg); on('turnoBarra', controllaLeg); on('pedine', () => { if (LEG.carte.length) cartaLeg(); });
+setInterval(controllaLeg, 1000);
+// prove (e2e)
+hooks.legStato = () => ({ carte: LEG.carte.slice(), k: LEG.k });
