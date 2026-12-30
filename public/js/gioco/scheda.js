@@ -425,7 +425,9 @@ function vitals(t) {
       '<div class="shHp"><button class="btn" data-hp="-1">−1</button><input type="number" class="shHpIn" value="' + hp + '" title="PF attuali"><button class="btn" data-hp="1">+1</button></div>' +
       (showDs ? '<div class="shDeath"><span class="lbl">Tiri contro la morte</span>' + dsPips(t) + '</div>' : '') + '</div>' +
     '<div class="shStat"><span class="lbl">Classe Armatura</span><span class="big">' + c('ac') + '</span><small>' + esc(s.ac.mode === 'manual' ? '' : armorWorn(s) ? s.ac.arm : acNote.replace(/ \(.*\)/, '')) + (s.ac.shield && s.ac.mode !== 'monk' ? ' · scudo' : '') +
-      (strengthShort(s) ? '<br><span class="warn">Forza ' + s.ac.forReq + ' richiesta: velocità −3 m</span>' : '') + '</small></div>' +
+      (strengthShort(s) ? '<br><span class="warn">Forza ' + s.ac.forReq + ' richiesta: velocità −3 m</span>' : '') +
+      (R.senzaAddestramento(s).arm ? '<br><span class="warn">Armatura senza addestramento: svantaggio a Forza e Destrezza, niente incantesimi</span>' : '') +
+      (R.senzaAddestramento(s).scudo ? '<br><span class="warn">Scudo senza addestramento: niente +2 alla CA</span>' : '') + '</small></div>' +
     '<div class="shStat">' + (E() ? '<span class="lbl">Iniziativa</span><span class="big">' + c('ini') + '</span>' : '<button class="shStatRoll" data-roll="ini"><span class="lbl">Iniziativa</span><span class="big">' + comp('ini') + '</span></button>') + '<small>' + (R.initAdv(s) ? 'con vantaggio' + (!(s.ini || {}).adv ? ' (' + (R.ha(s, 'Istinto ferino') ? 'Istinto ferino' : 'Atleta straordinario') + ')' : '') : '') + '</small></div>' +
     '<div class="shStat"><span class="lbl">Velocità</span><span class="big">' + esc(s.speed || '—') + (R.velExtra(s) ? ' <span class="shPlus">+' + R.velExtra(s).toLocaleString('it-IT') + ' m</span>' : '') + '</span><small>' + (x ? '−' + (x * R.EXH_SPEED).toLocaleString('it-IT') + ' m per Indebolimento' : R.velExtra(s) ? 'dai privilegi di classe' : esc(s.size || '')) + '</small></div>' +
     '<div class="shStat"><span class="lbl">Competenza</span><span class="big">' + c('pb') + '</span><small>' + c('cd') + '</small></div>' +
@@ -530,6 +532,7 @@ function attacks() {
       '<div class="small muted">Colpire ' + c('atk:' + i) + ' · danni ' + c('dmg:' + i) + '</div></div>';
     const two = R.twoHanded(s, w), mt = R.masteryText(s, w);
     return '<div class="shWeap"><div class="shWeapH"><h4>' + esc(w.n || 'Attacco') + '</h4><span>' + esc([R.masteryName(w.mast), w.type, w.dmg2 ? (two ? 'a due mani' : 'a una mano') : R.dueMani(w) ? 'a due mani' : ''].filter(Boolean).join(' · ')) + '</span></div>' +
+      avvisiArmaScheda(s, w) +
       (R.manoOccupata(s, w) ? '<p class="shWarn">A due mani: con «' + esc(R.secondaMano(s)) + '» nella seconda mano non puoi attaccare.</p>' : '') +
       '<div class="shWeapB"><button class="btn" data-roll="atk:' + i + '">Colpire <b>' + comp('atk:' + i) + '</b></button><button class="btn" data-roll="dmg:' + i + '">Danni <b>' + comp('dmg:' + i) + '</b></button>' +
       '<button class="btn ghost" data-roll="crit:' + i + '">Critico</button></div>' +
@@ -802,25 +805,27 @@ async function doRoll(key, btn) {
   const scelto = W.adv || 0;
   const lab = l => { const gm = isGm() && t && t.owner !== S.user.uid; return ((gm ? (s.nome || t.name || '').split(' ')[0] + ': ' : '') + l).slice(0, 40); };
   switch (k) {
-    case 'ab': adv = R.unisci(adv, R.checkAdv(s, a) ? 1 : 0, K.condProva(t) ? -1 : 0); f = R.d20(R.mod(s, a), adv, x); label = 'Prova di ' + R.ABIL_NAME[a];
-      nota = notaTiro({ scelto, pro: [R.checkAdv(s, a) ? 'Ira' : ''], contro: [K.condProva(t) || ''], x, altro: [K.notaSensi(t)] }); break;
+    case 'ab': { const ad = R.disForDes(s, a); adv = R.unisci(adv, R.checkAdv(s, a) ? 1 : 0, K.condProva(t) || ad ? -1 : 0); f = R.d20(R.mod(s, a), adv, x); label = 'Prova di ' + R.ABIL_NAME[a];
+      nota = notaTiro({ scelto, pro: [R.checkAdv(s, a) ? 'Ira' : ''], contro: [K.condProva(t) || '', ad], x, altro: [K.notaSensi(t)] }); break; }
     case 'sv': {
       const cs = K.condTs(t, a);
       if (cs.fail) { toast('TS ' + R.ABIL_NAME[a] + ': fallito automaticamente (' + cs.fail + ')', true); f = '0'; label = 'TS ' + R.ABIL_NAME[a] + ': fallito (' + cs.fail + ')'; break; }
-      adv = R.unisci(adv, R.saveAdv(s, a) ? 1 : 0, cs.dis ? -1 : 0); f = R.d20(R.saveBonus(s, a), adv, x); label = 'TS ' + R.ABIL_NAME[a];
-      nota = notaTiro({ scelto, pro: [R.saveAdv(s, a) || ''], contro: [cs.dis || ''], x }); break;
+      const ad = R.disForDes(s, a);
+      adv = R.unisci(adv, R.saveAdv(s, a) ? 1 : 0, cs.dis || ad ? -1 : 0); f = R.d20(R.saveBonus(s, a), adv, x); label = 'TS ' + R.ABIL_NAME[a];
+      nota = notaTiro({ scelto, pro: [R.saveAdv(s, a) || ''], contro: [cs.dis || '', ad], x }); break;
     }
     case 'sk': {
-      const arm = a === 'furtivita' && stealthDis(s), pro = R.checkAdv(s, (R.SKILLS.find(z => z[0] === a) || [])[2], a);
-      adv = R.unisci(adv, arm ? -1 : 0, pro ? 1 : 0, K.condProva(t) ? -1 : 0);   // armatura: svantaggio; Ira (Forza), Atleta straordinario: vantaggio; si annullano
+      const arm = a === 'furtivita' && stealthDis(s), pro = R.checkAdv(s, (R.SKILLS.find(z => z[0] === a) || [])[2], a), ad = R.disForDes(s, (R.SKILLS.find(z => z[0] === a) || [])[2]);
+      adv = R.unisci(adv, arm || ad ? -1 : 0, pro ? 1 : 0, K.condProva(t) ? -1 : 0);   // armatura: svantaggio; Ira (Forza), Atleta straordinario: vantaggio; si annullano
       f = R.d20(R.skillBonus(s, a), adv, x); label = (R.SKILLS.find(z => z[0] === a) || [])[1] + (arm ? ' (armatura)' : '');
-      nota = notaTiro({ scelto, pro: [pro ? (R.attivo(s, 'ira') ? 'Ira' : 'privilegio') : ''], contro: [arm ? 'armatura' : '', K.condProva(t) || ''], x, altro: [K.notaSensi(t)] }); break;
+      nota = notaTiro({ scelto, pro: [pro ? (R.attivo(s, 'ira') ? 'Ira' : 'privilegio') : ''], contro: [arm ? 'armatura' : '', K.condProva(t) || '', ad], x, altro: [K.notaSensi(t)] }); break;
     }
     case 'ini': if (t && !isGm() && hooks.iniGiaTirata && hooks.iniGiaTirata(t.id)) return toast('Hai già tirato l\'iniziativa per questo combattimento', true);
-      adv = R.unisci(adv, R.initAdv(s) || K.condIni(t).adv ? 1 : 0, K.condIni(t).dis ? -1 : 0); f = R.d20(R.initBonus(s), adv, x); label = 'Iniziativa';
-      nota = notaTiro({ scelto, pro: [R.initAdv(s) ? 'privilegio' : '', K.condIni(t).adv || ''], contro: [K.condIni(t).dis || ''], x }); break;
-    case 'atk': adv = R.unisci(adv, R.atkAdvAuto(s, s.atk[a]), K.condAttacco(t, null, 99).adv.length ? 1 : 0, K.condAttacco(t, null, 99).dis.length ? -1 : 0); f = R.d20(R.atkBonus(s, s.atk[a]), adv, x); label = (s.atk[a].n || 'Attacco') + ': colpire';
-      nota = notaTiro({ scelto, pro: [R.atkAdvAuto(s, s.atk[a]) ? 'Attacco irruento' : ''].concat(K.condAttacco(t, null, 99).adv), contro: K.condAttacco(t, null, 99).dis, x }); break;
+      adv = R.unisci(adv, R.initAdv(s) || K.condIni(t).adv ? 1 : 0, K.condIni(t).dis || R.disForDes(s, 'des') ? -1 : 0); f = R.d20(R.initBonus(s), adv, x); label = 'Iniziativa';
+      nota = notaTiro({ scelto, pro: [R.initAdv(s) ? 'privilegio' : '', K.condIni(t).adv || ''], contro: [K.condIni(t).dis || '', R.disForDes(s, 'des')], x }); break;
+    case 'atk': { const da = R.atkDisAuto(s, s.atk[a]);   // Pesante, armatura senza addestramento
+      adv = R.unisci(adv, R.atkAdvAuto(s, s.atk[a]), K.condAttacco(t, null, 99).adv.length ? 1 : 0, K.condAttacco(t, null, 99).dis.length || da.length ? -1 : 0); f = R.d20(R.atkBonus(s, s.atk[a]), adv, x); label = (s.atk[a].n || 'Attacco') + ': colpire';
+      nota = notaTiro({ scelto, pro: [R.atkAdvAuto(s, s.atk[a]) ? 'Attacco irruento' : ''].concat(K.condAttacco(t, null, 99).adv), contro: K.condAttacco(t, null, 99).dis.concat(da), x, altro: [R.competenzaArma(s, s.atk[a]) === false ? 'senza competenza nell\'arma' : ''] }); break; }
     case 'dmg': f = R.dmgFormula(s, s.atk[a]); label = (s.atk[a].n || 'Attacco') + ': danni'; break;
     case 'crit': f = R.dmgFormula(s, s.atk[a], true); label = (s.atk[a].n || 'Attacco') + ': critico'; break;
     case 'satk': adv = R.unisci(adv, R.attivo(s, 'stregInn') ? 1 : 0); f = R.d20(R.spellAtk(s), adv, x); label = 'Attacco con incantesimo';
@@ -907,3 +912,9 @@ if (btn) btn.onclick = () => {
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !W.solo && !win.hidden && !win.contains(document.activeElement)) close(); });
 
 hooks.avvisoSchede = avvisoSchede;
+// avvisi dell'equipaggiamento sull'arma (blocco 5): competenza dalle competenze della scheda, Pesante, Ricarica
+function avvisiArmaScheda(s, w) {
+  const a = [R.competenzaArma(s, w) === false ? 'Senza competenza (secondo le competenze della scheda): niente bonus di competenza' : '',
+    R.motivoPesante(s, w) ? 'Pesante: svantaggio (' + (R.motivoPesante(s, w).match(/\((.*)\)/) || ['', ''])[1] + ')' : ''].filter(Boolean);
+  return a.length ? '<p class="shWarn">' + a.map(esc).join('<br>') + '</p>' : '';
+}

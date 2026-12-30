@@ -26,11 +26,15 @@ export const AUTO = [
   ['unoslot', 'magia', 'Un solo slot per turno', 'in combattimento si spende un solo slot incantesimo per turno (i trucchetti e i lanci gratuiti non contano)'],
   ['durataInc', 'clessidra', 'Durata degli incantesimi', 'promemoria all\'ultimo round e alla fine; finito l\'incantesimo (o la concentrazione) finiscono anche le condizioni che ha dato'],
   ['gittataInc', 'magia', 'Gittata degli incantesimi', 'avviso se l\'area è oltre la gittata dell\'incantesimo'],
+  ['addestramento', 'armatura', 'Addestramento e competenze', 'armatura senza addestramento: svantaggio a Forza e Destrezza e niente incantesimi; scudo senza addestramento: niente +2 alla CA; arma senza competenza: niente bonus di competenza'],
+  ['pesante', 'mischia', 'Armi pesanti', 'svantaggio con un\'arma Pesante senza Forza 13 (mischia) o Destrezza 13 (distanza)'],
+  ['ricarica', 'distanza', 'Ricarica', 'un\'arma con Ricarica spara un colpo solo per azione, anche con Attacco extra'],
+  ['carico', 'oggetti', 'Carico', 'oltre la capacità di trasporto la velocità scende a 1,5 m; oltre il doppio non ci si muove'],
   ['bersagli', 'magia', 'Incantesimi su un bersaglio', 'si sceglie il bersaglio e TS, CD e condizione vanno al Master'],
   ['passivi', 'ok', 'Privilegi passivi', 'Combattere con armi possenti e con due armi, Dote affidabile, vantaggi e immunità contro le condizioni']
 ];
 // accese se il Master non le ha spente
-const ACCESE = new Set(['economia', 'prono', 'copertura', 'svenire', 'ripetuti', 'promemoria', 'proposte', 'reazioni', 'bersagli', 'passivi', 'unoslot', 'durataInc', 'gittataInc']);
+const ACCESE = new Set(['economia', 'prono', 'copertura', 'svenire', 'ripetuti', 'promemoria', 'proposte', 'reazioni', 'bersagli', 'passivi', 'unoslot', 'durataInc', 'gittataInc', 'addestramento', 'pesante', 'ricarica', 'carico']);
 let R = {};
 // la Lotta ora fa parte di «Azioni di tutti» (Afferrare e Spingere sono azioni come Scatto e Disimpegno)
 export const auto = k => { if (k === 'lotta') k = 'azioni'; return ACCESE.has(k) ? R[k] !== false : !!R[k]; };
@@ -39,6 +43,7 @@ const GRUPPI = [
   ['turno', 'Turno e movimento', ['economia', 'azioni', 'prono', 'promemoria', 'opportunita']],
   ['attacchi', 'Attacchi e incantesimi', ['copertura', 'padronanze', 'bersagli', 'reazioni', 'unoslot', 'durataInc', 'gittataInc']],
   ['salute', 'Salute', ['conc', 'morte', 'svenire', 'ripetuti', 'durate']],
+  ['equip', 'Equipaggiamento', ['addestramento', 'pesante', 'ricarica', 'carico']],
   ['privilegi', 'Privilegi', ['proposte', 'passivi']],
 ];
 let aperti = new Set(); try { aperti = new Set(JSON.parse(localStorage.getItem('tv_regGr') || '[]')); } catch (e) { /* niente */ }
@@ -93,6 +98,6 @@ export function startRegole() {
   const bb = $('barraBtn');
   if (bb) bb.onclick = () => { setPlanciaMia(!planciaMia()); uiMia(); };
   uiMia();
-  onSnapshot(ref(), s => { R = s.exists() ? s.data() : {}; OPZ.passivi = auto('passivi'); ui(); uiMia(); emit('regole'); }, () => {});
+  onSnapshot(ref(), s => { R = s.exists() ? s.data() : {}; OPZ.passivi = auto('passivi'); ['addestramento', 'pesante', 'ricarica', 'carico'].forEach(k => { OPZ[k] = auto(k); }); ui(); uiMia(); emit('regole'); }, () => {});
   ui();
 }

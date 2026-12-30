@@ -497,11 +497,16 @@ function rollKey(key) {
     // un'arma con munizioni (archi, balestre, fionde…), in combattimento: ci vogliono le munizioni giuste, e una si spende
     const mu = t && combatOn() && S.combatToks && S.combatToks.has(t.id) ? munizioniPer(s, w, h) : null;
     if (mu && !mu.it) { toast('Niente ' + mu.nome + ' nello zaino: ' + (w.n || 'quest\'arma') + ' non può tirare', true); return; }
-    const ca = K.condAttacco(t, null, 99), av = unisci(adv, R.atkAdvAuto(s, w), ca.adv.length ? 1 : 0, ca.dis.length ? -1 : 0), dmg = R.dmgFormula(s, w);
-    const pp = { scelto: adv, pro: R.atkAdvAuto(s, w) ? ['Attacco irruento'] : [], x };
+    // Ricarica: un colpo solo per azione, anche con Attacco extra (Esperto di balestre no)
+    const ric = t && combatOn() && mioTurno(t.id) && R.ricarica(s, w);
+    if (ric && eco().ric) { toast((w.n || 'Quest\'arma') + ': Ricarica, un solo colpo per azione', true); return; }
+    const da = R.atkDisAuto(s, w, dist);    // Pesante senza For/Des 13, armatura senza addestramento
+    const ca = K.condAttacco(t, null, 99), av = unisci(adv, R.atkAdvAuto(s, w), ca.adv.length ? 1 : 0, ca.dis.length || da.length ? -1 : 0), dmg = R.dmgFormula(s, w);
+    const pp = { scelto: adv, pro: R.atkAdvAuto(s, w) ? ['Attacco irruento'] : [], contro: da, x, altro: [R.competenzaArma(s, w) === false ? 'senza competenza nell\'arma' : ''] };
+    if (ric) eco().ric = true;
     if (t && hooks.attacca && hooks.attacca(t.id, Object.assign({ arma: String(w.n || 'Attacco').slice(0, 40), bon: R.atkBonus(s, w) - 2 * x, adv: av, dmg, tipo: w.type || '', cr: R.critMin(s), pp }, infoMast(s, w), raggio(w, dist)), false, () => { usaAttacco(s); if (mu) spendiMunizione(mu.it); dopoAttacco(s, w); })) return;   // l'Azione (e la munizione) si consuma quando l'attacco parte
     dopoAttacco(s, w);
-    return roll(R.d20(R.atkBonus(s, w), av, x), (w.n || 'Attacco') + ': colpire', { nota: notaTiro({ scelto: adv, pro: pp.pro.concat(ca.adv), contro: ca.dis, x }) });
+    return roll(R.d20(R.atkBonus(s, w), av, x), (w.n || 'Attacco') + ': colpire', { nota: notaTiro({ scelto: adv, pro: pp.pro.concat(ca.adv), contro: ca.dis.concat(da), x, altro: [R.competenzaArma(s, w) === false ? 'senza competenza nell\'arma' : ''] }) });
   }
   if (k === 'dmg') { const w = s.atk[a]; return w && roll(R.dmgFormula(s, w), (w.n || 'Attacco') + ': danni'); }
   if (k === 'off' || k === 'offd') {
@@ -510,8 +515,9 @@ function rollKey(key) {
     const graffio = k === 'off' && auto('padronanze') && R.masteryName(w.mast || '') === 'Graffio' && (eco().att > 0 || eco().az) && !eco().graffio && combatOn();
     if (k === 'off' && !graffio && !libera('bo')) return;
     if (k === 'offd') return roll(R.dmgFormula(s, w), w.n + ' (2ª mano): danni');
-    const ca = K.condAttacco(t, null, 99), av = unisci(adv, R.atkAdvAuto(s, w), ca.adv.length ? 1 : 0, ca.dis.length ? -1 : 0);
-    const pp = { scelto: adv, pro: R.atkAdvAuto(s, w) ? ['Attacco irruento'] : [], x };
+    const da = R.atkDisAuto(s, w, false);
+    const ca = K.condAttacco(t, null, 99), av = unisci(adv, R.atkAdvAuto(s, w), ca.adv.length ? 1 : 0, ca.dis.length || da.length ? -1 : 0);
+    const pp = { scelto: adv, pro: R.atkAdvAuto(s, w) ? ['Attacco irruento'] : [], contro: da, x };
     if (t && hooks.attacca && hooks.attacca(t.id, Object.assign({ arma: String(w.n).slice(0, 40), bon: R.atkBonus(s, w) - 2 * x, adv: av, dmg: R.dmgFormula(s, w), tipo: w.type || '', cr: R.critMin(s), pp }, infoMast(s, w), raggio(w, false)), false, () => { if (graffio) { eco().graffio = true; toast('Graffio: l\'attacco con la seconda mano rientra nell\'azione Attacco'); } else usaEco('bo'); dopoAttacco(s, w); })) return;
     dopoAttacco(s, w);
     return roll(R.d20(R.atkBonus(s, w), av, x), w.n + ' (2ª mano): colpire', { nota: notaTiro({ scelto: adv, pro: pp.pro.concat(ca.adv), contro: ca.dis, x }) });
@@ -519,18 +525,18 @@ function rollKey(key) {
   if (k === 'sv') {
     const c = K.condTs(t, a);
     if (c.fail) { toast('TS ' + R.ABIL_NAME[a] + ': fallito automaticamente (' + c.fail + ')', true); return roll('0', 'TS ' + R.ABIL_NAME[a] + ': fallito (' + c.fail + ')'); }
-    const v = unisci(adv, R.saveAdv(s, a) ? 1 : 0, c.dis ? -1 : 0);
-    return roll(R.d20(R.saveBonus(s, a), v, x), 'TS ' + R.ABIL_NAME[a] + (v > 0 ? ' (vantaggio)' : v < 0 ? ' (svantaggio)' : ''), { nota: notaTiro({ scelto: adv, pro: [R.saveAdv(s, a) || ''], contro: [c.dis || ''], x }) });
+    const ad = R.disForDes(s, a), v = unisci(adv, R.saveAdv(s, a) ? 1 : 0, c.dis || ad ? -1 : 0);
+    return roll(R.d20(R.saveBonus(s, a), v, x), 'TS ' + R.ABIL_NAME[a] + (v > 0 ? ' (vantaggio)' : v < 0 ? ' (svantaggio)' : ''), { nota: notaTiro({ scelto: adv, pro: [R.saveAdv(s, a) || ''], contro: [c.dis || '', ad], x }) });
   }
   if (k === 'sk') {
-    const arm = a === 'furtivita' && stealthDis(s), sa = (R.SKILLS.find(z => z[0] === a) || [])[2], pr = R.checkAdv(s, sa, a), cp = K.condProva(t), mp = R.minProva(s, a);
-    const nota = notaTiro({ scelto: adv, pro: [pr ? (R.attivo(s, 'ira') ? 'Ira' : 'privilegio') : ''], contro: [arm ? 'armatura' : '', cp || ''], x, altro: [mp ? 'Dote affidabile: il d20 vale almeno ' + mp : '', K.notaSensi(t)] });
-    return roll(R.d20(R.skillBonus(s, a), unisci(adv, arm ? -1 : 0, pr ? 1 : 0, cp ? -1 : 0), x, mp), (R.SKILLS.find(z => z[0] === a) || [])[1] + (arm ? ' (armatura)' : ''), { nota });
+    const arm = a === 'furtivita' && stealthDis(s), sa = (R.SKILLS.find(z => z[0] === a) || [])[2], pr = R.checkAdv(s, sa, a), cp = K.condProva(t), mp = R.minProva(s, a), ad = R.disForDes(s, sa);
+    const nota = notaTiro({ scelto: adv, pro: [pr ? (R.attivo(s, 'ira') ? 'Ira' : 'privilegio') : ''], contro: [arm ? 'armatura' : '', cp || '', ad], x, altro: [mp ? 'Dote affidabile: il d20 vale almeno ' + mp : '', K.notaSensi(t)] });
+    return roll(R.d20(R.skillBonus(s, a), unisci(adv, arm || ad ? -1 : 0, pr ? 1 : 0, cp ? -1 : 0), x, mp), (R.SKILLS.find(z => z[0] === a) || [])[1] + (arm ? ' (armatura)' : ''), { nota });
   }
   if (k === 'ini' && t && !isGm() && iniGiaTirata(t.id)) return toast('Hai già tirato l\'iniziativa per questo combattimento', true);
   if (k === 'ini') {
-    const ci = K.condIni(t), ia = R.initAdv(s), nota = notaTiro({ scelto: adv, pro: [ia ? 'privilegio' : '', ci.adv || ''], contro: [ci.dis || ''], x });
-    return roll(R.d20(R.initBonus(s), unisci(adv, ia || ci.adv ? 1 : 0, ci.dis ? -1 : 0), x), 'Iniziativa', t ? { ini: t.id, nota } : { nota });
+    const ci = K.condIni(t), ia = R.initAdv(s), ad = R.disForDes(s, 'des'), nota = notaTiro({ scelto: adv, pro: [ia ? 'privilegio' : '', ci.adv || ''], contro: [ci.dis || '', ad], x });
+    return roll(R.d20(R.initBonus(s), unisci(adv, ia || ci.adv ? 1 : 0, ci.dis || ad ? -1 : 0), x), 'Iniziativa', t ? { ini: t.id, nota } : { nota });
   }
   if (k === 'sdmg') { const sp = s.spell.list[a], lv = Number(key.split(':')[2]) || num(sp.lv); return roll(spellFormula(sp, lv, false, s), (sp.n || 'Incantesimo') + (sp.heal ? ': cura' : ': danni')); }
 }
@@ -943,6 +949,8 @@ function eco() {
 // un attacco, il resto); si chiude con Esc, con lo stesso pulsante, a metri finiti o a fine turno
 function muovi(s, t) {
   let resta = velocita(s, t) - eco().mv, costo = 1;
+  const cr = R.velocitaCarico(s);   // il perché, una volta per turno
+  if (cr && combatOn() && !eco().caricoDetto) { eco().caricoDetto = true; toast('Velocità al massimo ' + String(cr.max).replace('.', ',') + ' m: ' + cr.perche, true); }
   if (auto('prono') && combatOn() && K.haCond(t, 'prono')) {
     const pr = proneMuovi(velocita(s, t), eco().mv, () => { const c = Object.assign({}, t.conds || {}); delete c.prono; if (hooks.changeTok) hooks.changeTok(t.id, { conds: c }); });
     eco().mv += pr.spesi; resta = pr.resta; costo = pr.costo; toast(pr.msg); drawBar();
@@ -1406,8 +1414,13 @@ function libera(k) {
 }
 function usaEco(k) { const t = tok(); if (!combatOn() || !t || (k !== 're' && !mioTurno(t.id))) return; eco()[k] = true; drawBar(); }
 // velocità della scheda, meno l'Indebolimento e −3 m con un'armatura pesante senza la Forza richiesta
-const velocita = (s, t) => K.fermo(t) ? 0 : Math.max(0, (parseFloat(String(s.speed || '9').replace(',', '.')) || 9) + R.velExtra(s) - exh(t) * R.EXH_SPEED - (strengthShort(s) ? 3 : 0) - (t && t.ef && t.ef.lento ? 3 : 0));   // Lentezza: −3 m (lotta.js)   // + Movimento veloce, Girovago, Movimento senza armatura
+const velocita = (s, t) => { const v = velocitaBase(s, t), c = R.velocitaCarico(s); return c ? Math.min(v, c.max) : v; };   // carico (blocco 5)
+const velocitaBase = (s, t) => K.fermo(t) ? 0 : Math.max(0, (parseFloat(String(s.speed || '9').replace(',', '.')) || 9) + R.velExtra(s) - exh(t) * R.EXH_SPEED - (strengthShort(s) ? 3 : 0) - (t && t.ef && t.ef.lento ? 3 : 0));   // Lentezza: −3 m (lotta.js)   // + Movimento veloce, Girovago, Movimento senza armatura
 // le icone della barra: { ic, col, n (nome), sub, act, alt (tasto destro), eco ('az'|'bo'|'re'), q (numero), tip }
+// avvisi dell'equipaggiamento sull'arma (blocco 5): senza competenza, svantaggi automatici, Ricarica
+const avvisiArma = (s, w, dist) => [R.competenzaArma(s, w) === false ? ['Competenza', 'no: non aggiunge il bonus di competenza'] : null,
+  R.atkDisAuto(s, w, dist).length ? ['Svantaggio', R.atkDisAuto(s, w, dist).join(', ')] : null,
+  R.ricarica(s, w) ? ['Ricarica', 'un solo colpo per azione'] : null].filter(Boolean);
 function icone(s, t, tab) {
   const out = [], h = hud();
   // un'arma da lancio (tridente, giavellotto, ascia, pugnale) in Mischia è da mischia; a distanza solo nella casella
@@ -1426,7 +1439,7 @@ function icone(s, t, tab) {
     // icona uguale per tutti: spada per la mischia, arco per la distanza (il nome dell'arma è nel dettaglio)
     out.push({ ic: dist ? 'distanza' : 'mischia', col: dist ? COL_D : COL_M, rc: dist ? ' atkD' : ' atkM', n: (w.n || 'Attacco') + (due ? (dist ? ' (lancio)' : ' (mischia)') : ''), act: 'roll:atk:' + i + (eArma(w) ? (dist ? ':r' : ':m') : ''), alt: 'roll:dmg:' + i, eco: 'az', mano,
       spent: !!occ, no: occ ? dueManiMsg(s, w) : '',
-      tip: [['Colpire', R.fmt(R.atkBonus(s, w))], ['Danni', f + (w.type ? ' ' + String(w.type).toLowerCase() : '')]].concat(presa, munTip(s, w, h)), g: (dist ? 'Attacco a distanza' : 'Attacco in mischia') + (mano ? ' · in mano' : eArma(w) ? ' · la impugna (gratis)' : '') + ' · clic destro: solo danni' });
+      tip: [['Colpire', R.fmt(R.atkBonus(s, w))], ['Danni', f + (w.type ? ' ' + String(w.type).toLowerCase() : '')]].concat(presa, munTip(s, w, h), avvisiArma(s, w, dist)), g: (dist ? 'Attacco a distanza' : 'Attacco in mischia') + (mano ? ' · in mano' : eArma(w) ? ' · la impugna (gratis)' : '') + ' · clic destro: solo danni' });
   });
   // l'arma nella seconda mano: un attacco con l'azione bonus (senza il modificatore ai danni, regole 2024)
   const off = armaSeconda(s, h);
@@ -1571,7 +1584,7 @@ function drawBar() {
     '<div class="hbHp" title="Punti ferita"><b style="width:' + Math.max(0, Math.min(100, cur / mx * 100)) + '%"></b><span>' + cur + ' / ' + mx + (tmp ? ' +' + tmp : '') + '</span></div>';
   const pip = (k, cls, lab) => '<button class="hbE' + (e[k] ? ' used' : '') + '" data-act="eco:' + k + '" title="' + lab + (e[k] ? ' (usata: clic per ridarla)' : '') + '"><i class="' + cls + '"></i>' + lab + '</button>';
   const risorse = cb ? '<div class="hbRes">' + pip('az', 'az', 'Azione' + (R.numAttacchi(s) > 1 && e.att && !e.az ? ' ' + e.att + '/' + R.numAttacchi(s) : '')) + pip('bo', 'bo', 'Bonus') + pip('re', 're', 'Reazione') +
-    '<span class="hbMv" title="Movimento rimasto in questo turno">' + svg('passi', 15) + '<u><b style="width:' + (vel ? Math.min(100, resta / vel * 100) : 0) + '%"></b></u>' + resta.toLocaleString('it-IT') + ' m</span></div>' : '';
+    '<span class="hbMv' + (R.velocitaCarico(s) ? ' carico' : '') + '" title="' + esc('Movimento rimasto in questo turno' + (R.velocitaCarico(s) ? ': al massimo ' + String(R.velocitaCarico(s).max).replace('.', ',') + ' m, ' + R.velocitaCarico(s).perche : '')) + '">' + svg('passi', 15) + '<u><b style="width:' + (vel ? Math.min(100, resta / vel * 100) : 0) + '%"></b></u>' + resta.toLocaleString('it-IT') + ' m</span></div>' : '';
   const opp = [];     // l'attacco di opportunità sta nella zona del combattimento (drawZona)
   const lt = tok() && tok().luce, lk = luceDaEq(s), accesa = !!(lt && lt.k === lk);
   if (lk) { const nome = (s.hud.eq.mano2 || '').toLowerCase(); opp.push({ ic: 'luce', col: accesa ? '#ffcf5a' : '#8a7a5a', n: (accesa ? 'Spegni ' : 'Accendi ') + nome, act: 'accendi', q: '', tip: [[s.hud.eq.mano2, accesa ? 'accesa: ' + LUCI[lk][1] + ' m di luce intensa e ' + LUCI[lk][2] + ' di fioca' : 'spenta (resta in mano)']] }); }

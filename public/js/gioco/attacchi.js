@@ -163,7 +163,7 @@ hooks.mira = id => {
       A.mira.info = Object.assign({}, A.mira.info, { adv });
     }
     const nota = notaTiro({ pro: (pp.pro || []).concat(pro), contro: (pp.contro || []).concat(contro), scelto: pp.scelto || 0, x: pp.x || 0,
-      altro: [A.mira.cop === 1 ? 'Mezza copertura: CA +2' : A.mira.cop === 2 ? 'Tre quarti di copertura: CA +5' : ''] });
+      altro: [A.mira.cop === 1 ? 'Mezza copertura: CA +2' : A.mira.cop === 2 ? 'Tre quarti di copertura: CA +5' : ''].concat(pp.altro || []) });
     A.mira.info = Object.assign({}, A.mira.info, { nota, cop: A.mira.cop || 0 });
     if (p.lancio && distanza(da, bt) > (A.mira.info.portata || 1.5)) A.mira.info = Object.assign({}, A.mira.info, { kind: 'arco' });   // la lancia
   }

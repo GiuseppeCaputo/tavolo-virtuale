@@ -184,6 +184,7 @@ export async function controllaIncantesimo(s, sp) {
     const c = (CAT.list || []).find(x => x.n.toLowerCase() === String(sp.n || '').trim().toLowerCase());
     if (c) CAT_KEYS.forEach(k => { if (vuoto(sp[k]) && c[k] !== undefined) sp[k] = c[k]; });
   }
+  if (R.senzaAddestramento(s).arm) return 'Non puoi lanciare incantesimi: indossi un\'armatura in cui non sei addestrato (' + ((s.ac || {}).arm || 'armatura') + ')';
   if ((sp.kind === 'atk' || sp.kind === 'save') && !R.spellAb(s)) return (sp.n || 'Incantesimo') + ': manca la caratteristica da incantatore. Sceglila nella scheda, linguetta Incantesimi (Intelligenza, Saggezza o Carisma)';
   return '';
 }

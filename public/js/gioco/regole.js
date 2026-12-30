@@ -175,7 +175,7 @@ export const initAdv = s => !!(s.ini || {}).adv || haPriv(s, /^(Istinto ferino|A
 export const VANT_TS = [[/^Percezione del pericolo$/i, ['des'], 'Percezione del pericolo (non se incapacitato)'], [/^Astuzia gnomesca$/i, ['int', 'sag', 'car'], 'Astuzia gnomesca']];
 // interruttori del tavolo che toccano i calcoli (regoleauto.js li aggiorna): passivi = armi possenti, due armi,
 // Dote affidabile, vantaggi e immunità contro le condizioni
-export const OPZ = { passivi: true };
+export const OPZ = { passivi: true, addestramento: true, pesante: true, ricarica: true, carico: true };
 // Dote affidabile (ladro 7): nelle prove con competenza il d20 vale almeno 10
 export const minProva = (s, k) => OPZ.passivi && ha(s, 'Dote affidabile') && num((s.sk || {})[k]) >= 1 ? 10 : 0;
 // contro le condizioni: vantaggio ai TS (tratti di specie) e immunità (privilegi), sulla pedina per il Master (st.vc, st.ic)
@@ -203,7 +203,7 @@ export function acValue(s) {
   let v = m === 'none' ? 10 + d + (ha(s, 'Resilienza draconica') ? mod(s, 'car') : 0) : m === 'light' ? num(a.base) + d : m === 'medium' ? num(a.base) + Math.min(d, a.maxDex === undefined || a.maxDex === '' ? 2 : num(a.maxDex))
     : m === 'heavy' ? num(a.base) : m === 'barb' ? 10 + d + mod(s, 'cos')
       : a.shield ? 10 + d : 10 + d + mod(s, 'sag');   // il monaco con lo scudo perde la Difesa senza armatura
-  if (a.shield) v += 2;
+  if (a.shield && !senzaAddestramento(s).scudo) v += 2;   // scudo senza addestramento: niente +2 (regole 2024)
   return v + num(a.x);
 }
 
@@ -234,7 +234,7 @@ export const atkAb = w => w.ab !== undefined && w.ab !== null ? w.ab : /accurata
 // Arti marziali: con un'arma da monaco o senz'armi il monaco può usare la Destrezza
 const atkAbDi = (s, w) => (artiMarziali(s) && daMonaco(w) && atkAb(w) === 'for' ? 'acc' : atkAb(w));
 export const atkMod = (s, w) => { const a = atkAbDi(s, w); return a === 'acc' ? Math.max(mod(s, 'for'), mod(s, 'des')) : (a ? mod(s, a) : 0); };
-export const atkBonus = (s, w) => atkMod(s, w) + (w.prof !== false ? prof(s) : 0) + num(w.mag) + (munizioni(w) && haPriv(s, /^(Stile di combattimento: )?Tiro$/i) ? 2 : 0);   // stile Tiro: +2 a distanza
+export const atkBonus = (s, w) => atkMod(s, w) + (w.prof !== false && competenzaArma(s, w) !== false ? prof(s) : 0) + num(w.mag) + (munizioni(w) && haPriv(s, /^(Stile di combattimento: )?Tiro$/i) ? 2 : 0);   // stile Tiro: +2 a distanza
 // Seconda mano (regole 2024): quello che c'è nella casella «2ª mano» della plancia ('' = libera); lo scudo della scheda
 // conta anche se la casella è vuota. Un'arma «Due mani» si usa per attaccare solo con la seconda mano libera; una
 // «Versatile» con la seconda mano libera fa i danni a due mani. La stessa arma nelle due caselle conta come libera
@@ -399,3 +399,70 @@ export function invWeight(s) {
   return items + (inv.noCoins ? 0 : coinCount(s) / 100);
 }
 export const fmtKg = n => String(Math.round(n * 100) / 100).replace('.', ',');
+
+/* ---------- equipaggiamento (blocco 5): addestramento, competenza nelle armi, Pesante, Ricarica, carico ---------- */
+// le armi del manuale (SRD 5.2.1) per categoria: il nome dell'attacco può avere altro dopo («Arco lungo +1»)
+const ARMI_CAT = [
+  ['semplice', ['Ascia', 'Bastone ferrato', 'Falcetto', 'Giavellotto', 'Lancia', 'Martello leggero', 'Mazza', 'Pugnale', 'Randello pesante', 'Randello', 'Arco corto', 'Balestra leggera', 'Dardo', 'Fionda']],
+  ['guerra', ['Alabarda', 'Ascia bipenne', 'Ascia da battaglia', 'Falcione', 'Frusta', 'Lancia da cavaliere', 'Maglio', 'Martello da guerra', 'Mazza chiodata', 'Mazzafrusto', 'Picca', 'Piccone da guerra', 'Scimitarra', 'Spada corta', 'Spada lunga', 'Spadone', 'Stocco', 'Tridente', 'Arco lungo', 'Balestra a mano', 'Balestra pesante', 'Cerbottana', 'Moschetto', 'Pistola']],
+];
+const ARMI_NOMI = ARMI_CAT.flatMap(([c, l]) => l.map(n => [n.toLowerCase(), c])).sort((a, b) => b[0].length - a[0].length);
+// [nome del manuale, categoria] dell'arma dell'attacco, o null (attacco scritto a mano, colpo senz'armi, morso…)
+export function armaDelManuale(w) {
+  const n = String((w && w.n) || '').toLowerCase().trim();
+  return ARMI_NOMI.find(([k]) => n === k || n.startsWith(k + ' +') || n.startsWith(k + ' (') || n.startsWith(k + ',')) || null;
+}
+const testoProf = (s, k) => String(((s.prof || {})[k]) || '').toLowerCase();
+const schedaConProf = s => !!(testoProf(s, 'armi') || testoProf(s, 'arm'));   // scheda senza competenze scritte: non si sa
+// l'arma è scritta per nome nelle competenze, anche al plurale («spade lunghe», «balestre a mano»)
+function nominata(t, nome) {
+  const rad = nome.split(' ').filter(x => x.length > 2).map(x => x.slice(0, Math.max(3, x.length - 2)));
+  return t.split(/[;,]|\se\s/).some(seg => { let i = 0; return rad.every(r => { const j = seg.indexOf(r, i); if (j < 0) return false; i = j + r.length; return true; }); });
+}
+// competenza nell'arma (dalle competenze della scheda: «Armi semplici e da guerra», «… armi da guerra con la proprietà
+// accurata o leggera», nomi di armi): true, false, o null se non si può dire (allora vale la spunta dell'attacco)
+export function competenzaArma(s, w) {
+  if (!OPZ.addestramento || !schedaConProf(s)) return null;
+  const m = armaDelManuale(w); if (!m) return null;
+  const t = testoProf(s, 'armi'), [nome, cat] = m;
+  if (nominata(t, nome)) return true;
+  if (cat === 'semplice') return /semplic/.test(t);
+  if (!/da guerra/.test(t)) return false;
+  const cond = t.match(/da guerra con la propriet[àa] ([^;.]+)/); if (!cond) return true;
+  const props = String(w.note || '').toLowerCase();
+  return cond[1].split(/\s+o\s+|,\s*/).some(p => p.trim() && props.includes(p.trim()));
+}
+// addestramento nelle armature: { arm, scudo } = indossa un'armatura / imbraccia uno scudo senza esserlo
+export function senzaAddestramento(s) {
+  const o = { arm: false, scudo: false }; if (!OPZ.addestramento || !schedaConProf(s)) return o;
+  const t = testoProf(s, 'arm'), a = s.ac || {};
+  const rx = { light: /legger/, medium: /medi/, heavy: /pesant/ }[a.mode];
+  if (rx && !rx.test(t) && !(a.arm && t.includes(String(a.arm).toLowerCase()))) o.arm = true;
+  if (a.shield && !/scud/.test(t)) o.scudo = true;
+  return o;
+}
+// il perché dello svantaggio sui tiri di Forza e Destrezza (prove, TS, attacchi) e del divieto di lanciare incantesimi;
+// lo scudo senza addestramento invece non dà il suo +2 alla CA (acValue)
+export const motivoAddestramento = s => senzaAddestramento(s).arm ? 'armatura senza addestramento' : '';
+export const disForDes = (s, ab) => (ab === 'for' || ab === 'des' || ab === 'acc') ? motivoAddestramento(s) : '';
+// Pesante: svantaggio in mischia con Forza sotto 13, a distanza con Destrezza sotto 13
+export const pesante = w => /\bpesante\b/i.test(String(w.note || ''));
+export function motivoPesante(s, w, distanza) {
+  if (!OPZ.pesante || !pesante(w)) return '';
+  const d = distanza !== undefined ? distanza : munizioni(w), ab = d ? 'des' : 'for';
+  return score(s, ab) < 13 ? 'Pesante (' + (ab === 'for' ? 'For' : 'Des') + ' sotto 13)' : '';
+}
+// gli svantaggi automatici di un attacco con l'arma (Pesante, armatura senza addestramento): lista di perché
+export function atkDisAuto(s, w, distanza) {
+  const ab = atkAbDi(s, w) === 'acc' ? (mod(s, 'des') > mod(s, 'for') ? 'des' : 'for') : atkAbDi(s, w);
+  return [motivoPesante(s, w, distanza), disForDes(s, ab)].filter(Boolean);
+}
+// Ricarica: un solo colpo per azione, azione bonus o reazione, per quanti attacchi si abbiano (Esperto di balestre no)
+export const ricarica = (s, w) => OPZ.ricarica && /\bricarica\b/i.test(String(w.note || '')) && !ha(s, 'Esperto di balestre');
+// carico (SRD 5.2.1): oltre la capacità di trasporto la velocità è al massimo 1,5 m; oltre il doppio non ci si muove
+export function velocitaCarico(s) {
+  if (!OPZ.carico || (s.inv || {}).noPeso) return null;
+  const p = invWeight(s), c = carryMax(s);
+  if (!c || p <= c) return null;
+  return p > 2 * c ? { max: 0, perche: 'carico oltre il doppio della capacità (' + fmtKg(p) + ' / ' + fmtKg(c) + ' kg)' } : { max: 1.5, perche: 'carico oltre la capacità (' + fmtKg(p) + ' / ' + fmtKg(c) + ' kg)' };
+}
