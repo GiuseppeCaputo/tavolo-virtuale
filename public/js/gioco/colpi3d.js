@@ -240,7 +240,7 @@ export async function attacco3D(a, e, impatto) {
   if (B.io) dolore(cri);                                  // colpito io (prima persona): lo schermo si arrossa
   delete tieni[a.a]; reaz[a.a] = now() + 2500;
   if (impatto) impatto();
-  if (B.cr && !e.morto) { if (cri || e.forte) azione(B.cr, 'ColpoForte'); else { const h = B.cr.act.Hit; if (h) { h.reset(); h.setEffectiveWeight(1); h.play(); h.fadeOut(.7); } } }
+  if (B.cr && !e.morto && B.cr.cur !== 'Death') { if (cri || e.forte) azione(B.cr, 'ColpoForte'); else { const h = B.cr.act.Hit; if (h) { h.reset(); h.setEffectiveWeight(1); h.play(); h.fadeOut(.7); } } }
   await wait(d ? d * (1 - imp) * 1000 + 300 : 600);
   return true;
 }

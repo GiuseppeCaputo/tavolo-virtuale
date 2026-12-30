@@ -407,7 +407,8 @@ function gioca() {
 async function scena(a) {
   const t = tok(a.a), dan = a.danni || 0, hp = t && typeof t.hp === 'number' ? t.hp : null;
   // a terra dopo il colpo: niente reazione, cade e basta (chi ha deciso sa i PF di prima; gli altri lo sanno se sono già scesi)
-  const morto = hp !== null && (a.id in A.applica ? hp - dan <= 0 : hp <= 0);
+  // (i PF dei mostri nascosti ai giocatori: vale anche «a terra» già arrivato dal Master)
+  const morto = (hp !== null && (a.id in A.applica ? hp - dan <= 0 : hp <= 0)) || !!(t && !(a.id in A.applica) && isDown(t));
   const e = { colpito: a.stato === 'colpito', cri: !!a.cri, danni: dan, forte: !!(t && t.maxHp > 0 && dan >= t.maxHp / 2), morto };
   const impatto = () => applica(a.id);
   // altra scena, o pagina in secondo piano (non disegna): niente scena, i PF scendono subito

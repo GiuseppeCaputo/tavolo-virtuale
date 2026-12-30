@@ -638,7 +638,8 @@ function loop3D(now) {
       const rv = s.vel ? s.vel / (3 * grid().size * k3()) : 1;
       s.cr.corri = rv > 1.7 && !!s.cr.act.Corsa;    // spostamento lungo (uno Scatto): corre, invece di camminare svelto
       if (s.cr.act.Walk) s.cr.act.Walk.timeScale = Math.max(1, Math.min(2.5, rv));
-      tickCreatura(s.cr, dt, muove, dx * dx + dz * dz > 1e-6 ? [dx, dz] : null, s.down && !(tieni[s.id] > performance.now()), Math.atan2(cam.position.x - s.pos[0], cam.position.z - s.pos[1]),
+      tickCreatura(s.cr, dt, muove, dx * dx + dz * dz > 1e-6 ? [dx, dz] : null, s.down && !(tieni[s.id] > performance.now() && s.cr.cur !== 'Death'),   // già caduta (i PF a 0 arrivati prima della scena): resta giù, niente seconda caduta
+      Math.atan2(cam.position.x - s.pos[0], cam.position.z - s.pos[1]),
         !!(S.combatToks && S.combatToks.has(s.id)));   // nell'ordine di iniziativa: in guardia
     }
     // in piedi si gira verso chi guarda; a terra cade all'indietro e resta sdraiata sopra la base.
