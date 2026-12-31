@@ -158,7 +158,7 @@ service cloud.firestore {
             && (!('conds' in request.resource.data) || (request.resource.data.conds is map && request.resource.data.conds.size() <= 15))
             // resistenze ai danni (rx) e stati attivi (st: ira, irruento…) dalla scheda, per il Master che applica i danni
             && (!('rx' in request.resource.data) || (request.resource.data.rx is list && request.resource.data.rx.size() <= 14))
-            && (!('st' in request.resource.data) || (request.resource.data.st is map && request.resource.data.st.size() <= 12))
+            && (!('st' in request.resource.data) || (request.resource.data.st is map && request.resource.data.st.size() <= 16))
             // luce: solo quella degli oggetti che tiene in mano (torcia, lanterna, candela, lampada, dalla 2ª mano della plancia);
             // le altre (incantesimi, luci a misura, scurovisione) le sceglie il Master
             && (!('luce' in request.resource.data.diff(resource.data).affectedKeys()) || okLuceMano(request.resource.data.get('luce', null)))
@@ -254,7 +254,7 @@ service cloud.firestore {
         allow read: if signedIn() && (isGm(tid) || resource.data.to == me());
         // il Master dà, identifica e cambia immagine; un giocatore può dare un oggetto del suo zaino a un altro del tavolo
         allow create: if signedIn() && request.resource.data.by == me() && request.resource.data.to is string && (
-          (isGm(tid) && request.resource.data.kind in ['dai', 'id', 'img'])
+          (isGm(tid) && request.resource.data.kind in ['dai', 'id', 'img', 'ie'])
           || (isMember(tid) && request.resource.data.kind == 'dai' && request.resource.data.to != me()
             && exists(memberPath(tid, request.resource.data.to))
             && request.resource.data.keys().hasOnly(['to', 'tok', 'char', 'kind', 'gid', 'item', 'by', 'at', 'da'])

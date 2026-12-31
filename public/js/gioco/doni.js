@@ -5,6 +5,7 @@
 //   kind 'dai'  item = l'oggetto da aggiungere allo zaino (gid lo lega alla consegna del Master)
 //   kind 'id'   item = l'oggetto vero: sostituisce quello «non identificato» con lo stesso gid
 //   kind 'img'  item = { img, imgPath | ik }: la nuova immagine scelta dal Master per l'oggetto con quel gid
+//   kind 'ie'   l'Ispirazione eroica (blocco 9): s.insp = true
 import { db, doc, collection, query, where, onSnapshot, runTransaction } from '../firebase.js';
 import { S, tid, isGm, toast, errMsg, hooks, on } from './stato.js';
 import { blankSheet } from './regole.js';
@@ -25,6 +26,10 @@ function apply(s, g) {
     }
     items.push(Object.assign({}, g.item));
     return 'Il Master ti ha dato: ' + g.item.n + (g.item.q > 1 ? ' ×' + g.item.q : '');
+  }
+  if (g.kind === 'ie') {                           // Ispirazione eroica dal Master (menu della pedina): una sola alla volta
+    if (s.insp) return ' ';
+    s.insp = true; return 'Il Master ti ha dato l\'Ispirazione eroica ★: dopo un tiro puoi ritirare il dado';
   }
   if (g.kind === 'img') {                          // il Master ha cambiato l'immagine dell'oggetto nel Compendio
     const its = items.filter(x => x.gid === g.gid); if (!its.length) return '';

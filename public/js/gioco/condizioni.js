@@ -34,8 +34,16 @@ export const condLabel = x => x.n + (x.c === 'indebolimento' ? ' ' + x.lvl : '')
 // icone in HTML (2D e finestra del combattimento): al massimo «max», poi «+N»
 // il segno del Marchio del cacciatore (pedina di un ranger con st.mk = «bersaglio|…»): sulla creatura marchiata
 const marchioHTML = t => { const r = (S.tokens || []).find(o => o.st && typeof o.st.mk === 'string' && o.st.mk.split('|')[0] === t.id); return r ? '<span class="ci mk" title="' + esc('Marchio del cacciatore di ' + (r.name || 'un ranger')) + '">' + ic('distanza') + '</span>' : ''; };
+// blocco 9, per il Master (e il giocatore sulla sua pedina): nascosto (con la CD per trovarlo), azione preparata, Ispirazione eroica
+const PREP = { attacco: 'un attacco', incantesimo: 'un incantesimo', movimento: 'un movimento', altro: 'un\'azione' };
+function azioniHTML(t) {
+  const st = t && t.st; if (!st || !(isGm() || (S.user && t.owner === S.user.uid))) return '';
+  return (st.nas ? '<span class="ci nas" title="' + esc('Nascosto · per trovarlo: Percezione CD ' + st.nas) + '">' + ic('nascosto') + '</span>' : '') +
+    (st.prep ? '<span class="ci prep" title="' + esc('Ha preparato ' + (PREP[st.prep] || PREP.altro)) + '">' + ic('clessidra') + '</span>' : '') +
+    (st.ie ? '<span class="ci ie" title="Ispirazione eroica">★</span>' : '');
+}
 export function condIconsHTML(t, max) {
-  const l = condList(t), mk = marchioHTML(t);
+  const l = condList(t), mk = marchioHTML(t) + azioniHTML(t);
   if (!l.length) return mk;
   const shown = max && l.length > max ? l.slice(0, max - 1) : l;
   return mk + shown.map(x => '<span class="ci' + (x.secret ? ' sec' : '') + '" title="' + esc(condLabel(x) + fineDi(t, x.c)) + '">' + ic(x.i) +

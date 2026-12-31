@@ -389,8 +389,9 @@ function ascoltaAree() {
     const tutte = sn.docs.map(d => Object.assign({ id: d.id }, d.data())).sort((a, b) => (a.ts || 0) - (b.ts || 0));
     // le reazioni a un attacco (Scudo, Schivata prodigiosa…) non hanno carta: compaiono su quella dell'attacco (attacchi.js)
     // Imposizione delle mani su un'altra creatura (plancia.js, tipo «cura»): niente carta, si applica subito
-    tutte.filter(g => (g.tipo === 'cura' || g.tipo === 'isp') && !g.reaz).forEach(curaDaGiocatore);
-    G.reaz = tutte.filter(g => g.reaz); G.coda = tutte.filter(g => !g.reaz && g.tipo !== 'cura' && g.tipo !== 'isp');
+    const DA_SOLE = ['cura', 'isp', 'aiuto', 'stab'];       // richieste dei giocatori che il Master applica da solo
+    tutte.filter(g => DA_SOLE.includes(g.tipo) && !g.reaz).forEach(curaDaGiocatore);
+    G.reaz = tutte.filter(g => g.reaz); G.coda = tutte.filter(g => !g.reaz && !DA_SOLE.includes(g.tipo));
     if (hooks.attRender) hooks.attRender();
     if (G.carta && G.carta.doc && !G.coda.some(g => g.id === G.carta.doc)) { G.carta = null; cartaTs(); }   // annullata dal giocatore
     prossima();
@@ -401,6 +402,14 @@ function curaDaGiocatore(g) {
   (G.cure || (G.cure = new Set())).add(g.id);
   const b = S.tokens.find(o => o.id === (g.bersagli || [])[0]), n = Number(g.dmg) || 0, chi = (S.tokens.find(o => o.id === g.da) || {}).name || 'Un giocatore';
   // Ispirazione bardica: il dado segnato sulla pedina di chi lo riceve (ef.isp), lo usa lui dopo un tiro (plancia.js)
+  // blocco 9: Aiuto (vantaggio al prossimo tiro, ef.aiu) e Stabilizzare (3 successi contro la morte) su un altro personaggio
+  if (g.tipo === 'aiuto' || g.tipo === 'stab') {
+    const ok = !!b && auto('azioni');
+    if (ok && g.tipo === 'aiuto') { hooks.changeTok(b.id, { ef: Object.assign({}, b.ef, { aiu: { da: String(g.effetto || chi).slice(0, 40), r: Number(String(turnoKeyGm() || '').split('|')[0]) || 0 } }) }); toast(chi + ' aiuta ' + (b.name || '?')); }
+    if (ok && g.tipo === 'stab') { hooks.changeTok(b.id, { ds: { s: 3, f: Number((b.ds || {}).f) || 0 } }); toast((b.name || '?') + ' è stabile (' + chi + ')'); }
+    updateDoc(doc(db, 'tables', tid, 'aree', g.id), { stato: ok ? 'fatto' : 'annullato' }).catch(() => {});
+    return;
+  }
   if (g.tipo === 'isp') {
     const ok = b && auto('bardo') && /^d(6|8|10|12)$/.test(g.dmg || '');
     if (ok) { hooks.changeTok(b.id, { ef: Object.assign({}, b.ef, { isp: { d: g.dmg, da: String(g.effetto || chi).slice(0, 40) } }) }); toast(chi + ' dà un dado d\'Ispirazione bardica (' + g.dmg + ') a ' + (b.name || '?')); }

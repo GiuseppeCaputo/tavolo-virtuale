@@ -141,6 +141,10 @@ export function datiPedina(s) {
   const st = {}; statiDisponibili(s).forEach(x => { if (attivo(s, x.k)) st[x.k] = true; });
   ['difendi', 'disimpegno'].forEach(k => { if (attivo(s, k)) st[k] = true; });   // azioni di tutti con effetto fino al turno dopo
   if (ha(s, 'Aggressore selvaggio')) st.ag = true;
+  // blocco 9: nascosto (totale di Furtività = CD per trovarlo), azione preparata (cosa), Ispirazione eroica (per il Master)
+  if (attivo(s, 'nascosto')) st.nas = String(num(s.attivi.nascosto) || 15);
+  if (attivo(s, 'preparato')) st.prep = String(s.attivi.preparato.k || 'altro').replace(/[^\w]/g, '').slice(0, 12) || 'altro';
+  if (s.insp) st.ie = true;
   // blocco 8: Elusione (TS di Destrezza a metà danni: 0 o metà), Autorigenerazione (a fine turno via una condizione),
   // Attacchi studiati (vantaggio contro chi hai mancato: id del bersaglio)
   if ((OPZ.monaco || OPZ.ladro) && ha(s, 'Elusione')) st.el = true;

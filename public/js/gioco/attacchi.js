@@ -193,10 +193,10 @@ hooks.mira = id => {
 };
 hooks.attacca = (da, info, forza, partito) => avviaAttacco(da, info, forza, partito);
 // ritira il mio attacco in attesa (Fortuna dell'halfling): annullato quello, lo stesso tiro di nuovo (l'azione non si spende di nuovo)
-hooks.ritiraAttacco = id => {
+hooks.ritiraAttacco = (id, perche) => {
   const a = A.list.find(x => x.id === id), inv = A.ultimoInv;
   if (!a || a.stato !== 'attesa' || !inv || inv.da !== a.da || inv.a !== a.a) return toast('Questo attacco non si può più ritirare', true);
-  updateDoc(ref(id), { stato: 'annullato' }).then(() => chiama('attacca', Object.assign({}, inv, { nota: ((inv.nota ? inv.nota + ' · ' : '') + 'Fortuna: d20 ritirato').slice(0, 140) })))
+  updateDoc(ref(id), { stato: 'annullato' }).then(() => chiama('attacca', Object.assign({}, inv, { nota: ((inv.nota ? inv.nota + ' · ' : '') + (perche || 'Fortuna') + ': d20 ritirato').slice(0, 140) })))
     .catch(er => toast(errMsg(er), true));
 };
 document.body.style.setProperty('--curMira', SPADA_CUR);      // puntatore della mira (gioco.css)
@@ -225,6 +225,8 @@ export function startAttacchi() {
     A.list.forEach(a => { if (a.stato === 'colpito' && a.by === S.user.uid && !isGm() && !A.giocati.has(a.id) && !(A.colpi || (A.colpi = new Set())).has(a.id)) { A.colpi.add(a.id); if (hooks.colpoMio) setTimeout(() => hooks.colpoMio(a), 1200); } });
     // 1 naturale nel mio attacco ancora in attesa: la Fortuna dell'halfling (plancia.js) può ritirarlo
     A.list.forEach(a => { if (a.stato === 'attesa' && a.d20 === 1 && a.by === S.user.uid && !isGm() && !(A.uni || (A.uni = new Set())).has(a.id)) { A.uni.add(a.id); if (hooks.unoAttacco && Date.now() - (a.ts || 0) < 60000) hooks.unoAttacco(a); } });
+    // il mio attacco appena tirato, ancora in attesa: l'Ispirazione eroica può ritirarlo (plancia.js)
+    A.list.forEach(a => { if (a.stato === 'attesa' && a.by === S.user.uid && !isGm() && !(A.ieV || (A.ieV = new Set())).has(a.id)) { A.ieV.add(a.id); if (hooks.mioAttaccoTirato && Date.now() - (a.ts || 0) < 60000) hooks.mioAttaccoTirato(a); } });
     // i miei attacchi decisi (Attacchi studiati del guerriero, plancia.js): colpito o mancato
     A.list.forEach(a => { if ((a.stato === 'colpito' || a.stato === 'mancato') && a.by === S.user.uid && !isGm() && !(A.decisi || (A.decisi = new Set())).has(a.id)) { A.decisi.add(a.id); if (hooks.decisoMio && Date.now() - (a.ts || 0) < 120000) hooks.decisoMio(a); } });
     A.list.forEach(a => { if (a.stato === 'attesa' && !A.girati.has(a.id)) { A.girati.add(a.id); delete A.ca[a.a]; giraContro(a.da, a.a); } });
@@ -311,6 +313,7 @@ document.addEventListener('click', e => {
     return decidi(a, true, v, f ? f.cri : !!(cc && cc.checked));
   }
   if (k === 'aggr' && f) return ritira(a, f);
+  if (k === 'ko' && f) { const t = tok(a.a); if (!t || !(t.hp > 0)) return; (A.ko || (A.ko = new Set())).add(id); return decidi(a, true, t.hp - 1, f.cri); }
   if (k === 'danR' && f) { const t = tok(a.a), d = difese(t, a.tipo); return decidi(a, true, reazioni(a).val(VALORE[d.sug || 'uno'](f.tot)), f.cri); }
   if (k === 'si') return tiraDanni(a);
   if (k === 'no') decidi(a, false);
@@ -342,6 +345,8 @@ function reazioni(a) {
   return { l, caB, meta, rid, html, val: n => Math.max(0, (meta ? Math.floor(n / 2) : n) - rid) };
 }
 hooks.attRender = () => render();
+// Atterrare senza uccidere (regola «Azioni di tutti»): un attacco in mischia che porterebbe a 0 PF; chi attacca lo dice al Master
+const puoAtterrare = (a, t, danni) => auto('azioni') && !['arco', 'magia'].includes(a.kind) && !!t && typeof t.hp === 'number' && t.hp > 0 && danni >= t.hp;
 function cartaDanni(a, f, mod) {
   const t = tok(a.a), d = difese(t, a.tipo), rz = reazioni(a), sug = rz.l.length && (rz.meta || rz.rid) ? '' : d.sug || 'uno', n = f.tot;
   const bt = (k, lab) => '<button class="btn small' + (k === sug ? ' sug' : '') + '" data-k="dan" data-v="' + k + '">' + lab + ' <b>' + VALORE[k](n) + '</b></button>';
@@ -352,6 +357,7 @@ function cartaDanni(a, f, mod) {
     rz.html + (rz.meta || rz.rid ? '<div class="attB"><button class="btn small sug" data-k="danR" title="Danni dopo la reazione del bersaglio">Con la reazione <b>' + rz.val(VALORE[d.sug || 'uno'](n)) + '</b></button></div>' : '') +
     (aggrOk(a) && f.formula !== '—' ? '<div class="attB"><button class="btn small" data-k="aggr" title="Talento Aggressore selvaggio: una volta per turno si tirano di nuovo i dadi dei danni dell\'arma e si tiene il risultato migliore">Aggressore selvaggio: ritira</button></div>' : '') +
     '<div class="attB attB2">' + bt('uno', 'Applica') + bt('mezzo', '½') + bt('doppio', '×2') + bt('zero', 'Immune') + '</div>' +
+    (puoAtterrare(a, t, VALORE[sug || 'uno'](n)) ? '<div class="attB"><button class="btn small" data-k="ko" title="Atterrare senza uccidere (attacco in mischia): il bersaglio resta a 1 PF, Privo di sensi">' + ic('svenuto') + ' Atterra senza uccidere</button></div>' : '') +
     '<div class="attB"><button class="btn small' + (mod ? ' on' : '') + '" data-k="mod">Modifica</button><button class="btn small" data-k="indietro">Indietro</button><button class="cbIcon" data-k="x" title="Annulla l\'attacco">✕</button></div>' +
     (mod ? '<div class="attMod"><input type="number" min="0" max="9999" class="attDan" placeholder="Danni" aria-label="Danni" value="' + n + '">' +
       '<button class="btn small pri" data-k="modOk">Applica</button></div>' : '') + '</div>';
@@ -405,6 +411,9 @@ function applica(id) {
   if (!(id in A.applica)) return;
   const danni = A.applica[id], a = A.list.find(x => x.id === id); delete A.applica[id];
   const t = a && tok(a.a);
+  // atterrato senza ucciderlo (Atterra sulla carta dei danni): a 1 PF, Privo di sensi
+  const ko = !!(A.ko && A.ko.delete(id));
+  if (ko && t && hooks.changeTok) { hooks.changeTok(t.id, { conds: Object.assign({}, t.conds, { privo: 1 }) }); toast((t.name || 'La creatura') + ' è atterrata: 1 PF, priva di sensi'); }
   if (!danni || !t || typeof t.hp !== 'number' || !hooks.changeTok) return;
   const cri = !!(A.cri || {})[id]; if (A.cri) delete A.cri[id];
   if (hooks.cambiaPf) hooks.cambiaPf(t.id, t.hp - danni, cri); else hooks.changeTok(t.id, { hp: Math.max(0, t.hp - danni) });

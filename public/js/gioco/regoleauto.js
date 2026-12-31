@@ -17,7 +17,7 @@ export const AUTO = [
   ['svenire', 'svenuto', 'A 0 PF: privo di sensi', 'un personaggio a 0 PF cade Privo di sensi e Prono; curato, non è più privo di sensi (resta prono)'],
   ['durate', 'clessidra', 'Durate', 'Ira e Attacco irruento finiscono da soli'],
   ['prono', 'prono', 'Prono: rialzarsi e strisciare', 'con «Muovi» ti rialzi spendendo metà del movimento; se non basta strisci (ogni metro costa il doppio)'],
-  ['azioni', 'passi', 'Azioni di tutti', 'Scatto, Disimpegno, Aiuto, Afferrare, Spingere e Liberati nella barra; Difendi con i suoi effetti'],
+  ['azioni', 'passi', 'Azioni di tutti', 'Scatto, Disimpegno, Aiuto, Nascondersi, Preparare, Afferrare, Spingere e Liberati nella barra; Difendi con i suoi effetti; Stabilizzare un compagno a 0 PF; Atterrare senza uccidere sulla carta dei danni'],
   ['padronanze', 'armi', 'Padronanze delle armi', 'effetti applicati quando il Master decide l\'attacco'],
   ['copertura', 'scudo', 'Copertura automatica', 'nei tiri per colpire: mezza copertura +2 alla CA, tre quarti +5, totale non si bersaglia (il Master può ignorarla)'],
   ['opportunita', 'mischia', 'Attacchi di opportunità', 'proposti quando un nemico esce dalla portata'],
@@ -50,7 +50,7 @@ export const AUTO = [
   ['passivi', 'ok', 'Privilegi passivi', 'Combattere con armi possenti e con due armi, Dote affidabile, vantaggi e immunità contro le condizioni']
 ];
 // accese se il Master non le ha spente
-const ACCESE = new Set(['economia', 'prono', 'copertura', 'svenire', 'ripetuti', 'promemoria', 'proposte', 'reazioni', 'bersagli', 'passivi', 'unoslot', 'durataInc', 'gittataInc', 'addestramento', 'pesante', 'ricarica', 'carico', 'terreno', 'spazioAltrui', 'nonVisto', 'oscurita', 'leggendarie', 'barbaro', 'guerriero', 'monaco', 'paladino', 'ladro', 'halfling', 'bardo', 'chierico', 'ranger', 'stregone', 'warlock']);
+const ACCESE = new Set(['azioni', 'economia', 'prono', 'copertura', 'svenire', 'ripetuti', 'promemoria', 'proposte', 'reazioni', 'bersagli', 'passivi', 'unoslot', 'durataInc', 'gittataInc', 'addestramento', 'pesante', 'ricarica', 'carico', 'terreno', 'spazioAltrui', 'nonVisto', 'oscurita', 'leggendarie', 'barbaro', 'guerriero', 'monaco', 'paladino', 'ladro', 'halfling', 'bardo', 'chierico', 'ranger', 'stregone', 'warlock']);
 let R = {};
 // la Lotta ora fa parte di «Azioni di tutti» (Afferrare e Spingere sono azioni come Scatto e Disimpegno)
 export const auto = k => { if (k === 'lotta') k = 'azioni'; return ACCESE.has(k) ? R[k] !== false : !!R[k]; };

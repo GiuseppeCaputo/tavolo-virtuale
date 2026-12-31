@@ -3,7 +3,8 @@
 // qui andranno le altre azioni rapide.
 // Lo apre il Master su qualsiasi pedina, il giocatore solo sulla propria.
 import { ic } from '../icone.js';
-import { $, S, isGm, hooks, toast } from './stato.js';
+import { $, S, tid, isGm, hooks, toast, errMsg } from './stato.js';
+import { db, doc, setDoc, serverTimestamp } from '../firebase.js';
 import { renderCondEd, condList } from './condizioni.js';
 import { renderDsEd, dsCount, deathRollResult } from './tirimorte.js';
 import { roll } from './dadi.js';
@@ -30,7 +31,15 @@ async function deathRoll(t) {
   hooks.changeTok(t.id, f);
   toast('💀 ' + t.name + ' · ' + msg);
 }
-hooks.tiroMorte = deathRoll;   // la carta «Tira» a 0 PF nel proprio turno (plancia.js, zona «Da decidere»)
+hooks.tiroMorte = deathRoll;
+async function daiIspirazione(t) {
+  if (t.st && t.st.ie) return toast((t.name || 'Il personaggio') + ' ha già l\'Ispirazione eroica');
+  try {
+    await setDoc(doc(db, 'tables', tid, 'doni', 'ie_' + t.id + '_' + Date.now().toString(36)), { to: t.owner, tok: t.id, char: t.char || null, kind: 'ie', gid: 'ie', item: {}, by: S.user.uid, at: serverTimestamp() });
+    toast('Ispirazione eroica data a ' + (t.name || 'il personaggio'));
+    if (hooks.chat) hooks.chat('Il Master dà l\'Ispirazione eroica a ' + (t.name || 'un personaggio'));
+  } catch (er) { toast(errMsg(er), true); }
+}   // la carta «Tira» a 0 PF nel proprio turno (plancia.js, zona «Da decidere»)
 const CATS = [
   { id: 'sheet', label: ic('scheda') + ' Scheda del personaggio', show: t => !t.mon, act: t => hooks.openCharSheet && hooks.openCharSheet(t.id) },
   { id: 'conds', label: ic('benda') + ' Condizioni', count: t => condList(t).length, fill: (box, t) => renderCondEd(box, t, f => hooks.changeTok(t.id, f)) },
@@ -40,6 +49,8 @@ const CATS = [
   // Duplica / Elimina: se la pedina fa parte di una selezione di più pedine, valgono per tutta la selezione
   // dare un oggetto del Compendio a un giocatore (compendio.js)
   { id: 'gift', label: ic('tesori') + ' Dai un oggetto…', show: t => isGm() && !!t.owner && S.members.some(m => m.id === t.owner && m.role === 'player'), act: t => hooks.giveTo && hooks.giveTo(t.id) },
+  // Ispirazione eroica (blocco 9): arriva nella scheda del giocatore (doni.js, kind «ie»); la stella sulla pedina dice chi ce l'ha
+  { id: 'ie', label: t => '★ ' + (t.st && t.st.ie ? 'Ha l\'Ispirazione eroica' : 'Dai l\'Ispirazione eroica'), show: t => isGm() && !!t.owner && S.members.some(m => m.id === t.owner && m.role === 'player'), act: t => daiIspirazione(t) },
   { id: 'dup', label: t => '⧉ Duplica' + selLabel(t), show: () => isGm(), act: t => hooks.dupTok && hooks.dupTok(t.id) },
   { id: 'del', label: t => ic('cestino') + ' Elimina' + selLabel(t), show: () => isGm(), act: t => hooks.delTok && hooks.delTok(t.id) },
   // gruppo: si scelgono le pedine con lo strumento «Seleziona», poi tasto destro su una di loro

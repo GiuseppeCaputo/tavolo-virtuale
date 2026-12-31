@@ -46,7 +46,8 @@ with sync_playwright() as p:
     # le regole sono in gruppi: si aprono i gruppi (la Lotta è dentro «Azioni di tutti»)
     for g in ['turno','attacchi','salute']:
         if not A.locator('#regoleBox .regG.ap [data-apri=%s]'%g).count(): A.click('#regoleBox [data-apri=%s]'%g); A.wait_for_timeout(200)
-    for k in ['conc','morte','durate','azioni','padronanze','opportunita']: A.click('#regoleBox [data-auto='+k+']'); A.wait_for_timeout(300)
+    # «Azioni di tutti» è già accesa di partenza (blocco 9)
+    for k in ['conc','morte','durate','padronanze','opportunita']: A.click('#regoleBox [data-auto='+k+']'); A.wait_for_timeout(300)
     A.locator('#setWin .setBox').screenshot(path='/tmp/regole.png'); A.click('#setX'); A.wait_for_timeout(800)
     on=A.evaluate("import('/js/gioco/regoleauto.js').then(r=>r.AUTO.map(([k])=>r.auto(k)))"); print('accese:',on); assert all(on)
     # i giocatori le vedono: Scatto compare

@@ -520,6 +520,8 @@ test('Compendio: oggetti del Master e oggetti in consegna ai giocatori', async (
   await assertFails(deleteDoc(doc(db('p2'), T + '/doni/g1')));
   await assertSucceeds(deleteDoc(doc(db('p1'), T + '/doni/g1')));                        // ricevuto: lo cancella
   await assertSucceeds(setDoc(doc(db('gm'), T + '/doni/i1'), Object.assign({}, dono, { kind: 'img', item: { ik: 'teschio' } })));   // nuova immagine
+  await assertSucceeds(setDoc(doc(db('gm'), T + '/doni/ie1'), Object.assign({}, dono, { kind: 'ie', item: {} })));   // Ispirazione eroica (blocco 9)
+  await assertFails(setDoc(doc(db('p2'), T + '/doni/ie2'), Object.assign({}, dono, { by: 'p2', kind: 'ie', item: {} })));   // solo il Master
   await assertFails(setDoc(doc(db('gm'), T + '/doni/x1'), Object.assign({}, dono, { kind: 'altro' })));
 });
 
