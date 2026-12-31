@@ -134,7 +134,12 @@ with sync_playwright() as p:
     A.evaluate("import('/js/gioco/pedine.js').then(p=>p.setFacing('gob',2.5))"); B.wait_for_timeout(1500)
     y1=B.evaluate("import('/js/gioco/modelli3d.js').then(m=>m.v3.standees.gob.cr.yaw)"); print('goblin a terra, rotazione prima/dopo:',y0,y1); assert abs(y1-y0)<.01
     # contatore FPS dalle impostazioni (Aspetto)
-    B.evaluate("document.getElementById('setBtn').click()"); B.click('.setNav [data-s=look]'); B.click('#fpsBtn'); B.click('#setX'); B.wait_for_timeout(1300)
+    mv_prima=B.evaluate("(()=>{const b=document.getElementById('mvBanner');return !!b&&!b.hidden&&getComputedStyle(b).display!=='none'})()")
+    B.evaluate("document.getElementById('setBtn').click()"); B.click('.setNav [data-s=look]'); B.wait_for_timeout(300); B.screenshot(path=OUT+'barra_impostazioni_muovi.png')
+    assert B.evaluate("(()=>{const b=document.getElementById('mvBanner');return !b||getComputedStyle(b).display==='none'})()"), 'il riquadro del movimento non copre le impostazioni'
+    B.click('#fpsBtn'); B.click('#setX'); B.wait_for_timeout(1300)
+    if mv_prima: assert B.evaluate("getComputedStyle(document.getElementById('mvBanner')).display!=='none'"), 'chiuse le impostazioni il riquadro torna'; B.screenshot(path=OUT+'barra_muovi_dopo.png')
+    print('riquadro del movimento prima:',mv_prima)
     t=B.inner_text('#fpsBox'); print('contatore:',t); assert 'FPS' in t and 'scatti' in t and B.is_visible('#fpsBox')
     # telecamera dall'alto: sopra la testa del personaggio
     cy=B.evaluate("import('/js/gioco/modelli3d.js').then(m=>[+m.v3.camera.position.y.toFixed(2),+m.v3.pitch.toFixed(2)])"); print('telecamera (altezza, inclinazione):',cy); assert cy[1]<=-.5

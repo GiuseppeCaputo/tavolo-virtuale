@@ -1372,6 +1372,8 @@ body.hudOn #rollPops{bottom:150px}
 body.muovi #viewport,body.muovi #tokens .token{cursor:pointer}
 #mvBanner{position:fixed;left:calc(50% - 175px);top:140px;transform:translateX(-50%);z-index:130;display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:10px;background:var(--panel);border:1px solid var(--gold);box-shadow:0 6px 22px #000a;font-size:14px}
 #mvBanner[hidden]{display:none}
+/* sotto le finestre a tutto schermo (impostazioni, scelte, creazione e livello del personaggio) il riquadro del movimento si nasconde: altrimenti, stando sopra, ne bloccava i clic */
+body:has(:is(#setWin,#modal,#cropBox,#crWin,#lvWin,#vfWin):not([hidden])) #mvBanner{display:none}
 #cbStrip{position:fixed;left:calc(50% - 175px);top:56px;transform:translateX(-50%);z-index:55;display:flex;gap:5px;align-items:flex-end;pointer-events:none}
 #cbStrip[hidden]{display:none}
 #cbStrip>*{pointer-events:auto}
