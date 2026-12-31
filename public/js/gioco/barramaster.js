@@ -113,7 +113,8 @@ function icone(t) {
     } else if (a.tipo === 'ts') {
       const x = a.ts;
       out.push(Object.assign(base, { ic: /soffio|alito/i.test(a.n) ? 'fuoco' : 'magia', col: '#ff9a4a', act: 'ts',
-        tip: [['Tiro salvezza', x.abN + ' CD ' + x.cd]].concat(x.dmg ? [['Danni', x.dmg + ' ' + x.tipo + (x.meta ? ' (metà se lo supera)' : '')]] : []).concat([['Bersagli', x.una ? 'una creatura' : 'più creature']]),
+        tip: [['Tiro salvezza', x.abN + ' CD ' + x.cd]].concat(x.dmg ? [['Danni', x.dmg + ' ' + x.tipo + (x.meta ? ' (metà se lo supera)' : '')]] : []).concat([['Bersagli', x.una ? 'una creatura' : 'più creature']])
+          .concat(x.cond && COND_N[x.cond] ? [['Se fallisce', COND_N[x.cond] + ({ ts: ' · TS ripetuto a fine turno', ft: ' · fino alla fine del suo turno', fs: ' · fino alla fine del prossimo turno della creatura', is: ' · fino all\'inizio del prossimo turno della creatura', m1: ' · 1 minuto' }[x.fine] || '') + (x.r10 ? ', al massimo 1 minuto' : '')]] : []),
         g: LAB[a.sez] + ' · clic: scegli ' + (x.una ? 'il bersaglio' : 'i bersagli') + ', poi i tiri salvezza' }));
     } else if (a.tipo === 'salto') {
       out.push(Object.assign(base, { ic: 'passi', col: '#e8d48a', act: 'salto', tip: [['Salto', String(a.salto.m).replace('.', ',') + ' m'], ['Costa', String(a.salto.costo).replace('.', ',') + ' m di movimento']],
@@ -540,7 +541,7 @@ async function clicCarta(e) {
   const r = e.target.closest('tr[data-r]'); if (r) { const x = c.righe[Number(r.dataset.r)]; x.ok = !x.ok; if (x.rl && !x.ok) { x.rl = false; const b = S.tokens.find(o => o.id === x.id); if (b) usaRL(b, -1); } return cartaTs(); }
   const k = e.target.closest('[data-c]'); if (!k) return;
   // lotta (Afferrare, Spingere): chi fallisce viene afferrato, buttato a terra o spinto (lotta.js)
-  if (k.dataset.c === 'applica' && c.x && c.x.cond && hooks.esitoLotta) c.righe.forEach(x => { if (x.ok === false && !x.fuori) hooks.esitoLotta(c.x.cond, c.x.da, x.id, c.x.cd, c.x.fine, String(c.x.ab || '').split('|')[0], (c.az || {}).n || ''); });
+  if (k.dataset.c === 'applica' && c.x && c.x.cond && hooks.esitoLotta) c.righe.forEach(x => { if (x.ok === false && !x.fuori) hooks.esitoLotta(c.x.cond, c.x.da || c.da, x.id, c.x.cd, c.x.fine, String(c.x.ab || '').split('|')[0], (c.az || {}).n || '', c.x.r10 ? 10 : 0); });
   if (k.dataset.c === 'applica') c.righe.forEach(x => { const b = S.tokens.find(o => o.id === x.id); if (b && x.val && typeof b.hp === 'number' && hooks.changeTok) (hooks.cambiaPf || ((i, hp) => hooks.changeTok(i, { hp: Math.max(0, hp) })))(b.id, b.hp - x.val); });
   // i numeri che salgono sopra le pedine, per tutti (attacchi.js, raccolta «esiti»)
   if (k.dataset.c === 'applica' && c.x && (c.x.dmg || c.x.ab)) {

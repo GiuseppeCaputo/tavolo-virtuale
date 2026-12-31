@@ -21,6 +21,22 @@ const dadi = s => String(s || '').replace(/\s+/g, '').replace(/−/g, '-');
 export const ABIL = { forza: 'for', destrezza: 'des', costituzione: 'cos', intelligenza: 'int', saggezza: 'sag', carisma: 'car' };
 export const pulito = n => String(n || '').replace(/\s*\(.*\)\s*$/, '').trim();
 
+// le condizioni nel testo di un'azione (chiave di condregole.js dalle prime 7 lettere del nome)
+const COND_RE = /\b(Accecat[oa]|Affascinat[oa]|Afferrat[oa]|Assordat[oa]|Avvelenat[oa]|Incapacitat[oa]|Paralizzat[oa]|Pietrificat[oa]|Privo di sensi|Prono|Prona|Spaventat[oa]|Stordit[oa]|Trattenut[oa])\b/i;
+const COND_DI = { accecat: 'accecato', affasci: 'affascinato', afferra: 'afferrato', assorda: 'assordato', avvelen: 'avvelenato', incapac: 'incapacitato', paraliz: 'paralizzato',
+  pietrif: 'pietrificato', 'privo d': 'privo', prono: 'prono', prona: 'prono', spavent: 'spaventato', stordit: 'stordito', trattenut: 'trattenuto', tratten: 'trattenuto' };
+// come finisce la condizione di un'azione di una creatura (voci di effettiatempo.js): TS ripetuto, fine del turno
+// successivo del bersaglio, 1 minuto; '' se il testo non lo dice (resta finché qualcuno non la toglie)
+export function fineMostro(d) {
+  const t = String(d || '').toLowerCase().replace(/\s+/g, ' ');
+  if (/ripete il tiro salvezza alla fine di (ogni|ciascuno dei) suo?i? turn|alla fine di ogni suo turno,? (?:il bersaglio )?ripete il tiro salvezza/.test(t)) return 'ts';
+  // «fino all'inizio / alla fine del turno successivo del fantasma»: il turno di chi l'ha dato
+  if (/fino all'inizio del turno successivo d(?:el|ella|ello|ell'|ei|egli)/.test(t)) return 'is';
+  if (/fino alla fine del turno successivo d(?:el|ella|ello|ell'|ei|egli)/.test(t)) return 'fs';
+  if (/fino alla fine del suo (?:prossimo turno|turno successivo|turno)/.test(t)) return 'ft';
+  if (/per 1 minuto|dopo 1 minuto/.test(t)) return 'm1';
+  return '';
+}
 export function analizza(e, sez) {
   const n = String(e.n || ''), d = String(e.d || '');
   const o = { n: pulito(n), nome: n, d, sez, eco: { az: 'az', bo: 'bo', re: 're' }[sez] || '' };
@@ -58,8 +74,11 @@ export function analizza(e, sez) {
     const dm = fall.match(/\d+ \((\d+d\d+(?:\s*[+−-]\s*\d+)?)\)\s*danni (?:da )?(\w+)/i);
     const chi = (d.slice(t.index + t[0].length).match(/^,?\s*([^.]*?)\.\s*(?:Fallimento|$)/i) || [])[1] || '';
     o.tipo = 'ts';
+    // la condizione a chi fallisce («subisce la condizione Spaventato», «ha la condizione Prono»…) e come finisce
+    const cm = fall.match(COND_RE), cond = cm ? COND_DI[cm[1].toLowerCase().slice(0, 7)] || '' : '';
     o.ts = { ab: ABIL[t[1].toLowerCase()], abN: t[1], ab2: t[2] ? ABIL[t[2].toLowerCase()] : '', cd: Number(t[3]), dmg: dm ? dadi(dm[1]) : '', tipo: dm ? dm[2].toLowerCase() : '',
       meta: /Successo:\s*Met[àa] dei danni/i.test(d), una: /^\s*una creatura/i.test(chi), area: chi.trim(), forma: forma(chi),
+      cond, fine: cond ? fineMostro(d) : '', r10: !!cond && fineMostro(d) === 'ts' && /dopo 1 minuto|per 1 minuto/i.test(d),
       effetto: fall.replace(/\d+ \(\d+d\d+(?:\s*[+−-]\s*\d+)?\)\s*danni (?:da )?\w+,?\s*(e\s*)?/i, '').trim().slice(0, 220) };
     return o;
   }

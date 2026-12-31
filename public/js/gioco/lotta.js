@@ -121,7 +121,7 @@ function colpoBrutale(a) {
   });
 }
 // esito della lotta proposta da un giocatore (barramaster.js): chi fallisce viene afferrato, buttato a terra o spinto
-hooks.esitoLotta = (cond, srcId, id, cd, fine, ab, daNome) => {
+hooks.esitoLotta = (cond, srcId, id, cd, fine, ab, daNome, r) => {      // r: round massimi del TS ripetuto («dopo 1 minuto»)
   const src = tok(srcId), b = tok(id); if (!b) return;
   // immunità alle condizioni: del personaggio (Aura di coraggio, Ira incontenibile…: st.ic) o della creatura (bestiario)
   if (immuneCond(b, cond, b.mon ? findMon(b.mon) : null)) return toast(nome(id) + ' è immune: niente ' + (CONDS.find(c => c[0] === cond) || [0, cond])[1].toLowerCase());
@@ -135,7 +135,7 @@ hooks.esitoLotta = (cond, srcId, id, cd, fine, ab, daNome) => {
     const fo = cond === 'spaventato' || cond === 'affascinato' ? srcId : '';
     // data da un incantesimo ancora in corso (effettiatempo.js): finisce quando finisce lui (durata, concentrazione)
     const lg = daNome && hooks.incInCorso && auto('durataInc') ? hooks.incInCorso(srcId, daNome) : null;
-    if (hooks.durataCond && ((fine && auto('ripetuti')) || fo || lg)) f.ef = hooks.durataCond(b, cond, fine && auto('ripetuti') ? fine : '', { di: srcId, ab, cd, da: daNome || nome(srcId), fo, lg });
+    if (hooks.durataCond && ((fine && auto('ripetuti')) || fo || lg)) f.ef = hooks.durataCond(b, cond, fine && auto('ripetuti') ? fine : '', { di: srcId, ab, cd, da: daNome || nome(srcId), fo, lg, r });
     change(id, f); return toast(nome(id) + ': ' + CONDS.find(c => c[0] === cond)[1].toLowerCase());
   }
   if (cond === 'spinto' && src) { if (spingi(src, b, 1)) toast(nome(id) + ' spinto via di 1,5 m'); else toast(nome(id) + ': niente spazio per spingerlo', true); }

@@ -143,7 +143,7 @@ export function voceFine(id, c, fine, opz = {}) {
   if (fine === 'ft' || fine === 'it') Object.assign(v, { fino: fine[0], di: id });
   else if ((fine === 'fs' || fine === 'is') && opz.di) Object.assign(v, { fino: fine[0], di: opz.di });
   else if (fine === 'm1') v.r = 10;
-  else if (fine === 'ts' && ABN[opz.ab] && opz.cd > 0) Object.assign(v, { ts: opz.ab, cd: Math.min(40, Math.round(opz.cd)), q: opz.q === 'i' ? 'i' : 'f' });
+  else if (fine === 'ts' && ABN[opz.ab] && opz.cd > 0) Object.assign(v, { ts: opz.ab, cd: Math.min(40, Math.round(opz.cd)), q: opz.q === 'i' ? 'i' : 'f' }, opz.r > 0 ? { r: Math.min(600, Math.round(opz.r)) } : {});   // r: «dopo 1 minuto lo supera»
   else if (!opz.fo && !opz.lg) return null;
   if (opz.fo) v.fo = opz.fo;
   if (opz.lg && opz.lg.t && opz.lg.k) v.lg = { t: opz.lg.t, k: opz.lg.k };   // legata a un incantesimo di chi l'ha lanciato: finisce con lui
@@ -152,7 +152,7 @@ export function voceFine(id, c, fine, opz = {}) {
 // come finisce, in parole (icona della condizione, menu del Master); nomeDi(id) → nome della pedina
 export function testoFine(v, nomeDi = () => '') {
   if (!v) return '';
-  if (v.ts) return 'TS ' + ABC[v.ts] + ' CD ' + v.cd + ' ' + (v.q === 'i' ? "a inizio turno" : 'a fine turno') + (v.att ? ' (da tirare)' : '');
+  if (v.ts) return 'TS ' + ABC[v.ts] + ' CD ' + v.cd + ' ' + (v.q === 'i' ? "a inizio turno" : 'a fine turno') + (v.r ? ', al massimo ' + v.r + ' round' : '') + (v.att ? ' (da tirare)' : '');
   if (v.fino) return 'finisce ' + (v.fino === 'i' ? "all'inizio" : 'alla fine') + ' del prossimo turno' + (nomeDi(v.di) ? ' di ' + nomeDi(v.di) : '');
   if (v.r) return 'ancora ' + v.r + (v.r === 1 ? ' round' : ' round');
   return '';
@@ -167,8 +167,12 @@ export function passoEffetti(t, prima, ora, kPrima, kOra, pg) {
     const v = Object.assign({}, d[key]), lab = v.c ? (INFO[v.c] || {}).n || v.c : v.da || key;
     let fine = false;
     if (v.fino) fine = (v.fino === 'f' && prima.includes(v.di) && v.k !== kPrima) || (v.fino === 'i' && ora.includes(v.di) && v.k !== kOra);
-    else if (v.r) { if (ora.includes(t.id) && v.k !== kOra) { v.r -= 1; if (v.r <= 0) fine = true; else d[key] = v; } }
+    else if (v.r && !v.ts) { if (ora.includes(t.id) && v.k !== kOra) { v.r -= 1; if (v.r <= 0) fine = true; else d[key] = v; } }
     else if (v.ts) {
+      // TS ripetuto con un limite («dopo 1 minuto lo supera automaticamente»): i round contano a ogni suo turno
+      if (v.r && ora.includes(t.id) && v.k !== kOra) { v.r -= 1; d[key] = v; if (v.r <= 0) fine = true; }
+    }
+    if (!fine && v.ts && !v.fino) {
       const tocca = (v.q === 'f' && prima.includes(t.id)) || (v.q === 'i' && ora.includes(t.id));
       if (tocca) { if (pg) { v.att = kOra || 1; d[key] = v; out.tsPg.push(key); } else out.tsMostro.push(key); }
     }
