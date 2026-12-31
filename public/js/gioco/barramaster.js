@@ -388,11 +388,24 @@ function ascoltaAree() {
   aSub = onSnapshot(query(collection(db, 'tables', tid, 'aree'), where('stato', '==', 'attesa')), sn => {
     const tutte = sn.docs.map(d => Object.assign({ id: d.id }, d.data())).sort((a, b) => (a.ts || 0) - (b.ts || 0));
     // le reazioni a un attacco (Scudo, Schivata prodigiosa…) non hanno carta: compaiono su quella dell'attacco (attacchi.js)
-    G.reaz = tutte.filter(g => g.reaz); G.coda = tutte.filter(g => !g.reaz);
+    // Imposizione delle mani su un'altra creatura (plancia.js, tipo «cura»): niente carta, si applica subito
+    tutte.filter(g => g.tipo === 'cura' && !g.reaz).forEach(curaDaGiocatore);
+    G.reaz = tutte.filter(g => g.reaz); G.coda = tutte.filter(g => !g.reaz && g.tipo !== 'cura');
     if (hooks.attRender) hooks.attRender();
     if (G.carta && G.carta.doc && !G.coda.some(g => g.id === G.carta.doc)) { G.carta = null; cartaTs(); }   // annullata dal giocatore
     prossima();
   }, () => {});
+}
+function curaDaGiocatore(g) {
+  if (G.cure && G.cure.has(g.id)) return;
+  (G.cure || (G.cure = new Set())).add(g.id);
+  const b = S.tokens.find(o => o.id === (g.bersagli || [])[0]), n = Number(g.dmg) || 0, chi = (S.tokens.find(o => o.id === g.da) || {}).name || 'Un giocatore';
+  if (b && auto('paladino')) {
+    if (n > 0 && typeof b.hp === 'number') (hooks.cambiaPf || ((i, hp) => hooks.changeTok(i, { hp })))(b.id, Math.min(b.maxHp || 9999, b.hp + n));
+    if (/avvelenato/.test(g.effetto || '') && b.conds && b.conds.avvelenato) { const c = Object.assign({}, b.conds); delete c.avvelenato; hooks.changeTok(b.id, { conds: c }); }
+    toast(chi + ' · ' + (g.nome || 'Cura') + ' su ' + (b.name || '?') + ': ' + (g.effetto || ''));
+  }
+  updateDoc(doc(db, 'tables', tid, 'aree', g.id), { stato: b && auto('paladino') ? 'fatto' : 'annullato' }).catch(() => {});
 }
 function prossima() {
   if (G.carta || !(G.coda || []).length) return;

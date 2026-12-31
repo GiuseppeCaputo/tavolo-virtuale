@@ -20,6 +20,7 @@ import { armaDi } from './creature3d.js';
 import { nameHidden, isDown } from './pedine.js';
 import { fineMuovi } from './movimento.js';
 import { condAttacco, somma, resisteTutto, caEffetti, nonAttacca } from './condizioni.js';
+import { incapacitato } from './condregole.js';
 import { auto } from './regoleauto.js';
 import { copertura } from './copertura.js';
 import { notaTiro } from './perche.js';
@@ -161,12 +162,15 @@ hooks.mira = id => {
     // il perché, scritto nel tiro (lo vedono tutti nel riquadro del tiro e il Master sulla carta)
     // pp: il perché che arriva da chi attacca (plancia: vantaggio scelto, Attacco irruento, Indebolimento…)
     const pp = A.mira.info.pp || {};
-    if (pro.length || contro.length) {
+    // Inafferrabile (ladro 18): nessun attacco contro di lui ha vantaggio, a meno che sia incapacitato (resta lo svantaggio)
+    const inaf = bt.st && bt.st.inaf && auto('ladro') && !incapacitato(bt) && ((A.mira.info.adv || 0) > 0 || pro.length > 0 || (pp.pro || []).length > 0);
+    if (inaf) { A.mira.info = Object.assign({}, A.mira.info, { adv: (A.mira.info.adv || 0) < 0 || contro.length || (pp.contro || []).length ? -1 : 0 }); pro.length = 0; }
+    else if (pro.length || contro.length) {
       const adv = somma(A.mira.info.adv || 0, pro.length ? 1 : 0, contro.length ? -1 : 0);
       A.mira.info = Object.assign({}, A.mira.info, { adv });
     }
-    const nota = notaTiro({ pro: (pp.pro || []).concat(pro), contro: (pp.contro || []).concat(contro), scelto: pp.scelto || 0, x: pp.x || 0,
-      altro: [A.mira.cop === 1 ? 'Mezza copertura: CA +2' : A.mira.cop === 2 ? 'Tre quarti di copertura: CA +5' : ''].concat(pp.altro || []) });
+    const nota = notaTiro({ pro: inaf ? [] : (pp.pro || []).concat(pro), contro: (pp.contro || []).concat(contro), scelto: pp.scelto || 0, x: pp.x || 0,
+      altro: [A.mira.cop === 1 ? 'Mezza copertura: CA +2' : A.mira.cop === 2 ? 'Tre quarti di copertura: CA +5' : '', inaf ? nome(id) + ' è inafferrabile: niente vantaggio' : ''].concat(pp.altro || []) });
     A.mira.info = Object.assign({}, A.mira.info, { nota, cop: A.mira.cop || 0 });
     if (p.lancio && distanza(da, bt) > (A.mira.info.portata || 1.5)) A.mira.info = Object.assign({}, A.mira.info, { kind: 'arco' });   // la lancia
   }
@@ -174,12 +178,20 @@ hooks.mira = id => {
   // subito una carta «tiro in corso…» (la vera arriva dal server poco dopo)
   A.invio = { da: m.da, a: id, arma: m.info.arma, ts: Date.now(), prima: new Set(A.list.map(a => a.id)) }; render();
   const inv = Object.assign({ tid, da: m.da, a: id }, m.info); delete inv.vicinoA; delete inv.pp; if (!inv.nota) delete inv.nota; if (!inv.cop) delete inv.cop;
+  A.ultimoInv = Object.assign({}, inv);           // per ritirarlo (Fortuna dell'halfling)
   chiama('attacca', inv)
     .then(() => { if (m.partito) m.partito(); })
     .catch(er => { A.invio = null; render(); toast(errMsg(er), true); });
   return true;
 };
 hooks.attacca = (da, info, forza, partito) => avviaAttacco(da, info, forza, partito);
+// ritira il mio attacco in attesa (Fortuna dell'halfling): annullato quello, lo stesso tiro di nuovo (l'azione non si spende di nuovo)
+hooks.ritiraAttacco = id => {
+  const a = A.list.find(x => x.id === id), inv = A.ultimoInv;
+  if (!a || a.stato !== 'attesa' || !inv || inv.da !== a.da || inv.a !== a.a) return toast('Questo attacco non si può più ritirare', true);
+  updateDoc(ref(id), { stato: 'annullato' }).then(() => chiama('attacca', Object.assign({}, inv, { nota: ((inv.nota ? inv.nota + ' · ' : '') + 'Fortuna: d20 ritirato').slice(0, 140) })))
+    .catch(er => toast(errMsg(er), true));
+};
 document.body.style.setProperty('--curMira', SPADA_CUR);      // puntatore della mira (gioco.css)
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && A.mira) { e.stopPropagation(); fineMira(); } }, true);
 
@@ -204,6 +216,8 @@ export function startAttacchi() {
     });
     // mattoncini: il mio colpo a segno → le proposte (punizioni, Colpo stordente…: plancia.js)
     A.list.forEach(a => { if (a.stato === 'colpito' && a.by === S.user.uid && !isGm() && !A.giocati.has(a.id) && !(A.colpi || (A.colpi = new Set())).has(a.id)) { A.colpi.add(a.id); if (hooks.colpoMio) setTimeout(() => hooks.colpoMio(a), 1200); } });
+    // 1 naturale nel mio attacco ancora in attesa: la Fortuna dell'halfling (plancia.js) può ritirarlo
+    A.list.forEach(a => { if (a.stato === 'attesa' && a.d20 === 1 && a.by === S.user.uid && !isGm() && !(A.uni || (A.uni = new Set())).has(a.id)) { A.uni.add(a.id); if (hooks.unoAttacco && Date.now() - (a.ts || 0) < 60000) hooks.unoAttacco(a); } });
     // i miei attacchi decisi (Attacchi studiati del guerriero, plancia.js): colpito o mancato
     A.list.forEach(a => { if ((a.stato === 'colpito' || a.stato === 'mancato') && a.by === S.user.uid && !isGm() && !(A.decisi || (A.decisi = new Set())).has(a.id)) { A.decisi.add(a.id); if (hooks.decisoMio && Date.now() - (a.ts || 0) < 120000) hooks.decisoMio(a); } });
     A.list.forEach(a => { if (a.stato === 'attesa' && !A.girati.has(a.id)) { A.girati.add(a.id); delete A.ca[a.a]; giraContro(a.da, a.a); } });

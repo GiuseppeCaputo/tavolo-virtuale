@@ -38,11 +38,14 @@ export const AUTO = [
   ['barbaro', 'fuoco', 'Barbaro', 'Colpo brutale, Balzo istintivo (muoversi entrando in ira), Potenza indomabile'],
   ['guerriero', 'mischia', 'Guerriero', 'Mente tattica (+1d10 alla prova fallita), Spostamento tattico, Attacchi studiati'],
   ['monaco', 'passi', 'Monaco', 'Raffica di colpi, Difesa paziente, Passo del vento, Elusione, Autorigenerazione, Deviare energia'],
+  ['paladino', 'cura', 'Paladino', 'Imposizione delle mani cura la pedina scelta (o toglie Avvelenato) e scala la riserva'],
+  ['ladro', 'mischia', 'Ladro', 'Mira ferma, Colpo astuto e Colpi infidi, Elusione, Inafferrabile, Colpo di fortuna'],
+  ['halfling', 'dadi', 'Fortuna dell\'halfling', 'con un 1 naturale anche sui tiri per colpire: si ritira il d20'],
   ['bersagli', 'magia', 'Incantesimi su un bersaglio', 'si sceglie il bersaglio e TS, CD e condizione vanno al Master'],
   ['passivi', 'ok', 'Privilegi passivi', 'Combattere con armi possenti e con due armi, Dote affidabile, vantaggi e immunità contro le condizioni']
 ];
 // accese se il Master non le ha spente
-const ACCESE = new Set(['economia', 'prono', 'copertura', 'svenire', 'ripetuti', 'promemoria', 'proposte', 'reazioni', 'bersagli', 'passivi', 'unoslot', 'durataInc', 'gittataInc', 'addestramento', 'pesante', 'ricarica', 'carico', 'terreno', 'spazioAltrui', 'nonVisto', 'oscurita', 'leggendarie', 'barbaro', 'guerriero', 'monaco']);
+const ACCESE = new Set(['economia', 'prono', 'copertura', 'svenire', 'ripetuti', 'promemoria', 'proposte', 'reazioni', 'bersagli', 'passivi', 'unoslot', 'durataInc', 'gittataInc', 'addestramento', 'pesante', 'ricarica', 'carico', 'terreno', 'spazioAltrui', 'nonVisto', 'oscurita', 'leggendarie', 'barbaro', 'guerriero', 'monaco', 'paladino', 'ladro', 'halfling']);
 let R = {};
 // la Lotta ora fa parte di «Azioni di tutti» (Afferrare e Spingere sono azioni come Scatto e Disimpegno)
 export const auto = k => { if (k === 'lotta') k = 'azioni'; return ACCESE.has(k) ? R[k] !== false : !!R[k]; };
@@ -54,7 +57,7 @@ const GRUPPI = [
   ['equip', 'Equipaggiamento', ['addestramento', 'pesante', 'ricarica', 'carico']],
   ['visione', 'Visione e movimento', ['terreno', 'spazioAltrui', 'nonVisto', 'oscurita']],
   ['mostri', 'Mostri', ['leggendarie']],
-  ['classi', 'Classi e specie', ['barbaro', 'guerriero', 'monaco']],
+  ['classi', 'Classi e specie', ['barbaro', 'guerriero', 'monaco', 'paladino', 'ladro', 'halfling']],
   ['privilegi', 'Privilegi', ['proposte', 'passivi']],
 ];
 let aperti = new Set(); try { aperti = new Set(JSON.parse(localStorage.getItem('tv_regGr') || '[]')); } catch (e) { /* niente */ }
@@ -109,6 +112,6 @@ export function startRegole() {
   const bb = $('barraBtn');
   if (bb) bb.onclick = () => { setPlanciaMia(!planciaMia()); uiMia(); };
   uiMia();
-  onSnapshot(ref(), s => { R = s.exists() ? s.data() : {}; OPZ.passivi = auto('passivi'); ['addestramento', 'pesante', 'ricarica', 'carico', 'barbaro', 'guerriero', 'monaco'].forEach(k => { OPZ[k] = auto(k); }); ui(); uiMia(); emit('regole'); }, () => {});
+  onSnapshot(ref(), s => { R = s.exists() ? s.data() : {}; OPZ.passivi = auto('passivi'); ['addestramento', 'pesante', 'ricarica', 'carico', 'barbaro', 'guerriero', 'monaco', 'paladino', 'ladro', 'halfling'].forEach(k => { OPZ[k] = auto(k); }); ui(); uiMia(); emit('regole'); }, () => {});
   ui();
 }

@@ -294,6 +294,7 @@ function statoAttiva(k) {
   }
   if (on_ && k === 'ira') { P.iraNuova = true; P.iraOk = false; }
   if (on_ && k === 'brutale') return scegliBrutale(s);
+  if (on_ && k === 'furtivo' && auto('ladro') && R.effettiAstuti(s).length) setTimeout(() => scegliAstuto(s), 50);   // dopo l'attivazione
   if (on_ && st.eco && !libera(st.eco)) return;
   if (on_ && st.res) {
     const i = s.res.findIndex(r => st.res.test(String(r.n || '')));
@@ -310,6 +311,33 @@ function statoAttiva(k) {
     const m = Math.floor(velocita(s, t) / 2 / 1.5) * 1.5;
     if (m >= 1.5) { if (MV.on) fineMuovi(); toast('Balzo istintivo: puoi muoverti fino a ' + m.toLocaleString('it-IT') + ' m (non conta nel movimento del turno)'); avviaMuovi(t, m, () => draw()); }
   }
+}
+// Colpo astuto (ladro 5): attivato l'Attacco furtivo, si può rinunciare a dadi per un effetto (due dall'11)
+async function scegliAstuto(s) {
+  const n = R.furtivoDadi(s), scelti = [];
+  for (let i = 0; i < R.quantiAstuti(s); i++) {
+    const resto = n - scelti.reduce((t, k) => t + R.EFFETTI_ASTUTI.find(e => e[0] === k)[2], 0);
+    const el = R.effettiAstuti(s).filter(e => !scelti.includes(e[0]) && e[2] < resto).map(e => [e[0], e[1] + ' (−' + e[2] + 'd6)', e[5]]);
+    if (!el.length) break;
+    const k = await scegli('Colpo astuto' + (i ? ' · secondo effetto' : '') + ': rinunci a dadi dell\'Attacco furtivo (ne hai ' + resto + 'd6) · CD ' + R.cdAstuto(s), [['', 'Nessuno', 'tutti i dadi ai danni']].concat(el));
+    if (!k) break;
+    scelti.push(k);
+  }
+  if (!P.s || !R.attivo(P.s, 'furtivo')) return;
+  if (scelti.length) P.s.attivi.astuto = scelti.join('+'); else delete P.s.attivi.astuto;
+  save({ attivi: P.s.attivi }); sincPedina(P.s); draw();
+  if (scelti.length) toast('Colpo astuto: ' + scelti.map(k => R.EFFETTI_ASTUTI.find(e => e[0] === k)[1]).join(' e ') + ' · Attacco furtivo ' + (R.furtivoDadi(s) - R.costoAstuto(P.s)) + 'd6');
+}
+// mezzo movimento senza attacchi di opportunità (Spostamento tattico, Ritirata del Colpo astuto): Disimpegno solo per quel tratto
+function muoviSenzaOA(s, t, perche) {
+  const m = Math.floor(velocitaBase(s, t) / 2 / 1.5) * 1.5, giaD = R.attivo(s, 'disimpegno');
+  if (m < 1.5) return;
+  if (!giaD) { s.attivi = Object.assign({}, s.attivi || {}, { disimpegno: true }); save({ attivi: s.attivi }); sincPedina(s); }
+  if (MV.on) fineMuovi();
+  toast(perche + ': fino a ' + m.toLocaleString('it-IT') + ' m senza attacchi di opportunità (non conta nel movimento)');
+  avviaMuovi(t, m, () => draw());
+  const fine = () => { if (MV.on) return setTimeout(fine, 400); if (!giaD && P.s) { delete P.s.attivi.disimpegno; save({ attivi: P.s.attivi }); sincPedina(P.s); draw(); } };
+  setTimeout(fine, 400);
 }
 // Colpo brutale (barbaro 9): con l'Attacco irruento attivo si sceglie l'effetto (due dal 17); il prossimo attacco con la
 // Forza rinuncia al vantaggio e, se colpisce, +1d10 (2d10) e l'effetto (lotta.js, dal Master)
@@ -344,6 +372,7 @@ function scegli(titolo, opz) {
 // usare un privilegio dalla barra: controlla e spende l'azione e l'utilizzo, e lo dice in chat al tavolo
 function usaPriv(i) {
   const s = P.s, f0 = s.featList[i], f = Object.assign({ n: f0 && f0.n }, R.usoDi(f0)); if (!f0 || !f.uso) return;
+  if (/^Imposizione delle mani$/i.test(f.n) && auto('paladino')) return imposizione(s);
   const r = R.costoPriv(s, f0);
   if (r && R.resMax(s, r) && !R.resLeft(s, r)) return toast('Nessun utilizzo di «' + r.n + '» rimasto (si recupera col riposo)', true);
   if (f.uso !== 'gr' && !libera(f.uso)) return;
@@ -355,17 +384,7 @@ function usaPriv(i) {
     Promise.resolve(roll('1d10+' + R.classLevel(s, 'Guerriero'), 'Recuperare energie (PF)')).then(r => { if (r && r.total > 0) { setHp(num(tok().hp) + r.total); toast('Recuperare energie: +' + r.total + ' PF'); } });
     // Spostamento tattico (guerriero 5): fino a metà della velocità senza attacchi di opportunità (Disimpegno solo per quel tratto)
     const t = tok();
-    if (auto('guerriero') && R.classLevel(s, 'Guerriero') >= 5 && R.ha(s, 'Spostamento tattico') && t && !K.fermo(t)) {
-      const m = Math.floor(velocita(s, t) / 2 / 1.5) * 1.5, giaD = R.attivo(s, 'disimpegno');
-      if (m >= 1.5) {
-        if (!giaD) { s.attivi = Object.assign({}, s.attivi || {}, { disimpegno: true }); save({ attivi: s.attivi }); sincPedina(s); }
-        if (MV.on) fineMuovi();
-        toast('Spostamento tattico: fino a ' + m.toLocaleString('it-IT') + ' m senza attacchi di opportunità (non conta nel movimento)');
-        avviaMuovi(t, m, () => draw());
-        const fine = () => { if (MV.on) return setTimeout(fine, 400); if (!giaD && P.s) { delete P.s.attivi.disimpegno; save({ attivi: P.s.attivi }); sincPedina(P.s); draw(); } };
-        setTimeout(fine, 400);
-      }
-    }
+    if (auto('guerriero') && R.classLevel(s, 'Guerriero') >= 5 && R.ha(s, 'Spostamento tattico') && t && !K.fermo(t)) muoviSenzaOA(s, t, 'Spostamento tattico');
   }
   if (hooks.chat) hooks.chat((s.nome || tok().name || 'Il personaggio') + ' usa ' + (f.n || 'un privilegio') + (r ? ' (−1 ' + r.n + ')' : ''));
   toast((f.n || 'Privilegio') + ': usato' + (r ? ' · ' + r.n + ' ' + R.resLeft(s, r) + '/' + R.resMax(s, r) : ''));
@@ -517,12 +536,14 @@ function spendiMunizione(it) {
 // padronanza dell'arma per il Master (lotta.js): nome, CD di Rovesciamento, danni di Colpo di striscio
 function infoMast(s, w) {
   const cb = R.brutaleSu(s, w) ? { cb: String(s.attivi.brutale).split('+').filter(k => R.EFFETTI_BRUTALI.some(e => e[0] === k)).slice(0, 2).join('+') } : {};
+  if (R.furtivoOk(w) && R.astutiScelti(s).length) Object.assign(cb, { ca: R.astutiScelti(s).slice(0, 2).join('+'), cacd: R.cdAstuto(s) });   // Colpo astuto (lotta.js)
   const m = R.masteryName(w.mast || ''); if (!R.MASTERIES[m] || !auto('padronanze')) return cb;
   return Object.assign({ mast: m, mcd: 8 + R.atkMod(s, w) + R.prof(s), gmod: Math.max(0, R.atkMod(s, w)) }, cb);
 }
 // Attacco furtivo: una volta per turno, si spegne dopo l'attacco che lo ha usato
 function dopoAttacco(s, w) {
-  if (R.attivo(s, 'furtivo') && R.furtivoOk(w)) { delete s.attivi.furtivo; save({ attivi: s.attivi }); sincPedina(s); draw(); }
+  if (R.attivo(s, 'furtivo') && R.furtivoOk(w)) { delete s.attivi.furtivo; delete s.attivi.astuto; save({ attivi: s.attivi }); sincPedina(s); draw(); }
+  if (R.attivo(s, 'miraFerma')) { delete s.attivi.miraFerma; save({ attivi: s.attivi }); sincPedina(s); draw(); }   // Mira ferma: un attacco
   if (R.brutaleSu(s, w)) { delete s.attivi.brutale; save({ attivi: s.attivi }); sincPedina(s); draw(); }    // Colpo brutale: un attacco
 }
 // «Tira l'iniziativa» nella finestra del combattimento (combattimento.js): con la scheda i suoi bonus, senza un d20
@@ -553,7 +574,7 @@ function rollKey(key) {
     if (ric && eco().ric) { toast((w.n || 'Quest\'arma') + ': Ricarica, un solo colpo per azione', true); return; }
     const da = R.atkDisAuto(s, w, dist);    // Pesante senza For/Des 13, armatura senza addestramento
     const ca = K.condAttacco(t, null, 99), av = unisci(adv, R.atkAdvAuto(s, w), ca.adv.length ? 1 : 0, ca.dis.length || da.length ? -1 : 0), dmg = R.dmgFormula(s, w);
-    const pp = { scelto: adv, pro: R.atkAdvAuto(s, w) ? ['Attacco irruento'] : [], contro: da, x, altro: [R.competenzaArma(s, w) === false ? 'senza competenza nell\'arma' : '', R.brutaleSu(s, w) ? 'Colpo brutale: senza il vantaggio dell\'Attacco irruento, +' + R.brutaleDadi(s) + ' se colpisce' : ''] };
+    const pp = { scelto: adv, pro: R.atkAdvAuto(s, w) ? [R.attivo(s, 'miraFerma') ? 'Mira ferma' : 'Attacco irruento'] : [], contro: da, x, altro: [R.competenzaArma(s, w) === false ? 'senza competenza nell\'arma' : '', R.brutaleSu(s, w) ? 'Colpo brutale: senza il vantaggio dell\'Attacco irruento, +' + R.brutaleDadi(s) + ' se colpisce' : ''] };
     if (ric) eco().ric = true;
     if (t && hooks.attacca && hooks.attacca(t.id, Object.assign({ arma: String(w.n || 'Attacco').slice(0, 40), bon: R.atkBonus(s, w) - 2 * x, adv: av, dmg, tipo: w.type || '', cr: R.critMin(s), pp }, infoMast(s, w), raggio(w, dist)), false, () => { usaAttacco(s); if (mu) spendiMunizione(mu.it); dopoAttacco(s, w); })) return;   // l'Azione (e la munizione) si consuma quando l'attacco parte
     dopoAttacco(s, w);
@@ -1020,7 +1041,7 @@ function muovi(s, t) {
 // Attacco extra: l'azione Attacco comprende più attacchi (2, 3 o 4); l'Azione è spesa dopo l'ultimo
 // durate (regole 2024): all'inizio del proprio turno finiscono Difendi, Disimpegno e Attacco irruento; l'Ira finisce
 // alla fine del turno se non hai attaccato, non hai costretto un nemico a un TS e non l'hai prolungata (azione bonus)
-const FINO_AL_TURNO = ['difendi', 'disimpegno', 'irruento'];
+const FINO_AL_TURNO = ['difendi', 'disimpegno', 'irruento', 'miraFerma'];
 // Difendi, Scatto, Disimpegno, Aiuto
 function azioneStd(k) {
   const s = P.s, t = tok(); if (!s || !t) return;
@@ -1260,13 +1281,22 @@ function proponi(momento, extra) {
   if (!lista.length) return;
   P.prop = Object.assign({}, extra, { momento, key: k, lista, ctx, ts: Date.now() }); drawProp();
 }
-hooks.colpoMio = a => { const t = tok(); if (t && a.da === t.id) proponi('colpo', { a, ctx: { kind: a.kind || '', cri: !!a.cri } }); };
+hooks.colpoMio = a => {
+  const t = tok(); if (!(t && a.da === t.id)) return;
+  // Colpo astuto, Ritirata: dopo il colpo mezzo movimento senza attacchi di opportunità
+  if (a.ca && /ritirata/.test(a.ca) && P.s && auto('ladro') && !K.fermo(t)) muoviSenzaOA(P.s, t, 'Ritirata');
+  proponi('colpo', { a, ctx: { kind: a.kind || '', cri: !!a.cri } });
+};
+// Fortuna dell'halfling sui tiri per colpire (attacchi.js): 1 naturale nel mio attacco in attesa → si ritira
+hooks.unoAttacco = a => { if (auto('halfling') && !P.noUno) proponi('uno', { r: { attacco: a.id, label: a.arma || 'Attacco', formula: '' } }); };
 // attacchi contro di me (attacchi.js): prima dell'esito le reazioni difensive, dopo il colpo quelle verso chi mi ha colpito
 // Attacchi studiati (guerriero 13): mancata una creatura, il prossimo attacco contro di lei ha vantaggio (fino alla fine
 // del tuo prossimo turno); l'attacco dopo lo consuma, colpito o no
 hooks.decisoMio = a => {
   const s = P.s, t = tok(); if (!s || !t || a.da !== t.id) return;
   if (P.raffica && P.raffica.n > 0 && /^Raffica /.test(a.arma || '')) setTimeout(colpoRaffica, 700);
+  // Colpo di fortuna (ladro 20): l'attacco mancato può diventare un 20
+  if (a.stato === 'mancato' && auto('ladro') && R.classLevel(s, 'Ladro') >= 20) proponi('prova', { r: { attacco: a.id, label: (a.arma || 'attacco') + ' (mancato)', total: a.tot, d20: a.d20 }, ctx: { attacco: true } });
   const st = s.attivi && s.attivi.studiati;
   let cambia = false;
   if (st && typeof st === 'object' && st.id === a.a && st.att !== a.id) { delete s.attivi.studiati; cambia = true; }
@@ -1409,6 +1439,7 @@ async function usaSuDiMe(p, x, k) {
   p.lista = p.lista.filter(y => y !== x); if (!p.lista.length) P.prop = null; drawProp();
   if (c.carica) { c.carica.u = num(c.carica.u) + 1; save({ res: s.res }); }
   if (c.eco) usaEco(c.eco);
+  if (k === 'ritira' && p.r && p.r.attacco) { if (hooks.chat) hooks.chat(chi + ' usa ' + nome + ' e ritira il d20 dell\'attacco'); return hooks.ritiraAttacco && hooks.ritiraAttacco(p.r.attacco); }
   if (k === 'ritira' && p.r) {    // il nuovo tiro va tenuto anche se è di nuovo 1: niente proposta per quello
     if (hooks.chat) hooks.chat(chi + ' usa ' + nome + ' e ritira il d20');
     P.noUno = true; try { return await hooks.roll(p.r.formula, label((p.r.label || 'Tiro') + ' · ' + nome), p.r.secret); } finally { P.noUno = false; }
@@ -1427,6 +1458,13 @@ async function usaSuDiMe(p, x, k) {
     if (hooks.chat) hooks.chat(chi + ' usa ' + nome + ': recupera ' + m.ricN);
   }
   if (m.pf) { setHp(num(m.pf)); if (hooks.chat) hooks.chat(chi + ' usa ' + nome + ': resta a ' + num(m.pf) + ' PF'); }
+  // Colpo di fortuna (ladro 20): il d20 diventa 20; per un attacco mancato lo dice al Master (che applica i danni)
+  if (m.venti && p.r) {
+    if (p.r.attacco) { if (hooks.chat) hooks.chat(chi + ' usa ' + nome + ': il d20 dell\'attacco ' + (p.r.label || '') + ' diventa 20 (totale ' + (num(p.r.total) - num(p.r.d20) + 20) + '): il Master applica il colpo'); toast(nome + ': detto al Master'); return draw(); }
+    const d = num(((((p.r.parts || [])[0] || {}).dice || []).find(z => z.k) || {}).r), tot = d ? num(p.r.total) - d + 20 : 0;
+    if (hooks.chat) hooks.chat(chi + ' usa ' + nome + ': ' + (p.r.label || 'il tiro') + ', il d20 diventa 20' + (tot ? ' (totale ' + tot + ')' : ''));
+    toast(nome + ': il d20 diventa 20' + (tot ? ' · totale ' + tot : '')); return draw();
+  }
   // Mente tattica: il dado si aggiunge alla prova; se fallisce ancora l'uso torna (domanda subito dopo)
   if (m.agg && p.r) {
     const r = await roll(m.dadi, nome + ': +alla prova');
@@ -1439,6 +1477,57 @@ async function usaSuDiMe(p, x, k) {
   }
   if (m.dadi && p.momento !== 'colpo') { const r = await roll(m.dadi, nome + ': cura'); if (r) setHp(num(tok().hp) + Math.max(0, r.total)); }
   if (k === 'ok' || (!m.pf && !m.dadi && !m.ricN)) { if (hooks.chat) hooks.chat(chi + ': ' + nome + (m.ok ? ' — ' + m.ok : '')); }
+  draw();
+}
+// Mira ferma (ladro 3)
+function miraFerma() {
+  const s = P.s, t = tok(); if (!s || !t) return;
+  if (R.attivo(s, 'miraFerma')) return toast('Mira ferma: già attiva (vantaggio al prossimo attacco)');
+  if (combatOn() && eco().mv > 0) return toast('Mira ferma: solo se non ti sei mosso in questo turno', true);
+  if (!libera('bo')) return;
+  usaEco('bo');
+  s.attivi = Object.assign({}, s.attivi || {}, { miraFerma: true }); save({ attivi: s.attivi }); sincPedina(s);
+  if (MV.on) fineMuovi();
+  if (hooks.chat) hooks.chat((s.nome || t.name || 'Il personaggio') + ' usa Mira ferma');
+  toast('Mira ferma: vantaggio al prossimo attacco · velocità 0 fino alla fine del turno'); draw();
+}
+// Imposizione delle mani (paladino): azione bonus, tocchi una creatura (te o una entro 1,5 m) e le dai PF dalla riserva,
+// oppure spendi 5 punti per togliere Avvelenato. Le tue pedine le cura la plancia; le altre il Master (aree, tipo «cura»)
+async function imposizione(s) {
+  const t = tok(); if (!t) return;
+  const rs = (s.res || []).find(r => /^imposizione delle mani/i.test(String(r.n || ''))), left = rs ? R.resLeft(s, rs) : 0;
+  if (!rs || left <= 0) return toast('Imposizione delle mani: riserva vuota (torna col riposo lungo)', true);
+  // entro 1,5 m: tra i bordi delle pedine nessuna casella libera
+  const sz = o => o.size || 1, gap = (a, b) => Math.max(0, b.x - (a.x + sz(a)), a.x - (b.x + sz(b)), b.y - (a.y + sz(a)), a.y - (b.y + sz(b)));
+  const vicini = S.tokens.filter(o => !o.hidden && (o.id === t.id || gap(t, o) < 1));
+  const m = $('modal'), body = $('modalBody');
+  body.innerHTML = '<h3 style="margin-top:0">Imposizione delle mani · riserva ' + left + ' PF</h3>' +
+    '<label class="small">Chi tocchi</label><select id="impChi" class="inp">' + vicini.map(o => '<option value="' + esc(o.id) + '">' + esc(o.id === t.id ? (o.name || 'Tu') + ' (tu)' : o.name || '?') + (typeof o.hp === 'number' && o.maxHp ? ' · ' + o.hp + '/' + o.maxHp + ' PF' : '') + (o.conds && o.conds.avvelenato ? ' · avvelenato' : '') + '</option>').join('') + '</select>' +
+    '<label class="small" style="display:block;margin-top:8px">PF da dare</label><input id="impPf" class="inp" type="number" min="1" max="' + left + '" value="' + Math.min(left, 5) + '">' +
+    '<div class="row" style="justify-content:flex-end;gap:6px;margin-top:12px"><button class="btn" data-k="">Annulla</button>' + (left >= 5 ? '<button class="btn" data-k="veleno" title="Spende 5 punti">Togli Avvelenato (5)</button>' : '') + '<button class="btn pri" data-k="cura">Cura</button></div>';
+  const chi = $('impChi'), pf = $('impPf');
+  const proponiPf = () => { const o = S.tokens.find(x => x.id === chi.value); if (o && typeof o.hp === 'number' && o.maxHp) pf.value = Math.max(1, Math.min(left, o.maxHp - o.hp || 1)); };
+  chi.onchange = proponiPf; proponiPf();
+  m.hidden = false;
+  const k = await new Promise(res => { body.onclick = e => { const b = e.target.closest('[data-k]'); if (b) res(b.dataset.k); }; const iv = setInterval(() => { if (m.hidden) { clearInterval(iv); res(''); } }, 300); });
+  const id = chi.value, n = k === 'veleno' ? 5 : Math.max(1, Math.min(left, Math.floor(num(pf.value))));
+  m.hidden = true; body.onclick = null;
+  if (!k) return;
+  const o = S.tokens.find(x => x.id === id); if (!o) return;
+  if (k === 'veleno' && !(o.conds && o.conds.avvelenato)) return toast((o.name || 'La creatura') + ' non è avvelenata');
+  if (!libera('bo')) return;
+  usaEco('bo'); rs.u = num(rs.u) + n; save({ res: s.res });
+  const nome = s.nome || t.name || 'Il paladino', dove = o.id === t.id ? 'su di sé' : 'su ' + (o.name || '?');
+  if (o.id === t.id) {
+    if (k === 'cura') setHp(Math.min(num(tok().maxHp) || 9999, num(tok().hp) + n));
+    else { const c = Object.assign({}, t.conds); delete c.avvelenato; hooks.changeTok(t.id, { conds: c }); }
+  } else {
+    // un'altra creatura: lo applica il Master (barramaster.js)
+    setDoc(doc(collection(db, 'tables', tid, 'aree')), { by: S.user.uid, da: t.id, nome: 'Imposizione delle mani', ab: '', abN: '', cd: 0, dmg: k === 'cura' ? String(n) : '0', tipo: 'cura', meta: false,
+      bersagli: [o.id], stato: 'attesa', ts: Date.now(), effetto: k === 'veleno' ? 'togli avvelenato' : '+' + n + ' PF' }).catch(er => toast(errMsg(er), true));
+  }
+  if (hooks.chat) hooks.chat(nome + ' usa Imposizione delle mani ' + dove + ': ' + (k === 'cura' ? '+' + n + ' PF' : 'non è più avvelenato') + ' (riserva ' + R.resLeft(s, rs) + ')');
+  toast('Imposizione delle mani ' + dove + ': ' + (k === 'cura' ? '+' + n + ' PF' : 'via Avvelenato') + ' · riserva ' + R.resLeft(s, rs));
   draw();
 }
 // le azioni bonus del monaco: costano l'azione bonus (e 1 punto focus dove serve)
@@ -1534,7 +1623,7 @@ function libera(k) {
 function usaEco(k) { const t = tok(); if (!combatOn() || !t || (k !== 're' && !mioTurno(t.id))) return; eco()[k] = true; drawBar(); }
 // velocità della scheda, meno l'Indebolimento e −3 m con un'armatura pesante senza la Forza richiesta
 const velocita = (s, t) => { const v = velocitaBase(s, t), c = R.velocitaCarico(s); return c ? Math.min(v, c.max) : v; };   // carico (blocco 5)
-const velocitaBase = (s, t) => K.fermo(t) ? 0 : Math.max(0, (parseFloat(String(s.speed || '9').replace(',', '.')) || 9) + R.velExtra(s) - exh(t) * R.EXH_SPEED - (strengthShort(s) ? 3 : 0) - (t && t.ef && t.ef.lento ? 3 : 0) - (t && t.ef && t.ef.tendini ? 4.5 : 0));   // Lentezza: −3 m (lotta.js)   // + Movimento veloce, Girovago, Movimento senza armatura
+const velocitaBase = (s, t) => K.fermo(t) ? 0 : Math.max(0, (parseFloat(String(s.speed || '9').replace(',', '.')) || 9) + R.velExtra(s) - exh(t) * R.EXH_SPEED - (strengthShort(s) ? 3 : 0) - (t && t.ef && t.ef.lento ? 3 : 0) - (t && t.ef && t.ef.tendini ? 4.5 : 0)) * (R.attivo(s, 'miraFerma') ? 0 : 1);   // Lentezza: −3 m (lotta.js)   // + Movimento veloce, Girovago, Movimento senza armatura
 // le icone della barra: { ic, col, n (nome), sub, act, alt (tasto destro), eco ('az'|'bo'|'re'), q (numero), tip }
 // area leggermente oscurata (luce fioca): promemoria sulla Percezione con la vista (regola «Aree oscurate»)
 const oscuroPerc = (a, t) => a === 'percezione' && auto('oscurita') && t && luceSu(t) < 1 ? 'luce fioca o area leggermente oscurata: svantaggio se ti serve la vista' : '';
@@ -1602,6 +1691,8 @@ function icone(s, t, tab) {
     if (az && auto('azioni')) out.push({ ic: 'passi', col: '#8fd88a', n: 'Scatto', act: 'std:scatto', eco: scaltra, tip: [['Effetto', '+' + velocita(s, t).toLocaleString('it-IT') + ' m di movimento in questo turno']], g: 'Azione' + (scaltra === 'bo' ? ' bonus (Azione scaltra)' : '') + ': raddoppi il movimento del turno' });
     if (az && auto('azioni')) out.push({ ic: 'annulla', col: '#8fd88a', n: 'Disimpegno', act: 'std:disimpegno', eco: scaltra, tip: [['Effetto', 'niente attacchi di opportunità fino alla fine del turno']], g: 'Azione' + (scaltra === 'bo' ? ' bonus (Azione scaltra)' : '') + ': ti allontani senza attacchi di opportunità' });
     // monaco (Concentrazione da monaco, 2): Raffica di colpi, Difesa paziente, Passo del vento (azioni bonus)
+    // ladro 3: Mira ferma (azione bonus, solo se non ti sei mosso: vantaggio al prossimo attacco, velocità 0)
+    if (auto('ladro') && R.classLevel(s, 'Ladro') >= 3 && R.ha(s, 'Mira ferma')) out.push({ ic: 'distanza', col: R.attivo(s, 'miraFerma') ? '#f0c060' : '#8fd88a', rc: R.attivo(s, 'miraFerma') ? ' on' : '', n: 'Mira ferma', act: 'ladro:mira', eco: 'bo', tip: [['Solo se', 'non ti sei mosso in questo turno'], ['Effetto', 'vantaggio al prossimo attacco, velocità 0']], g: 'Azione bonus: vantaggio al prossimo attacco di questo turno; la velocità va a 0' });
     if (auto('monaco') && R.classLevel(s, 'Monaco') >= 2 && R.ha(s, 'Concentrazione da monaco')) {      // anche in «Tutto»: le Azioni di tutti possono essere spente
       const fc = focusRes(s), q = fc ? R.resLeft(s, fc) + '/' + R.resMax(s, fc) : '';
       out.push({ ic: 'mischia', col: '#8fd0ff', rc: ' atkM', n: 'Raffica di colpi', act: 'monaco:raffica', eco: 'bo', q, tip: [['Costa', '1 punto focus'], ['Colpi', R.colpiRaffica(s) + ' senz\'armi']], g: 'Azione bonus: ' + R.colpiRaffica(s) + ' colpi senz\'armi uno dopo l\'altro' });
@@ -1777,6 +1868,7 @@ function onAct(e) {
     if (k === 'difendi') { if (auto('azioni')) return azioneStd('difendi'); if (!libera('az')) return; usaEco('az'); return toast('Difendi (Schivata): fino al tuo prossimo turno chi ti attacca ha svantaggio'); }
     if (k === 'std') return azioneStd(a);
     if (k === 'monaco') return azioneMonaco(a);
+    if (k === 'ladro' && a === 'mira') return miraFerma();
     if (k === 'lotta') return lotta(a);
     if (k === 'liberati') return liberati();
     if (k === 'fendente') return doppioFendente();

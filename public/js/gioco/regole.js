@@ -120,7 +120,7 @@ export function resistenze(s) {
 // vantaggio alle prove: Ira (Forza), Atleta straordinario (Atletica)
 export const checkAdv = (s, a, sk) => (attivo(s, 'ira') && a === 'for') || (sk === 'atletica' && (attivo(s, 'ira') || ha(s, 'Atleta straordinario')));
 // vantaggio ai tiri per colpire: Attacco irruento (con la Forza)
-export const atkAdvAuto = (s, w) => (attivo(s, 'irruento') && diForza(s, w) && !brutaleSu(s, w) ? 1 : 0);   // Colpo brutale: si rinuncia al vantaggio
+export const atkAdvAuto = (s, w) => ((attivo(s, 'irruento') && diForza(s, w) && !brutaleSu(s, w)) || (OPZ.ladro && attivo(s, 'miraFerma')) ? 1 : 0);   // Colpo brutale: si rinuncia al vantaggio; Mira ferma (ladro 3)
 // gli stati che la scheda può attivare (pulsanti nella plancia e nella scheda): res = nome della carica che si spende,
 // eco = azione che costa nel proprio turno
 export function statiDisponibili(s) {
@@ -143,7 +143,8 @@ export function datiPedina(s) {
   if (ha(s, 'Aggressore selvaggio')) st.ag = true;
   // blocco 8: Elusione (TS di Destrezza a metà danni: 0 o metà), Autorigenerazione (a fine turno via una condizione),
   // Attacchi studiati (vantaggio contro chi hai mancato: id del bersaglio)
-  if (OPZ.monaco && ha(s, 'Elusione')) st.el = true;
+  if ((OPZ.monaco || OPZ.ladro) && ha(s, 'Elusione')) st.el = true;
+  if (OPZ.ladro && classLevel(s, 'Ladro') >= 18 && ha(s, 'Inafferrabile')) st.inaf = true;
   if (OPZ.monaco && classLevel(s, 'Monaco') >= 10 && ha(s, 'Autorigenerazione')) st.ar = true;
   if (OPZ.guerriero && attivo(s, 'studiati') && typeof s.attivi.studiati === 'object') st.stud = String(s.attivi.studiati.id || '');     // il Master può ritirare i danni una volta per turno (attacchi.js)
   const vc = vantCond(s), ic = immCond(s);              // vantaggio e immunità contro le condizioni (carta del Master)
@@ -181,7 +182,7 @@ export const initAdv = s => !!(s.ini || {}).adv || haPriv(s, /^(Istinto ferino|A
 export const VANT_TS = [[/^Percezione del pericolo$/i, ['des'], 'Percezione del pericolo (non se incapacitato)'], [/^Astuzia gnomesca$/i, ['int', 'sag', 'car'], 'Astuzia gnomesca']];
 // interruttori del tavolo che toccano i calcoli (regoleauto.js li aggiorna): passivi = armi possenti, due armi,
 // Dote affidabile, vantaggi e immunità contro le condizioni
-export const OPZ = { passivi: true, addestramento: true, pesante: true, ricarica: true, carico: true, barbaro: true, guerriero: true, monaco: true };
+export const OPZ = { passivi: true, addestramento: true, pesante: true, ricarica: true, carico: true, barbaro: true, guerriero: true, monaco: true, paladino: true, ladro: true, halfling: true };
 // Dote affidabile (ladro 7): nelle prove con competenza il d20 vale almeno 10
 export const minProva = (s, k) => OPZ.passivi && ha(s, 'Dote affidabile') && num((s.sk || {})[k]) >= 1 ? 10 : 0;
 // contro le condizioni: vantaggio ai TS (tratti di specie) e immunità (privilegi), sulla pedina per il Master (st.vc, st.ic)
@@ -264,7 +265,7 @@ export function dmgFormula(s, w, crit) {
   // Ira: danni in più con gli attacchi di Forza; Attacco furtivo (stato attivo) con le armi accurate o a distanza;
   // Colpi radiosi del paladino (11°) con le armi da mischia
   if (attivo(s, 'ira') && classLevel(s, 'Barbaro') && diForza(s, w)) d = joinFormula(d, rageDmg(s));
-  if (attivo(s, 'furtivo') && classLevel(s, 'Ladro') && furtivoOk(w)) d += '+' + furtivoDadi(s) + 'd6';
+  if (attivo(s, 'furtivo') && classLevel(s, 'Ladro') && furtivoOk(w)) { const n = furtivoDadi(s) - costoAstuto(s); if (n > 0) d += '+' + n + 'd6'; }   // Colpo astuto: meno dadi
   if (brutaleSu(s, w)) d += '+' + brutaleDadi(s);                        // Colpo brutale (barbaro 9, 2d10 al 17)
   if (ha(s, 'Colpi radiosi') && !munizioni(w)) d += '+1d8';
   if (crit) d = d.replace(/(\d*)d(\d+)/g, (m, n, f) => (2 * (Number(n) || 1)) + 'd' + f);   // critico: dadi raddoppiati
@@ -330,6 +331,7 @@ export const RES_PRESETS = [
   { k: 'nemico', cls: 'Ranger', n: 'Nemico prescelto', from: 1, rest: 'long', max: l => l >= 17 ? 6 : l >= 13 ? 5 : l >= 9 ? 4 : l >= 5 ? 3 : 2 },
   { k: 'stregInn', cls: 'Stregone', n: 'Stregoneria innata', from: 1, rest: 'long', max: () => 2 },
   { k: 'puntistr', cls: 'Stregone', n: 'Punti stregoneria', from: 2, rest: 'long', max: l => l },
+  { k: 'cfort', cls: 'Ladro', n: 'Colpo di fortuna', from: 20, rest: 'short', max: () => 1 },
   { k: 'recarc', cls: 'Mago', n: 'Recupero arcano', from: 1, rest: 'long', max: () => 1 },
   { k: 'astmag', cls: 'Warlock', n: 'Astuzia magica', from: 2, rest: 'long', max: () => 1 },
   { k: 'pietra', sp: 'Nano', n: 'Conoscenza della pietra', rest: 'long', max: (l, s) => prof(s) },
@@ -491,3 +493,20 @@ export const minForza = (s, ab, bonus) => (OPZ.barbaro && ab === 'for' && classL
 export const colpiRaffica = s => (classLevel(s, 'Monaco') >= 10 && ha(s, 'Concentrazione superiore') ? 3 : 2);
 // il colpo senz'armi della scheda (o uno fatto qui: 1 + Forza, il dado del monaco lo mette dmgFormula)
 export const colpoSenzArmi = s => (s.atk || []).find(w => senzArmi(w)) || { n: 'Colpo senz\'armi', ab: 'acc', prof: true, dmg: '1', addMod: true, type: 'contundenti', note: '' };
+
+/* ---------- classi (blocco 8b): Ladro ---------- */
+// Colpo astuto (ladro 5; due effetti all'11; Colpi infidi al 14): si rinuncia a dadi dell'Attacco furtivo per un effetto.
+// [chiave, nome, dadi d6 che costa, livello, TS, spiegazione]
+export const EFFETTI_ASTUTI = [
+  ['veleno', 'Veleno', 1, 5, 'cos', 'TS di Costituzione o avvelenato per 1 minuto (ripete il TS a fine turno)'],
+  ['inciampo', 'Inciampo', 1, 5, 'des', 'TS di Destrezza o cade prono (taglia Grande o più piccola)'],
+  ['ritirata', 'Ritirata', 1, 5, '', 'dopo l\'attacco ti muovi fino a metà della velocità senza attacchi di opportunità'],
+  ['stordimento', 'Stordimento', 2, 14, 'cos', 'TS di Costituzione o nel suo prossimo turno fa solo una cosa tra muoversi, azione e azione bonus'],
+  ['svenimento', 'Svenimento', 6, 14, 'cos', 'TS di Costituzione o privo di sensi per 1 minuto (ripete il TS a fine turno; finisce se subisce danni)'],
+  ['offuscamento', 'Offuscamento', 3, 14, 'des', 'TS di Destrezza o accecato fino alla fine del suo prossimo turno'],
+];
+export const effettiAstuti = s => (OPZ.ladro && ha(s, 'Colpo astuto') ? EFFETTI_ASTUTI.filter(e => classLevel(s, 'Ladro') >= e[3] && (e[3] < 14 || ha(s, 'Colpi infidi'))) : []);
+export const quantiAstuti = s => (classLevel(s, 'Ladro') >= 11 && ha(s, 'Colpo astuto migliorato') ? 2 : 1);
+export const astutiScelti = s => (OPZ.ladro && attivo(s, 'furtivo') && typeof s.attivi.astuto === 'string' ? s.attivi.astuto.split('+').filter(k => EFFETTI_ASTUTI.some(e => e[0] === k)) : []);
+export const costoAstuto = s => astutiScelti(s).reduce((t, k) => t + EFFETTI_ASTUTI.find(e => e[0] === k)[2], 0);
+export const cdAstuto = s => 8 + mod(s, 'des') + prof(s);

@@ -827,7 +827,7 @@ async function doRoll(key, btn) {
       nota = notaTiro({ scelto, pro: [R.initAdv(s) ? 'privilegio' : '', K.condIni(t).adv || ''], contro: [K.condIni(t).dis || '', R.disForDes(s, 'des')], x }); break;
     case 'atk': { const da = R.atkDisAuto(s, s.atk[a]);   // Pesante, armatura senza addestramento
       adv = R.unisci(adv, R.atkAdvAuto(s, s.atk[a]), K.condAttacco(t, null, 99).adv.length ? 1 : 0, K.condAttacco(t, null, 99).dis.length || da.length ? -1 : 0); f = R.d20(R.atkBonus(s, s.atk[a]), adv, x); label = (s.atk[a].n || 'Attacco') + ': colpire';
-      nota = notaTiro({ scelto, pro: [R.atkAdvAuto(s, s.atk[a]) ? 'Attacco irruento' : ''].concat(K.condAttacco(t, null, 99).adv), contro: K.condAttacco(t, null, 99).dis.concat(da), x, altro: [R.competenzaArma(s, s.atk[a]) === false ? 'senza competenza nell\'arma' : ''] }); break; }
+      nota = notaTiro({ scelto, pro: [R.atkAdvAuto(s, s.atk[a]) ? (R.attivo(s, 'miraFerma') ? 'Mira ferma' : 'Attacco irruento') : ''].concat(K.condAttacco(t, null, 99).adv), contro: K.condAttacco(t, null, 99).dis.concat(da), x, altro: [R.competenzaArma(s, s.atk[a]) === false ? 'senza competenza nell\'arma' : ''] }); break; }
     case 'dmg': f = R.dmgFormula(s, s.atk[a]); label = (s.atk[a].n || 'Attacco') + ': danni'; break;
     case 'crit': f = R.dmgFormula(s, s.atk[a], true); label = (s.atk[a].n || 'Attacco') + ': critico'; break;
     case 'satk': adv = R.unisci(adv, R.attivo(s, 'stregInn') ? 1 : 0); f = R.d20(R.spellAtk(s), adv, x); label = 'Attacco con incantesimo';

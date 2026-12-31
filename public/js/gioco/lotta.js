@@ -48,6 +48,7 @@ async function tsDelMostro(b, ab, cd, perche) {
 // a = attacco deciso; colpito; danni inflitti
 hooks.padronanza = async (a, colpito, danni) => {
   if (isGm() && a && a.cb && colpito) colpoBrutale(a);
+  if (isGm() && a && a.ca && colpito) colpoAstuto(a);
   if (!isGm() || !a || !a.mast || !auto('padronanze')) return;
   const da = tok(a.da), b = tok(a.a); if (!da || !b) return;
   const m = a.mast;
@@ -78,6 +79,35 @@ hooks.padronanza = async (a, colpito, danni) => {
     }
   }
 };
+// Colpo astuto (ladro): se l'attacco colpisce, i TS degli effetti scelti (la Ritirata la fa il giocatore, plancia.js).
+// Le creature tirano da sole; i personaggi con la carta del TS (come il Rovesciamento)
+async function colpoAstuto(a) {
+  const da = tok(a.da), b = tok(a.a); if (!da || !b || !auto('ladro')) return;
+  const cd = Number(a.cacd) || 10, E = {
+    veleno: ['cos', 'avvelenato', 'ts', 'avvelenato per 1 minuto (ripete il TS a fine turno)'],
+    inciampo: ['des', 'prono', '', 'cade prono'],
+    stordimento: ['cos', '', '', 'nel suo prossimo turno fa solo una cosa: muoversi, azione o azione bonus'],
+    svenimento: ['cos', 'privo', 'ts', 'privo di sensi per 1 minuto (ripete il TS a fine turno; finisce se subisce danni)'],
+    offuscamento: ['des', 'accecato', 'ft', 'accecato fino alla fine del suo prossimo turno'],
+  };
+  for (const k of String(a.ca).split('+')) {
+    const e = E[k]; if (!e) continue;
+    const nomeE = 'Colpo astuto (' + k.charAt(0).toUpperCase() + k.slice(1) + ')';
+    if (k === 'inciampo' && (b.size || 1) > 2) { toast(nomeE + ': ' + nome(b.id) + ' è troppo grande'); continue; }
+    if (e[1] && immuneCond(b, e[1], b.mon ? findMon(b.mon) : null)) { toast(nomeE + ': ' + nome(b.id) + ' è immune'); continue; }
+    if (b.mon) {
+      const ok = await tsDelMostro(b, e[0], cd, (e[0] === 'cos' ? 'Costituzione' : 'Destrezza') + ' (' + nomeE + ')');
+      if (ok === false) {
+        if (e[1]) hooks.esitoLotta(e[1], a.da, b.id, cd, e[2], e[0], 'Colpo astuto');
+        toast(nomeE + ': ' + nome(b.id) + ' fallisce il TS (CD ' + cd + '): ' + e[3]);
+      } else if (ok) toast(nomeE + ': ' + nome(b.id) + ' supera il TS (CD ' + cd + ')');
+    } else {
+      setDoc(doc(collection(db, 'tables', tid, 'aree')), Object.assign({ by: S.user.uid, da: da.id, nome: nomeE, ab: e[0], abN: e[0] === 'cos' ? 'Costituzione' : 'Destrezza', cd, dmg: '', tipo: '', meta: false,
+        bersagli: [b.id], stato: 'attesa', ts: Date.now(), effetto: 'Se fallisce: ' + e[3] }, e[1] ? { cond: e[1] } : {}, e[2] ? { fine: e[2] } : {})).catch(() => {});
+      toast(nomeE + ': ' + nome(b.id) + ' fa un TS di ' + (e[0] === 'cos' ? 'Costituzione' : 'Destrezza') + ' CD ' + cd);
+    }
+  }
+}
 // Colpo brutale (barbaro): gli effetti scelti, se l'attacco colpisce. Spinta 4,5 m; ai tendini −4,5 m di velocità; sbilanciante
 // (svantaggio al prossimo TS, niente attacchi di opportunità) e frantumante (+5 al prossimo attacco di un altro contro di
 // lui): durano fino all'inizio del prossimo turno di chi ha colpito (controlla, qui sotto)

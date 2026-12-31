@@ -183,6 +183,9 @@ export async function attacca(db, uid, data, rnd) {
   if (d.reaz === true) extra.reaz = true;            // attacco di opportunità (Reazione)
   // Colpo brutale del barbaro (uno o due effetti): il Master lo applica se colpisce (lotta.js)
   if (typeof d.cb === 'string' && /^(spinta|tendini|barcolla|frantuma)(\+(spinta|tendini|barcolla|frantuma))?$/.test(d.cb)) extra.cb = d.cb;
+  // Colpo astuto del ladro (uno o due effetti, con la CD): il Master fa i TS se colpisce (lotta.js)
+  const AST = '(veleno|inciampo|ritirata|stordimento|svenimento|offuscamento)';
+  if (typeof d.ca === 'string' && new RegExp('^' + AST + '(\\+' + AST + ')?$').test(d.ca) && Number.isInteger(d.cacd) && d.cacd >= 1 && d.cacd <= 30) { extra.ca = d.ca; extra.cacd = d.cacd; }
   if (d.cop === 1 || d.cop === 2) extra.cop = d.cop;
   if (nota) extra.nota = nota;
   const att = Object.assign({ da: d.da, a: d.a, by: uid, gm, scene: active, arma, kind, tipo, dmg, adv, stato: 'attesa', ts, roll: rr.id }, extra);

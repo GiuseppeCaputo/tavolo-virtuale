@@ -26,3 +26,15 @@ test('Monaco: raffica, colpo senz\'armi, Elusione e Autorigenerazione sulla pedi
   const g = sc({ classes: [{ n: 'Guerriero', lv: 13 }], attivi: { studiati: { id: 'gob', r: 2 } } });
   assert.equal(R.datiPedina(g).st.stud, 'gob');
 });
+test('Ladro: Colpo astuto toglie dadi, Mira ferma dà vantaggio, Inafferrabile sulla pedina', () => {
+  const s = sc({ classes: [{ n: 'Ladro', lv: 14 }], featList: [{ n: 'Attacco furtivo' }, { n: 'Colpo astuto' }, { n: 'Colpo astuto migliorato' }, { n: 'Colpi infidi' }, { n: 'Mira ferma' }], attivi: { furtivo: true, astuto: 'veleno+offuscamento' } });
+  const w = { n: 'Stocco', ab: 'acc', dmg: '1d8', addMod: true, prof: true, note: 'Accurata' };
+  assert.equal(R.furtivoDadi(s), 7); assert.equal(R.costoAstuto(s), 4);
+  assert.match(R.dmgFormula(s, w), /\+3d6/);
+  assert.equal(R.effettiAstuti(s).length, 6); assert.equal(R.quantiAstuti(s), 2);
+  assert.equal(R.cdAstuto(s), 8 + 2 + 5);
+  s.attivi = { miraFerma: true }; assert.equal(R.atkAdvAuto(s, w), 1);
+  const l = sc({ classes: [{ n: 'Ladro', lv: 18 }], featList: [{ n: 'Inafferrabile' }, { n: 'Elusione' }] });
+  const st = R.datiPedina(l).st; assert.equal(st.inaf, true); assert.equal(st.el, true);
+  R.OPZ.ladro = false; assert.equal(R.effettiAstuti(s).length, 0); R.OPZ.ladro = true;
+});

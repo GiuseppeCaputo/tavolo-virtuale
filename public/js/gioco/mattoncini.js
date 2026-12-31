@@ -18,7 +18,7 @@ export const MOMENTI = [['', 'No: solo nella barra (o passivo)'], ['colpo', 'Dop
   ['uno', 'Quando fai 1 naturale col d20'], ['turno', 'All\'inizio del tuo turno'], ['attaccato', 'Quando ti attaccano (prima dell\'esito)'],
   ['ferito', 'Quando un attacco ti ha colpito'], ['iniziativa', 'Quando tiri l\'iniziativa'], ['prova', 'Dopo una tua prova (se è fallita)']];
 export const TITOLO = { colpo: 'Hai colpito <b></b>{c}: puoi usare', zero: 'Sei sceso a 0 PF: puoi usare', uno: 'Hai fatto 1 col d20 ({l}): puoi usare', turno: 'Inizia il tuo turno: ricorda',
-  attaccato: '<b></b> ti attacca{c}: puoi reagire', iniziativa: 'Inizia il combattimento: puoi recuperare', ferito: '<b></b> ti ha colpito: puoi reagire', prova: 'Prova di {l}: se è fallita puoi usare' };
+  attaccato: '<b></b> ti attacca{c}: puoi reagire', iniziativa: 'Inizia il combattimento: puoi recuperare', ferito: '<b></b> ti ha colpito: puoi reagire', prova: 'Tiro di {l}: se è fallito puoi usare' };
 // momenti in cui la proposta va al Master su un'altra creatura (carta delle aree): il bersaglio colpito o chi ti ha colpito
 export const VERSO_ALTRI = { colpo: 1, ferito: 1 };
 export const TIPI = ['acido', 'contundenti', 'freddo', 'forza', 'fulmine', 'fuoco', 'necrotici', 'perforanti', 'psichici', 'radiosi', 'taglienti', 'tuono', 'veleno'];
@@ -49,6 +49,8 @@ const SRD = {
   'Ispirazione superiore': () => ({ q: 'iniziativa', ricN: 'Ispirazione bardica', ricFino: 2, sotto: 'risali a 2 usi di Ispirazione bardica' }),
   'Concentrazione perfetta': () => ({ q: 'iniziativa', ricN: 'Punti focus', ricFino: 4, sotto: 'se ne hai 3 o meno, risali a 4 punti focus' }),
   // guerriero 2: dopo una prova fallita, +1d10 spendendo un uso di Recuperare energie (se fallisce ancora, l'uso torna)
+  // ladro 20: un tiro con d20 fallito diventa 20 (una volta per riposo); dopo una prova o un attacco mancato
+  'Colpo di fortuna': () => ({ q: 'prova', costo: 'Colpo di fortuna', venti: true, sotto: 'il d20 diventa 20' }),
   'Mente tattica': () => ({ q: 'prova', costo: 'Recuperare energie', dadi: '1d10', agg: true, sotto: '+1d10 alla prova; se fallisce ancora l\'uso torna' }),
   'Ritorsione': () => ({ q: 'ferito', uso: 're', sotto: 'attacco in mischia contro chi ti ha colpito · reazione (tiralo dalla barra)' }),
 };
@@ -116,8 +118,9 @@ export function proposte(s, momento, ctx) {
     if (m.ricN) { const rc = carica(s, m.ricN); if (!rc || R.resLeft(s, rc) >= (m.ricFino ? Math.min(num(m.ricFino), R.resMax(s, rc)) : R.resMax(s, rc))) return; }
     if (m.uso && m.uso !== 'gr' && !ctx.ecoLibera(m.uso)) return;
     const cdMio = m.tsMio ? m.cdMio + 5 * ((ctx.usiSess || {})[key] || 0) : 0;
-    if (m.agg && !R.OPZ.guerriero) return;
-    const opz = m.agg ? [{ k: 'usa', label: '+' + m.dadi }] : momento === 'uno' ? [{ k: 'ritira', label: 'Ritira' }] : m.tsMio ? [{ k: 'ts', label: 'Tira il TS' }] : momento === 'turno' && !m.dadi && !r ? [{ k: 'ok', label: 'Ok' }] : [{ k: 'usa', label: 'Usa' }];
+    if (m.agg && (!R.OPZ.guerriero || ctx.attacco)) return;      // Mente tattica: solo per le prove
+    if (m.venti && !R.OPZ.ladro) return;
+    const opz = m.venti ? [{ k: 'usa', label: 'Diventa 20' }] : m.agg ? [{ k: 'usa', label: '+' + m.dadi }] : momento === 'uno' ? [{ k: 'ritira', label: 'Ritira' }] : m.tsMio ? [{ k: 'ts', label: 'Tira il TS' }] : momento === 'turno' && !m.dadi && !r ? [{ k: 'ok', label: 'Ok' }] : [{ k: 'usa', label: 'Usa' }];
     out.push({ key, i, n: m.nome || f.n, cdMio, sotto: (m.tsMio ? 'CD ' + cdMio + ' · ' : '') + (m.sotto || riassunto(s, m)) + (r ? ' · costa 1 di ' + r.n + ' (ne restano ' + R.resLeft(s, r) + ')' : ''), opz });
   });
   if (REAZ[momento] && ctx.ecoLibera('re')) {
