@@ -23,14 +23,15 @@ import { db, collection, query, where, onSnapshot, doc, updateDoc, setDoc } from
 import { ICONE } from '../icone.js';
 import { turnoKey, turnoToks, turnoKeyGm, inCombattimento } from './combattimento.js';
 import { planciaMia, auto } from './regoleauto.js';
-import { haCond, immuneCond, incapacitato } from './condregole.js';
+import { haCond, immuneCond, incapacitato, fineDaTesto } from './condregole.js';
 import { loadBest, findMon } from './bestiario.js';
 import { avviaMuovi, fineMuovi, MV, proneMuovi } from './movimento.js';
 import { isDown } from './pedine.js';
 import { condTs, CONDS } from './condizioni.js';
 const COND_N = Object.fromEntries(CONDS.map(c => [c[0], c[1]]));
 import { itemPic } from './oggettiimg.js';
-import { azioniDi, tsMostro, velocita, MODI, pulito } from './azionimostri.js';
+import { azioniDi, tsMostro, velocita, MODI, pulito, resLeggendaria, haTana, reazioniCa, formaIncantesimo } from './azionimostri.js';
+import { catalogoIncantesimi, tipoIncantesimo, gittataIncantesimo } from './incantesimi.js';
 import { avviaAttacco, inAttesa, difese, VALORE } from './attacchi.js';
 import { roll } from './dadi.js';
 import { avviaArea, fineArea } from './areamira.js';
@@ -57,7 +58,7 @@ function eco() {
 // Cambiando modo i metri già fatti si tolgono dalla nuova velocità (regole)
 const modi = m => velocita(m);
 function modoDi(t, m) {
-  const v = modi(m), k = G.modo && G.modo[t.id];
+  const v = modi(m), k = (G.modo && G.modo[t.id]) || mst(t).modo;      // scelto nella barra (ricordato sulla pedina)
   return v.find(x => x.k === k) || v.reduce((a, b) => (b.m > a.m ? b : a), v[0]);
 }
 
@@ -117,6 +118,14 @@ function icone(t) {
     } else if (a.tipo === 'salto') {
       out.push(Object.assign(base, { ic: 'passi', col: '#e8d48a', act: 'salto', tip: [['Salto', String(a.salto.m).replace('.', ',') + ' m'], ['Costa', String(a.salto.costo).replace('.', ',') + ' m di movimento']],
         g: LAB[a.sez] + ' · clic: scegli dove atterra (sopra oggetti e creature)' }));
+    } else if (a.tipo === 'inc' && auto('incmostri')) {
+      // blocco 11: un'icona per incantesimo (usi al giorno sul pallino; clic destro: di nuovo disponibile)
+      const m = mst(t);
+      a.inc.spells.forEach((x, k) => {
+        const usati = m.g['✦' + x.base] || 0;
+        out.push({ n: x.n, eco: a.eco, i, k, ic: 'magia', col: '#b48cff', act: 'inc', q: x.giorno ? Math.max(0, x.giorno - usati) + '/' + x.giorno : '', sp: x.giorno && usati >= x.giorno ? 'usato ' + x.giorno + (x.giorno > 1 ? ' volte' : ' volta') + ' oggi' : '',
+          tip: [['Uso', x.giorno ? x.giorno + ' al giorno' : 'a volontà'], ['CD', String(a.inc.cd)], ['Per colpire', '+' + a.inc.bon]], g: LAB[a.sez] + ' · Incantesimi · clic: lo lancia (bersaglio, tiro salvezza o area)' });
+      });
     } else if (a.tipo === 'multi') {
       out.push(Object.assign(base, { ic: 'combattimento', col: '#f0c060', act: 'multi', tip: a.passi ? [['Attacchi', a.passi.length]] : [],
         g: a.passi ? 'Azione · clic: gli attacchi uno dopo l\'altro' : 'Azione · da fare a mano (clic: segna l\'azione)' }));
@@ -124,6 +133,11 @@ function icone(t) {
       out.push(Object.assign(base, { ic: a.sez === 'bo' ? 'fuoco' : a.sez === 're' ? 'scudo' : /incantesim/i.test(a.n) ? 'magia' : 'libri', col: '#c9bca6', act: 'usa', g: LAB[a.sez] + ' · clic: la usa (segna l\'azione)' }));
     }
   });
+  // Resistenza leggendaria e tana (blocco 11)
+  const mo = findMon(t.mon), tana = !!mst(t).tana, rl = auto('resleg') && resLeggendaria(mo, tana);
+  if (rl) out.push({ ic: 'scudo', col: '#f0c060', n: 'Resistenza leggendaria', act: 'rl', q: Math.max(0, rl - (mst(t).g.RL || 0)) + '/' + rl, sp: (mst(t).g.RL || 0) >= rl ? 'finita per oggi' : '',
+    g: 'Si usa da sola quando la creatura fallisce un tiro salvezza (sulla carta: clic sulla riga per toglierla) · clic destro: tutti gli usi di nuovo' });
+  if (haTana(mo)) out.push({ ic: 'rovine', col: tana ? '#f0c060' : '#8a7f6e', n: tana ? 'Nella tana' : 'Fuori dalla tana', act: 'tana', g: 'Clic: ' + (tana ? 'fuori dalla tana' : 'nella tana') + ' (nella tana: più usi di Resistenza e azioni leggendarie)' });
   out.push({ ic: 'dadi', col: '#f0c060', n: 'Scheda: prove e tiri salvezza', act: 'scheda', g: 'Apre la scheda della creatura (tiri cliccabili)' });
   return out;
 }
@@ -189,7 +203,7 @@ function onAct(ev) {
   if (k === 'adv') { G.adv = Number(b.dataset.act.slice(4)) || 0; return draw(); }
   if (k === 'scheda') return hooks.openSheet && hooks.openSheet(t);
   if (k === 'fine') { chiudiTutto(); if (hooks.passaTurno) hooks.passaTurno(); return; }
-  if (k === 'modo') { G.modo[t.id] = a; if (MV.on) fineMuovi(); return draw(); }
+  if (k === 'modo') { G.modo[t.id] = a; salvaMst(t, Object.assign(mst(t), { modo: a })); if (MV.on) fineMuovi(); return draw(); }
   if (k === 'muovi') {
     if (MV.on) { fineMuovi(); return draw(); }
     const md = modoDi(t, findMon(t.mon)), vm = Math.max(0, md.m - (t.ef && t.ef.lento ? 3 : 0) - (t.ef && t.ef.tendini ? 4.5 : 0));   // Lentezza: −3 m; Colpo ai tendini: −4,5 m
@@ -199,14 +213,17 @@ function onAct(ev) {
       eco().mv += pr.spesi; resta = pr.resta; costo = pr.costo; toast(pr.msg.replace('Ti rialzi', (t.name || 'La creatura') + ' si rialza').replace('Non ti resta', 'Non le resta').replace(': strisci', ': striscia'));
       if (resta < 1.5) { draw(); return; }
     } else if (resta < 1.5) { resta = vm || md.m; toast('Il movimento del turno è finito: la muovi lo stesso (' + String(resta).replace('.', ',') + ' m)'); }
-    avviaMuovi(t, resta, mt => { eco().mv += mt * costo; draw(); }, { vola: md.k === 'volare', modo: MODI[md.k] });
+    avviaMuovi(t, resta, mt => { eco().mv += mt * costo; draw(); }, { vola: md.k === 'volare', scava: md.k === 'scavare', modo: MODI[md.k] });
     return draw();
   }
   if (k === 'passo') return passo(t, Number(a));
   if (k === 'salta') { if (G.seq) { G.seq.i++; G.seq.attesa = false; if (G.seq.i >= G.seq.passi.length) G.seq = null; } return draw(); }
   if (k === 'finemulti') { G.seq = null; return draw(); }
   const o = G.list[Number(a)]; if (!o) return;
+  if (k === 'rl') return toast('Resistenza leggendaria: si usa da sola sulla carta dei tiri salvezza (restano ' + o.q + ')');
+  if (k === 'tana') { const m = mst(t); m.tana = !m.tana; salvaMst(t, m); toast((t.name || 'La creatura') + (m.tana ? ' è nella sua tana' : ' è fuori dalla tana')); return draw(); }
   const az = G.az[o.i];
+  if (k === 'inc') return lanciaInc(t, az, o.k);
   // un'azione leggendaria dalla barra: spende un uso come dalla carta (di regola si usa dopo il turno di un altro)
   if (az && az.sez === 'le' && auto('leggendarie')) { toast('Azione leggendaria: di regola dopo il turno di un\'altra creatura (la carta si apre da sola)'); const m = legDi(t); usaLeg(t, m ? azioniLeg(m).findIndex(x => x.n === az.n) : -1); return draw(); }
   if (az && o.sp) toast(az.n + ': ' + o.sp + ' · la usi lo stesso');
@@ -230,7 +247,10 @@ function onAct(ev) {
 // clic destro: un'azione scarica (o finita per oggi) torna disponibile
 function onAlt(ev) {
   const b = ev.target.closest && ev.target.closest('.hbS[data-i]'); if (!b) return;
-  const o = G.list[Number(b.dataset.i)], t = chi(); if (!o || !t || o.i === undefined) return;
+  const o = G.list[Number(b.dataset.i)], t = chi(); if (!o || !t) return;
+  if (o.act === 'rl') { ev.preventDefault(); const m = mst(t); m.g = Object.assign({}, m.g); delete m.g.RL; salvaMst(t, m); toast('Resistenza leggendaria: tutti gli usi di nuovo'); return draw(); }
+  if (o.act === 'inc') { ev.preventDefault(); const x = G.az[o.i].inc.spells[o.k], m = mst(t); m.g = Object.assign({}, m.g); delete m.g['✦' + x.base]; salvaMst(t, m); toast(x.n + ': di nuovo disponibile'); return draw(); }
+  if (o.i === undefined) return;
   ev.preventDefault();
   if (o.sp || mst(t).g[o.n]) ripristina(t, G.az[o.i]);
 }
@@ -253,6 +273,34 @@ hooks.attaccoOpportunita = (rid, tid2) => {
   const x = az.att;
   if (avviaAttacco(t.id, { arma: x.arma, bon: x.bon, dmg: x.dmg, tipo: x.tipo, adv: 0, reaz: true }, true) && hooks.mira) hooks.mira(tid2);
 };
+// blocco 11: un incantesimo della creatura (voce «Incantesimi»), con il catalogo SRD: attacco con incantesimo (bersaglio,
+// il bonus della creatura), tiro salvezza (bersaglio o area, la CD della creatura, la condizione a chi fallisce), oppure
+// da fare a mano (descrizione). Gli usi al giorno nel campo mst della pedina (g['✦nome'])
+const AB_N = { for: 'Forza', des: 'Destrezza', cos: 'Costituzione', int: 'Intelligenza', sag: 'Saggezza', car: 'Carisma' };
+async function lanciaInc(t, az, k) {
+  const x = az && az.inc && az.inc.spells[k]; if (!x) return;
+  const key = '✦' + x.base;
+  if (x.giorno && (mst(t).g[key] || 0) >= x.giorno) toast(x.n + ': già usato ' + x.giorno + (x.giorno > 1 ? ' volte' : ' volta') + ' oggi · lo lanci lo stesso');
+  const fatto = () => {
+    if (az.eco) eco()[az.eco] = true;
+    if (x.giorno) { const m = mst(t); m.g = Object.assign({}, m.g, { [key]: (m.g[key] || 0) + 1 }); salvaMst(t, m); }
+    draw();
+  };
+  const sp = (await catalogoIncantesimi()).find(c => String(c.n).toLowerCase() === x.base.toLowerCase());
+  if (!sp || !sp.kind) { fatto(); return toast(x.n + ': ' + (sp ? String(sp.d).slice(0, 200) + (String(sp.d).length > 200 ? '…' : '') : 'da fare a mano (non è nel catalogo)')); }
+  const tipo = tipoIncantesimo(sp).toLowerCase(), dmg = String(sp.f || '').replace(/\s+/g, '');
+  if (sp.kind === 'atk') {
+    if (inAttesa().length) return toast('C\'è già un attacco in attesa: decidi prima quello', true);
+    const adv = G.adv; G.adv = 0;
+    avviaAttacco(t.id, Object.assign({ arma: x.base.slice(0, 40), bon: az.inc.bon, dmg, tipo, adv }, gittataIncantesimo(sp)), true, fatto);
+    return draw();
+  }
+  const fo = formaIncantesimo(sp), cond = (hooks.condIncantesimo && hooks.condIncantesimo(sp)) || '';
+  const effetto = (String(sp.d || '').match(/(?:in caso di (?:tiro salvezza )?fallit\w*|se lo fallisce|se fallisce|altrimenti)[^.]*\./i) || [''])[0].slice(0, 220);
+  const ts = { ab: sp.sab || 'sag', abN: AB_N[sp.sab] || 'Saggezza', ab2: '', cd: az.inc.cd, dmg, tipo, meta: /met[àa] dei danni/i.test(sp.d || ''), una: !fo, area: '', forma: fo, effetto, da: t.id };
+  if (cond) { ts.cond = cond; const f = fineDaTesto(sp.d); if (f) ts.fine = f; }
+  avviaTs(t, { n: x.base, sez: az.sez, eco: az.eco, ts }, fatto);
+}
 // un attacco della creatura: bersaglio sulla mappa (portata e gittata controllate in attacchi.js)
 function attacca(t, az, partito) {
   if (inAttesa().length) return toast('C\'è già un attacco in attesa: decidi prima quello', true);
@@ -269,6 +317,7 @@ function passo(t, j) {
   };
   if (az.tipo === 'att') return attacca(t, az, avanti);
   if (az.tipo === 'ts') return avviaTs(t, az, avanti);
+  if (az.tipo === 'inc') { toast('Al posto di un attacco: lancia l\'incantesimo dalla barra'); return avanti(); }
   usata(t, az); toast(az.n + ': ' + String(az.d).slice(0, 160)); avanti();
 }
 // finito un attacco della sequenza (deciso dal Master): parte da solo il prossimo, se è un attacco senza scelte
@@ -369,9 +418,18 @@ async function tiraRighe(ids, x) {
     const bon = bonusTs(b, x.ab);
     const r = await roll((cs.dis ? '2d20kl1' : '1d20') + (bon ? (bon > 0 ? '+' : '') + bon : ''), (b.name || 'Creatura') + ': TS ' + x.abN, !!b.mon);
     if (!r || r.total === undefined) continue;
-    righe.push({ id, nome: b.name || 'Creatura', tot: r.total, ok: r.total >= x.cd });
+    // Resistenza leggendaria (blocco 11): fallito, la usa da sola e lo supera (clic sulla riga per toglierla: l'uso torna)
+    const rl = r.total < x.cd && auto('resleg') && resLeggendaria(findMon(b.mon), mst(b).tana) > (mst(b).g.RL || 0);
+    if (rl) usaRL(b, 1);
+    righe.push({ id, nome: b.name || 'Creatura', tot: r.total, ok: r.total >= x.cd || rl, rl });
   }
   return righe;
+}
+function usaRL(b, n) {
+  const t = S.tokens.find(o => o.id === b.id) || b, m = mst(t);
+  m.g = Object.assign({}, m.g, { RL: Math.max(0, (m.g.RL || 0) + n) }); salvaMst(t, m);
+  const tot = resLeggendaria(findMon(t.mon), m.tana);
+  toast((t.name || 'La creatura') + (n > 0 ? ' usa la Resistenza leggendaria' : ': Resistenza leggendaria restituita') + ' (restano ' + Math.max(0, tot - m.g.RL) + ')');
 }
 async function tiraDanni(x, nome) {
   if (!x.dmg) return 0;
@@ -461,7 +519,7 @@ function cartaTs() {
     (c.x.dmg ? '<div class="small muted">Danni ' + esc(c.x.dmg) + ' = <b>' + c.danni + '</b> ' + esc(c.x.tipo) + (!c.x.ab ? '' : c.x.meta ? ' · metà a chi supera' : ' · niente a chi supera') + '</div>' : '') +
     '<table class="tsT">' + c.righe.map((r, i) => r.pg && r.ok === null
       ? '<tr class="pg"><td>' + esc(r.nome) + '</td><td colspan="2" class="small muted">tira il giocatore (CD ' + c.x.cd + ')' + (r.tot ? ', con ' + esc(r.tot) : '') + '</td><td><button class="btn small ok" data-pg="' + i + ':1">Superato</button> <button class="btn small no" data-pg="' + i + ':0">Fallito</button></td></tr>'
-      : (r.senzaTs ? '<tr><td>' + esc(r.nome) + '</td><td></td><td class="no">colpito</td>' : '<tr data-r="' + i + '" title="Clic per cambiare superato / fallito"><td>' + esc(r.nome) + (r.el ? ' <span class="small muted" title="Supera: 0 danni · fallisce: metà">Elusione</span>' : '') + '</td><td><b>' + (r.pg && !r.tot ? '🎲' : esc(String(r.tot))) + '</b></td><td class="' + (r.ok ? 'ok' : 'no') + '">' + (r.ok ? 'superato' : 'fallito' + (c.x.cond && COND_N[c.x.cond] ? ' → ' + COND_N[c.x.cond] : '')) + '</td>') + '<td>' + (c.x.dmg ? '−' + r.val + ' PF' : '') + '</td></tr>').join('') + '</table>' +
+      : (r.senzaTs ? '<tr><td>' + esc(r.nome) + '</td><td></td><td class="no">colpito</td>' : '<tr data-r="' + i + '" title="Clic per cambiare superato / fallito"><td>' + esc(r.nome) + (r.rl ? ' <span class="small tsRl" title="Ha usato la Resistenza leggendaria: clic sulla riga per toglierla">Resistenza leggendaria</span>' : '') + (r.el ? ' <span class="small muted" title="Supera: 0 danni · fallisce: metà">Elusione</span>' : '') + '</td><td><b>' + (r.pg && !r.tot ? '🎲' : esc(String(r.tot))) + '</b></td><td class="' + (r.ok ? 'ok' : 'no') + '">' + (r.ok ? 'superato' : 'fallito' + (c.x.cond && COND_N[c.x.cond] ? ' → ' + COND_N[c.x.cond] : '')) + '</td>') + '<td>' + (c.x.dmg ? '−' + r.val + ' PF' : '') + '</td></tr>').join('') + '</table>' +
     (c.x.effetto && c.x.effetto.length > 2 ? '<div class="small muted">' + (/^se /i.test(c.x.effetto) ? '' : c.x.ab ? 'Se fallisce: ' : 'Effetto: ') + esc(c.x.effetto) + '</div>' : '') +
     '<div class="attB">' + (c.x.dmg || c.x.cond ? '<button class="btn small ok" data-c="applica"' + (c.righe.some(r => r.ok === null) ? ' disabled title="Segna prima i tiri dei giocatori"' : '') + '>' + (c.x.dmg ? 'Applica i danni' : 'Applica') + '</button>' : '<button class="btn small ok" data-c="chiudi">Fatto</button>') + '<button class="cbIcon" data-c="x" title="Chiudi senza applicare">✕</button></div></div>';
 }
@@ -479,7 +537,7 @@ async function clicCarta(e) {
     }
   }
   const pg = e.target.closest('[data-pg]'); if (pg) { const [i, v] = pg.dataset.pg.split(':'); c.righe[Number(i)].ok = v === '1'; return cartaTs(); }
-  const r = e.target.closest('tr[data-r]'); if (r) { const x = c.righe[Number(r.dataset.r)]; x.ok = !x.ok; return cartaTs(); }
+  const r = e.target.closest('tr[data-r]'); if (r) { const x = c.righe[Number(r.dataset.r)]; x.ok = !x.ok; if (x.rl && !x.ok) { x.rl = false; const b = S.tokens.find(o => o.id === x.id); if (b) usaRL(b, -1); } return cartaTs(); }
   const k = e.target.closest('[data-c]'); if (!k) return;
   // lotta (Afferrare, Spingere): chi fallisce viene afferrato, buttato a terra o spinto (lotta.js)
   if (k.dataset.c === 'applica' && c.x && c.x.cond && hooks.esitoLotta) c.righe.forEach(x => { if (x.ok === false && !x.fuori) hooks.esitoLotta(c.x.cond, c.x.da, x.id, c.x.cd, c.x.fine, String(c.x.ab || '').split('|')[0], (c.az || {}).n || ''); });
@@ -523,7 +581,7 @@ window.addEventListener('resize', draw);
    Stato nel campo mst della pedina: lu = usi spesi, lk = chiave del suo turno, lx = azioni già fatte nel round, lm = usi. */
 const LEG = { k: '', prima: [], carte: [], aperta: null, best: false };
 const legDi = t => { const m = t && t.mon && findMon(t.mon); return m && (m.le || []).length ? m : null; };
-const usiLeg = t => Number(mst(t).lm) || 3;
+const usiLeg = t => Number(mst(t).lm) || (mst(t).tana && haTana(t.mon && findMon(t.mon)) ? 4 : 3);   // nella tana: uno in più
 const restanoLeg = t => Math.max(0, usiLeg(t) - (Number(mst(t).lu) || 0));
 const unaVolta = a => /non può effettuare di nuovo questa azione fino all'inizio del suo turno/i.test(a.d || '');
 const azioniLeg = m => azioniDi(m).filter(a => a.sez === 'le');
@@ -541,6 +599,8 @@ function controllaLeg() {
   if (!k) { LEG.carte = []; LEG.aperta = null; return cartaLeg(); }
   // all'inizio del suo turno tornano tutti gli usi (e le azioni «una volta per round»)
   LEG.prima.forEach(id => { const t = S.tokens.find(o => o.id === id); if (t && legDi(t)) { const m = mst(t); if (m.lk !== k) salvaMst(t, Object.assign(m, { lu: 0, lx: {}, lk: k })); } });
+  // la reazione delle creature (Parata…) torna all'inizio del loro turno
+  LEG.prima.forEach(id => { const t = S.tokens.find(o => o.id === id); if (t && t.mon && mst(t).rr) { const m = mst(t); delete m.rr; salvaMst(t, m); } });
   if (!auto('leggendarie') || !prima.length) { LEG.carte = []; return cartaLeg(); }
   // il bestiario non ancora caricato: si carica e si riprova (stesso cambio di turno)
   if (!LEG.best && inCombattimento().some(id => { const t = S.tokens.find(o => o.id === id); return t && t.mon && !findMon(t.mon); })) {
@@ -608,3 +668,11 @@ on('turno', controllaLeg); on('turnoBarra', controllaLeg); on('pedine', () => { 
 setInterval(controllaLeg, 1000);
 // prove (e2e)
 hooks.legStato = () => ({ carte: LEG.carte.slice(), k: LEG.k });
+
+// blocco 11, reazioni dei mostri sulla carta dell'attacco (attacchi.js): quelle che alzano la CA contro il colpo (Parata,
+// Magia protettiva = Scudo…), se la creatura non ha già usato la reazione in questo round (mst.rr, torna al suo turno)
+hooks.reazioniMostro = (t, mischia) => {
+  if (!auto('reazmostri') || !t || !t.mon || incapacitato(t)) return [];
+  return reazioniCa(findMon(t.mon)).filter(r => !r.solo || mischia).map(r => Object.assign({ usata: !!mst(t).rr }, r));
+};
+hooks.usaReazioneMostro = (t, si) => { const m = mst(t); if (si) m.rr = turnoKeyGm() || '1'; else delete m.rr; salvaMst(t, m); };

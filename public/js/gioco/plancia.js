@@ -495,6 +495,7 @@ function condIncantesimo(sp) {
   const w = m[1].toLowerCase(), c = K.CONDS.find(x => x[0] !== 'indebolimento' && w.startsWith(x[1].toLowerCase().slice(0, -1).split(' ')[0]));
   return c ? c[0] : '';
 }
+hooks.condIncantesimo = condIncantesimo;      // anche per gli incantesimi dei mostri (barramaster.js)
 function incantesimoTs(t, sp, lv, id) {
   const s = P.s, tipo = (String(sp.d || '').match(/danni (?:da )?(\w+)/i) || [])[1] || '', cd = R.spellDC(s), abN = R.ABIL_NAME[sp.sab] || 'Saggezza';
   const dmg = sp.f ? spellFormula(sp, lv, false, s) : '', cond = condIncantesimo(sp);

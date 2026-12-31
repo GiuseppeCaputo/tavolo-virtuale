@@ -276,7 +276,9 @@ function render() {
       (a.cop ? '<span class="small"> · ' + (a.cop === 1 ? 'mezza copertura' : 'tre quarti di copertura') + '</span>' : '') + '<span class="small"> · in attesa del Master…</span> <button class="btn small" data-k="x">Annulla</button></div>';
     const r = tiroDi(a), t = tok(a.a), rz = reazioni(a), cb = a.cop && !A.noCop.has(a.id) ? (a.cop === 1 ? 2 : 5) : 0;
     // Scudo: la reazione di questo attacco (rz.caB) o quella di prima che dura ancora (effettiatempo.js): non si sommano
-    const ca = caDi(t) ? caDi(t) + Math.max(rz.caB, caEffetti(t)) + cb : 0, cri = r && r.crit === 'max', uno = r && r.crit === 'min';
+    // blocco 11: la reazione della creatura colpita (Parata +2, Magia protettiva = Scudo +5…), scelta dal Master qui
+    const rzm = (A.rzm || {})[a.id] || 0;
+    const ca = caDi(t) ? caDi(t) + Math.max(rz.caB, caEffetti(t)) + cb + rzm : 0, cri = r && r.crit === 'max', uno = r && r.crit === 'min';
     const sug = r && ca ? (cri || (!uno && r.tot >= ca) ? 'si' : 'no') : '';
     const mod = A.mod === a.id, f = A.fase[a.id];
     if (f) return cartaDanni(a, f, mod);
@@ -285,7 +287,7 @@ function render() {
         (ca ? ' contro CA ' + ca : '') + (a.cop ? ' <button class="attCop' + (cb ? '' : ' off') + '" data-k="cop" title="' + (cb ? 'Clic per ignorare la copertura' : 'Copertura ignorata: clic per rimetterla') + '">' + (a.cop === 1 ? 'mezza copertura +2' : 'tre quarti +5') + '</button>' : '') +
         (a.adv ? ' <span class="small">· ' + (a.adv > 0 ? 'vantaggio' : 'svantaggio') + '</span>' : '') + (cri ? ' <span class="attCri">· 20 naturale!</span>' : uno ? ' <span class="small">· 1 naturale</span>' : '') + '</div>' +
       (a.nota ? '<div class="small muted attPerche">' + ic('cerca') + ' ' + esc(a.nota) + '</div>' : '') +
-      (a.dmg ? '<div class="small muted">Danni: ' + esc(cri ? raddoppia(a.dmg) : a.dmg) + (a.tipo ? ' ' + esc(a.tipo) : '') + '</div>' : '') + rz.html +
+      (a.dmg ? '<div class="small muted">Danni: ' + esc(cri ? raddoppia(a.dmg) : a.dmg) + (a.tipo ? ' ' + esc(a.tipo) : '') + '</div>' : '') + rz.html + reazMostroHTML(a, t, r, ca, cri) +
       '<div class="attB"><button class="btn small ok' + (sug === 'si' ? ' sug' : '') + '" data-k="si">' + (cri ? 'Critico' : 'Colpito') + '</button>' +
         '<button class="btn small no' + (sug === 'no' ? ' sug' : '') + '" data-k="no">Mancato</button>' +
         '<button class="btn small' + (mod ? ' on' : '') + '" data-k="mod">Modifica</button><button class="cbIcon" data-k="x" title="Annulla l\'attacco">✕</button></div>' +
@@ -313,6 +315,15 @@ document.addEventListener('click', e => {
     return decidi(a, true, v, f ? f.cri : !!(cc && cc.checked));
   }
   if (k === 'aggr' && f) return ritira(a, f);
+  if (k === 'rzm') {
+    const t = tok(a.a), l = hooks.reazioniMostro ? hooks.reazioniMostro(t, mischiaDi(a)) : [], x = l[Number(b.dataset.v)]; if (!t || !x) return;
+    A.rzm = A.rzm || {};
+    const togli = A.rzm[a.id] === x.caB;
+    if (togli) delete A.rzm[a.id]; else A.rzm[a.id] = x.caB;
+    if (hooks.usaReazioneMostro) hooks.usaReazioneMostro(t, !togli);
+    toast((t.name || 'La creatura') + (togli ? ': reazione tolta' : ' reagisce: ' + x.n + ' (+' + x.caB + ' CA)'));
+    return render();
+  }
   if (k === 'ko' && f) { const t = tok(a.a); if (!t || !(t.hp > 0)) return; (A.ko || (A.ko = new Set())).add(id); return decidi(a, true, t.hp - 1, f.cri); }
   if (k === 'danR' && f) { const t = tok(a.a), d = difese(t, a.tipo); return decidi(a, true, reazioni(a).val(VALORE[d.sug || 'uno'](f.tot)), f.cri); }
   if (k === 'si') return tiraDanni(a);
@@ -345,6 +356,15 @@ function reazioni(a) {
   return { l, caB, meta, rid, html, val: n => Math.max(0, (meta ? Math.floor(n / 2) : n) - rid) };
 }
 hooks.attRender = () => render();
+// i pulsanti delle reazioni della creatura colpita: solo se il colpo andrebbe a segno (o se la reazione è già scelta)
+const mischiaDi = a => a.mischia === true || (a.kind ? !['arco', 'magia'].includes(a.kind) : !a.distanza);
+function reazMostroHTML(a, t, r, ca, cri) {
+  const l = hooks.reazioniMostro ? hooks.reazioniMostro(t, mischiaDi(a)) : [], su = (A.rzm || {})[a.id];
+  if (!l.length || !r || cri) return '';
+  if (!su && !(r.tot >= ca)) return '';
+  return '<div class="attB attRzm">' + l.map((x, i) => '<button class="btn small' + (su === x.caB ? ' on' : '') + '" data-k="rzm" data-v="' + i + '"' + (x.usata && su !== x.caB ? ' disabled title="Ha già usato la reazione in questo round"' : ' title="Reazione della creatura: +' + x.caB + ' alla CA contro questo attacco (clic di nuovo per toglierla)"') + '>' +
+    ic('scudo') + ' ' + esc(x.n) + ' +' + x.caB + ' CA' + (x.usata && su !== x.caB ? ' · già usata' : '') + '</button>').join('') + '</div>';
+}
 // Atterrare senza uccidere (regola «Azioni di tutti»): un attacco in mischia che porterebbe a 0 PF; chi attacca lo dice al Master
 const puoAtterrare = (a, t, danni) => auto('azioni') && !['arco', 'magia'].includes(a.kind) && !!t && typeof t.hp === 'number' && t.hp > 0 && danni >= t.hp;
 function cartaDanni(a, f, mod) {

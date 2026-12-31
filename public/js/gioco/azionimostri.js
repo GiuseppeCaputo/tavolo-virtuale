@@ -8,6 +8,7 @@
 //         «… effettua due attacchi, usando Graffio o Arco Lungo in qualsiasi combinazione.» → i passi, ognuno con
 //         le azioni tra cui scegliere
 //   salto «Il mezzo-drago salta fino a 9 m spendendo 3 m di movimento.» → distanza del salto e metri che costa
+//   inc   «Incantesimi»: CD, bonus per colpire e gli incantesimi con gli usi al giorno (blocco 11)
 //   altro tutto il resto (si legge e si segna l'azione)
 // Più, dal nome: «(Ricarica 5–6)» → si ricarica col d6 da 5 in su; «(3/Giorno)» → usi al giorno;
 // «(Si ricarica dopo un Riposo Breve o Lungo)» → una volta, poi al riposo.
@@ -37,7 +38,20 @@ export function analizza(e, sez) {
       mischia, distanza, portata: por ? metri(por[1]) : (mischia ? 1.5 : 0), gitt: git ? [metri(git[1]), metri(git[2])] : null };
     return o;
   }
-  // tiro salvezza (le voci «Incantesimi» con la CD degli incantesimi sono un'altra cosa: restano da leggere)
+  // «Incantesimi»: «… (CD del tiro salvezza degli incantesimi 17, +9 per colpire con gli attacchi con incantesimo):
+  //  A volontà: Freccia Acida, Paura / 1/Giorno ciascuno: Parlare con i Morti» → CD, bonus per colpire (senza: CD − 8)
+  //  e gli incantesimi, ognuno con gli usi al giorno (0 = a volontà)
+  const ci = /^Incantesimi/i.test(n) && d.match(/CD del tiro salvezza degli incantesimi (\d+)/i);
+  if (ci) {
+    const bi = d.match(/([+−-]\s*\d+) per colpire con gli attacchi con incantesimo/i), spells = [];
+    d.split(/\n/).forEach(r => {
+      const m = r.match(/^\s*(?:A volontà|(\d+)\/Giorno(?: ciascuno)?)\s*:\s*(.+)$/i); if (!m) return;
+      m[2].split(/\s*,\s*(?![^()]*\))/).forEach(x => { const nome = x.trim().replace(/\.$/, ''); if (nome) spells.push({ n: nome, base: pulito(nome), giorno: m[1] ? Number(m[1]) : 0 }); });
+    });
+    o.tipo = 'inc'; o.inc = { cd: Number(ci[1]), bon: bi ? Number(dadi(bi[1])) : Number(ci[1]) - 8, spells };
+    return o;
+  }
+  // tiro salvezza
   const t = d.match(/Tiro Salvezza su (Forza|Destrezza|Costituzione|Intelligenza|Saggezza|Carisma)(?: o (Forza|Destrezza|Costituzione|Intelligenza|Saggezza|Carisma))?:\s*CD (\d+)/i);
   if (t) {
     const fall = (d.match(/Fallimento:\s*([^]*?)(?:Successo:|Fallimento o Successo:|$)/i) || [])[1] || '';
@@ -159,4 +173,23 @@ export function formaIncantesimo(sp) {
   if ((r = n(new RegExp('cub[oi] (?:con (?:spigolo|lato) |di lato |dal lato |del lato )?(?:di )?' + M)))) return { shape: 'cubo', size: r, gitt: /originato dall'incantatore|dall'incantatore/.test(d) ? 0 : gitt };
   if ((r = n(new RegExp('emanazione (?:di |del raggio di )?' + M)))) return { shape: 'emanazione', size: r };
   return null;
+}
+
+// Resistenza leggendaria (tratto): quante volte al giorno, «(3/Giorno, o 4/Giorno nella Tana)»; 0 se non ce l'ha
+export function resLeggendaria(m, tana) {
+  const tr = ((m && m.tr) || []).find(x => /^Resistenza Leggendaria/i.test(x.n || '')); if (!tr) return 0;
+  const g = String(tr.n).match(/(\d+)\/Giorno(?:,\s*o\s*(\d+)\/Giorno nella Tana)?/i); if (!g) return 0;
+  return tana && g[2] ? Number(g[2]) : Number(g[1]);
+}
+// la creatura ha una tana (usi in più nella tana)
+export const haTana = m => !!m && /nella Tana/i.test(((m.tr || []).map(x => x.n + ' ' + x.d).join(' ')));
+// reazioni che alzano la CA contro un attacco che la colpisce: Parata («aggiunge 2 alla sua CA contro quell'attacco»),
+// Turbine di sabbia, Risposta; Magia protettiva = Scudo (+5). solo: 'mischia' se l'innesco è un attacco in mischia
+export function reazioniCa(m) {
+  return ((m && m.re) || []).map(e => {
+    const d = String(e.d || ''), n = pulito(e.n), a = d.match(/aggiunge (\d+) alla sua CA contro (?:quell'|l')attacco/i);
+    if (a) return { n, caB: Number(a[1]), solo: /tiro per colpire in mischia/i.test(d) ? 'mischia' : '' };
+    if (/lancia Controincantesimo o Scudo/i.test(d)) return { n: n + ' (Scudo)', caB: 5, solo: '' };
+    return null;
+  }).filter(Boolean);
 }

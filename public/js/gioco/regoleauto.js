@@ -35,6 +35,9 @@ export const AUTO = [
   ['nonVisto', 'invisibile', 'Attaccare chi non vedi', 'svantaggio se non vedi il bersaglio, vantaggio se lui non vede te (buio, Nebbia, Oscurità)'],
   ['oscurita', 'nebbia', 'Aree oscurate', 'Oscurità come la Nebbia è pesantemente oscurata (la scurovisione non ci vede); in luce fioca promemoria sulla Percezione'],
   ['leggendarie', 'combattimento', 'Azioni leggendarie', 'dopo il turno di un\'altra creatura si apre la carta delle azioni leggendarie (3 usi per round, tornano all\'inizio del suo turno)'],
+  ['resleg', 'scudo', 'Resistenza leggendaria', 'se la creatura fallisce un tiro salvezza, usa da sola la Resistenza leggendaria e lo supera (clic sulla riga per toglierla); nella barra «Nella tana» per gli usi in più'],
+  ['reazmostri', 'scudo', 'Reazioni dei mostri', 'Parata e reazioni simili sulla carta dell\'attacco: +CA contro quel colpo, una reazione per round'],
+  ['incmostri', 'magia', 'Incantesimi dei mostri', 'gli incantesimi della creatura nella barra, uno per icona: tiro per colpire, tiro salvezza, aree e usi al giorno'],
   ['barbaro', 'fuoco', 'Barbaro', 'Colpo brutale, Balzo istintivo (muoversi entrando in ira), Potenza indomabile'],
   ['guerriero', 'mischia', 'Guerriero', 'Mente tattica (+1d10 alla prova fallita), Spostamento tattico, Attacchi studiati'],
   ['monaco', 'passi', 'Monaco', 'Raffica di colpi, Difesa paziente, Passo del vento, Elusione, Autorigenerazione, Deviare energia'],
@@ -50,7 +53,7 @@ export const AUTO = [
   ['passivi', 'ok', 'Privilegi passivi', 'Combattere con armi possenti e con due armi, Dote affidabile, vantaggi e immunità contro le condizioni']
 ];
 // accese se il Master non le ha spente
-const ACCESE = new Set(['azioni', 'economia', 'prono', 'copertura', 'svenire', 'ripetuti', 'promemoria', 'proposte', 'reazioni', 'bersagli', 'passivi', 'unoslot', 'durataInc', 'gittataInc', 'addestramento', 'pesante', 'ricarica', 'carico', 'terreno', 'spazioAltrui', 'nonVisto', 'oscurita', 'leggendarie', 'barbaro', 'guerriero', 'monaco', 'paladino', 'ladro', 'halfling', 'bardo', 'chierico', 'ranger', 'stregone', 'warlock']);
+const ACCESE = new Set(['resleg', 'reazmostri', 'incmostri', 'azioni', 'economia', 'prono', 'copertura', 'svenire', 'ripetuti', 'promemoria', 'proposte', 'reazioni', 'bersagli', 'passivi', 'unoslot', 'durataInc', 'gittataInc', 'addestramento', 'pesante', 'ricarica', 'carico', 'terreno', 'spazioAltrui', 'nonVisto', 'oscurita', 'leggendarie', 'barbaro', 'guerriero', 'monaco', 'paladino', 'ladro', 'halfling', 'bardo', 'chierico', 'ranger', 'stregone', 'warlock']);
 let R = {};
 // la Lotta ora fa parte di «Azioni di tutti» (Afferrare e Spingere sono azioni come Scatto e Disimpegno)
 export const auto = k => { if (k === 'lotta') k = 'azioni'; return ACCESE.has(k) ? R[k] !== false : !!R[k]; };
@@ -61,7 +64,7 @@ const GRUPPI = [
   ['salute', 'Salute', ['conc', 'morte', 'svenire', 'ripetuti', 'durate']],
   ['equip', 'Equipaggiamento', ['addestramento', 'pesante', 'ricarica', 'carico']],
   ['visione', 'Visione e movimento', ['terreno', 'spazioAltrui', 'nonVisto', 'oscurita']],
-  ['mostri', 'Mostri', ['leggendarie']],
+  ['mostri', 'Mostri', ['leggendarie', 'resleg', 'reazmostri', 'incmostri']],
   ['classi', 'Classi e specie', ['barbaro', 'guerriero', 'monaco', 'paladino', 'ladro', 'halfling', 'bardo', 'chierico', 'ranger', 'stregone', 'warlock']],
   ['privilegi', 'Privilegi', ['proposte', 'passivi']],
 ];

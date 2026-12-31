@@ -26,14 +26,15 @@ function campo(t, passi) {
   // regola «Spazio delle altre creature» (2024): si passa tra alleati, incapacitati e creature di due taglie diverse;
   // senza la regola, come prima: tra gli alleati sì, tra i nemici no (per una creatura i nemici sono i personaggi)
   const siPassa = o => giocatore(o) === lato || (sp && (!!incapacitato(o) || Math.abs(taglia(o) - taglia(t)) >= 2));
-  const nemico = (x, y) => altri.some(o => !siPassa(o) && sopra(o, x, y, sz));
+  const nemico = (x, y) => !MV.scava && altri.some(o => !siPassa(o) && sopra(o, x, y, sz));   // scavando passa sotto le creature
   // Spaventato (con la fonte segnata e in vista): non ci si avvicina alla fonte della paura
   const fo = spaventatoAttivo(t) && S.tokens.find(o => o.id === fonteDi(t, 'spaventato'));
   const dF = (x, y) => Math.max(Math.abs(x + sz / 2 - fo.x - (fo.size || 1) / 2), Math.abs(y + sz / 2 - fo.y - (fo.size || 1) / 2));
   const d0 = fo ? dF(t.x, t.y) : 0;
-  const ok = (x, y) => (MV.vola || !onProp(x, y, sz)) && areaClear(x, y, sz) && !nemico(x, y) && (!fo || dF(x, y) >= d0 - 1e-6);   // volando passa sopra gli oggetti (non i muri)
+  const ok = (x, y) => (MV.vola || MV.scava || !onProp(x, y, sz)) && areaClear(x, y, sz) && !nemico(x, y) && (!fo || dF(x, y) >= d0 - 1e-6);   // volando passa sopra gli oggetti (non i muri)
   // quanto costa entrare in una casella: 2 passi nel terreno difficile e nello spazio di un'altra creatura
-  const terr = (x, y) => suTerreno(x, y, sz), occ = (x, y) => sp && altri.some(o => sopra(o, x, y, sz));
+  // volando o scavando il terreno difficile (a terra) non costa di più
+  const terr = (x, y) => !MV.vola && !MV.scava && suTerreno(x, y, sz), occ = (x, y) => sp && !MV.scava && altri.some(o => sopra(o, x, y, sz));
   const cost = (x, y) => (terr(x, y) || occ(x, y) ? 2 : 1);
   const { dist, prev } = stepField(t.x, t.y, sz, passi, ok, null, cost);
   // ci si può fermare solo dove non c'è nessuno (vivo)
@@ -112,12 +113,13 @@ export function tracciato(cells) {
 
 /* ---------- avvio e fine ---------- */
 // t: la pedina, metriRimasti: quanto può ancora muoversi, fatto(m): metri usati quando si sposta
-// opz.vola: volando (creature): passa sopra gli oggetti; opz.modo: la scritta del banner («volando»)
+// opz.vola: volando (creature): passa sopra gli oggetti e il terreno difficile; opz.scava: scavando passa sotto oggetti,
+// creature e terreno difficile (ci si ferma solo dove non c'è nessuno); opz.modo: la scritta del banner («volando»)
 // opz.salto { m, costo }: un balzo (creature): atterra dove vuole entro m metri in linea retta, sopra oggetti e creature
 // (non attraverso i muri); costa «costo» metri di movimento, che devono restare
 export function avviaMuovi(t, metriRimasti, fatto, opz) {
   fineMuovi();
-  MV.vola = !!(opz && opz.vola); MV.salto = (opz && opz.salto) || null;
+  MV.vola = !!(opz && opz.vola); MV.scava = !!(opz && opz.scava); MV.salto = (opz && opz.salto) || null;
   if (MV.salto) {
     if (metriRimasti < MV.salto.costo) { toast('Per il balzo servono ' + metri(MV.salto.costo) + ' di movimento: ne restano ' + metri(Math.max(0, metriRimasti)), true); return false; }
     MV.on = true; MV.t = t; MV.fatto = fatto; MV.f = campoSalto(t, Math.floor(MV.salto.m / 1.5 + 1e-6)); MV.cur = null;

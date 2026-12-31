@@ -464,7 +464,7 @@ service cloud.firestore {
       // regole automatiche facoltative (regoleauto.js): le legge chi gioca, le sceglie il Master
       match /regole/{d} {
         allow read: if signedIn() && isMember(tid);
-        allow write: if signedIn() && isGm(tid) && d == 'auto' && request.resource.data.keys().hasOnly(['economia', 'conc', 'morte', 'svenire', 'ripetuti', 'promemoria', 'durate', 'prono', 'copertura', 'azioni', 'padronanze', 'lotta', 'opportunita', 'proposte', 'reazioni', 'bersagli', 'passivi', 'unoslot', 'durataInc', 'gittataInc', 'addestramento', 'pesante', 'ricarica', 'carico', 'terreno', 'spazioAltrui', 'nonVisto', 'oscurita', 'leggendarie', 'barbaro', 'guerriero', 'monaco', 'paladino', 'ladro', 'halfling', 'bardo', 'chierico', 'ranger', 'stregone', 'warlock']);
+        allow write: if signedIn() && isGm(tid) && d == 'auto' && request.resource.data.keys().hasOnly(['resleg', 'reazmostri', 'incmostri', 'economia', 'conc', 'morte', 'svenire', 'ripetuti', 'promemoria', 'durate', 'prono', 'copertura', 'azioni', 'padronanze', 'lotta', 'opportunita', 'proposte', 'reazioni', 'bersagli', 'passivi', 'unoslot', 'durataInc', 'gittataInc', 'addestramento', 'pesante', 'ricarica', 'carico', 'terreno', 'spazioAltrui', 'nonVisto', 'oscurita', 'leggendarie', 'barbaro', 'guerriero', 'monaco', 'paladino', 'ladro', 'halfling', 'bardo', 'chierico', 'ranger', 'stregone', 'warlock']);
       }
       match /attacchi/{a} {
         allow read: if signedIn() && isMember(tid);

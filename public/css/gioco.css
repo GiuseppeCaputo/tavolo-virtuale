@@ -386,6 +386,7 @@ select.tb{width:auto;max-width:220px;padding:0 8px}
 .token .conds:empty{display:none}
 .ci{display:inline-flex;align-items:center;justify-content:center;min-width:1.35em;height:1.35em;border-radius:50%;background:rgba(15,12,8,.88);border:1px solid #6b5b3e;font-size:1em;line-height:1;position:relative}
 .ci.mk{color:#f0c060;box-shadow:0 0 0 1px #f0c060}
+.tsRl{color:#f0c060;font-weight:600}
 .ci.nas{color:#b9a7ff;box-shadow:0 0 0 1px #b9a7ff}.ci.prep{color:#8fd88a;box-shadow:0 0 0 1px #8fd88a}.ci.ie{color:#ffd75a;box-shadow:0 0 0 1px #ffd75a;font-size:.9em;line-height:1;display:inline-flex;align-items:center;justify-content:center}
 .ci.sec{border:1px dashed var(--gold)}
 .ci b{position:absolute;right:-.25em;bottom:-.25em;font-size:.6em;background:#7f1d1d;color:#fff;border-radius:.6em;padding:0 .25em;line-height:1.3}
