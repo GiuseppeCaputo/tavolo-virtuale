@@ -47,6 +47,7 @@ async function tsDelMostro(b, ab, cd, perche) {
 
 // a = attacco deciso; colpito; danni inflitti
 hooks.padronanza = async (a, colpito, danni) => {
+  if (isGm() && a && a.cb && colpito) colpoBrutale(a);
   if (!isGm() || !a || !a.mast || !auto('padronanze')) return;
   const da = tok(a.da), b = tok(a.a); if (!da || !b) return;
   const m = a.mast;
@@ -77,6 +78,18 @@ hooks.padronanza = async (a, colpito, danni) => {
     }
   }
 };
+// Colpo brutale (barbaro): gli effetti scelti, se l'attacco colpisce. Spinta 4,5 m; ai tendini −4,5 m di velocità; sbilanciante
+// (svantaggio al prossimo TS, niente attacchi di opportunità) e frantumante (+5 al prossimo attacco di un altro contro di
+// lui): durano fino all'inizio del prossimo turno di chi ha colpito (controlla, qui sotto)
+function colpoBrutale(a) {
+  const da = tok(a.da), b = tok(a.a); if (!da || !b || !auto('barbaro')) return;
+  String(a.cb).split('+').forEach(k => {
+    if (k === 'spinta') { if (spingi(da, b, 3)) toast('Colpo brutale: ' + nome(b.id) + ' spinto via di 4,5 m'); else toast('Colpo brutale: ' + nome(b.id) + ' non si sposta (niente spazio)'); }
+    if (k === 'tendini') { change(b.id, { ef: conEf(b, 'tendini', a.da) }); toast('Colpo brutale: ' + nome(b.id) + ' ha −4,5 m di velocità fino al prossimo turno di ' + nome(a.da)); }
+    if (k === 'barcolla') { change(b.id, { ef: conEf(b, 'barcolla', a.da) }); toast('Colpo brutale: ' + nome(b.id) + ' ha svantaggio al prossimo TS e niente attacchi di opportunità'); }
+    if (k === 'frantuma') { change(b.id, { ef: conEf(b, 'frantuma', a.da) }); toast('Colpo brutale: il prossimo attacco di un altro contro ' + nome(b.id) + ' ha +5'); }
+  });
+}
 // esito della lotta proposta da un giocatore (barramaster.js): chi fallisce viene afferrato, buttato a terra o spinto
 hooks.esitoLotta = (cond, srcId, id, cd, fine, ab, daNome) => {
   const src = tok(srcId), b = tok(id); if (!b) return;
@@ -103,6 +116,7 @@ hooks.attaccoDeciso = a => {
   const da = tok(a.da), b = tok(a.a);
   if (da && da.ef && da.ef.fiacca) change(da.id, { ef: conEf(da, 'fiacca') });
   if (b && b.ef && b.ef.vessa && b.ef.vessa.src === a.da) change(b.id, { ef: conEf(b, 'vessa') });
+  if (b && b.ef && b.ef.frantuma && b.ef.frantuma !== a.da) change(b.id, { ef: conEf(b, 'frantuma') });   // Colpo frantumante: usato
 };
 
 // scadenze al cambio di turno e lotta che finisce da sola (solo il Master scrive)
@@ -117,7 +131,7 @@ function controlla() {
     S.tokens.forEach(t => {
       if (!t.ef) return;
       let ef = Object.assign({}, t.ef), cambia = false;
-      ['fiacca', 'lento'].forEach(x => { if (ef[x] && ora.has(ef[x])) { delete ef[x]; cambia = true; } });
+      ['fiacca', 'lento', 'tendini', 'barcolla', 'frantuma'].forEach(x => { if (ef[x] && ora.has(ef[x])) { delete ef[x]; cambia = true; } });
       if (ef.vessa && ora.has(ef.vessa.src)) { const n = (ef.vessa.n || 0) + 1; if (n >= 2) delete ef.vessa; else ef.vessa = Object.assign({}, ef.vessa, { n }); cambia = true; }
       if (cambia) change(t.id, { ef });
     });

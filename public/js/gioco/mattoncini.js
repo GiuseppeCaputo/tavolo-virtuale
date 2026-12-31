@@ -16,9 +16,9 @@ import { CONDS, fineDaTesto } from './condregole.js';
 
 export const MOMENTI = [['', 'No: solo nella barra (o passivo)'], ['colpo', 'Dopo un tuo colpo a segno'], ['zero', 'Quando scendi a 0 PF'],
   ['uno', 'Quando fai 1 naturale col d20'], ['turno', 'All\'inizio del tuo turno'], ['attaccato', 'Quando ti attaccano (prima dell\'esito)'],
-  ['ferito', 'Quando un attacco ti ha colpito'], ['iniziativa', 'Quando tiri l\'iniziativa']];
+  ['ferito', 'Quando un attacco ti ha colpito'], ['iniziativa', 'Quando tiri l\'iniziativa'], ['prova', 'Dopo una tua prova (se è fallita)']];
 export const TITOLO = { colpo: 'Hai colpito <b></b>{c}: puoi usare', zero: 'Sei sceso a 0 PF: puoi usare', uno: 'Hai fatto 1 col d20 ({l}): puoi usare', turno: 'Inizia il tuo turno: ricorda',
-  attaccato: '<b></b> ti attacca{c}: puoi reagire', iniziativa: 'Inizia il combattimento: puoi recuperare', ferito: '<b></b> ti ha colpito: puoi reagire' };
+  attaccato: '<b></b> ti attacca{c}: puoi reagire', iniziativa: 'Inizia il combattimento: puoi recuperare', ferito: '<b></b> ti ha colpito: puoi reagire', prova: 'Prova di {l}: se è fallita puoi usare' };
 // momenti in cui la proposta va al Master su un'altra creatura (carta delle aree): il bersaglio colpito o chi ti ha colpito
 export const VERSO_ALTRI = { colpo: 1, ferito: 1 };
 export const TIPI = ['acido', 'contundenti', 'freddo', 'forza', 'fulmine', 'fuoco', 'necrotici', 'perforanti', 'psichici', 'radiosi', 'taglienti', 'tuono', 'veleno'];
@@ -42,12 +42,14 @@ const SRD = {
   'Fortuna': () => ({ q: 'uno', sotto: 'ritira il d20 e tieni il nuovo risultato' }),
   // reazioni quando ti attaccano: la nota arriva sulla carta del Master, che decide
   'Schivata prodigiosa': () => ({ q: 'attaccato', uso: 're', meta: true, sotto: 'se ti colpisce, dimezzi i danni · reazione' }),
-  'Devia attacchi': s => { const f = '1d10+' + (R.mod(s, 'des') + R.classLevel(s, 'Monaco')); return { q: 'attaccato', uso: 're', rid: f, sotto: 'se ti colpisce, riduci i danni di ' + f + ' · reazione' }; },
+  'Devia attacchi': s => { const f = '1d10+' + (R.mod(s, 'des') + R.classLevel(s, 'Monaco')), tutti = R.OPZ.monaco === false || R.ha(s, 'Deviare energia'); return { q: 'attaccato', uso: 're', rid: f, tipi: tutti ? '' : 'contundenti,perforanti,taglienti', sotto: 'se ti colpisce, riduci i danni di ' + f + ' · reazione' + (tutti && R.ha(s, 'Deviare energia') ? ' (Deviare energia: ogni tipo di danno)' : '') }; },
   // quando tiri l'iniziativa: recuperi (ricN = la carica, ricFino = fino a quanti usi; 0 = tutti)
   'Metabolismo straordinario': s => ({ q: 'iniziativa', costo: 'Metabolismo straordinario', ricN: 'Punti focus', dadi: '1d' + (R.artiMarziali(s) || 6) + '+' + R.classLevel(s, 'Monaco'), sotto: 'recuperi tutti i punti focus e 1d' + (R.artiMarziali(s) || 6) + '+' + R.classLevel(s, 'Monaco') + ' PF · una volta per riposo lungo' }),
   'Ira persistente': () => ({ q: 'iniziativa', costo: 'Ira persistente', ricN: 'Ira', sotto: 'recuperi tutti gli usi dell\'Ira · una volta per riposo lungo' }),
   'Ispirazione superiore': () => ({ q: 'iniziativa', ricN: 'Ispirazione bardica', ricFino: 2, sotto: 'risali a 2 usi di Ispirazione bardica' }),
   'Concentrazione perfetta': () => ({ q: 'iniziativa', ricN: 'Punti focus', ricFino: 4, sotto: 'se ne hai 3 o meno, risali a 4 punti focus' }),
+  // guerriero 2: dopo una prova fallita, +1d10 spendendo un uso di Recuperare energie (se fallisce ancora, l'uso torna)
+  'Mente tattica': () => ({ q: 'prova', costo: 'Recuperare energie', dadi: '1d10', agg: true, sotto: '+1d10 alla prova; se fallisce ancora l\'uso torna' }),
   'Ritorsione': () => ({ q: 'ferito', uso: 're', sotto: 'attacco in mischia contro chi ti ha colpito · reazione (tiralo dalla barra)' }),
 };
 // il preset dell'SRD di un privilegio (null se non ce n'è uno)
@@ -108,12 +110,14 @@ export function proposte(s, momento, ctx) {
     if (m.turno && ctx.usati.has(key)) return;
     if (m.mischia && !mischia) return;
     if (m.ira && !R.attivo(s, 'ira')) return;
+    if (m.tipi && ctx.tipo && !m.tipi.split(',').includes(String(ctx.tipo).toLowerCase())) return;   // Devia attacchi: non questo tipo di danno
     const r = carica(s, m.costo); if (m.costo && (!r || R.resLeft(s, r) <= 0)) return;
     // ricarica: solo se c'è qualcosa da recuperare
     if (m.ricN) { const rc = carica(s, m.ricN); if (!rc || R.resLeft(s, rc) >= (m.ricFino ? Math.min(num(m.ricFino), R.resMax(s, rc)) : R.resMax(s, rc))) return; }
     if (m.uso && m.uso !== 'gr' && !ctx.ecoLibera(m.uso)) return;
     const cdMio = m.tsMio ? m.cdMio + 5 * ((ctx.usiSess || {})[key] || 0) : 0;
-    const opz = momento === 'uno' ? [{ k: 'ritira', label: 'Ritira' }] : m.tsMio ? [{ k: 'ts', label: 'Tira il TS' }] : momento === 'turno' && !m.dadi && !r ? [{ k: 'ok', label: 'Ok' }] : [{ k: 'usa', label: 'Usa' }];
+    if (m.agg && !R.OPZ.guerriero) return;
+    const opz = m.agg ? [{ k: 'usa', label: '+' + m.dadi }] : momento === 'uno' ? [{ k: 'ritira', label: 'Ritira' }] : m.tsMio ? [{ k: 'ts', label: 'Tira il TS' }] : momento === 'turno' && !m.dadi && !r ? [{ k: 'ok', label: 'Ok' }] : [{ k: 'usa', label: 'Usa' }];
     out.push({ key, i, n: m.nome || f.n, cdMio, sotto: (m.tsMio ? 'CD ' + cdMio + ' · ' : '') + (m.sotto || riassunto(s, m)) + (r ? ' · costa 1 di ' + r.n + ' (ne restano ' + R.resLeft(s, r) + ')' : ''), opz });
   });
   if (REAZ[momento] && ctx.ecoLibera('re')) {

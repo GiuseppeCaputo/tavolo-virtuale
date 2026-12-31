@@ -89,6 +89,13 @@ async function giro() {
   if (!k || k === ultimo) { if (!k) { ultimo = ''; prima = []; } return; }
   const kPrima = ultimo, finiti = prima, ora = turnoToks().slice();
   ultimo = k; prima = ora;
+  // Autorigenerazione (monaco 10): alla fine del suo turno toglie una condizione tra Affascinato, Spaventato e Avvelenato
+  if (kPrima && auto('monaco')) finiti.forEach(id => {
+    const t = tok(id), c = t && t.st && t.st.ar && ['affascinato', 'spaventato', 'avvelenato'].find(x => haCond(t, x));
+    if (!c) return;
+    const conds = Object.assign({}, t.conds); delete conds[c];
+    change(t.id, { conds }); toast(nome(t.id) + ': Autorigenerazione, non è più ' + nomeC(c));
+  });
   if (!kPrima || !auto('ripetuti')) return;               // il primo turno visto (pagina appena aperta): niente eventi
   for (const t of S.tokens.slice()) {
     if (!t.ef || !t.ef.d) continue;

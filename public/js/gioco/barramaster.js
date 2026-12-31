@@ -192,7 +192,7 @@ function onAct(ev) {
   if (k === 'modo') { G.modo[t.id] = a; if (MV.on) fineMuovi(); return draw(); }
   if (k === 'muovi') {
     if (MV.on) { fineMuovi(); return draw(); }
-    const md = modoDi(t, findMon(t.mon)), vm = Math.max(0, md.m - (t.ef && t.ef.lento ? 3 : 0));   // Lentezza: −3 m
+    const md = modoDi(t, findMon(t.mon)), vm = Math.max(0, md.m - (t.ef && t.ef.lento ? 3 : 0) - (t.ef && t.ef.tendini ? 4.5 : 0));   // Lentezza: −3 m; Colpo ai tendini: −4,5 m
     let resta = vm - eco().mv, costo = 1;
     if (auto('prono') && haCond(t, 'prono') && md.k !== 'volare') {      // prono: si rialza (metà) o striscia (doppio)
       const pr = proneMuovi(vm, eco().mv, () => { const c = Object.assign({}, t.conds || {}); delete c.prono; if (hooks.changeTok) hooks.changeTok(t.id, { conds: c }); });
@@ -420,14 +420,17 @@ function cartaTs() {
     return;
   }
   c.righe.forEach(r => {
-    const base = !c.x.dmg || r.ok === null ? 0 : r.ok ? (c.x.meta ? Math.floor(c.danni / 2) : 0) : c.danni;
+    // Elusione (monaco, ladro 7): con un TS di Destrezza a metà danni, 0 se lo supera e metà se lo fallisce
+    const bt = S.tokens.find(o => o.id === r.id), el = bt && bt.st && bt.st.el && c.x.ab === 'des' && c.x.meta && !incapacitato(bt);
+    r.el = !!el;
+    const base = !c.x.dmg || r.ok === null ? 0 : el ? (r.ok ? 0 : Math.floor(c.danni / 2)) : r.ok ? (c.x.meta ? Math.floor(c.danni / 2) : 0) : c.danni;
     r.val = VALORE[difese(S.tokens.find(o => o.id === r.id), c.x.tipo).sug || 'uno'](base);
   });
   box.innerHTML = '<div class="attCarta"><div class="attT">' + svg('fuoco', 16, '#ff9a4a') + ' ' + esc(c.az.n) + (c.x.ab ? ' · TS ' + esc(c.x.abN) + ' CD ' + c.x.cd : '') + '</div>' +
     (c.x.dmg ? '<div class="small muted">Danni ' + esc(c.x.dmg) + ' = <b>' + c.danni + '</b> ' + esc(c.x.tipo) + (!c.x.ab ? '' : c.x.meta ? ' · metà a chi supera' : ' · niente a chi supera') + '</div>' : '') +
     '<table class="tsT">' + c.righe.map((r, i) => r.pg && r.ok === null
       ? '<tr class="pg"><td>' + esc(r.nome) + '</td><td colspan="2" class="small muted">tira il giocatore (CD ' + c.x.cd + ')' + (r.tot ? ', con ' + esc(r.tot) : '') + '</td><td><button class="btn small ok" data-pg="' + i + ':1">Superato</button> <button class="btn small no" data-pg="' + i + ':0">Fallito</button></td></tr>'
-      : (r.senzaTs ? '<tr><td>' + esc(r.nome) + '</td><td></td><td class="no">colpito</td>' : '<tr data-r="' + i + '" title="Clic per cambiare superato / fallito"><td>' + esc(r.nome) + '</td><td><b>' + (r.pg && !r.tot ? '🎲' : esc(String(r.tot))) + '</b></td><td class="' + (r.ok ? 'ok' : 'no') + '">' + (r.ok ? 'superato' : 'fallito' + (c.x.cond && COND_N[c.x.cond] ? ' → ' + COND_N[c.x.cond] : '')) + '</td>') + '<td>' + (c.x.dmg ? '−' + r.val + ' PF' : '') + '</td></tr>').join('') + '</table>' +
+      : (r.senzaTs ? '<tr><td>' + esc(r.nome) + '</td><td></td><td class="no">colpito</td>' : '<tr data-r="' + i + '" title="Clic per cambiare superato / fallito"><td>' + esc(r.nome) + (r.el ? ' <span class="small muted" title="Supera: 0 danni · fallisce: metà">Elusione</span>' : '') + '</td><td><b>' + (r.pg && !r.tot ? '🎲' : esc(String(r.tot))) + '</b></td><td class="' + (r.ok ? 'ok' : 'no') + '">' + (r.ok ? 'superato' : 'fallito' + (c.x.cond && COND_N[c.x.cond] ? ' → ' + COND_N[c.x.cond] : '')) + '</td>') + '<td>' + (c.x.dmg ? '−' + r.val + ' PF' : '') + '</td></tr>').join('') + '</table>' +
     (c.x.effetto && c.x.effetto.length > 2 ? '<div class="small muted">' + (/^se /i.test(c.x.effetto) ? '' : c.x.ab ? 'Se fallisce: ' : 'Effetto: ') + esc(c.x.effetto) + '</div>' : '') +
     '<div class="attB">' + (c.x.dmg || c.x.cond ? '<button class="btn small ok" data-c="applica"' + (c.righe.some(r => r.ok === null) ? ' disabled title="Segna prima i tiri dei giocatori"' : '') + '>' + (c.x.dmg ? 'Applica i danni' : 'Applica') + '</button>' : '<button class="btn small ok" data-c="chiudi">Fatto</button>') + '<button class="cbIcon" data-c="x" title="Chiudi senza applicare">✕</button></div></div>';
 }

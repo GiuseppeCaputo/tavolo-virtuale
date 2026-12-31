@@ -181,6 +181,8 @@ export async function attacca(db, uid, data, rnd) {
     if (Number.isInteger(d.gmod) && d.gmod >= 0 && d.gmod <= 10) extra.gmod = d.gmod;
   }
   if (d.reaz === true) extra.reaz = true;            // attacco di opportunità (Reazione)
+  // Colpo brutale del barbaro (uno o due effetti): il Master lo applica se colpisce (lotta.js)
+  if (typeof d.cb === 'string' && /^(spinta|tendini|barcolla|frantuma)(\+(spinta|tendini|barcolla|frantuma))?$/.test(d.cb)) extra.cb = d.cb;
   if (d.cop === 1 || d.cop === 2) extra.cop = d.cop;
   if (nota) extra.nota = nota;
   const att = Object.assign({ da: d.da, a: d.a, by: uid, gm, scene: active, arma, kind, tipo, dmg, adv, stato: 'attesa', ts, roll: rr.id }, extra);

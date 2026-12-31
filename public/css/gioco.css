@@ -1673,3 +1673,7 @@ body.miraArea #viewport,body.miraArea #c3d{cursor:crosshair}
 .legP{width:13px;height:13px;border-radius:50%;border:1.5px solid #f0c060;background:transparent;padding:0;cursor:pointer}
 .legP.on{background:#f0c060}.legP.piu{width:auto;height:15px;border-radius:7px;padding:0 5px;font:700 10px Inter,sans-serif;color:#f0c060}
 .legAz{display:flex;flex-wrap:wrap;gap:5px;margin:7px 0 2px}.legAz .btn.fatta{opacity:.45;text-decoration:line-through}
+/* finestrella di scelta (plancia.js: Colpo brutale, Difesa paziente, Passo del vento) */
+.sceltaL{display:flex;flex-direction:column;gap:6px}
+.sceltaL .btn{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:2px;padding:8px 12px}
+.sceltaL .btn small{color:var(--muted);font-weight:400}

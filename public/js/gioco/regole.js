@@ -120,12 +120,13 @@ export function resistenze(s) {
 // vantaggio alle prove: Ira (Forza), Atleta straordinario (Atletica)
 export const checkAdv = (s, a, sk) => (attivo(s, 'ira') && a === 'for') || (sk === 'atletica' && (attivo(s, 'ira') || ha(s, 'Atleta straordinario')));
 // vantaggio ai tiri per colpire: Attacco irruento (con la Forza)
-export const atkAdvAuto = (s, w) => (attivo(s, 'irruento') && diForza(s, w) ? 1 : 0);
+export const atkAdvAuto = (s, w) => (attivo(s, 'irruento') && diForza(s, w) && !brutaleSu(s, w) ? 1 : 0);   // Colpo brutale: si rinuncia al vantaggio
 // gli stati che la scheda può attivare (pulsanti nella plancia e nella scheda): res = nome della carica che si spende,
 // eco = azione che costa nel proprio turno
 export function statiDisponibili(s) {
   const o = [];
   if (classLevel(s, 'Barbaro') && ha(s, 'Ira')) o.push({ k: 'ira', n: 'Ira', res: /^Ira$/i, eco: 'bo', g: 'Azione bonus: +' + rageDmg(s) + ' ai danni con la Forza, vantaggio a prove e TS di Forza, resistenza a contundenti, perforanti e taglienti. Dura fino alla fine del tuo prossimo turno, prolungabile (fino a 10 minuti)' });
+  if (OPZ.barbaro && classLevel(s, 'Barbaro') >= 9 && ha(s, 'Colpo brutale')) o.push({ k: 'brutale', n: 'Colpo brutale', g: 'Con l\'Attacco irruento attivo: il prossimo attacco con la Forza rinuncia al vantaggio; se colpisce +' + brutaleDadi(s) + ' danni e ' + (classLevel(s, 'Barbaro') >= 17 ? 'due effetti' : 'un effetto') + ' a scelta. Si spegne dopo l\'attacco' });
   if (ha(s, 'Attacco irruento')) o.push({ k: 'irruento', n: 'Attacco irruento', g: 'Al primo attacco del turno: vantaggio agli attacchi con la Forza fino al tuo prossimo turno, ma chi ti attacca ha vantaggio' });
   if (classLevel(s, 'Ladro') && ha(s, 'Attacco furtivo')) o.push({ k: 'furtivo', n: 'Attacco furtivo', g: '+' + furtivoDadi(s) + 'd6 al prossimo colpo con arma accurata o a distanza (con vantaggio, o con un alleato accanto al bersaglio). Una volta per turno: si spegne da solo dopo l\'attacco' });
   if (classLevel(s, 'Stregone') && ha(s, 'Stregoneria innata')) o.push({ k: 'stregInn', n: 'Stregoneria innata', res: /^Stregoneria innata$/i, eco: 'bo', g: 'Azione bonus, 1 minuto: CD degli incantesimi +1 e vantaggio ai loro tiri per colpire' });
@@ -139,7 +140,12 @@ export function datiPedina(s) {
   const rx = resistenze(s).concat(String(s.dres || '').toLowerCase().split(/[,;]\s*|\s+e\s+/).map(x => x.trim()).filter(Boolean));
   const st = {}; statiDisponibili(s).forEach(x => { if (attivo(s, x.k)) st[x.k] = true; });
   ['difendi', 'disimpegno'].forEach(k => { if (attivo(s, k)) st[k] = true; });   // azioni di tutti con effetto fino al turno dopo
-  if (ha(s, 'Aggressore selvaggio')) st.ag = true;     // il Master può ritirare i danni una volta per turno (attacchi.js)
+  if (ha(s, 'Aggressore selvaggio')) st.ag = true;
+  // blocco 8: Elusione (TS di Destrezza a metà danni: 0 o metà), Autorigenerazione (a fine turno via una condizione),
+  // Attacchi studiati (vantaggio contro chi hai mancato: id del bersaglio)
+  if (OPZ.monaco && ha(s, 'Elusione')) st.el = true;
+  if (OPZ.monaco && classLevel(s, 'Monaco') >= 10 && ha(s, 'Autorigenerazione')) st.ar = true;
+  if (OPZ.guerriero && attivo(s, 'studiati') && typeof s.attivi.studiati === 'object') st.stud = String(s.attivi.studiati.id || '');     // il Master può ritirare i danni una volta per turno (attacchi.js)
   const vc = vantCond(s), ic = immCond(s);              // vantaggio e immunità contro le condizioni (carta del Master)
   if (vc.length) st.vc = vc.join(','); if (ic.length) st.ic = ic.join(',');
   // luce in mano (anche spenta): in 3D il personaggio la impugna; accesa o no lo dice la luce della pedina
@@ -175,7 +181,7 @@ export const initAdv = s => !!(s.ini || {}).adv || haPriv(s, /^(Istinto ferino|A
 export const VANT_TS = [[/^Percezione del pericolo$/i, ['des'], 'Percezione del pericolo (non se incapacitato)'], [/^Astuzia gnomesca$/i, ['int', 'sag', 'car'], 'Astuzia gnomesca']];
 // interruttori del tavolo che toccano i calcoli (regoleauto.js li aggiorna): passivi = armi possenti, due armi,
 // Dote affidabile, vantaggi e immunità contro le condizioni
-export const OPZ = { passivi: true, addestramento: true, pesante: true, ricarica: true, carico: true };
+export const OPZ = { passivi: true, addestramento: true, pesante: true, ricarica: true, carico: true, barbaro: true, guerriero: true, monaco: true };
 // Dote affidabile (ladro 7): nelle prove con competenza il d20 vale almeno 10
 export const minProva = (s, k) => OPZ.passivi && ha(s, 'Dote affidabile') && num((s.sk || {})[k]) >= 1 ? 10 : 0;
 // contro le condizioni: vantaggio ai TS (tratti di specie) e immunità (privilegi), sulla pedina per il Master (st.vc, st.ic)
@@ -259,6 +265,7 @@ export function dmgFormula(s, w, crit) {
   // Colpi radiosi del paladino (11°) con le armi da mischia
   if (attivo(s, 'ira') && classLevel(s, 'Barbaro') && diForza(s, w)) d = joinFormula(d, rageDmg(s));
   if (attivo(s, 'furtivo') && classLevel(s, 'Ladro') && furtivoOk(w)) d += '+' + furtivoDadi(s) + 'd6';
+  if (brutaleSu(s, w)) d += '+' + brutaleDadi(s);                        // Colpo brutale (barbaro 9, 2d10 al 17)
   if (ha(s, 'Colpi radiosi') && !munizioni(w)) d += '+1d8';
   if (crit) d = d.replace(/(\d*)d(\d+)/g, (m, n, f) => (2 * (Number(n) || 1)) + 'd' + f);   // critico: dadi raddoppiati
   let extra = (w.addMod !== false ? atkMod(s, w) : 0) + num(w.mag);
@@ -466,3 +473,21 @@ export function velocitaCarico(s) {
   if (!c || p <= c) return null;
   return p > 2 * c ? { max: 0, perche: 'carico oltre il doppio della capacità (' + fmtKg(p) + ' / ' + fmtKg(c) + ' kg)' } : { max: 1.5, perche: 'carico oltre la capacità (' + fmtKg(p) + ' / ' + fmtKg(c) + ' kg)' };
 }
+
+/* ---------- classi (blocco 8a): Barbaro, Guerriero, Monaco ---------- */
+// Colpo brutale (barbaro 9): stato «brutale» = l'effetto scelto (o due, separati da «+», dal 17)
+export const brutaleDadi = s => (classLevel(s, 'Barbaro') >= 17 ? '2d10' : '1d10');
+export const brutaleSu = (s, w) => !!(OPZ.barbaro && attivo(s, 'brutale') && attivo(s, 'irruento') && diForza(s, w));
+export const EFFETTI_BRUTALI = [
+  ['spinta', 'Colpo poderoso', 'il bersaglio è spinto via di 4,5 m', 9],
+  ['tendini', 'Colpo ai tendini', 'velocità del bersaglio −4,5 m fino all\'inizio del tuo prossimo turno', 9],
+  ['barcolla', 'Colpo sbilanciante', 'svantaggio al suo prossimo TS e niente attacchi di opportunità fino all\'inizio del tuo prossimo turno', 13],
+  ['frantuma', 'Colpo frantumante', '+5 al prossimo tiro per colpire di un altro contro di lui, fino all\'inizio del tuo prossimo turno', 13],
+];
+export const effettiBrutali = s => EFFETTI_BRUTALI.filter(e => classLevel(s, 'Barbaro') >= e[3]);
+// Potenza indomabile (barbaro 18): una prova o un TS di Forza vale almeno il punteggio di Forza → minimo del d20
+export const minForza = (s, ab, bonus) => (OPZ.barbaro && ab === 'for' && classLevel(s, 'Barbaro') >= 18 && ha(s, 'Potenza indomabile') ? Math.max(1, score(s, 'for') - bonus) : 0);
+// Raffica di colpi: 2 colpi senz'armi, 3 con Concentrazione superiore (monaco 10)
+export const colpiRaffica = s => (classLevel(s, 'Monaco') >= 10 && ha(s, 'Concentrazione superiore') ? 3 : 2);
+// il colpo senz'armi della scheda (o uno fatto qui: 1 + Forza, il dado del monaco lo mette dmgFormula)
+export const colpoSenzArmi = s => (s.atk || []).find(w => senzArmi(w)) || { n: 'Colpo senz\'armi', ab: 'acc', prof: true, dmg: '1', addMod: true, type: 'contundenti', note: '' };

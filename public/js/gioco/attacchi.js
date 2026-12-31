@@ -154,6 +154,9 @@ hooks.mira = id => {
     // vantaggio e svantaggio: gittata, Attacco irruento del bersaglio, condizioni di chi attacca e del bersaglio
     const c = condAttacco(da, bt, distanza(da, bt)), pro = c.adv.slice(), contro = c.dis.slice();
     if (bt.st && bt.st.irruento) pro.push(nome(id) + ' ha usato Attacco irruento');
+    if (da.st && da.st.stud && da.st.stud === id) pro.push('Attacchi studiati');     // l'hai mancato: vantaggio (guerriero 13)
+    // Colpo frantumante (barbaro): +5 al prossimo attacco di un altro contro di lui
+    if (bt.ef && bt.ef.frantuma && bt.ef.frantuma !== da.id && !A.mira.fran) { A.mira.fran = true; A.mira.info = Object.assign({}, A.mira.info, { bon: (Number(A.mira.info.bon) || 0) + 5, pp: Object.assign({}, A.mira.info.pp || {}, { altro: ((A.mira.info.pp || {}).altro || []).concat('Colpo frantumante: +5') }) }); }
     if (p.ok && p.adv < 0) contro.push(p.perche);
     // il perché, scritto nel tiro (lo vedono tutti nel riquadro del tiro e il Master sulla carta)
     // pp: il perché che arriva da chi attacca (plancia: vantaggio scelto, Attacco irruento, Indebolimento…)
@@ -201,6 +204,8 @@ export function startAttacchi() {
     });
     // mattoncini: il mio colpo a segno → le proposte (punizioni, Colpo stordente…: plancia.js)
     A.list.forEach(a => { if (a.stato === 'colpito' && a.by === S.user.uid && !isGm() && !A.giocati.has(a.id) && !(A.colpi || (A.colpi = new Set())).has(a.id)) { A.colpi.add(a.id); if (hooks.colpoMio) setTimeout(() => hooks.colpoMio(a), 1200); } });
+    // i miei attacchi decisi (Attacchi studiati del guerriero, plancia.js): colpito o mancato
+    A.list.forEach(a => { if ((a.stato === 'colpito' || a.stato === 'mancato') && a.by === S.user.uid && !isGm() && !(A.decisi || (A.decisi = new Set())).has(a.id)) { A.decisi.add(a.id); if (hooks.decisoMio && Date.now() - (a.ts || 0) < 120000) hooks.decisoMio(a); } });
     A.list.forEach(a => { if (a.stato === 'attesa' && !A.girati.has(a.id)) { A.girati.add(a.id); delete A.ca[a.a]; giraContro(a.da, a.a); } });
     render(); gioca(); pulisci(); emit('attacchi');
   }, () => {});

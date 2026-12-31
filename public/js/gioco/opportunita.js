@@ -45,6 +45,7 @@ function reagisconoCaselle(t, cel) {
   const sz = t.size || 1;
   return S.tokens.filter(r => {
     if (r.id === t.id || r.hidden || isDown(r) || incapacitato(r) || giocatore(r) === giocatore(t)) return false;
+    if (r.ef && r.ef.barcolla) return false;                 // Colpo sbilanciante: niente attacchi di opportunità
     const por = portataDi(r); if (!por) return false;
     // dentro la portata a un certo punto e poi fuori: esce dalla portata
     let dentro = false;

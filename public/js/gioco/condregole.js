@@ -61,6 +61,7 @@ export function condAttacco(att, ber, dist) {
 export function condTs(t, ab) {
   if (ab === 'for' || ab === 'des') { const f = prima(t, ['paralizzato', 'pietrificato', 'stordito', 'privo']); if (f) return { fail: f }; }
   if (ab === 'des' && haCond(t, 'trattenuto')) return { dis: nomeC('trattenuto') };
+  if (t && t.ef && t.ef.barcolla) return { dis: 'Colpo sbilanciante' };     // Colpo brutale del barbaro (lotta.js)
   return {};
 }
 // prove di caratteristica e abilità (anche l'iniziativa, che è una prova di Destrezza): svantaggio
