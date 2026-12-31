@@ -17,7 +17,7 @@ import { fineDaTesto } from './condregole.js';
 import { stealthDis, strengthShort, weaponOf, isRangedWeapon, fromWeapon, loadEquip } from './equipaggiamento.js';
 import { itemIcon, itemPic, rarCls } from './oggettiimg.js';
 import { armaDaNomi } from './creature3d.js';
-import { setArmaAuto, setModelloPg, daSalvare } from './pedine.js';
+import { setArmaAuto, setModelloPg, daSalvare, isDown } from './pedine.js';
 import { turnoKey, mioTurno, combatOn, iniGiaTirata } from './combattimento.js';
 import { scegliBersaglio } from './attacchi.js';
 import * as K from './condizioni.js';
@@ -373,6 +373,9 @@ function scegli(titolo, opz) {
 function usaPriv(i) {
   const s = P.s, f0 = s.featList[i], f = Object.assign({ n: f0 && f0.n }, R.usoDi(f0)); if (!f0 || !f.uso) return;
   if (/^Imposizione delle mani$/i.test(f.n) && auto('paladino')) return imposizione(s);
+  if (/^Ispirazione bardica$/i.test(f.n) && auto('bardo')) return ispirazione(s, f0);
+  if (/^Incanalare divinità$/i.test(f.n) && auto('chierico') && R.classLevel(s, 'Chierico') >= 2 && !P.scacciaFatto) return scacciare(s, i);
+  if (/^Scaltrezza magica$/i.test(f.n) && auto('warlock')) return scaltrezza(s);
   const r = R.costoPriv(s, f0);
   if (r && R.resMax(s, r) && !R.resLeft(s, r)) return toast('Nessun utilizzo di «' + r.n + '» rimasto (si recupera col riposo)', true);
   if (f.uso !== 'gr' && !libera(f.uso)) return;
@@ -457,6 +460,8 @@ async function cast(i, k, ec) {
     if (hooks.segnaSlot) hooks.segnaSlot(P.id, k);
     if (hooks.incIniziato && P.id) hooks.incIniziato(P.id, sp);   // durata in round, concentrazione (effettiatempo.js)
     if (ec) ec();
+    dopoLancio(s, sp);
+    if (/^marchio del cacciatore$/i.test(String(sp.n || '').trim()) && auto('ranger')) setTimeout(() => scegliMarchio(s), 60);
   };
   // un incantesimo ad area con tiro salvezza (palla di fuoco, mani brucianti…): si punta la figura sulla mappa, chi è
   // dentro va al Master come proposta (barramaster.js), e i danni li tira lui. Esc: niente area (si fa a voce)
@@ -574,7 +579,7 @@ function rollKey(key) {
     if (ric && eco().ric) { toast((w.n || 'Quest\'arma') + ': Ricarica, un solo colpo per azione', true); return; }
     const da = R.atkDisAuto(s, w, dist);    // Pesante senza For/Des 13, armatura senza addestramento
     const ca = K.condAttacco(t, null, 99), av = unisci(adv, R.atkAdvAuto(s, w), ca.adv.length ? 1 : 0, ca.dis.length || da.length ? -1 : 0), dmg = R.dmgFormula(s, w);
-    const pp = { scelto: adv, pro: R.atkAdvAuto(s, w) ? [R.attivo(s, 'miraFerma') ? 'Mira ferma' : 'Attacco irruento'] : [], contro: da, x, altro: [R.competenzaArma(s, w) === false ? 'senza competenza nell\'arma' : '', R.brutaleSu(s, w) ? 'Colpo brutale: senza il vantaggio dell\'Attacco irruento, +' + R.brutaleDadi(s) + ' se colpisce' : ''] };
+    const pp = { scelto: adv, pro: R.atkAdvAuto(s, w) ? [R.attivo(s, 'miraFerma') ? 'Mira ferma' : 'Attacco irruento'] : [], contro: da, x, altro: [R.competenzaArma(s, w) === false ? 'senza competenza nell\'arma' : '', R.brutaleSu(s, w) ? 'Colpo brutale: senza il vantaggio dell\'Attacco irruento, +' + R.brutaleDadi(s) + ' se colpisce' : '', marchioNota(s)] };
     if (ric) eco().ric = true;
     if (t && hooks.attacca && hooks.attacca(t.id, Object.assign({ arma: String(w.n || 'Attacco').slice(0, 40), bon: R.atkBonus(s, w) - 2 * x, adv: av, dmg, tipo: w.type || '', cr: R.critMin(s), pp }, infoMast(s, w), raggio(w, dist)), false, () => { usaAttacco(s); if (mu) spendiMunizione(mu.it); dopoAttacco(s, w); })) return;   // l'Azione (e la munizione) si consuma quando l'attacco parte
     dopoAttacco(s, w);
@@ -599,7 +604,7 @@ function rollKey(key) {
     if (c.fail) { toast('TS ' + R.ABIL_NAME[a] + ': fallito automaticamente (' + c.fail + ')', true); return roll('0', 'TS ' + R.ABIL_NAME[a] + ': fallito (' + c.fail + ')'); }
     const ad = R.disForDes(s, a), v = unisci(adv, R.saveAdv(s, a) ? 1 : 0, c.dis || ad ? -1 : 0);
     const pi = R.minForza(s, a, R.saveBonus(s, a));   // Potenza indomabile
-    return roll(R.d20(R.saveBonus(s, a), v, x, pi), 'TS ' + R.ABIL_NAME[a] + (v > 0 ? ' (vantaggio)' : v < 0 ? ' (svantaggio)' : ''), { nota: notaTiro({ scelto: adv, pro: [R.saveAdv(s, a) || ''], contro: [c.dis || '', ad], x, altro: [pi ? 'Potenza indomabile: vale almeno ' + R.score(s, 'for') : ''] }) });
+    return rollPoi('ts', R.d20(R.saveBonus(s, a), v, x, pi), 'TS ' + R.ABIL_NAME[a] + (v > 0 ? ' (vantaggio)' : v < 0 ? ' (svantaggio)' : ''), { nota: notaTiro({ scelto: adv, pro: [R.saveAdv(s, a) || ''], contro: [c.dis || '', ad], x, altro: [pi ? 'Potenza indomabile: vale almeno ' + R.score(s, 'for') : ''] }) });
   }
   if (k === 'sk') {
     const arm = a === 'furtivita' && stealthDis(s), sa = (R.SKILLS.find(z => z[0] === a) || [])[2], pr = R.checkAdv(s, sa, a), cp = K.condProva(t), ad = R.disForDes(s, sa), mf = R.minForza(s, sa, R.skillBonus(s, a)), mp = Math.max(R.minProva(s, a), mf);
@@ -1277,7 +1282,7 @@ function proponi(momento, extra) {
   if (!auto(momento === 'attaccato' || momento === 'ferito' ? 'reazioni' : 'proposte')) return;     // spente dal Master
   const k = turnoKey(); if (!P.usatiMt || P.usatiMt.key !== k) P.usatiMt = { key: k, set: new Set() };
   const ctx = Object.assign({ kind: '', cri: false, usati: P.usatiMt.set, opzSlot: castOpts, ecoLibera, usiSess: P.usiSess || (P.usiSess = {}) }, extra.ctx || {});
-  const lista = MT.proposte(s, momento, ctx);
+  const lista = MT.proposte(s, momento, ctx).concat(proposteExtra(t, momento));
   if (!lista.length) return;
   P.prop = Object.assign({}, extra, { momento, key: k, lista, ctx, ts: Date.now() }); drawProp();
 }
@@ -1383,6 +1388,7 @@ async function clicProp(e) {
   const bt = e.target.closest('[data-pi]'); if (!bt) return;
   const x = p.lista[Number(bt.dataset.pi)], k = bt.dataset.pk, s = P.s, t = tok(); if (!x || !s || !t) return;
   if (p.momento === 'attaccato') return reagisci(p, x, k);
+  if (x.key && /^(mm:|sup:|isp$)/.test(x.key)) return clicSpeciale(p, x, k);
   if (x.key === 'mt2') { const rc = k === 'torna' && p.mt2 && MT.caricaDi(s, p.mt2); if (rc) { rc.u = Math.max(0, num(rc.u) - 1); save({ res: s.res }); toast('Mente tattica: l\'uso torna'); } P.prop = null; drawProp(); return draw(); }
   if (!MT.VERSO_ALTRI[p.momento]) return usaSuDiMe(p, x, k);
   const c = MT.costo(s, x, k);
@@ -1478,6 +1484,112 @@ async function usaSuDiMe(p, x, k) {
   if (m.dadi && p.momento !== 'colpo') { const r = await roll(m.dadi, nome + ': cura'); if (r) setHp(num(tok().hp) + Math.max(0, r.total)); }
   if (k === 'ok' || (!m.pf && !m.dadi && !m.ricN)) { if (hooks.chat) hooks.chat(chi + ': ' + nome + (m.ok ? ' — ' + m.ok : '')); }
   draw();
+}
+// un tiro dopo cui si propone qualcosa se è fallito (Ispirazione bardica ricevuta): TS
+function rollPoi(tipo, f, l, opt) {
+  return Promise.resolve(roll(f, l, opt)).then(r => { if (r && typeof r.total === 'number') proponi('prova', { r, ctx: { ts: tipo === 'ts' } }); return r; });
+}
+// proposte che non vengono dai privilegi: il dado d'Ispirazione bardica ricevuto da un bardo (sulla mia pedina)
+function proposteExtra(t, momento) {
+  const ip = t && t.ef && t.ef.isp;
+  if (momento !== 'prova' || !ip || !auto('bardo')) return [];
+  return [{ key: 'isp', n: 'Ispirazione bardica (' + (ip.d || 'd6') + ')', sotto: 'da ' + (ip.da || 'un bardo') + ': se il tiro è fallito, aggiungi il dado', opz: [{ k: 'usa', label: '+' + (ip.d || 'd6') }] }];
+}
+// le voci della carta che non sono privilegi: Metamagia (mm:k), Suppliche (sup:i), Ispirazione bardica ricevuta (isp)
+async function clicSpeciale(p, x, k) {
+  const s = P.s, t = tok(); if (!s || !t) return;
+  const chi = s.nome || t.name || 'Il personaggio';
+  p.lista = p.lista.filter(y => y !== x); if (!p.lista.length) P.prop = null; drawProp();
+  if (x.key === 'isp') {
+    const ip = t.ef && t.ef.isp; if (!ip) return;
+    const r = await roll('1' + (ip.d || 'd6'), 'Ispirazione bardica');
+    const ef = Object.assign({}, t.ef); delete ef.isp; hooks.changeTok(t.id, { ef });
+    if (r && hooks.chat) hooks.chat(chi + ' usa l\'Ispirazione bardica: +' + r.total + (p.r && typeof p.r.total === 'number' ? ' (totale ' + (num(p.r.total) + r.total) + ')' : ''));
+    return draw();
+  }
+  if (x.key.startsWith('mm:') && k === 'usa') {
+    const m = R.METAMAGIA.find(z => z[0] === x.key.slice(3)), rs = (s.res || []).find(r => /^punti stregoneria$/i.test(String(r.n || '')));
+    if (!m) return;
+    if (rs && R.resLeft(s, rs) < m[2]) return toast('Punti stregoneria insufficienti (servono ' + m[2] + ')', true);
+    if (rs) { rs.u = num(rs.u) + m[2]; save({ res: s.res }); }
+    // Incantesimo rapido: l'azione torna, si spende l'azione bonus
+    if (m[0] === 'rapido' && combatOn()) { const e = eco(); if (e.az && libera('bo')) { e.az = false; usaEco('bo'); } }
+    if (hooks.chat) hooks.chat(chi + ' usa ' + m[1] + ' (' + m[2] + ' punti stregoneria)' + (p.r ? ' su ' + p.r.label : '') + ': ' + m[4]);
+    toast(m[1] + ': ' + m[4] + (rs ? ' · punti stregoneria ' + R.resLeft(s, rs) : ''));
+    return draw();
+  }
+}
+// dopo un lancio: le opzioni di Metamagia (stregone) e le Suppliche che riguardano l'incantesimo (warlock)
+function dopoLancio(s, sp) {
+  const lista = [];
+  if (auto('stregone')) {
+    const rs = (s.res || []).find(r => /^punti stregoneria$/i.test(String(r.n || ''))), left = rs ? R.resLeft(s, rs) : 0;
+    R.metamagiaPer(s, sp).forEach(m => lista.push({ key: 'mm:' + m[0], n: m[1] + ' · ' + m[2] + ' punt' + (m[2] > 1 ? 'i' : 'o'), sotto: m[4] + (rs ? ' · ne hai ' + left : ''), opz: [{ k: 'usa', label: 'Usa' }] }));
+  }
+  if (auto('warlock')) R.supplichePer(s, sp).forEach((u, i) => lista.push({ key: 'sup:' + i, n: u[0], sotto: u[1], opz: [{ k: 'ok', label: 'Ok' }] }));
+  if (!lista.length || !auto('proposte')) return;
+  P.prop = { momento: 'lancio', key: turnoKey(), ts: Date.now(), r: { label: sp.n || 'l\'incantesimo' }, lista, ctx: { usati: new Set() } };
+  drawProp();
+}
+// Ispirazione bardica (bardo): azione bonus, una creatura entro 18 m (non te) riceve il dado; lo vede sulla sua pedina e
+// lo usa dopo un tiro fallito (proposteExtra). Le pedine degli altri le segna il Master (aree, tipo «isp»)
+async function ispirazione(s, f0) {
+  const t = tok(); if (!t) return;
+  const rs = R.costoPriv(s, f0);
+  if (rs && R.resMax(s, rs) && !R.resLeft(s, rs)) return toast('Nessun utilizzo di Ispirazione bardica rimasto', true);
+  const d = R.dadoIspirazione(s), vicini = S.tokens.filter(o => !o.hidden && o.id !== t.id && Math.max(Math.abs(o.x - t.x), Math.abs(o.y - t.y)) * 1.5 <= 18);
+  if (!vicini.length) return toast('Ispirazione bardica: nessuna creatura entro 18 m', true);
+  const k = await scegli('Ispirazione bardica (' + d + ') · a chi?', vicini.map(o => [o.id, o.name || '?', o.ef && o.ef.isp ? 'ha già un dado' : '']));
+  if (!k) return;
+  if (!libera('bo')) return;
+  usaEco('bo'); if (rs) { rs.u = num(rs.u) + 1; save({ res: s.res }); }
+  const o = S.tokens.find(x => x.id === k), chi = s.nome || t.name || 'Il bardo';
+  if (o && o.owner === S.user.uid) hooks.changeTok(o.id, { ef: Object.assign({}, o.ef, { isp: { d, da: chi } }) });
+  else setDoc(doc(collection(db, 'tables', tid, 'aree')), { by: S.user.uid, da: t.id, nome: 'Ispirazione bardica', ab: '', abN: '', cd: 0, dmg: d, tipo: 'isp', meta: false, bersagli: [k], stato: 'attesa', ts: Date.now(), effetto: chi }).catch(er => toast(errMsg(er), true));
+  if (hooks.chat) hooks.chat(chi + ' dà un dado d\'Ispirazione bardica (' + d + ') a ' + ((o && o.name) || '?'));
+  toast('Ispirazione bardica a ' + ((o && o.name) || '?') + ' (' + d + ')'); draw();
+}
+// Incanalare divinità del chierico: Scacciare non morti (chi è entro 9 m va alla carta del TS del Master, che toglie chi
+// non è un non morto) oppure un altro uso, come prima
+async function scacciare(s, i) {
+  const t = tok(); if (!t) return;
+  const c = await scegli('Incanalare divinità', [['scaccia', 'Scacciare non morti', 'azione: i non morti entro 9 m fanno un TS di Saggezza (CD ' + R.spellDC(s) + ') o sono spaventati e incapacitati per 1 minuto' + (R.dadiBruciare(s) ? '; Bruciare i non morti: ' + R.dadiBruciare(s) + ' radiosi a chi fallisce' : '')], ['altro', 'Un altro uso', 'come Scintilla divina o un uso della sottoclasse']]);
+  if (!c) return;
+  if (c === 'altro') { P.scacciaFatto = true; try { usaPriv(i); } finally { P.scacciaFatto = false; } return; }
+  const vicini = S.tokens.filter(o => !o.hidden && o.id !== t.id && o.owner !== S.user.uid && !isDown(o) && Math.max(Math.abs(o.x - t.x), Math.abs(o.y - t.y)) * 1.5 <= 9);
+  P.scacciaFatto = true; try { usaPriv(i); } finally { P.scacciaFatto = false; }      // spende l'uso e l'azione
+  if (!vicini.length) return toast('Scacciare non morti: nessuna creatura entro 9 m');
+  setDoc(doc(collection(db, 'tables', tid, 'aree')), { by: S.user.uid, da: t.id, nome: 'Scacciare non morti', ab: 'sag', abN: 'Saggezza', cd: R.spellDC(s), dmg: R.dadiBruciare(s), tipo: R.dadiBruciare(s) ? 'radiosi' : '', meta: false,
+    bersagli: vicini.map(o => o.id).slice(0, 40), stato: 'attesa', ts: Date.now(), cond: 'spaventato', fine: 'm1', effetto: 'Se fallisce: spaventato e incapacitato per 1 minuto (finisce se subisce danni)' }).catch(er => toast(errMsg(er), true));
+  toast('Scacciare non morti: alla carta del Master (TS di Saggezza CD ' + R.spellDC(s) + ')');
+}
+// Scaltrezza magica (warlock 2): un rito di 1 minuto, tornano fino a metà degli slot del patto; una volta per riposo lungo
+function scaltrezza(s) {
+  const pm = R.pactMax(s), rs = (s.res || []).find(r => /^(astuzia|scaltrezza) magica$/i.test(String(r.n || '')));
+  if (!pm.n) return toast('Nessuno slot del patto', true);
+  if (rs && R.resMax(s, rs) && !R.resLeft(s, rs)) return toast('Scaltrezza magica: già usata (torna col riposo lungo)', true);
+  const usati = num(s.spell.pact.u), torna = Math.min(usati, Math.ceil(pm.n / 2));
+  if (!torna) return toast('Scaltrezza magica: gli slot del patto sono già tutti liberi');
+  s.spell.pact.u = usati - torna; if (rs) rs.u = num(rs.u) + 1;
+  save({ 'spell.pact': s.spell.pact, res: s.res });
+  if (hooks.chat) hooks.chat((s.nome || 'Il warlock') + ' usa Scaltrezza magica: tornano ' + torna + ' slot del patto');
+  toast('Scaltrezza magica: +' + torna + ' slot del patto (un rito di 1 minuto)'); draw();
+}
+// Marchio del cacciatore (ranger, promemoria): nel tiro i danni in più e il vantaggio dal 17°
+const marchioNota = s => { const m = auto('ranger') && !s.marchio && R.marchioCacciatore(s); return m ? 'Marchio del cacciatore: se è il bersaglio marchiato +' + m.d + ' danni da forza' + (m.adv ? ' e vantaggio' : '') : ''; };
+// il bersaglio del Marchio del cacciatore: una creatura che vedi entro 27 m. Si segna nella scheda (marchio) e sulla
+// pedina del ranger (st.mk): sulla creatura compare il segno, e attaccandola i danni in più entrano da soli (attacchi.js)
+async function scegliMarchio(s, sposta) {
+  const t = tok(); if (!t || !P.s) return;
+  const vicini = S.tokens.filter(o => !o.hidden && o.id !== t.id && !isDown(o) && Math.max(Math.abs(o.x - t.x), Math.abs(o.y - t.y)) * 1.5 <= 27);
+  if (!vicini.length) return toast('Marchio del cacciatore: nessuna creatura entro 27 m', true);
+  const k = await scegli('Marchio del cacciatore · chi marchi?', vicini.map(o => [o.id, o.name || '?', Math.max(Math.abs(o.x - t.x), Math.abs(o.y - t.y)) * 1.5 + ' m']));
+  if (!k) return toast('Marchio del cacciatore: nessun bersaglio segnato (puoi sceglierlo dalla barra)');
+  if (sposta) { if (!libera('bo')) return; usaEco('bo'); }
+  P.s.marchio = k; save({ marchio: k }); sincPedina(P.s); draw();
+  const o = S.tokens.find(x => x.id === k);
+  if (hooks.chat) hooks.chat((P.s.nome || t.name || 'Il ranger') + (sposta ? ' sposta' : ' mette') + ' il Marchio del cacciatore su ' + ((o && o.name) || '?'));
+  toast('Marchio del cacciatore su ' + ((o && o.name) || '?') + ': attaccandolo +' + (R.marchioCacciatore(P.s) || { d: '1d6' }).d + ' danni');
 }
 // Mira ferma (ladro 3)
 function miraFerma() {
@@ -1691,6 +1803,9 @@ function icone(s, t, tab) {
     if (az && auto('azioni')) out.push({ ic: 'passi', col: '#8fd88a', n: 'Scatto', act: 'std:scatto', eco: scaltra, tip: [['Effetto', '+' + velocita(s, t).toLocaleString('it-IT') + ' m di movimento in questo turno']], g: 'Azione' + (scaltra === 'bo' ? ' bonus (Azione scaltra)' : '') + ': raddoppi il movimento del turno' });
     if (az && auto('azioni')) out.push({ ic: 'annulla', col: '#8fd88a', n: 'Disimpegno', act: 'std:disimpegno', eco: scaltra, tip: [['Effetto', 'niente attacchi di opportunità fino alla fine del turno']], g: 'Azione' + (scaltra === 'bo' ? ' bonus (Azione scaltra)' : '') + ': ti allontani senza attacchi di opportunità' });
     // monaco (Concentrazione da monaco, 2): Raffica di colpi, Difesa paziente, Passo del vento (azioni bonus)
+    // ranger: il Marchio del cacciatore senza bersaglio, o col bersaglio a 0 PF, si (s)posta dalla barra
+    const mc = auto('ranger') && R.marchioCacciatore(s), mt = mc && s.marchio && S.tokens.find(o => o.id === s.marchio);
+    if (mc && (!s.marchio || !mt || isDown(mt))) out.push({ ic: 'distanza', col: '#f0c060', n: s.marchio ? 'Sposta il marchio' : 'Scegli il marchio', act: 'ranger:' + (s.marchio ? 'sposta' : 'scegli'), eco: s.marchio ? 'bo' : '', tip: [['Marchio del cacciatore', s.marchio ? 'il bersaglio è a 0 PF: azione bonus per spostarlo' : 'scegli la creatura marchiata']], g: s.marchio ? 'Azione bonus: sposta il Marchio su un\'altra creatura' : 'Scegli la creatura marchiata' });
     // ladro 3: Mira ferma (azione bonus, solo se non ti sei mosso: vantaggio al prossimo attacco, velocità 0)
     if (auto('ladro') && R.classLevel(s, 'Ladro') >= 3 && R.ha(s, 'Mira ferma')) out.push({ ic: 'distanza', col: R.attivo(s, 'miraFerma') ? '#f0c060' : '#8fd88a', rc: R.attivo(s, 'miraFerma') ? ' on' : '', n: 'Mira ferma', act: 'ladro:mira', eco: 'bo', tip: [['Solo se', 'non ti sei mosso in questo turno'], ['Effetto', 'vantaggio al prossimo attacco, velocità 0']], g: 'Azione bonus: vantaggio al prossimo attacco di questo turno; la velocità va a 0' });
     if (auto('monaco') && R.classLevel(s, 'Monaco') >= 2 && R.ha(s, 'Concentrazione da monaco')) {      // anche in «Tutto»: le Azioni di tutti possono essere spente
@@ -1869,6 +1984,7 @@ function onAct(e) {
     if (k === 'std') return azioneStd(a);
     if (k === 'monaco') return azioneMonaco(a);
     if (k === 'ladro' && a === 'mira') return miraFerma();
+    if (k === 'ranger') return scegliMarchio(P.s, a === 'sposta');
     if (k === 'lotta') return lotta(a);
     if (k === 'liberati') return liberati();
     if (k === 'fendente') return doppioFendente();

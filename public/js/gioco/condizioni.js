@@ -32,11 +32,13 @@ export function condList(t) {
 }
 export const condLabel = x => x.n + (x.c === 'indebolimento' ? ' ' + x.lvl : '') + (x.secret ? ' (segreta)' : '');
 // icone in HTML (2D e finestra del combattimento): al massimo «max», poi «+N»
+// il segno del Marchio del cacciatore (pedina di un ranger con st.mk = «bersaglio|…»): sulla creatura marchiata
+const marchioHTML = t => { const r = (S.tokens || []).find(o => o.st && typeof o.st.mk === 'string' && o.st.mk.split('|')[0] === t.id); return r ? '<span class="ci mk" title="' + esc('Marchio del cacciatore di ' + (r.name || 'un ranger')) + '">' + ic('distanza') + '</span>' : ''; };
 export function condIconsHTML(t, max) {
-  const l = condList(t);
-  if (!l.length) return '';
+  const l = condList(t), mk = marchioHTML(t);
+  if (!l.length) return mk;
   const shown = max && l.length > max ? l.slice(0, max - 1) : l;
-  return shown.map(x => '<span class="ci' + (x.secret ? ' sec' : '') + '" title="' + esc(condLabel(x) + fineDi(t, x.c)) + '">' + ic(x.i) +
+  return mk + shown.map(x => '<span class="ci' + (x.secret ? ' sec' : '') + '" title="' + esc(condLabel(x) + fineDi(t, x.c)) + '">' + ic(x.i) +
     (x.c === 'indebolimento' ? '<b>' + x.lvl + '</b>' : '') + '</span>').join('') +
     (shown.length < l.length ? '<span class="ci more" title="' + esc(l.slice(shown.length).map(condLabel).join(', ')) + '">+' + (l.length - shown.length) + '</span>' : '');
 }

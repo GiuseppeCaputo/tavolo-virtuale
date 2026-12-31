@@ -151,7 +151,7 @@ function pubForm(t) {
   // un gesto da far vedere in 3D a tutti (bere una pozione: vista3d.js)
   if (t.gesto && typeof t.gesto.k === 'string' && /^[a-z]{1,12}$/.test(t.gesto.k) && Number.isInteger(t.gesto.ts)) o.gesto = { k: t.gesto.k, ts: t.gesto.ts };
   // (vc, ic: condizioni con vantaggio ai TS e immunità, testo «affascinato,spaventato»)
-  if (t.st && typeof t.st === 'object') o.st = Object.fromEntries(Object.entries(t.st).filter(([k, v]) => /^\w{1,12}$/.test(k) && (v === true || (typeof v === 'string' && /^[a-z,]{1,80}$/.test(v)))).slice(0, 12));
+  if (t.st && typeof t.st === 'object') o.st = Object.fromEntries(Object.entries(t.st).filter(([k, v]) => /^\w{1,12}$/.test(k) && (v === true || (typeof v === 'string' && /^[\w,|]{1,80}$/.test(v)))).slice(0, 12));
   if (isPlayer(t.owner) && t.maxHp > 0) {
     if (t.hpHide) o.hpHide = true; else { o.hp = t.hp ?? 0; o.maxHp = t.maxHp; if (t.thp > 0) o.thp = Math.min(999, Math.floor(t.thp)); }
   }

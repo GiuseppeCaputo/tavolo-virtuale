@@ -145,6 +145,9 @@ export function datiPedina(s) {
   // Attacchi studiati (vantaggio contro chi hai mancato: id del bersaglio)
   if ((OPZ.monaco || OPZ.ladro) && ha(s, 'Elusione')) st.el = true;
   if (OPZ.ladro && classLevel(s, 'Ladro') >= 18 && ha(s, 'Inafferrabile')) st.inaf = true;
+  // Marchio del cacciatore (ranger): «bersaglio|dado|vantaggio», finché dura la concentrazione (attacchi.js, condizioni.js)
+  const mc = OPZ.ranger && marchioCacciatore(s);
+  if (mc && s.marchio) st.mk = String(s.marchio).slice(0, 30) + '|' + mc.d + '|' + (mc.adv ? 1 : 0);
   if (OPZ.monaco && classLevel(s, 'Monaco') >= 10 && ha(s, 'Autorigenerazione')) st.ar = true;
   if (OPZ.guerriero && attivo(s, 'studiati') && typeof s.attivi.studiati === 'object') st.stud = String(s.attivi.studiati.id || '');     // il Master può ritirare i danni una volta per turno (attacchi.js)
   const vc = vantCond(s), ic = immCond(s);              // vantaggio e immunità contro le condizioni (carta del Master)
@@ -182,7 +185,7 @@ export const initAdv = s => !!(s.ini || {}).adv || haPriv(s, /^(Istinto ferino|A
 export const VANT_TS = [[/^Percezione del pericolo$/i, ['des'], 'Percezione del pericolo (non se incapacitato)'], [/^Astuzia gnomesca$/i, ['int', 'sag', 'car'], 'Astuzia gnomesca']];
 // interruttori del tavolo che toccano i calcoli (regoleauto.js li aggiorna): passivi = armi possenti, due armi,
 // Dote affidabile, vantaggi e immunità contro le condizioni
-export const OPZ = { passivi: true, addestramento: true, pesante: true, ricarica: true, carico: true, barbaro: true, guerriero: true, monaco: true, paladino: true, ladro: true, halfling: true };
+export const OPZ = { passivi: true, addestramento: true, pesante: true, ricarica: true, carico: true, barbaro: true, guerriero: true, monaco: true, paladino: true, ladro: true, halfling: true, ranger: true };
 // Dote affidabile (ladro 7): nelle prove con competenza il d20 vale almeno 10
 export const minProva = (s, k) => OPZ.passivi && ha(s, 'Dote affidabile') && num((s.sk || {})[k]) >= 1 ? 10 : 0;
 // contro le condizioni: vantaggio ai TS (tratti di specie) e immunità (privilegi), sulla pedina per il Master (st.vc, st.ic)
@@ -359,7 +362,7 @@ export const USO_SRD = {
   'Forma selvatica': { uso: 'bo', costo: 'Forma selvatica' },
   'Recuperare energie': { uso: 'bo', costo: 'Recuperare energie' }, 'Azione impetuosa': { uso: 'gr', costo: 'Azione impetuosa' }, 'Indomabile': { uso: 'gr', costo: 'Indomito' },
   'Azione scaltra': { uso: 'bo' }, 'Schivata prodigiosa': { uso: 're' },
-  'Devia attacchi': { uso: 're' }, 'Imposizione delle mani': { uso: 'bo' }
+  'Devia attacchi': { uso: 're' }, 'Imposizione delle mani': { uso: 'bo' }, 'Scaltrezza magica': { uso: 'gr' }
 };
 // uso effettivo di un privilegio: quello scelto nella scheda, altrimenti quello dell'SRD (nella barra)
 export function usoDi(f) {
@@ -510,3 +513,44 @@ export const quantiAstuti = s => (classLevel(s, 'Ladro') >= 11 && ha(s, 'Colpo a
 export const astutiScelti = s => (OPZ.ladro && attivo(s, 'furtivo') && typeof s.attivi.astuto === 'string' ? s.attivi.astuto.split('+').filter(k => EFFETTI_ASTUTI.some(e => e[0] === k)) : []);
 export const costoAstuto = s => astutiScelti(s).reduce((t, k) => t + EFFETTI_ASTUTI.find(e => e[0] === k)[2], 0);
 export const cdAstuto = s => 8 + mod(s, 'des') + prof(s);
+
+/* ---------- classi (blocco 8c, promemoria): Bardo, Chierico, Ranger, Stregone, Warlock ---------- */
+// dado d'Ispirazione bardica: d6, d8 dal 5°, d10 dal 10°, d12 dal 15°
+export const dadoIspirazione = s => { const l = classLevel(s, 'Bardo'); return l >= 15 ? 'd12' : l >= 10 ? 'd10' : l >= 5 ? 'd8' : 'd6'; };
+// Bruciare i non morti (chierico 5): tanti d8 quanto il modificatore di Saggezza (almeno 1)
+export const dadiBruciare = s => (classLevel(s, 'Chierico') >= 5 && ha(s, 'Bruciare i non morti') ? Math.max(1, mod(s, 'sag')) + 'd8' : '');
+// Marchio del cacciatore: d6 (d10 con Sterminatore di nemici, 20°); dal 17° (Precisione del cacciatore) vantaggio
+export const marchioCacciatore = s => (/marchio del cacciatore/i.test(String(s.conc || '')) ? { d: classLevel(s, 'Ranger') >= 20 && ha(s, 'Sterminatore di nemici') ? '1d10' : '1d6', adv: classLevel(s, 'Ranger') >= 17 && ha(s, 'Precisione del cacciatore') } : null);
+// Metamagia (stregone 2): [chiave, nome, costo in punti, quando si può usare (sp → bool), cosa fa]
+const DUR_MIN = sp => /minut|or[ae]|giorn/i.test(String(sp.dur || ''));
+export const METAMAGIA = [
+  ['accurato', 'Incantesimo accurato', 1, sp => sp.kind === 'save', 'alcune creature (fino al mod. di Carisma) superano il TS e non subiscono danni a metà'],
+  ['distante', 'Incantesimo distante', 1, sp => !/incantatore/i.test(String(sp.r || '')), 'gittata raddoppiata (contatto: 9 m)'],
+  ['esteso', 'Incantesimo esteso', 1, DUR_MIN, 'durata raddoppiata (max 24 ore); con la concentrazione, vantaggio ai TS per mantenerla'],
+  ['gemello', 'Incantesimo gemello', 1, sp => /bersaglio aggiuntivo|una creatura aggiuntiva|creatura in più/i.test(String(sp.up || '') + ' ' + String(sp.d || '')), 'livello effettivo +1 per colpire un bersaglio in più'],
+  ['intensificato', 'Incantesimo intensificato', 2, sp => sp.kind === 'save', 'un bersaglio ha svantaggio ai TS contro l\'incantesimo'],
+  ['mirato', 'Incantesimo mirato', 1, sp => sp.kind === 'atk', 'se manchi, ritira il d20 (anche con un\'altra opzione)'],
+  ['potenziato', 'Incantesimo potenziato', 1, sp => !!sp.f && !sp.heal, 'ritira fino a tanti dadi di danno quanto il mod. di Carisma (anche con un\'altra opzione)'],
+  ['rapido', 'Incantesimo rapido', 2, sp => /^1 azione$/i.test(String(sp.t || '').trim()), 'lanciato come azione bonus (niente altri incantesimi di 1° o più nel turno)'],
+  ['sottile', 'Incantesimo sottile', 1, () => true, 'senza componenti verbali, somatiche e materiali (non quelle consumate o con un costo)'],
+  ['trasmutato', 'Incantesimo trasmutato', 1, sp => /acido|freddo|fulmine|fuoco|tuono|veleno/i.test(String(sp.d || '')) && !!sp.f, 'cambia il tipo di danno tra acido, freddo, fulmine, fuoco, tuono e veleno'],
+];
+// le opzioni che lo stregone conosce (scritte tra i privilegi; se nessuna, tutte) che vanno bene per l'incantesimo
+export function metamagiaPer(s, sp) {
+  if (!(classLevel(s, 'Stregone') >= 2 && ha(s, 'Metamagia'))) return [];
+  const note = METAMAGIA.filter(m => ha(s, m[1]));
+  return (note.length ? note : METAMAGIA).filter(m => { try { return m[3](sp); } catch (e) { return false; } });
+}
+// Suppliche del warlock che riguardano l'incantesimo: quelle scritte tra i privilegi che lo nominano, e le Deflagrazioni
+// sui trucchetti da warlock che fanno danni
+export function supplichePer(s, sp) {
+  if (!classLevel(s, 'Warlock')) return [];
+  const n = String(sp.n || '').toLowerCase(), out = [];
+  (s.featList || []).forEach(f => {
+    const fn = String(f.n || '');
+    if (/^deflagrazione agonizzante/i.test(fn) && !num(sp.lv) && sp.f && !sp.heal) out.push([fn, '+' + Math.max(0, mod(s, 'car')) + ' (Carisma) ai danni, se è il trucchetto scelto']);
+    else if (/^deflagrazione respingente/i.test(fn) && !num(sp.lv) && sp.kind === 'atk') out.push([fn, 'se colpisce, puoi spingere il bersaglio (Grande o più piccolo) di 3 m']);
+    else if (n.length > 3 && String(f.d || '').toLowerCase().includes(n)) out.push([fn, String(f.d || '').replace(/\s+/g, ' ').slice(0, 140)]);
+  });
+  return out.slice(0, 4);
+}

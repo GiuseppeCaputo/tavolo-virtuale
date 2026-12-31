@@ -38,3 +38,16 @@ test('Ladro: Colpo astuto toglie dadi, Mira ferma dà vantaggio, Inafferrabile s
   const st = R.datiPedina(l).st; assert.equal(st.inaf, true); assert.equal(st.el, true);
   R.OPZ.ladro = false; assert.equal(R.effettiAstuti(s).length, 0); R.OPZ.ladro = true;
 });
+test('promemoria 8c: Ispirazione, Bruciare, Marchio, Metamagia, Suppliche', () => {
+  assert.equal(R.dadoIspirazione(sc({ classes: [{ n: 'Bardo', lv: 10 }] })), 'd10');
+  assert.equal(R.dadiBruciare(sc({ classes: [{ n: 'Chierico', lv: 5 }], featList: [{ n: 'Bruciare i non morti' }], ab: { sag: 16 } })), '3d8');
+  const rg = sc({ classes: [{ n: 'Ranger', lv: 17 }], featList: [{ n: 'Precisione del cacciatore' }], conc: 'Marchio del cacciatore' });
+  assert.deepEqual(R.marchioCacciatore(rg), { d: '1d6', adv: true });
+  const st = sc({ classes: [{ n: 'Stregone', lv: 3 }], featList: [{ n: 'Metamagia' }, { n: 'Incantesimo rapido' }, { n: 'Incantesimo intensificato' }] });
+  const pf = { n: 'Palla di fuoco', lv: 3, kind: 'save', t: '1 azione', r: '45 m', f: '8d6', d: 'danni da fuoco' };
+  assert.deepEqual(R.metamagiaPer(st, pf).map(m => m[0]), ['intensificato', 'rapido']);
+  assert.equal(R.metamagiaPer(sc({ classes: [{ n: 'Stregone', lv: 3 }], featList: [{ n: 'Metamagia' }] }), pf).length, 7);
+  const wl = sc({ classes: [{ n: 'Warlock', lv: 5 }], ab: { car: 18 }, featList: [{ n: 'Deflagrazione agonizzante' }, { n: 'Mente aliena', d: 'Puoi lanciare Individuazione dei pensieri senza slot.' }] });
+  assert.deepEqual(R.supplichePer(wl, { n: 'Deflagrazione occulta', lv: 0, kind: 'atk', f: '1d10' }).map(x => x[0]), ['Deflagrazione agonizzante']);
+  assert.deepEqual(R.supplichePer(wl, { n: 'Individuazione dei pensieri', lv: 2 }).map(x => x[0]), ['Mente aliena']);
+});

@@ -156,6 +156,13 @@ hooks.mira = id => {
     const c = condAttacco(da, bt, distanza(da, bt)), pro = c.adv.slice(), contro = c.dis.slice();
     if (bt.st && bt.st.irruento) pro.push(nome(id) + ' ha usato Attacco irruento');
     if (da.st && da.st.stud && da.st.stud === id) pro.push('Attacchi studiati');     // l'hai mancato: vantaggio (guerriero 13)
+    // Marchio del cacciatore (ranger): contro il bersaglio marchiato +1d6 (1d10) danni, vantaggio dal 17°
+    const mk = auto('ranger') && da.st && typeof da.st.mk === 'string' ? da.st.mk.split('|') : null;
+    if (mk && mk[0] === id && !A.mira.mk) {
+      A.mira.mk = true;
+      A.mira.info = Object.assign({}, A.mira.info, { dmg: String(A.mira.info.dmg || '') + '+' + mk[1], pp: Object.assign({}, A.mira.info.pp || {}, { altro: ((A.mira.info.pp || {}).altro || []).concat('Marchio del cacciatore: +' + mk[1] + ' danni') }) });
+      if (mk[2] === '1') pro.push('Precisione del cacciatore');
+    }
     // Colpo frantumante (barbaro): +5 al prossimo attacco di un altro contro di lui
     if (bt.ef && bt.ef.frantuma && bt.ef.frantuma !== da.id && !A.mira.fran) { A.mira.fran = true; A.mira.info = Object.assign({}, A.mira.info, { bon: (Number(A.mira.info.bon) || 0) + 5, pp: Object.assign({}, A.mira.info.pp || {}, { altro: ((A.mira.info.pp || {}).altro || []).concat('Colpo frantumante: +5') }) }); }
     if (p.ok && p.adv < 0) contro.push(p.perche);

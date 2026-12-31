@@ -389,8 +389,8 @@ function ascoltaAree() {
     const tutte = sn.docs.map(d => Object.assign({ id: d.id }, d.data())).sort((a, b) => (a.ts || 0) - (b.ts || 0));
     // le reazioni a un attacco (Scudo, Schivata prodigiosa…) non hanno carta: compaiono su quella dell'attacco (attacchi.js)
     // Imposizione delle mani su un'altra creatura (plancia.js, tipo «cura»): niente carta, si applica subito
-    tutte.filter(g => g.tipo === 'cura' && !g.reaz).forEach(curaDaGiocatore);
-    G.reaz = tutte.filter(g => g.reaz); G.coda = tutte.filter(g => !g.reaz && g.tipo !== 'cura');
+    tutte.filter(g => (g.tipo === 'cura' || g.tipo === 'isp') && !g.reaz).forEach(curaDaGiocatore);
+    G.reaz = tutte.filter(g => g.reaz); G.coda = tutte.filter(g => !g.reaz && g.tipo !== 'cura' && g.tipo !== 'isp');
     if (hooks.attRender) hooks.attRender();
     if (G.carta && G.carta.doc && !G.coda.some(g => g.id === G.carta.doc)) { G.carta = null; cartaTs(); }   // annullata dal giocatore
     prossima();
@@ -400,6 +400,13 @@ function curaDaGiocatore(g) {
   if (G.cure && G.cure.has(g.id)) return;
   (G.cure || (G.cure = new Set())).add(g.id);
   const b = S.tokens.find(o => o.id === (g.bersagli || [])[0]), n = Number(g.dmg) || 0, chi = (S.tokens.find(o => o.id === g.da) || {}).name || 'Un giocatore';
+  // Ispirazione bardica: il dado segnato sulla pedina di chi lo riceve (ef.isp), lo usa lui dopo un tiro (plancia.js)
+  if (g.tipo === 'isp') {
+    const ok = b && auto('bardo') && /^d(6|8|10|12)$/.test(g.dmg || '');
+    if (ok) { hooks.changeTok(b.id, { ef: Object.assign({}, b.ef, { isp: { d: g.dmg, da: String(g.effetto || chi).slice(0, 40) } }) }); toast(chi + ' dà un dado d\'Ispirazione bardica (' + g.dmg + ') a ' + (b.name || '?')); }
+    updateDoc(doc(db, 'tables', tid, 'aree', g.id), { stato: ok ? 'fatto' : 'annullato' }).catch(() => {});
+    return;
+  }
   if (b && auto('paladino')) {
     if (n > 0 && typeof b.hp === 'number') (hooks.cambiaPf || ((i, hp) => hooks.changeTok(i, { hp })))(b.id, Math.min(b.maxHp || 9999, b.hp + n));
     if (/avvelenato/.test(g.effetto || '') && b.conds && b.conds.avvelenato) { const c = Object.assign({}, b.conds); delete c.avvelenato; hooks.changeTok(b.id, { conds: c }); }
@@ -407,11 +414,13 @@ function curaDaGiocatore(g) {
   }
   updateDoc(doc(db, 'tables', tid, 'aree', g.id), { stato: b && auto('paladino') ? 'fatto' : 'annullato' }).catch(() => {});
 }
+// Scacciare non morti: chi non è un non morto (dal bestiario) parte già fuori; il Master può rimetterlo
+const nonMorto = t => { const m = t && t.mon && findMon(t.mon); return !!(m && /non morto/i.test(m.t || '')); };
 function prossima() {
   if (G.carta || !(G.coda || []).length) return;
   const g = G.coda[0], chi = (S.tokens.find(o => o.id === g.da) || {}).name || 'Un giocatore';
   G.carta = { fase: 'proposta', doc: g.id, chi, az: { n: g.nome }, x: { abN: g.abN, ab: g.ab, cd: g.cd, dmg: g.dmg, tipo: g.tipo, meta: g.meta, effetto: g.effetto, cond: g.cond || '', fine: g.fine || '', da: g.da },
-    righe: (g.bersagli || []).filter(id => S.tokens.some(o => o.id === id)).map(id => ({ id, nome: (S.tokens.find(o => o.id === id) || {}).name || '?', fuori: false })), danni: 0 };
+    righe: (g.bersagli || []).filter(id => S.tokens.some(o => o.id === id)).map(id => ({ id, nome: (S.tokens.find(o => o.id === id) || {}).name || '?', fuori: g.nome === 'Scacciare non morti' && !nonMorto(S.tokens.find(o => o.id === id)) })), danni: 0 };
   cartaTs();
 }
 hooks.reazioniDi = id => (G.reaz || []).filter(g => g.reaz === id);

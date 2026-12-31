@@ -41,11 +41,16 @@ export const AUTO = [
   ['paladino', 'cura', 'Paladino', 'Imposizione delle mani cura la pedina scelta (o toglie Avvelenato) e scala la riserva'],
   ['ladro', 'mischia', 'Ladro', 'Mira ferma, Colpo astuto e Colpi infidi, Elusione, Inafferrabile, Colpo di fortuna'],
   ['halfling', 'dadi', 'Fortuna dell\'halfling', 'con un 1 naturale anche sui tiri per colpire: si ritira il d20'],
+  ['bardo', 'magia', 'Bardo (promemoria)', 'Ispirazione bardica: chi riceve il dado lo vede segnato e, dopo un tiro, ha il pulsante per tirarlo'],
+  ['chierico', 'cura', 'Chierico (promemoria)', 'Scacciare non morti: chi è entro 9 m, il TS di Saggezza e la CD, alla carta del Master (Bruciare i non morti)'],
+  ['ranger', 'distanza', 'Ranger (promemoria)', 'Marchio del cacciatore: nel tiro il promemoria dei danni in più (e del vantaggio dal 17°)'],
+  ['stregone', 'magia', 'Stregone (promemoria)', 'Metamagia: dopo il lancio le opzioni col costo; il pulsante scala i punti stregoneria'],
+  ['warlock', 'magia', 'Warlock (promemoria)', 'Suppliche che riguardano l\'incantesimo lanciato; Scaltrezza magica ridà gli slot del patto'],
   ['bersagli', 'magia', 'Incantesimi su un bersaglio', 'si sceglie il bersaglio e TS, CD e condizione vanno al Master'],
   ['passivi', 'ok', 'Privilegi passivi', 'Combattere con armi possenti e con due armi, Dote affidabile, vantaggi e immunità contro le condizioni']
 ];
 // accese se il Master non le ha spente
-const ACCESE = new Set(['economia', 'prono', 'copertura', 'svenire', 'ripetuti', 'promemoria', 'proposte', 'reazioni', 'bersagli', 'passivi', 'unoslot', 'durataInc', 'gittataInc', 'addestramento', 'pesante', 'ricarica', 'carico', 'terreno', 'spazioAltrui', 'nonVisto', 'oscurita', 'leggendarie', 'barbaro', 'guerriero', 'monaco', 'paladino', 'ladro', 'halfling']);
+const ACCESE = new Set(['economia', 'prono', 'copertura', 'svenire', 'ripetuti', 'promemoria', 'proposte', 'reazioni', 'bersagli', 'passivi', 'unoslot', 'durataInc', 'gittataInc', 'addestramento', 'pesante', 'ricarica', 'carico', 'terreno', 'spazioAltrui', 'nonVisto', 'oscurita', 'leggendarie', 'barbaro', 'guerriero', 'monaco', 'paladino', 'ladro', 'halfling', 'bardo', 'chierico', 'ranger', 'stregone', 'warlock']);
 let R = {};
 // la Lotta ora fa parte di «Azioni di tutti» (Afferrare e Spingere sono azioni come Scatto e Disimpegno)
 export const auto = k => { if (k === 'lotta') k = 'azioni'; return ACCESE.has(k) ? R[k] !== false : !!R[k]; };
@@ -57,7 +62,7 @@ const GRUPPI = [
   ['equip', 'Equipaggiamento', ['addestramento', 'pesante', 'ricarica', 'carico']],
   ['visione', 'Visione e movimento', ['terreno', 'spazioAltrui', 'nonVisto', 'oscurita']],
   ['mostri', 'Mostri', ['leggendarie']],
-  ['classi', 'Classi e specie', ['barbaro', 'guerriero', 'monaco', 'paladino', 'ladro', 'halfling']],
+  ['classi', 'Classi e specie', ['barbaro', 'guerriero', 'monaco', 'paladino', 'ladro', 'halfling', 'bardo', 'chierico', 'ranger', 'stregone', 'warlock']],
   ['privilegi', 'Privilegi', ['proposte', 'passivi']],
 ];
 let aperti = new Set(); try { aperti = new Set(JSON.parse(localStorage.getItem('tv_regGr') || '[]')); } catch (e) { /* niente */ }
@@ -112,6 +117,6 @@ export function startRegole() {
   const bb = $('barraBtn');
   if (bb) bb.onclick = () => { setPlanciaMia(!planciaMia()); uiMia(); };
   uiMia();
-  onSnapshot(ref(), s => { R = s.exists() ? s.data() : {}; OPZ.passivi = auto('passivi'); ['addestramento', 'pesante', 'ricarica', 'carico', 'barbaro', 'guerriero', 'monaco', 'paladino', 'ladro', 'halfling'].forEach(k => { OPZ[k] = auto(k); }); ui(); uiMia(); emit('regole'); }, () => {});
+  onSnapshot(ref(), s => { R = s.exists() ? s.data() : {}; OPZ.passivi = auto('passivi'); ['addestramento', 'pesante', 'ricarica', 'carico', 'barbaro', 'guerriero', 'monaco', 'paladino', 'ladro', 'halfling', 'ranger'].forEach(k => { OPZ[k] = auto(k); }); ui(); uiMia(); emit('regole'); }, () => {});
   ui();
 }
