@@ -1,6 +1,6 @@
 // Pannello a destra: si allarga trascinando il bordo sinistro (doppio clic: torna alla larghezza normale).
 // La larghezza minima è quella normale; la massima lascia sempre almeno 320 px alla mappa.
-// La scelta resta in questo browser (vale per tutti i tavoli).
+// La scelta resta in questo browser (vale per tutti i tavoli). Con la linguetta › sul bordo si nasconde a destra.
 const side = document.getElementById('side');
 const KEY = 'tv_sidew', MIN = 350, MAP_MIN = 320;
 const narrow = () => window.matchMedia('(max-width:800px)').matches;   // sul telefono il pannello sta sotto la mappa
@@ -35,6 +35,20 @@ export function initSidePanel() {
     grip.addEventListener('pointermove', mv); grip.addEventListener('pointerup', up); grip.addEventListener('pointercancel', up);
   });
   grip.addEventListener('dblclick', () => { apply(MIN); store(MIN); window.dispatchEvent(new Event('resize')); });
+  // nascondere il pannello sulla destra (solo su schermo grande): la linguetta › sul bordo lo chiude, ‹ lo riapre.
+  // La scelta resta in questo browser
+  const KH = 'tv_sidehid', chiudi = document.createElement('button'), apri = document.createElement('button');
+  chiudi.id = 'sideHide'; chiudi.title = 'Nascondi il pannello'; chiudi.setAttribute('aria-label', 'Nascondi il pannello'); chiudi.textContent = '›';
+  apri.id = 'sideShow'; apri.title = 'Mostra il pannello'; apri.setAttribute('aria-label', 'Mostra il pannello'); apri.textContent = '‹';
+  side.prepend(chiudi); document.body.appendChild(apri);
+  const nascosto = on => {
+    document.body.classList.toggle('sideHid', on);
+    try { if (on) localStorage.setItem(KH, '1'); else localStorage.removeItem(KH); } catch (e) { /* niente */ }
+    window.dispatchEvent(new Event('resize'));
+  };
+  chiudi.addEventListener('click', () => nascosto(true));
+  apri.addEventListener('click', () => nascosto(false));
+  try { if (localStorage.getItem(KH) === '1') document.body.classList.add('sideHid'); } catch (e) { /* niente */ }
   window.addEventListener('resize', () => { if (!document.body.classList.contains('sideDrag')) apply(load()); });
 }
 

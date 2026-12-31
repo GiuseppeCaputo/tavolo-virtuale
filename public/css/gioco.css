@@ -131,6 +131,15 @@ button,input,select{font:inherit;color:inherit}
 
 /* ---------- barra laterale ---------- */
 #side{width:350px;min-width:350px;flex:none;position:relative;background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+
+/* pannello nascosto a destra (pannello.js): linguetta › sul bordo per chiuderlo, ‹ sul bordo dello schermo per riaprirlo */
+#sideHide,#sideShow{position:fixed;z-index:58;width:18px;height:56px;padding:0;border:1px solid var(--line);background:var(--panel);color:var(--gold,#f0c060);font-size:18px;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+#sideHide{position:absolute;left:-18px;top:64px;border-right:none;border-radius:8px 0 0 8px}
+#sideShow{right:0;top:64px;border-right:none;border-radius:8px 0 0 8px;display:none}
+#sideHide:hover,#sideShow:hover{background:var(--panel2,#2a2620)}
+body.sideHid #side{display:none}
+body.sideHid #sideShow{display:block}
+@media (max-width:800px){#sideHide,#sideShow{display:none !important} body.sideHid #side{display:flex}}
 /* bordo sinistro del pannello: trascinandolo si allarga */
 #sideGrip{position:absolute;left:-4px;top:0;bottom:0;width:8px;cursor:ew-resize;z-index:20}
 #sideGrip:hover,.sideDrag #sideGrip{background:linear-gradient(90deg,transparent 3px,var(--gold) 3px,var(--gold) 5px,transparent 5px)}
