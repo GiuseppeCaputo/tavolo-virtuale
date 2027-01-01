@@ -119,6 +119,9 @@ export function tracciato(cells) {
 // (non attraverso i muri); costa «costo» metri di movimento, che devono restare
 export function avviaMuovi(t, metriRimasti, fatto, opz) {
   fineMuovi();
+  // scegliendo Muovi mentre si mira un attacco o un'area, la mira si annulla (come con Esc): niente si consuma
+  if (hooks.fineMira) hooks.fineMira();
+  if (hooks.fineArea) hooks.fineArea();
   MV.vola = !!(opz && opz.vola); MV.scava = !!(opz && opz.scava); MV.salto = (opz && opz.salto) || null;
   if (MV.salto) {
     if (metriRimasti < MV.salto.costo) { toast('Per il balzo servono ' + metri(MV.salto.costo) + ' di movimento: ne restano ' + metri(Math.max(0, metriRimasti)), true); return false; }

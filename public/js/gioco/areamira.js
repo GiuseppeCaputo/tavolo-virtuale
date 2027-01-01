@@ -33,6 +33,7 @@ export function avviaArea(t, f, tipo, nomeAz, fatto) {
   if (f.shape === 'emanazione') aggiorna(null);
 }
 on('fineCombattimento', () => { if (AM.on) fineArea(); });
+hooks.fineArea = () => fineArea();      // Muovi annulla la mira dell'area (movimento.js)
 export function fineArea() {
   if (!AM.on) return;
   AM.on = false; cancelAnimationFrame(AM.raf);

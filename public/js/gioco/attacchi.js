@@ -201,6 +201,7 @@ hooks.ritiraAttacco = (id, perche) => {
 };
 document.body.style.setProperty('--curMira', SPADA_CUR);      // puntatore della mira (gioco.css)
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && A.mira) { e.stopPropagation(); fineMira(); } }, true);
+hooks.fineMira = () => { if (A.mira) fineMira(); };      // Muovi annulla la mira (movimento.js)
 
 /* ---------- 2. ascolto ---------- */
 export function startAttacchi() {
