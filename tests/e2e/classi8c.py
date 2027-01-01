@@ -87,12 +87,12 @@ with sync_playwright() as p:
     B.evaluate("window.__dado=12"); ico('Arco lungo'); B.wait_for_timeout(500); B.evaluate("import('/js/gioco/stato.js').then(s=>s.hooks.mira('zo'))"); B.wait_for_timeout(2500)
     a=att()[-1]; print('contro lo zombi:',a.get('dmg'),a.get('adv'),a.get('nota')); assert a['dmg'].endswith('+1d6') and 'Precisione del cacciatore' in a.get('nota','') and 'Marchio del cacciatore' in a.get('nota','')
     A.click('#attCarte [data-k=no]'); A.wait_for_timeout(1500)
-    B.click('#hudBar .hbE.used[data-act="eco:az"]'); B.wait_for_timeout(400); ico('Arco lungo'); B.wait_for_timeout(500); B.evaluate("import('/js/gioco/stato.js').then(s=>s.hooks.mira('gob'))"); B.wait_for_timeout(2500)
+    B.click('#hudBar .hbE.used[data-act="eco:az"]'); B.wait_for_timeout(300); B.click('#modalBody [data-k=si]'); B.wait_for_timeout(400); ico('Arco lungo'); B.wait_for_timeout(500); B.evaluate("import('/js/gioco/stato.js').then(s=>s.hooks.mira('gob'))"); B.wait_for_timeout(2500)
     print('n att',len(att()),B.inner_text('#toast') if B.is_visible('#toast') else ''); a=att()[-1]; print('contro il goblin:',a.get('dmg'),a.get('bersaglio') or a.get('t')); assert '1d6' not in a['dmg']
     A.click('#attCarte [data-k=no]'); A.wait_for_timeout(1500)
     A.evaluate("import('/js/gioco/stato.js').then(s=>s.hooks.changeTok('zo',{hp:0}))"); A.wait_for_timeout(1500)
     print('icone:',B.evaluate("Array.from(document.querySelectorAll('#hudBar .hbS[aria-label]')).map(e=>e.getAttribute('aria-label'))")); assert B.locator('#hudBar .hbS[aria-label="Sposta il marchio"]').count()==1
-    if B.locator('#hudBar .hbE.used[data-act="eco:bo"]').count(): B.click('#hudBar .hbE.used[data-act="eco:bo"]'); B.wait_for_timeout(400)
+    if B.locator('#hudBar .hbE.used[data-act="eco:bo"]').count(): B.click('#hudBar .hbE.used[data-act="eco:bo"]'); B.wait_for_timeout(300); B.click('#modalBody [data-k=si]'); B.wait_for_timeout(400)
     ico('Sposta il marchio'); B.wait_for_timeout(600); B.click('#modalBody [data-k=gob]'); B.wait_for_timeout(1200); print('spostato:',SH().get('marchio')); assert SH()['marchio']=='gob'
     # ---------- Stregone 3: Metamagia dopo il lancio ----------
     PF="Una scia luminosa esplode in una sfera di 6 metri di raggio. Ogni creatura nella sfera effettua un tiro salvezza su Destrezza, subendo 8d6 danni da fuoco se lo fallisce, o la metà se lo supera."

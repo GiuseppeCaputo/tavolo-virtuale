@@ -54,7 +54,8 @@ with sync_playwright() as p:
     B.wait_for_timeout(800); B.evaluate("window.__tab('std:scatto')"); B.wait_for_timeout(300); assert B.evaluate("!!document.querySelector('#hudBar [data-act=\"std:scatto\"]')")
     sh=lambda: A.evaluate("t=>JSON.parse(localStorage.fakeDb)['tables/'+t+'/sheets/pg']",tid)
     st=lambda: A.evaluate("import('/js/gioco/stato.js').then(s=>(s.S.tokens.find(t=>t.id==='pg').st)||{})")
-    clic=lambda a: (B.evaluate("a=>{window.__tab(a);document.querySelector('#hudBar [data-act=\"'+a+'\"]').click()}",a), B.wait_for_timeout(700))
+    conf=lambda: B.locator('#modalBody [data-k=si]').count() and B.is_visible('#modalBody [data-k=si]') and B.click('#modalBody [data-k=si]')   # riprendersi un'azione chiede conferma
+    clic=lambda a: (B.evaluate("a=>{window.__tab(a);document.querySelector('#hudBar [data-act=\"'+a+'\"]').click()}",a), B.wait_for_timeout(700), a.startswith('eco:') and conf(), B.wait_for_timeout(300))
     turno=lambda e,r: (A.evaluate("([t,e,r])=>Promise.all([import('/js/firebase.js'),import('/js/gioco/stato.js')]).then(([f,s])=>f.setDoc(f.doc(f.db,'tables',t,'scenes',s.S.scene,'combat','main'),{on:true,round:r,started:true,turn:e,next:'',entries:[{id:'e1',toks:['pg'],name:'Brakkar',pc:true,ini:15,set:true},{id:'e2',toks:['gob'],name:'Goblin',pc:false,ini:12,set:true}]}))",[tid,e,r]), B.wait_for_timeout(2000))
     turno('e1',1)
     mv0=B.inner_text('#hudBar .hbMv'); clic('std:scatto'); mv1=B.inner_text('#hudBar .hbMv'); print('Scatto:',mv0,'→',mv1); assert float(mv1.split()[0].replace(',','.'))==2*float(mv0.split()[0].replace(',','.'))

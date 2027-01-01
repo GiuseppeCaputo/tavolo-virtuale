@@ -55,7 +55,7 @@ with sync_playwright() as p:
     PRIV=lambda n: B.locator('#hudBar .hbS[aria-label="%s"]'%n).last.click()
     AREE=lambda: A.evaluate("Object.entries(JSON.parse(localStorage.fakeDb)).filter(([k])=>k.includes('/aree/')).map(([k,v])=>v).sort((a,b)=>a.ts-b.ts)")
     icone=lambda: B.evaluate("[...document.querySelectorAll('#hudBar .hbS')].map(b=>b.getAttribute('aria-label'))")
-    libAz=lambda k='az': B.locator('#hudBar .hbE.used[data-act="eco:%s"]'%k).count() and B.click('#hudBar .hbE.used[data-act="eco:%s"]'%k)
+    libAz=lambda k='az': B.locator('#hudBar .hbE.used[data-act="eco:%s"]'%k).count() and (B.click('#hudBar .hbE.used[data-act="eco:%s"]'%k), B.wait_for_timeout(300), B.click('#modalBody [data-k=si]'))   # riprendersela chiede conferma
     scheda({'classes':[{'n':'Ladro','lv':5}],'skills':{'furtivita':1,'medicina':0},'atk':[{'n':'Spada lunga','ab':'for','prof':True,'dmg':'1d8','addMod':True,'type':'taglienti','note':'Versatile (1d10)'}],
       'res':[],'conc':'','inv':{'items':[],'coins':{}},'featList':[]})
     turno('e1',1); B.wait_for_timeout(800)

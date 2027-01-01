@@ -1863,7 +1863,7 @@ function libera(k) {
   if (inc && combatOn()) { toast(inc + ': non puoi fare azioni, azioni bonus né reazioni', true); return false; }
   // spento dal Master, o senza plancia (le spie non si vedono, non si possono ridare): si conta, non si blocca
   if (!combatOn() || !t || (k !== 're' && !mioTurno(t.id)) || !eco()[k] || !auto('economia') || !barOn()) return true;
-  toast('Hai già usato ' + ECO_N[k] + (k === 're' ? ' in questo round (torna all\'inizio del tuo turno)' : ' in questo turno') + (k === 'az' && R.numAttacchi(P.s) > 1 ? ' (' + R.numAttacchi(P.s) + ' attacchi su ' + R.numAttacchi(P.s) + ')' : '') + '. Se una regola te ne dà un\'altra, clicca sulla spia per liberarla', true);
+  toast('Hai già usato ' + ECO_N[k] + (k === 're' ? ' in questo round (torna all\'inizio del tuo turno)' : ' in questo turno') + (k === 'az' && R.numAttacchi(P.s) > 1 ? ' (' + R.numAttacchi(P.s) + ' attacchi su ' + R.numAttacchi(P.s) + ')' : '') + '. Se una regola te ne dà un\'altra, clicca sulla spia per riprenderla (in chat lo vedono tutti)', true);
   return false;
 }
 function usaEco(k) { const t = tok(); if (!combatOn() || !t || (k !== 're' && !mioTurno(t.id))) return; eco()[k] = true; drawBar(); }
@@ -2120,7 +2120,18 @@ function onAct(e) {
     if (tipEl) tipEl.hidden = true;
     // solo nella barra in basso
     if (k === 'tab') { P.tab = a; P.menu = null; return drawBar(); }
-    if (k === 'eco') { const ee = eco(); ee[a] = !ee[a]; if (a === 'az' && !ee.az) ee.att = 0; drawBar(); if (!barOn()) draw(); return; }
+    if (k === 'eco') {
+      const ee = eco();
+      if (!ee[a]) { ee[a] = true; drawBar(); if (!barOn()) draw(); return; }        // segnarla come usata: libero (es. azione a voce)
+      // riprendersela: con conferma, e in chat lo vedono tutti (il Master può dire di no al tavolo)
+      return scegli('Riprenderti ' + ECO_N[a] + '?', [['si', 'Sì, ridammela', 'in chat lo vedono tutti']]).then(r => {
+        if (r !== 'si') return;
+        const e2 = eco(); e2[a] = false; if (a === 'az') e2.att = 0;
+        const t = tok();
+        if (hooks.chat) hooks.chat(((P.s && P.s.nome) || (t && t.name) || 'Il personaggio') + ' si ridà ' + ECO_N[a]);
+        drawBar(); if (!barOn()) draw();
+      });
+    }
     // un'altra azione (attacco, incantesimo, oggetto, prova, fine turno…) chiude «Muovi»; cambiare scheda della barra no
     if (MV.on && k !== 'muovi' && k !== 'tab' && k !== 'eco') { fineMuovi(); drawBar(); }
     if (k === 'muovi') { if (MV.on) fineMuovi(); else if (s && t) muovi(s, t); drawBar(); if (!barOn()) draw(); return; }

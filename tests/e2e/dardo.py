@@ -68,7 +68,11 @@ with sync_playwright() as p:
     # l'Azione è spesa (dardo): l'arco non parte finché non si libera la spia
     B.mouse.move(5,5); B.click('#hudBar .hbS[aria-label="Arco corto"]'); B.wait_for_timeout(500)
     assert (not B.evaluate("document.body.classList.contains('mira')")), 'Azione già usata: niente attacco'
-    B.click('#hudBar [data-act="eco:az"]'); B.wait_for_timeout(300)
+    B.click('#hudBar [data-act="eco:az"]'); B.wait_for_timeout(300); B.wait_for_timeout(300); B.screenshot(path=OUT+'ridai_azione.png')
+    sov=B.evaluate("(()=>{const a=document.getElementById('toast'),b=document.getElementById('modalCard');if(!a.classList.contains('show'))return false;const r=a.getBoundingClientRect(),q=b.getBoundingClientRect();return r.top<q.bottom&&r.bottom>q.top&&r.left<q.right&&r.right>q.left})()")
+    print('avviso sopra la finestra:',sov); assert not sov, 'l\'avviso non copre la finestra'
+    B.click('#modalBody [data-k=si]'); B.wait_for_timeout(500)
+    assert 'si ridà' in B.evaluate("localStorage.fakeDb"), 'in chat lo vedono tutti'
     B.mouse.move(5,5); B.click('#hudBar .hbS[aria-label="Arco corto"]'); B.wait_for_timeout(500)
     assert B.evaluate("document.body.classList.contains('mira')"), 'con le frecce si mira'
     B.evaluate("import('/js/gioco/stato.js').then(s=>s.hooks.mira('orco'))"); B.wait_for_timeout(2500)

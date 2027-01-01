@@ -43,7 +43,26 @@ export function select(id) { S.selected = id; emit('selezione'); }
 /* ---------- utilità ---------- */
 export function toast(msg, err) {
   const t = $('toast'); t.textContent = String(msg).replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}]\uFE0F?(\u200D[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]\uFE0F?)*\s?/gu, '').trim(); t.className = 'show' + (err ? ' err' : '');
-  clearTimeout(toast.t); toast.t = setTimeout(() => t.className = '', 2800);
+  clearTimeout(toast.t); toast.t = setTimeout(() => { t.className = ''; clearInterval(toast.p); }, 2800);
+  // anche se una finestra si apre mentre l'avviso è visibile, l'avviso si sposta
+  posToast(t); clearInterval(toast.p); toast.p = setInterval(() => posToast(t), 200);
+}
+// l'avviso non si sovrappone a finestre e carte aperte: scende sotto quella che coprirebbe (o sale sopra); se non c'è
+// spazio, va in fondo allo schermo
+const FINESTRE = '#modalCard, #cropCard, #setWin .setBox, #crWin .crIn, #lvWin .crIn, #vfWin .crIn, #attCarte, #tsCarta, #legCarta, #attMira, #mvBanner, #propCarta, #scWin, #cbFloat';
+function posToast(t) {
+  const prima = t.style.top; t.style.top = '';
+  const r = t.getBoundingClientRect(); if (!r.height) { t.style.top = prima; return; }
+  const vis = e => !e.hidden && e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden' && getComputedStyle(e).display !== 'none';
+  const boxes = [...document.querySelectorAll(FINESTRE)].filter(vis).map(e => e.getBoundingClientRect()).filter(b => b.width && b.height);
+  const tocca = y => boxes.find(b => y < b.bottom + 6 && y + r.height > b.top - 6 && r.left < b.right && r.right > b.left);
+  let y = r.top, b, n = 0;
+  while ((b = tocca(y)) && n++ < 10) y = b.bottom + 10;
+  if (y + r.height > innerHeight - 8) {                          // sotto non c'è spazio: sopra la prima che copriva, o in fondo
+    const sopra = tocca(r.top), su = sopra ? sopra.top - r.height - 10 : -1;
+    y = su >= 8 && !tocca(su) ? su : innerHeight - r.height - 8;
+  }
+  if (Math.abs(y - r.top) > 1) t.style.top = Math.round(y) + 'px';
 }
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ERR = { 'permission-denied': 'Operazione non permessa', 'storage/unauthorized': 'Caricamento dell\'immagine rifiutato dallo Storage (permessi o regole dello Storage non aggiornate)',

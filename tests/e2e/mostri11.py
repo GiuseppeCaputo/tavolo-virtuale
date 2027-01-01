@@ -92,7 +92,8 @@ with sync_playwright() as p:
     A.click('#attCarte [data-k=no]'); A.wait_for_timeout(1200)
     # un secondo attacco nello stesso round: la reazione è già usata
     B.evaluate("import('/js/gioco/stato.js').then(s=>s.hooks.changeTok)"); 
-    B.click('#hudBar .hbE.used[data-act="eco:az"]') if B.locator('#hudBar .hbE.used[data-act="eco:az"]').count() else None; B.wait_for_timeout(300)
+    if B.locator('#hudBar .hbE.used[data-act="eco:az"]').count(): B.click('#hudBar .hbE.used[data-act="eco:az"]'); B.wait_for_timeout(300); B.click('#modalBody [data-k=si]')
+    B.wait_for_timeout(300)
     ico('Spada lunga'); B.wait_for_timeout(500); B.evaluate("import('/js/gioco/stato.js').then(s=>s.hooks.mira('cap'))"); A.wait_for_timeout(2500)
     c=A.inner_text('#attCarte'); print('seconda:',c.replace('\n',' | ')[:200]); assert 'già usata' in c
     A.click('#attCarte [data-k=no]'); A.wait_for_timeout(1200)
