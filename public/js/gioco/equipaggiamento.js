@@ -122,6 +122,24 @@ function applyArmor(n) {
   ac.mode = MODE[a.cat]; ac.base = a.ca; ac.maxDex = a.max === null ? '' : a.max;
   ac.arm = a.n; ac.furt = a.furt; ac.forReq = a.for || 0;
 }
+// togliere e rimettere l'armatura (casella Armatura della plancia): senza, la CA torna «senza armatura» (la Difesa senza
+// armatura del barbaro o del monaco se è di quella classe) e spariscono svantaggi e divieti; i valori dell'armatura tolta
+// restano in ac.tolta, per rimetterla anche se non è del catalogo (es. un'armatura magica scritta a mano)
+const INDOSSATA = ['light', 'medium', 'heavy'];
+export const armaturaDi = n => (EQ.armature || []).find(a => a.cat !== 'scudo' && a.n.toLowerCase() === String(n || '').toLowerCase().trim());
+export function togliArmatura(s) {
+  const ac = s.ac || (s.ac = {}); if (!INDOSSATA.includes(ac.mode)) return false;
+  ac.tolta = { mode: ac.mode, base: ac.base, maxDex: ac.maxDex === undefined ? '' : ac.maxDex, arm: ac.arm || '', furt: !!ac.furt, forReq: ac.forReq || 0 };
+  ac.mode = R.classLevel(s, 'Barbaro') ? 'barb' : R.classLevel(s, 'Monaco') ? 'monk' : 'none';
+  delete ac.arm; delete ac.furt; delete ac.forReq;
+  return true;
+}
+export function indossaArmatura(s, n) {
+  const ac = s.ac || (s.ac = {}), a = armaturaDi(n), t = ac.tolta;
+  if (a) { ac.mode = ARM_MODE[a.cat]; ac.base = a.ca; ac.maxDex = a.max === null ? '' : a.max; ac.arm = a.n; ac.furt = a.furt; ac.forReq = a.for || 0; delete ac.tolta; return true; }
+  if (t && (!t.arm || t.arm.toLowerCase() === String(n || '').toLowerCase().trim())) { Object.assign(ac, t); if (!t.arm) delete ac.arm; delete ac.tolta; return true; }
+  return false;
+}
 // avvisi dell'armatura indossata: svantaggio a Furtività, Forza minima (−3 m di velocità se non basta)
 export const armorWorn = s => !!(s.ac && s.ac.arm && ['light', 'medium', 'heavy'].includes(s.ac.mode));
 export const stealthDis = s => armorWorn(s) && !!s.ac.furt;

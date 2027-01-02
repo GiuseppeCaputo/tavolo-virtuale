@@ -14,7 +14,7 @@ import * as R from './regole.js';
 import { fill, sheetRef, restSheet } from './scheda.js';
 import { spellFormula, tipoIncantesimo, gittataIncantesimo, controllaIncantesimo } from './incantesimi.js';
 import { fineDaTesto } from './condregole.js';
-import { stealthDis, strengthShort, weaponOf, isRangedWeapon, fromWeapon, loadEquip } from './equipaggiamento.js';
+import { stealthDis, strengthShort, weaponOf, isRangedWeapon, fromWeapon, loadEquip, togliArmatura, indossaArmatura } from './equipaggiamento.js';
 import { itemIcon, itemPic, rarCls } from './oggettiimg.js';
 import { armaDaNomi } from './creature3d.js';
 import { setArmaAuto, setModelloPg, daSalvare, isDown, isPlayer } from './pedine.js';
@@ -219,6 +219,14 @@ async function saveHud(patch) {
   // lo scudo nella seconda mano è quello della CA (scheda): messo o tolto dalla plancia, la CA cambia con lui
   const sc = /scudo/i.test(String((h.eq || {}).mano2 || ''));
   if (patch.eq && P.s.ac && !!P.s.ac.shield !== sc) { P.s.ac = Object.assign({}, P.s.ac, { shield: sc }); f['ac.shield'] = sc; }
+  // lo stesso per l'armatura: tolta dalla casella, la CA torna senza armatura (niente svantaggi né divieto di lanciare);
+  // rimessa (o messa un'altra del catalogo), la CA torna quella dell'armatura
+  const eqPrima = ((P.s.hud || {}).eq || {}).armatura, prima = eqPrima === undefined ? ((P.s.ac || {}).arm || '') : eqPrima;
+  if (patch.eq && 'armatura' in patch.eq && String(patch.eq.armatura || '') !== String(prima || '')) {
+    const n = patch.eq.armatura, ac = Object.assign({}, P.s.ac || {}), s2 = Object.assign({}, P.s, { ac });
+    const cambia = !n ? togliArmatura(s2) : (ac.arm || '').toLowerCase() !== String(n).toLowerCase() && indossaArmatura(s2, n);
+    if (cambia) { P.s.ac = s2.ac; f.ac = s2.ac; delete f['ac.shield']; toast(n ? 'Indossi ' + n + ': CA ' + R.acValue(P.s) : 'Senza armatura: CA ' + R.acValue(P.s)); }
+  }
   P.s.hud = h; draw(); armaInMano();
   try { await updateDoc(P.ref, f); } catch (er) { toast(errMsg(er), true); }
 }
